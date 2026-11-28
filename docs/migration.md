@@ -4,7 +4,7 @@ Echidnae consolidates the language implementations in one repository while retai
 
 ## Imported source histories
 
-The following committed main revisions were imported without local working-tree changes. Full original histories are retained under the corresponding `history/` branches in this repository. Original repositories retain their historical issues, releases and tags.
+The following committed main revisions were imported without local working-tree changes. Full original histories are retained under the corresponding `history/` branches in this repository. Original repositories are archived with migration notices and retain their historical issues, releases and tags.
 
 | Component | Former repository | Imported commit | Preserved branch |
 | --- | --- | --- | --- |
