@@ -7,10 +7,10 @@ import subprocess
 
 def selection(paths, exhaustive=False):
     runtime = exhaustive or any(path.startswith(("runtime/", "library/", "tests/fixtures/interpreter/")) for path in paths)
-    browser = runtime or any(path.startswith("packages/python/echidnae-python/src/") or
+    browser = runtime or any(path.startswith(("packages/python/echidnae-python/src/", "packages/python/echidnae-javascript/src/")) or
                              path.startswith("examples/") or
                              path.startswith("scripts/") and "browser" in path for path in paths)
-    python = exhaustive or any(path.endswith(".py") or path.startswith(("packages/python/", ".github/workflows/")) or
+    python = runtime or any(path.endswith(".py") or path.startswith(("packages/python/", ".github/workflows/")) or
                                path in {"pyproject.toml", "uv.lock"} for path in paths)
     matrix = []
     if runtime:

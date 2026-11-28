@@ -15,6 +15,7 @@ class ChangeSelectionTests(unittest.TestCase):
         for path in ["runtime/functions.mjs", "library/operator.py", "tests/fixtures/interpreter/sequences.json"]:
             result = changes.selection([path])
             self.assertEqual(result["runtime"], "true")
+            self.assertEqual(result["python"], "true")
             self.assertEqual(len(json.loads(result["browser-matrix"])["include"]), 11)
 
     def test_assembly_changes_keep_python_and_browser_integration(self):
