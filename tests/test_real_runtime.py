@@ -4,9 +4,9 @@ import subprocess
 import tempfile
 import unittest
 
-from pocket_python.assets import read_runtime
-from pocket_python.bundles import read_bundle
-from pocket_python.web import build_web
+from echidnae.python.assets import read_runtime
+from echidnae.python.bundles import read_bundle
+from echidnae.python.web import build_web
 from tests.helpers import make_bundle
 
 

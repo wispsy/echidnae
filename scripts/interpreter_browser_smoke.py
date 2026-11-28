@@ -17,7 +17,7 @@ import uuid
 
 from playwright.sync_api import sync_playwright
 
-from pocket_python.interpreter import build_interpreter, read_interpreter
+from echidnae.python.interpreter import build_interpreter, read_interpreter
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -339,8 +339,8 @@ def smoke(channel=None):
             server.server_close()
             thread.join(timeout=5)
     hashes = {name: hashlib.sha256((ROOT / name).read_bytes().replace(b'\r\n', b'\n')).hexdigest()
-              for name in ['scripts/interpreter_browser_smoke.py', 'src/pocket_python/interpreter.py',
-                           'src/pocket_python/interpreter_templates.py', 'examples/shared_text_metrics/computation.py',
+              for name in ['scripts/interpreter_browser_smoke.py', 'packages/python/echidnae-python/src/echidnae/python/interpreter.py',
+                           'packages/python/echidnae-python/src/echidnae/python/interpreter_templates.py', 'examples/shared_text_metrics/computation.py',
                            'examples/interpreter_events.py']}
     return {'schema_version': 1, 'suite': 'interpreter-console/1', 'target': 'browser', 'browser': version,
             'reference': platform.python_version(), 'profile': 'in-house-interpreter/1', 'engine': receipt['engine'],

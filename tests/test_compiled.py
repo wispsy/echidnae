@@ -7,9 +7,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from pocket_python.assets import ArtifactError, json_bytes
-from pocket_python.cli import main
-from pocket_python.compiled import build_compiled, compile_client, read_client, read_compiled
+from echidnae.python.assets import ArtifactError, json_bytes
+from echidnae.python.cli import main
+from echidnae.python.compiled import build_compiled, compile_client, read_client, read_compiled
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -18,7 +18,7 @@ EXAMPLE = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(EXAMPLE)
 
 
-@unittest.skipUnless(importlib.util.find_spec('JavaScript'), 'Install the declared compiled-build group.')
+@unittest.skipUnless(importlib.util.find_spec('echidnae.javascript'), 'Install the declared compiled-build group.')
 class CompiledTests(unittest.TestCase):
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()
@@ -50,7 +50,7 @@ class CompiledTests(unittest.TestCase):
         self.assertEqual(receipt['size']['artifact_bytes'], sum(path.stat().st_size for path in self.output.rglob('*') if path.is_file()))
         buckets = ['emitted_module_bytes', 'helper_bytes', 'source_map_bytes', 'notice_bytes', 'data_bytes', 'assembly_module_bytes', 'receipt_bytes']
         self.assertEqual(receipt['size']['artifact_bytes'], sum(receipt['size'][key] for key in buckets))
-        with patch('pocket_python.compiled.__version__', 'fixture-next'):
+        with patch('echidnae.python.compiled.__version__', 'fixture-next'):
             changed = build_compiled(self.client, self.root / 'next-version', title='<Metrics & text>')
         self.assertNotEqual(receipt['cache_version'], changed['cache_version'])
         self.assertIn('&lt;Metrics &amp; text&gt;', (self.output / 'index.html').read_text())
@@ -137,7 +137,7 @@ class CompiledTests(unittest.TestCase):
     def test_output_exclusivity_overlap_and_publication_rollback(self):
         with self.assertRaisesRegex(ArtifactError, 'overlaps'):
             build_compiled(self.client, self.client.root / 'web')
-        with patch('pocket_python.web.os.link', side_effect=OSError('fixture publication failure')):
+        with patch('echidnae.python.web.os.link', side_effect=OSError('fixture publication failure')):
             with self.assertRaises(OSError):
                 build_compiled(self.client, self.output)
         self.assertFalse(self.output.exists())
@@ -148,13 +148,13 @@ class CompiledTests(unittest.TestCase):
         self.assertEqual((self.output / 'keep').read_bytes(), b'keep')
 
     def test_compiler_identity_capability_refusals_and_cli(self):
-        with patch('pocket_python.compiled.metadata.version', return_value='0.1.0'):
+        with patch('echidnae.python.compiled.metadata.version', return_value='0.1.0'):
             with self.assertRaisesRegex(ArtifactError, 'supported pinned build'):
                 build_compiled(self.client, self.output)
-        with patch('pocket_python.compiled.COMPILER_FINGERPRINT', '0' * 64):
+        with patch('echidnae.python.compiled.COMPILER_FINGERPRINT', '0' * 64):
             with self.assertRaisesRegex(ArtifactError, 'supported pinned build'):
                 build_compiled(self.client, self.output)
-        app = EXAMPLE.APP.replace('from JavaScript.browser import on_click', 'from JavaScript.browser import on_click, fetch_text')
+        app = EXAMPLE.APP.replace('from echidnae.javascript.browser import on_click', 'from echidnae.javascript.browser import on_click, fetch_text')
         fetched = EXAMPLE.write_client(self.root / 'fetch-client', app=app)
         with self.assertRaisesRegex(ArtifactError, 'unavailable host capabilities'):
             build_compiled(fetched, self.output)
@@ -172,7 +172,7 @@ class OptionalCompilerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temporary:
             root = Path(temporary)
             client = EXAMPLE.write_client(root / 'client')
-            with patch('pocket_python.compiled.util.find_spec', return_value=None):
+            with patch('echidnae.python.compiled.util.find_spec', return_value=None):
                 with self.assertRaisesRegex(ArtifactError, 'compiled-build tooling'):
                     build_compiled(client, root / 'web')
             self.assertFalse((root / 'web').exists())
