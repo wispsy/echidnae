@@ -13,15 +13,15 @@ import tempfile
 from threading import Thread
 
 from playwright.sync_api import sync_playwright
-import pocket_python
-from pocket_python.interpreter import build_interpreter, read_interpreter
+import echidnae.python
+from echidnae.python.interpreter import build_interpreter, read_interpreter
 from interpreter_browser_smoke import EXAMPLE, Handler, Server
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def smoke(require_installed=False, aggregations=False, traversals=False, ordering=False):
-    package = Path(pocket_python.__file__).resolve()
+    package = Path(echidnae.python.__file__).resolve()
     if require_installed:
         assert not package.is_relative_to(ROOT), 'Requires an isolated installed distribution.'
     assert platform.python_version() == '3.14.7'
