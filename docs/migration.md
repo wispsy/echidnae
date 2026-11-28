@@ -20,7 +20,7 @@ The following committed main revisions were imported without local working-tree 
 | JavaScript-JSON | echidnae-json | echidnae.json |
 | JavaScript-Fetch-API | echidnae-fetch | echidnae.fetch |
 | pocket-python | echidnae-python | echidnae.python |
-| — | @wispsy/echidnae-python (npm) | JavaScript Python interpreter |
+| — | @echidnae/python (npm) | JavaScript Python interpreter |
 
 `echidnae` is the metadata-only Python umbrella for the JavaScript, JSON and Fetch components. Python offline application tooling remains independently installable. The JavaScript interpreter is distributed through npm.
 
