@@ -1,6 +1,6 @@
 # echidnae-fetch
 
-A Python 3.14 implementation of the core echidnae.javascript Fetch API, built with the
+A Python 3.14 implementation of the core JavaScript Fetch API, built with the
 standard library. There are no runtime dependencies. The HTTP transport uses
 `urllib.request`; requests run on background threads so `await` does not block
 the asyncio event loop.
@@ -37,7 +37,7 @@ async def main() -> None:
 asyncio.run(main())
 ```
 
-Like echidnae.javascript, `fetch()` returns a `Promise[Response]`. `response.json()`
+Like JavaScript, `fetch()` returns a `Promise[Response]`. `response.json()`
 returns another promise, which resolves to parsed data. JSON objects become
 dictionary-compatible `JSONObject` instances, including objects nested inside
 objects or arrays. JSON arrays become lists, and strings, numbers, booleans and
@@ -66,13 +66,13 @@ keywords override matching settings in the mapping.
 | `redirect` | `"follow"`, `"error"`, or `"manual"` | `"follow"` |
 | `timeout` | Positive, finite seconds, or `None`; limits individual socket operations | `None` |
 
-`timeout` is a Python extension, not a echidnae.javascript Fetch option. When `resource`
+`timeout` is a Python extension, not a JavaScript Fetch option. When `resource`
 is a `Request`, omitted options inherit that request's settings. `GET` and
 `HEAD` cannot include a body, even an empty one. `CONNECT`, `TRACE` and `TRACK`
 are rejected. A string body receives `Content-Type: text/plain;charset=UTF-8`
 unless you supply a content type; byte bodies receive no automatic content type.
 
-For a JSON request, serialize explicitly, as you would with echidnae.javascript's
+For a JSON request, serialize explicitly, as you would with JavaScript's
 `JSON.stringify()`:
 
 ```python
@@ -113,7 +113,7 @@ may reject if the connection fails after the headers arrive.
 | `json()` | `JSONObject`, list, or JSON primitive, depending on the document |
 | `text()` | UTF-8 string; invalid sequences are replaced and an initial BOM is removed |
 | `bytes()` | Python `bytes` |
-| `arrayBuffer()` | Python `bytes`, representing the echidnae.javascript binary result |
+| `arrayBuffer()` | Python `bytes`, representing the JavaScript binary result |
 
 Body readers consume a body once. Calling another reader rejects with
 `TypeError`, including after JSON parsing fails. Clone **before** reading if
@@ -175,7 +175,7 @@ Use `await` inside asynchronous code. `.result(timeout=...)` blocks its calling
 thread and only limits how long that caller waits; it does not stop the request.
 Cancelling an asyncio waiter also leaves the shared promise running. Handlers
 execute serially on a background callback thread; Python does not reproduce
-echidnae.javascript's event-loop microtask scheduling. Handlers should return promises
+JavaScript's event-loop microtask scheduling. Handlers should return promises
 instead of blocking on `.result()` or returning raw Python coroutines.
 
 ## Headers and Request

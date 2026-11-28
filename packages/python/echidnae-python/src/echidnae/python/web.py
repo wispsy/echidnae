@@ -49,7 +49,7 @@ def _publish(destination: Path, files: dict[str, bytes]):
             raise
 
 
-def build_web(bundle: SourceBundle, runtime: RuntimeAssets, output: str | Path, *, title: str = "Pocket Python") -> dict:
+def build_web(bundle: SourceBundle, runtime: RuntimeAssets, output: str | Path, *, title: str = "Echidnae Python") -> dict:
     if json_object(bundle.files["SHIMIFY-MANIFEST.json"]) != bundle.manifest:
         raise ArtifactError("Source manifest snapshot changed after validation.")
     for records, snapshot, extra in [

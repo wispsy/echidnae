@@ -11,8 +11,7 @@ assert obj[0].key.value == "hello"
 assert obj[0]["key"]["value"] == "hello"
 ```
 
-Requires Python 3.14 or later and has no runtime dependencies. The import name is
-uppercase `JSON`; Python's lowercase `json` remains available. The distribution
+Requires Python 3.14 or later and has no runtime dependencies. The import is `echidnae.json`; Python's standard-library `json` remains available. The distribution
 name is `echidnae-json`.
 
 ## Install
@@ -21,7 +20,7 @@ name is `echidnae-json`.
 python -m pip install echidnae-json
 ```
 
-The Python import remains `import echidnae.json as JSON`.
+Use `from echidnae.json import JSON` for the facade, or `import echidnae.json as JSON` for the module API.
 
 ## Installation and tests
 

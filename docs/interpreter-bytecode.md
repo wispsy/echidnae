@@ -52,7 +52,7 @@ Cancellation polls the supplied callback before instructions and arithmetic
 primitives. A synchronous worker loop cannot process a queued stop message;
 the browser may terminate the worker, while later execution scheduling adds
 cooperative message handling. CALL, object allocation, I/O and host callbacks
-are not silently provided by the echidnae.javascript host.
+are not silently provided by the JavaScript host.
 
 Run `node --test runtime/vm.test.mjs` and both targets of
 `python runtime/check_conformance.py --engine vm1 --target node` (or `browser`).

@@ -7,7 +7,7 @@ asset closure. It is included in 0.2.0; the published 0.1.0 distribution predate
 
 The target is `python-browser-modules-host-async/1`, compiler ABI
 `python-browser-host-esm/1`, using host protocol `pocket-python-host` version 1.
-Python computation executes as our emitted echidnae.javascript and compatibility helpers
+Python computation executes as our emitted JavaScript and compatibility helpers
 inside a module worker. No interpreter, server execution or alternate engine is
 loaded. New-source parsing remains the independent interpreter's later milestone.
 
@@ -65,7 +65,7 @@ module initialization contains imports, definitions, immutable constants, pass o
 docstrings. Browser entry requires a directly defined async `main()` without
 required arguments. This prevents host calls before the ready handshake.
 
-The original echidnae.javascript Array/Promise registry keeps its own contract.
+The original JavaScript Array/Promise registry keeps its own contract.
 `from echidnae.javascript import fetch`, arbitrary globals/attributes, selectors, innerHTML,
 DOM nodes, POST/options/headers, streaming and response JSON APIs remain outside
 this language profile. CPython uses the published `echidnae.fetch` companion through

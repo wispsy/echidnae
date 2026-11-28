@@ -10,7 +10,7 @@ Python compiler, remote execution or alternate runtime is used by the VM.
 None, bool and arbitrary-precision integers retain separate types. Int uses
 BigInt and is bounded to 4096 decimal digits. Float is an explicit immutable
 binary64 value, transported as 16 lowercase hexadecimal big-endian bits. Raw
-echidnae.javascript Number is never accepted as a Python int. Signed zero, infinities
+JavaScript Number is never accepted as a Python int. Signed zero, infinities
 and NaNs are retained. Decoding/encoding an existing float preserves its bits;
 arithmetic NaN results use canonical `7ff8000000000000`, without promising payload
 propagation or platform-specific NaN signs.
@@ -97,7 +97,7 @@ Runtime errors retain the original instruction/source span.
 `encodeValue` emits tagged acyclic by-value results. It preserves type and ordered
 entries, but transport copies do not preserve aliases. Cycles fail with ValueError;
 retained session handles can own such graphs without serializing them. Iterators and unknown native values cannot be serialized.
-There is no implicit echidnae.javascript object/array or HTML conversion.
+There is no implicit JavaScript object/array or HTML conversion.
 
 ## Limits and verification
 
@@ -111,7 +111,7 @@ mutations check lengths before changing the target. Native arithmetic can still
 have a bounded temporary result, such as an 8192-digit multiplication.
 
 These deterministic work/size limits operate alongside the
-[INT-05 root/lifetime and allocation account](interpreter-memory.md). echidnae.javascript
+[INT-05 root/lifetime and allocation account](interpreter-memory.md). JavaScript
 GC reclaims physical memory after roots and accounting records are released. Worker termination remains
 necessary to interrupt a busy synchronous operation from the main thread.
 

@@ -1,0 +1,58 @@
+# @echidnae/python
+
+An independent Python interpreter implemented in JavaScript, for Node.js 24+
+and modern browsers. It compiles newly supplied Python source to its own
+versioned bytecode and executes it with explicit resource limits and ownership.
+It has no runtime npm dependencies and embeds no CPython or WebAssembly binary.
+
+```sh
+npm install @echidnae/python@alpha
+```
+
+```js
+import {runSourceRequest} from '@echidnae/python';
+
+const result = await runSourceRequest({
+  modules: [{
+    name: 'app',
+    package: false,
+    imports: [],
+    notice: 'My application source',
+    source: 'print(sorted([3, 1, 2]))\n',
+  }],
+  compileOptions: {languageProfile: 'core-source/1'},
+});
+
+if (!result.ok) throw new Error(result.error.message);
+console.log(result.stdout); // [1, 2, 3]
+```
+
+`runSourceRequest` closes its registry and session on success or failure. Results
+contain source compilation receipts, structured diagnostics and measured
+teardown counters. Imports require explicitly supplied modules and grants.
+No package installation, standard-library loading or host access happens implicitly.
+
+For persistent or stepped execution, use `compileSourceModules` and `ModuleSession`;
+close both the session and registry in `finally`. The root also exports
+`compileSource`, `parseSource`, `SourceError`, `SOURCE_LIMITS`, `MemoryArena`
+and `ResourceError`. Browser host/worker entry points are available as
+`@echidnae/python/host` and `@echidnae/python/worker` for bundlers and explicit
+worker assembly.
+
+This is an **alpha runtime with bounded profiles**, not unrestricted Python
+compatibility. `core-source/1` admits a selected scalar/container/function
+profile; `classes-source/1` additionally admits the qualified class protocols.
+Async Python, unrestricted standard-library/third-party packages, native
+extensions and arbitrary browser APIs are not implied. See the
+[language scope](https://github.com/wispsy/echidnae/blob/main/docs/interpreter-source.md),
+[compatibility inventory](https://github.com/wispsy/echidnae/blob/main/docs/interpreter-compatibility.md)
+and [testing guide](https://github.com/wispsy/echidnae/blob/main/docs/testing.md).
+
+The npm source is assembled from the monorepo's reviewed `runtime/` closure.
+The tarball includes the original MIT, CPython and Unicode notices in
+`lib/licenses/`. Preserve these notices when redistributing runtime assets.
+Existing bytecode/protocol identifiers retain their versioned historical names.
+
+For Python-side offline application assembly, install `echidnae-python` from
+PyPI and import `echidnae.python`. The Python and npm packages have independent
+release schedules. [Repository and issue tracker](https://github.com/wispsy/echidnae).

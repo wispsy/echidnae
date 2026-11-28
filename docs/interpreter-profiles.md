@@ -3,7 +3,7 @@
 INT-11 first separates optional Python library assets from the complete source
 engine. The initial profiles are `core-only/1` (no library modules) and
 `operator/1` (the existing eleven-function Python operator implementation).
-Both retain `core-source/1`, bytecode 4 and the complete echidnae.javascript parser/VM.
+Both retain `core-source/1`, bytecode 4 and the complete JavaScript parser/VM.
 They do not select different Python arithmetic or object semantics.
 
 ## Selection and authority
@@ -24,7 +24,7 @@ to the application. Package-parent and transitive-grant rules remain the
 [module registry contract](interpreter-modules.md). A library profile cannot
 remove parser, verifier, value, memory or loader internals.
 
-`python scripts/lock_library_profiles.py` checks the generated echidnae.javascript and
+`python scripts/lock_library_profiles.py` checks the generated JavaScript and
 Python catalogs. `--write` refreshes them after review; it reads known sources
 without importing them. The optional operator source remains ordinary Python,
 including its visible wrapper frames and normal initialization/cache rules.
@@ -51,7 +51,7 @@ wrapper tracebacks are retained and are not equated with native stdlib frames.
 The development console builder now selects these profiles explicitly:
 
 ```sh
-uv run pocket-python interpreter-web build/console-source/CONSOLE-SOURCE.json \
+uv run echidnae-python interpreter-web build/console-source/CONSOLE-SOURCE.json \
   --engine runtime --library-profile operator/1 --output build/operator-console
 ```
 

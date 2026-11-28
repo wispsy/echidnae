@@ -46,33 +46,33 @@ than asserting general Test262 conformance.
   distinguishes them. `length` is an own, non-enumerable property.
 - Use bracket notation for named Array properties; arbitrary dot property
   assignment and overriding Array methods are outside this subset. Python `in`
-  tests property presence, matching echidnae.javascript `in`; use `includes` for values.
+  tests property presence, matching JavaScript `in`; use `includes` for values.
 - `Array.from_` accepts Python iterables, including runtime arrays and strings.
-  echidnae.javascript array-like objects, custom iterators/Symbol protocols, `thisArg`,
+  JavaScript array-like objects, custom iterators/Symbol protocols, `thisArg`,
   subclass species and `Symbol.isConcatSpreadable` are not implemented. `concat`
   spreads runtime Array values; ordinary Python lists remain single elements.
-- Callbacks receive echidnae.javascript's arguments, truncated to their inspectable Python
+- Callbacks receive JavaScript's arguments, truncated to their inspectable Python
   positional arity. Zero-argument and variadic callbacks work. Uninspectable
   callables receive all arguments; wrap them in a lambda if needed. Keyword-only
-  callback parameters and echidnae.javascript `this` binding are unsupported. Exceptions
+  callback parameters and JavaScript `this` binding are unsupported. Exceptions
   propagate once without retrying the callback.
 - `sort` is stable and uses UTF-16 lexicographic order by default. Undefined
   elements follow defined elements; holes follow undefined. Comparators may
   return a number; mutating the sorted array from its comparator is unsupported.
 - String methods and brackets index UTF-16 code units. String iteration visits
   code points. Python `len(string)` and inherited str methods/operators retain
-  Python semantics; use `.length` for echidnae.javascript length. Case conversion uses
-  Python's Unicode tables, which can differ from a echidnae.javascript engine's version.
+  Python semantics; use `.length` for JavaScript length. Case conversion uses
+  Python's Unicode tables, which can differ from a JavaScript engine's version.
 - `Number` is a float subclass with binary64 conversion. Plain Python integers,
   arithmetic, division, modulo, comparisons, `and`/`or`, `==`, container literals
   and inherited methods retain Python behavior. Use explicit helpers for
-  echidnae.javascript semantics. No operator rewriting or automatic primitive boxing is
+  JavaScript semantics. No operator rewriting or automatic primitive boxing is
   provided. `Boolean` does not create boxed Boolean objects.
 - Methods can return native Python primitives, including Array `join` and Math
-  results. Wrap such results with `String` or `Number` to call their echidnae.javascript
+  results. Wrap such results with `String` or `Number` to call their JavaScript
   methods; Python does not automatically box primitive values.
 - Decimal number strings use Python's shortest float representation adjusted to
-  echidnae.javascript exponent/fixed-format thresholds. Tested ordinary values agree;
+  JavaScript exponent/fixed-format thresholds. Tested ordinary values agree;
   rare shortest-decimal tie choices may differ between Python and ECMAScript.
   Other number radices and `toFixed`/`toPrecision` are not implemented.
 - Errors use Python `TypeError`, `ValueError` and `JSONDecodeError`; no full
@@ -104,11 +104,11 @@ Fetch's `response.json()` result types.
 
 ## Fetch and Promise boundaries
 
-The [standalone Fetch documentation](https://github.com/wispsy/echidnae-fetch)
+The [standalone Fetch documentation](https://github.com/wispsy/echidnae/tree/main/packages/python/echidnae-fetch)
 is the complete contract. Core HTTP(S) requests, buffered bodies, headers,
 redirects, promises and await work. Browser policies, streaming, abort, cookies
 and browser globals are not provided. Promise callbacks use a background Python
-thread, not echidnae.javascript microtask scheduling. Rejections use Python exceptions;
+thread, not JavaScript microtask scheduling. Rejections use Python exceptions;
 handlers return values or Promise objects, rather than raw Python coroutines.
 
 ## Future translation
@@ -116,4 +116,4 @@ handlers return values or Promise objects, rather than raw Python coroutines.
 The runtime deliberately keeps recognizable call shapes, but a Python program
 using it is not automatically safe to translate. The future translator must
 resolve bindings and validate an approved Python AST subset. It must diagnose
-unsupported operators and Python-only constructs before emitting echidnae.javascript.
+unsupported operators and Python-only constructs before emitting JavaScript.

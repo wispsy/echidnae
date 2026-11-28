@@ -37,7 +37,7 @@ imported or executed during compilation.
 
 The allowlist contains at most 32 modules, 1 MiB per module and 8 MiB total.
 Module identities use ordinary ASCII Python names and cannot shadow the stdlib
-or the echidnae.javascript registry. Module names and portable logical filenames must be
+or the JavaScript registry. Module names and portable logical filenames must be
 unique, including when case folded. Every parent package needs an explicitly
 declared `is_package=True` initializer. Only reachable modules and their parent
 initializers are parsed and emitted; supplied unused modules are omitted.
@@ -51,7 +51,7 @@ from .helpers import character_count as count_characters
 ```
 
 Exports can be supported plain functions, immutable module constants or
-re-exported source bindings. echidnae.javascript registry imports retain their separate
+re-exported source bindings. JavaScript registry imports retain their separate
 binding rules and cannot be re-exported through the Python source namespace.
 Plain local `import module`, wildcard, conditional/function-local, dynamic,
 stdlib/native-extension and undeclared imports fail with source-located
@@ -64,7 +64,7 @@ application context, and parents initialize before children. Reading a binding
 before its defining statement still raises the adopted Python error. One shared
 runtime preserves imported callable, tuple and string identities, immutable
 function defaults, recursion limits and the output sink. Entry exports wrap
-callables once per context for echidnae.javascript invocation; internal imports use the
+callables once per context for JavaScript invocation; internal imports use the
 original Python values. Each `createModule` call creates independent state.
 
 ## Artifacts and limits

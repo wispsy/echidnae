@@ -14,4 +14,4 @@ from echidnae.json import JSON
 from echidnae.fetch import fetch
 ```
 
-Install `echidnae-python` separately for offline Python application tooling, or `@wispsy/echidnae-python` from npm for the JavaScript Python interpreter. See [the repository](https://github.com/wispsy/echidnae) for scope, examples and release notes.
+Install `echidnae-python` separately for offline Python application tooling, or `@echidnae/python` from npm for the JavaScript Python interpreter. See [the repository](https://github.com/wispsy/echidnae) for scope, examples and release notes.

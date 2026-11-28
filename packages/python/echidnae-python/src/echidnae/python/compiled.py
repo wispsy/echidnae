@@ -173,7 +173,7 @@ def read_compiled(root: str | Path, client: ClientSources) -> CompilerOutput:
 
 
 def build_compiled(client: ClientSources, output: str | Path, *, compiled: CompilerOutput | None = None,
-                   title: str = 'Pocket Python', omit_source_maps: bool = False) -> dict:
+                   title: str = 'Echidnae Python', omit_source_maps: bool = False) -> dict:
     manifest, _ = _snapshot(client)
     artifact = compile_client(client)
     if compiled is not None and (not isinstance(compiled, CompilerOutput) or compiled.manifest_bytes != artifact.manifest_bytes or compiled.files != tuple((item.path, item.data) for item in artifact.files)):

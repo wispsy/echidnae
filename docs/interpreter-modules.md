@@ -12,7 +12,7 @@ source in Node/browser workers. Published pocket-python 0.2.0 excludes the engin
 relative paths to Uint8Array bytes. It snapshots records and buffers before
 asynchronous SHA-256 checks, verifies exact closure and bytecode, then returns a
 VerifiedRegistry. Verification performs no filesystem/network access, dynamic
-echidnae.javascript imports or Python execution.
+JavaScript imports or Python execution.
 
 The manifest contains kind=`pocket-python-module-registry`, schema_version=1,
 entry, roots and modules. Roots are distinct, non-overlapping relative paths.
