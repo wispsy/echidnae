@@ -4,7 +4,7 @@ import argparse
 from pathlib import Path
 
 from examples.interpreter_console import write_source
-from pocket_python.interpreter import build_interpreter, read_interpreter
+from echidnae.python.interpreter import build_interpreter, read_interpreter
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE = '''def marked(fn):

@@ -15,7 +15,7 @@ Run from the development checkout with the declared build/browser tooling:
 uv sync --locked --group compiled-build --group browser-tests
 uv run --no-sync python -m playwright install chromium
 uv run --no-sync python scripts/measure_applications.py \
-  --compiler-report ../Python-JavaScript/docs/measurements/2026-10-20-compiler.json \
+  --compiler-report ../echidnae-javascript/docs/measurements/2026-10-20-compiler.json \
   --repeats 5 --output build/application-measurements
 ```
 
@@ -140,7 +140,7 @@ timing/heap samples; deterministic application bytes can be checked exactly.
 [The 2026-10-20 application report](measurements/2026-10-20-applications.json)
 records CPython 3.14.7, Chromium 156.0.8078.4 and five samples per condition on one
 Darwin arm64 host. The compiler component evidence is retained separately in
-[Python-JavaScript](https://github.com/wispsy/Python-JavaScript/blob/804a70fa37ef4ca126519c7222d1862966a63d0c/docs/measurements/2026-10-20-compiler.json).
+[echidnae-javascript](https://github.com/wispsy/echidnae/tree/main/packages/python/echidnae-javascript/blob/804a70fa37ef4ca126519c7222d1862966a63d0c/docs/measurements/2026-10-20-compiler.json).
 The compared PWAs each select 757 input-source bytes, including the same
 581-byte computation. No source-reduction statistic is used as an interpreter
 startup or memory result.

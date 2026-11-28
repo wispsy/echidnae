@@ -5,9 +5,9 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from pocket_python.assets import ArtifactError, json_bytes, read_runtime, relative_path, runtime_lock
-from pocket_python.bundles import read_bundle
-from pocket_python.cli import main
+from echidnae.python.assets import ArtifactError, json_bytes, read_runtime, relative_path, runtime_lock
+from echidnae.python.bundles import read_bundle
+from echidnae.python.cli import main
 from tests.helpers import make_bundle, make_runtime
 
 
