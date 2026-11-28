@@ -12,7 +12,7 @@ commits and preserved history branches are recorded in [migration notes](migrati
 | echidnae-json | 0.1.1 | echidnae.json |
 | echidnae-fetch | 0.2.1 | echidnae.fetch |
 | echidnae-python | 0.3.0 | echidnae.python and echidnae-python CLI |
-| @echidnae/python | 0.3.0-alpha.1 | JavaScript ESM Python interpreter |
+| @echidnae/python | 0.3.0-alpha.2 | JavaScript ESM Python interpreter |
 
 Python distributions contribute disjoint subpackages to an implicit `echidnae`
 namespace. The umbrella has no implementation files. JavaScript/JSON/Fetch
@@ -40,6 +40,16 @@ approval. The metadata-only `0.3.0-alpha.2` verifies the approved GitHub trusted
 publisher with the same runtime implementation and an independently checked
 tarball. Initial npm publication and trusted-publisher setup require interactive
 authentication; subsequent workflow publication uses OIDC.
+
+All five Python migration versions and both npm alpha versions are published.
+[Python publication](https://github.com/wispsy/echidnae/actions/runs/46107445008)
+and [npm OIDC publication](https://github.com/wispsy/echidnae/actions/runs/46108912116)
+completed successfully. Published wheel/sdist SHA256 digests and npm tarball
+integrity match the qualified workflow artifacts. Fresh public-registry installs
+passed the shared namespace, compiler, CLI and offline application assembly
+checks, and npm source execution in both supported profiles. Per-package
+[GitHub releases](https://github.com/wispsy/echidnae/releases) retain immutable
+source tags, downloadable artifacts and hash receipts.
 
 See [release instructions](../RELEASING.md). The old PyPI projects remain under
 maintainer control for manual deletion after replacement publication verification.
