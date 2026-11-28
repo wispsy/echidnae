@@ -24,7 +24,7 @@ bound/unbound advancement and reverse length hints preserve detached owners.
 
 LA-204 composes reversal with lazy pipelines, module callbacks, dynamic source,
 cyclic temporary records, live slot replacement and generator cleanup. The
-runnable `examples/interpreter_ordering.py` report provides ordinary source for
+runnable `examples/interpreter_ordering_traversals.py` report provides ordinary source for
 the offline acceptance. Length/pull callbacks share cancellation, work/depth and
 allocation limits; parked collection, close and cancellation release all owners.
 
