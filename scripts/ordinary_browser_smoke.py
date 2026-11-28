@@ -29,7 +29,8 @@ def smoke(require_installed=False, aggregations=False, traversals=False, orderin
     corpus_name = 'ordering-traversals' if ordering else 'formatting' if feature == 'display' else feature
     corpus_path = ROOT / f'tests/fixtures/interpreter/{corpus_name}.json'
     corpus = json.loads(corpus_path.read_bytes())
-    example = (ROOT / f'examples/interpreter_{feature}.py').read_text(encoding='utf-8')
+    example_name = 'ordering_traversals' if ordering else feature
+    example = (ROOT / f'examples/interpreter_{example_name}.py').read_text(encoding='utf-8')
     expected = subprocess.check_output([sys.executable, '-I', '-S', '-c', example], text=True, timeout=10)
     if ordering:
         stages = {'LA204', 'LA207', 'LA210'}
