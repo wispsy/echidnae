@@ -105,7 +105,7 @@ jobs:
         with:
           packages-dir: dist/upload/
       - name: Verify actual registry artifact hashes
-        run: python scripts/publication_state.py --package '${{ matrix.name }}' --directory dist/python --require-published --attempts 6
+        run: python scripts/publication_state.py --package '${{ matrix.name }}' --directory dist/python --require-published --attempts 40
 
   publish-npm:
     needs: [plan, validate]
@@ -134,7 +134,7 @@ jobs:
       - name: Publish through npm trusted publishing
         if: steps.registry.outputs.publish == 'true'
         run: npm publish dist/npm/*.tgz --access public --tag '${{ needs.plan.outputs.npm-tag }}'
-      - run: python scripts/publication_state.py --package npm-python --directory dist/npm --require-published --attempts 6
+      - run: python scripts/publication_state.py --package npm-python --directory dist/npm --require-published --attempts 40
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: npm-release

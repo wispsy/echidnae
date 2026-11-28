@@ -37,6 +37,8 @@ must not depend on the umbrella or install an `echidnae/__init__.py` file.
 5. Verify actual registry artifact hashes and isolated installations. Existing
    versions are rebuilt and hash-compared; conflicting files abort instead of
    being silently skipped. Record release evidence on the owning issue/Project.
+   Registry processing can lag an accepted upload; verification waits for up
+   to two minutes and interrupted verification jobs can be resumed afterward.
 
 ```sh
 uv sync --locked --all-packages --group browser-tests --group compiled-build

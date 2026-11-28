@@ -63,7 +63,7 @@ def main():
     parser.add_argument("--attempts", type=int, default=1)
     args = parser.parse_args()
     from release_plan import ENVIRONMENTS
-    if args.package not in {*ENVIRONMENTS, "npm-python"} or not 1 <= args.attempts <= 10:
+    if args.package not in {*ENVIRONMENTS, "npm-python"} or not 1 <= args.attempts <= 60:
         parser.error("Unknown package or invalid attempt count")
     for attempt in range(args.attempts):
         present = check(args.package, args.directory, args.stage if attempt == 0 else None)
