@@ -6,9 +6,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from pocket_python.assets import ArtifactError, json_bytes, read_runtime, runtime_lock
-from pocket_python.bundles import read_bundle
-from pocket_python.web import build_web
+from echidnae.python.assets import ArtifactError, json_bytes, read_runtime, runtime_lock
+from echidnae.python.bundles import read_bundle
+from echidnae.python.web import build_web
 from tests.helpers import make_bundle, make_runtime
 
 
@@ -64,7 +64,7 @@ class WebTests(unittest.TestCase):
         for output in [self.bundle.root / "new", self.runtime.root / "new"]:
             with self.assertRaisesRegex(ArtifactError, "overlaps"):
                 build_web(self.bundle, self.runtime, output)
-        with patch("pocket_python.web.os.link", side_effect=OSError("test failure")):
+        with patch("echidnae.python.web.os.link", side_effect=OSError("test failure")):
             with self.assertRaises(OSError):
                 build_web(self.bundle, self.runtime, self.output)
         self.assertFalse(self.output.exists())

@@ -25,10 +25,10 @@ import zlib
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0,str(ROOT))
 from examples.shared_text_metrics import __main__ as shared
-from pocket_python import __version__
-from pocket_python.assets import ArtifactError, check_names, file_record, json_bytes, read_asset
-from pocket_python.compiled import build_compiled, compile_client
-from pocket_python.web import _publish
+from echidnae.python import __version__
+from echidnae.python.assets import ArtifactError, check_names, file_record, json_bytes, read_asset
+from echidnae.python.compiled import build_compiled, compile_client
+from echidnae.python.web import _publish
 from _measurement_browser import PAGE_OBSERVER, ready, worker_heap
 
 
@@ -42,8 +42,8 @@ def workload():
 
 
 def installed_compiler_hashes():
-    import JavaScript
-    root = Path(JavaScript.__file__).parent
+    import echidnae.javascript
+    root = Path(echidnae.javascript.__file__).parent
     return {path.relative_to(root).as_posix():hashlib.sha256(path.read_bytes().replace(b'\r\n',b'\n')).hexdigest()
             for path in sorted(root.rglob('*')) if path.is_file() and path.suffix in {'.py','.mjs'}}
 
@@ -54,7 +54,7 @@ def read_component_report(path):
     def invalid_constant(value):
         raise ValueError('Nonfinite measurement value: '+value)
     report = json.loads(data,parse_constant=invalid_constant)
-    if (not isinstance(report,dict) or report.get('kind')!='python-javascript-compiler-measurements'
+    if (not isinstance(report,dict) or report.get('kind')!='echidnae-javascript-compiler-measurements'
             or type(report.get('schema_version')) is not int or report['schema_version']!=1
             or report.get('suite')!='compiler-footprint/1'):
         raise ValueError('Unsupported compiler component report schema.')
@@ -153,7 +153,7 @@ def prepare(root, repeats):
         row = {'id':name,'status':'measured','profile':'compiled-javascript/1','engine':None,
                'source_map':not omit,'source_execution':'ahead-of-time','new_source_after_deployment':False,
                'ui_profile':'text-input/1','common_features':['unicode-codepoint-str','ascii-word-separators','lf-lines','integer-tuples','local-worker','dom-events','text-output','offline-reload'],
-               'versions':{'pocket_python':__version__,'compiler':original['producer'],'host_protocol':'pocket-python-host/1'},
+               'versions':{'echidnae.python':__version__,'compiler':original['producer'],'host_protocol':'pocket-python-host/1'},
                'capabilities':original['capabilities'],'sources':original['sources'],
                'sizes':counts,'files':records,'build_ns':samples,'median_build_ns':statistics.median(samples),
                'cache_version':original['cache_version'],'browser':None}

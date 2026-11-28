@@ -49,7 +49,7 @@ def run(selected, report_path, metadata):
     logs = report_path.with_suffix('')
     logs.mkdir(parents=True, exist_ok=True)
     env = os.environ.copy()
-    env['PYTHONPATH'] = os.pathsep.join(filter(None, [str(ROOT / 'src'), env.get('PYTHONPATH')]))
+    env['PYTHONPATH'] = os.pathsep.join(filter(None, [str(ROOT / 'packages/python/echidnae-python/src'), env.get('PYTHONPATH')]))
     env.setdefault('POCKET_PYTHON_RUNTIME', str(ROOT / 'build/runtime'))
     report = {
         'schema_version': 1, 'revision': git_output('rev-parse', 'HEAD'),

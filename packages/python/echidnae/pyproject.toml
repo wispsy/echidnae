@@ -1,0 +1,24 @@
+[project]
+name = "echidnae"
+version = "0.1.0"
+description = "Independent language implementations and interoperability"
+readme = "README.md"
+requires-python = ">=3.14"
+license = "MIT"
+license-files = ["LICENSE"]
+authors = [{ name = "ellainng", email = "299958882+ellainng@users.noreply.github.com" }]
+dependencies = ["echidnae-javascript>=0.3.0,<0.4.0", "echidnae-json>=0.1.1,<0.2.0", "echidnae-fetch>=0.2.1,<0.3.0"]
+
+[project.optional-dependencies]
+python = ["echidnae-python>=0.3.0,<0.4.0"]
+
+[project.urls]
+Repository = "https://github.com/wispsy/echidnae"
+Issues = "https://github.com/wispsy/echidnae/issues"
+
+[build-system]
+requires = ["uv_build>=0.12.19,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = []

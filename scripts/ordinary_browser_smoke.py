@@ -13,15 +13,15 @@ import tempfile
 from threading import Thread
 
 from playwright.sync_api import sync_playwright
-import pocket_python
-from pocket_python.interpreter import build_interpreter, read_interpreter
+import echidnae.python
+from echidnae.python.interpreter import build_interpreter, read_interpreter
 from interpreter_browser_smoke import EXAMPLE, Handler, Server
 
 ROOT = Path(__file__).resolve().parents[1]
 
 
 def smoke(require_installed=False, aggregations=False, traversals=False, ordering=False):
-    package = Path(pocket_python.__file__).resolve()
+    package = Path(echidnae.python.__file__).resolve()
     if require_installed:
         assert not package.is_relative_to(ROOT), 'Requires an isolated installed distribution.'
     assert platform.python_version() == '3.14.7'
@@ -29,7 +29,8 @@ def smoke(require_installed=False, aggregations=False, traversals=False, orderin
     corpus_name = 'ordering-traversals' if ordering else 'formatting' if feature == 'display' else feature
     corpus_path = ROOT / f'tests/fixtures/interpreter/{corpus_name}.json'
     corpus = json.loads(corpus_path.read_bytes())
-    example = (ROOT / f'examples/interpreter_{feature}.py').read_text(encoding='utf-8')
+    example_name = 'ordering_traversals' if ordering else feature
+    example = (ROOT / f'examples/interpreter_{example_name}.py').read_text(encoding='utf-8')
     expected = subprocess.check_output([sys.executable, '-I', '-S', '-c', example], text=True, timeout=10)
     if ordering:
         stages = {'LA204', 'LA207', 'LA210'}
