@@ -986,11 +986,9 @@
     },
     {
       "id": "extend-refuses-__len__",
-      "stage": "Hints",
+      "stage": "LA206",
       "source": "class A:\n def __iter__(self):\n  print(\"iter\")\n  return iter([7])\n def __len__(self):\n  print(\"hint\")\n  return 1\na=[]\na.extend(A())\nprint(a[0])\n",
-      "stdout": "iter\nhint\n7\n",
-      "owner": "#116",
-      "boundary": "User iterable length hints remain a pre-consumption refusal under the remaining construction/extension contract."
+      "stdout": "iter\nhint\n7\n"
     },
     {
       "id": "extend-refuses-__length_hint__",

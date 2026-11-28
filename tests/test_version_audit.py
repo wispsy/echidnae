@@ -143,7 +143,10 @@ class VersionAuditTests(unittest.TestCase):
         for field in ["classification", "expected"]:
             corpus = copy.deepcopy(original)
             case = next(case for case in corpus["cases"] if case["id"] == "dict-reverse-mutation")
-            variant = case["engine_expectation"]["profiles"]["classes-source/1"]
+            expectation = case["engine_expectation"]
+            variant = expectation.setdefault("profiles", {}).setdefault(
+                "classes-source/1", {key: copy.deepcopy(expectation[key])
+                                     for key in ["classification", "expected"]})
             variant[field] = "supported" if field == "classification" else {"ok": True, "stdout": "changed\n"}
             with self.subTest(field=field), tempfile.TemporaryDirectory() as temporary:
                 manifest = Path(temporary) / "cases.json"

@@ -127,25 +127,10 @@
         }
       },
       "engine_expectation": {
-        "classification": "unavailable-builtin",
+        "classification": "pinned-observation",
         "expected": {
-          "ok": false,
-          "stdout": "",
-          "error": {
-            "code": "PYTHON",
-            "type": "NameError",
-            "phase": "execute",
-            "message": "name 'reversed' is not defined"
-          }
-        },
-        "profiles": {
-          "classes-source/1": {
-            "classification": "pinned-observation",
-            "expected": {
-              "ok": true,
-              "stdout": "9\n2\n1\n0\n"
-            }
-          }
+          "ok": true,
+          "stdout": "9\n2\n1\n0\n"
         }
       }
     },

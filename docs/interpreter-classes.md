@@ -184,7 +184,7 @@ offline. Each Run has fresh variables, classes and instances. Stop terminates a
 busy worker; Restart creates a fresh session with the editor text retained.
 
 For an existing CONSOLE-SOURCE.json selection, add
-`--language-profile classes-source/1` to `pocket-python interpreter-web`.
+`--language-profile classes-source/1` to `echidnae-python interpreter-web`.
 The Python builder accepts `build_interpreter(..., language_profile='classes-source/1')`.
 Omitting the selection retains core-source/1 and bytecode 4. Unknown profiles and
 mismatched profile/bytecode identities fail explicitly; initialization and Ready

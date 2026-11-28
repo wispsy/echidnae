@@ -25,7 +25,7 @@ are included by default; the example also accepts --omit-source-maps.
 
 ## Explicit source and compiler inputs
 
-The `pocket-python compiled-web CLIENT-SOURCES.json --output NEW_DIRECTORY`
+The `echidnae-python compiled-web CLIENT-SOURCES.json --output NEW_DIRECTORY`
 command accepts a hashed client-source allowlist. The source JSON has exactly
 these fields:
 
@@ -71,8 +71,8 @@ are outside this initial UI profile.
 
 Compilation is optional build tooling. The package's runtime dependencies remain
 empty. The compiled-build group pins the published
-`Python-JavaScript==0.2.0`. Outside a checkout, install that compiler explicitly
-with `python -m pip install Python-JavaScript==0.2.0`; it is optional build tooling.
+`echidnae-javascript==0.2.0`. Outside a checkout, install that compiler explicitly
+with `python -m pip install echidnae-javascript==0.2.0`; it is optional build tooling.
 Before importing the compiler, the builder checks its exact installed version
 and source fingerprint across the adopted files (canonical LF line endings).
 The receipt retains the adopted release commit as provenance. No compiler is fetched or installed by the CLI at runtime. A different

@@ -10,7 +10,7 @@ import tarfile
 import tempfile
 import unittest
 
-from pocket_python.assets import ArtifactError
+from echidnae.python.assets import ArtifactError
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / 'scripts'))

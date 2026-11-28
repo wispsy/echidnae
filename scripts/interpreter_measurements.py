@@ -25,12 +25,12 @@ ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
 from examples import interpreter_console
 from examples.shared_text_metrics import __main__ as shared
-from pocket_python import __version__
-from pocket_python.assets import ArtifactError, check_names, file_record, json_bytes, read_asset, read_runtime
-from pocket_python.bundles import read_bundle
-from pocket_python.compiled import build_compiled
-from pocket_python.interpreter import build_interpreter, read_interpreter
-from pocket_python.web import _publish, build_web
+from echidnae.python import __version__
+from echidnae.python.assets import ArtifactError, check_names, file_record, json_bytes, read_asset, read_runtime
+from echidnae.python.bundles import read_bundle
+from echidnae.python.compiled import build_compiled
+from echidnae.python.interpreter import build_interpreter, read_interpreter
+from echidnae.python.web import _publish, build_web
 from _measurement_browser import worker_heap
 
 BUCKETS = ['engine_bytes', 'bridge_bytes', 'library_bytes', 'application_source_bytes',
@@ -159,7 +159,7 @@ def prepare(root, program, *, compiled=False, micropython=None):
         variants.append({'id': name, 'mode': 'source', 'library_profile': library, 'receipt': receipt, 'directory': destination,
                          'build_ns': time.perf_counter_ns() - before})
     if compiled:
-        app = 'from JavaScript.browser import on_click\nfrom text_metrics import metrics\nasync def display(unused):\n'
+        app = 'from echidnae.javascript.browser import on_click\nfrom text_metrics import metrics\nasync def display(unused):\n'
         app += ''.join('    ' + line + '\n' for line in program['body'].splitlines())
         app += 'async def main():\n    await on_click("run", display)\n'
         client = shared.client_sources(root / 'compiled-source', app)
@@ -344,7 +344,7 @@ def measure(output, *, repeats=3, compiled=False, micropython=None, browser=True
         report = {'kind': 'pocket-python-interpreter-measurements', 'schema_version': 1, 'suite': 'interpreter-profiles/1',
                   'collected_at_utc': datetime.now(UTC).isoformat(), 'repository_revision': subprocess.check_output(['git', 'rev-parse', 'HEAD'], cwd=ROOT, text=True).strip(),
                   'working_tree_modified': bool(subprocess.check_output(['git', 'status', '--porcelain'], cwd=ROOT, text=True)),
-                  'pocket_python': __version__, 'python': platform.python_version(), 'node': subprocess.check_output(['node', '--version'], text=True).strip(),
+                  'echidnae.python': __version__, 'python': platform.python_version(), 'node': subprocess.check_output(['node', '--version'], text=True).strip(),
                   'host': {'system': platform.system(), 'release': platform.release(), 'machine': platform.machine(), 'processor': platform.processor()},
                   'browser': browser_info, 'samples_per_condition': repeats, 'workload': program,
                   'scripts_sha256': {name: hashlib.sha256((ROOT / name).read_bytes().replace(b'\r\n', b'\n')).hexdigest() for name in scripts},

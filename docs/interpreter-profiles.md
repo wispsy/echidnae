@@ -51,7 +51,7 @@ wrapper tracebacks are retained and are not equated with native stdlib frames.
 The development console builder now selects these profiles explicitly:
 
 ```sh
-uv run pocket-python interpreter-web build/console-source/CONSOLE-SOURCE.json \
+uv run echidnae-python interpreter-web build/console-source/CONSOLE-SOURCE.json \
   --engine runtime --library-profile operator/1 --output build/operator-console
 ```
 
