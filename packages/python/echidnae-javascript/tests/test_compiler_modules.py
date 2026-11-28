@@ -6,9 +6,9 @@ import sys
 import tempfile
 import unittest
 
-from JavaScript.compiler import CompileError
-from JavaScript.emitter import OutputFile, compile_source
-from JavaScript.modules import SourceModule, compile_modules
+from echidnae.javascript.compiler import CompileError
+from echidnae.javascript.emitter import OutputFile, compile_source
+from echidnae.javascript.modules import SourceModule, compile_modules
 from test_compiler_emitter import run_node
 
 
@@ -119,7 +119,7 @@ class CompilerModuleTests(unittest.TestCase):
             (source('app', 'def selected():\n    from helper import x'), source('helper', 'x=1')),
             (source('app', 'from pkg.helper import x'), source('pkg.helper', 'x=1')),
             (source('app', 'from helper import x'), source('helper', 'class x:\n    pass')),
-            (source('app', 'from helper import Array'), source('helper', 'from JavaScript import Array')),
+            (source('app', 'from helper import Array'), source('helper', 'from echidnae.javascript import Array')),
             (source('app', 'from helper import x\nx=1'), source('helper', 'x=1')),
             (source('app', 'from pkg import x'), source('pkg', 'values=[]\nx=1', package=True)),
             (source('app', 'from helper import x'), source('helper', 'x=1\ndef unused(text):\n    return text[::-1]')),
@@ -140,7 +140,7 @@ class CompilerModuleTests(unittest.TestCase):
         item = source('app', 'pass')
         with self.assertRaises(ValueError):
             SourceModule('app', b'pass', '0' * 64)
-        for name in ['sys', 'JavaScript', 'os.local', 'x-y', '__main__', 'class']:
+        for name in ['sys', 'echidnae.javascript', 'os.local', 'x-y', '__main__', 'class']:
             with self.subTest(name=name), self.assertRaises(ValueError):
                 source(name, 'pass')
         for filename in ['../app.py', '/app.py', 'CON.py', 'app.py\n', 'x\\app.py']:

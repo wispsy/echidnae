@@ -21,7 +21,7 @@ than asserting general Test262 conformance.
 | `Math` | `abs`, `floor`, `ceil`, `trunc`, `round`, `sign`, `min`, `max`, `sqrt`, `pow`, `random`; `PI`, `E`, `LN2`, `LN10`, `LOG2E`, `LOG10E`, `SQRT1_2`, `SQRT2` |
 | `JSON` | `parse(text)`, `stringify(value, replacer=undefined, space=undefined)`, `JSONDecodeError` |
 | Global parsing | `parseInt`, `parseFloat` |
-| Companions | `fetch`, `FetchError`, `Headers`, `Request`, `Response`, `Promise`, re-exported unchanged from `fetch_api` |
+| Companions | `fetch`, `FetchError`, `Headers`, `Request`, `Response`, `Promise`, re-exported unchanged from `echidnae.fetch` |
 
 ## Data model and Python boundaries
 
@@ -83,7 +83,7 @@ than asserting general Test262 conformance.
 
 ## JSON boundaries
 
-`JavaScript.JSON.parse` creates Object, Array and String values, and binary64
+`echidnae.javascript.JSON.parse` creates Object, Array and String values, and binary64
 Python floats for numbers. Negative zero and integer rounding follow the number
 model. It uses the standard-library decoder's numeric hooks because standalone
 `JSON.parse` intentionally preserves Python integers. The companion's serializer
@@ -99,12 +99,12 @@ accepted as a convenience.
 Revivers, replacer functions/property lists, `toJSON` hooks, symbols and BigInt
 are unsupported. A non-null replacer or callable own toJSON hook raises
 NotImplementedError. Byte input is a standalone JSON extension and is rejected
-by the runtime facade. The facade does not change standalone `import JSON` or
+by the runtime facade. The facade does not change standalone `import echidnae.json as JSON` or
 Fetch's `response.json()` result types.
 
 ## Fetch and Promise boundaries
 
-The [standalone Fetch documentation](https://github.com/wispsy/JavaScript-Fetch-API)
+The [standalone Fetch documentation](https://github.com/wispsy/echidnae/tree/main/packages/python/echidnae-fetch)
 is the complete contract. Core HTTP(S) requests, buffered bodies, headers,
 redirects, promises and await work. Browser policies, streaming, abort, cookies
 and browser globals are not provided. Promise callbacks use a background Python

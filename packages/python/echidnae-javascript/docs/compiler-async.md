@@ -9,7 +9,7 @@ identify `python-browser-modules-async/1` and ABI
 [source language](compiler-language.md) and [module contract](compiler-modules.md).
 
 ```python
-from JavaScript import Promise
+from echidnae.javascript import Promise
 
 async def main():
     value = await Promise.resolve(9007199254740993)
@@ -77,7 +77,7 @@ restart. Signal reasons are not copied into application errors.
 
 AbortSignal delivery cannot interrupt busy synchronous execution on its own.
 In a worker, the trusted main thread must retain worker termination as the stop
-path. The [host protocol](https://github.com/wispsy/pocket-python/blob/main/docs/browser-host-protocol.md)
+path. The [host protocol](https://github.com/wispsy/echidnae/blob/main/docs/browser-host-protocol.md)
 uses session/request IDs, serialized tagged values, exactly one terminal result
 and CANCELLED/TIMEOUT replies. The [browser profile](compiler-browser.md) wraps a pending
 host result as an adopted Promise, forwards cancellation to its request, discards
@@ -86,8 +86,8 @@ that transport. HOST-01 defines the shared contract; the async-only profile does
 
 ## Fetch boundary
 
-CPython code continues to use the published `fetch_api.fetch` implementation
-re-exported by `JavaScript`, including its thread-backed Promise and HTTP types.
+CPython code continues to use the published `echidnae.fetch.fetch` implementation
+re-exported by `echidnae.javascript`, including its thread-backed Promise and HTTP types.
 Those implementations are not copied into compiled artifacts. `fetch`, Request,
 Response, streaming bodies and response JSON methods remain rejected by this
 compiler profile. The [browser profile](compiler-browser.md) adds the separately granted `fetch/1` text operation,

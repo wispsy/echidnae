@@ -14,8 +14,8 @@ def main():
     project = project_data['project']
     version = project['version']
     directory = Path(sys.argv[1]) if sys.argv[1:] else root / 'dist'
-    prefix = f'python_javascript-{version}'
-    modules = {p.relative_to(root / 'src').as_posix(): p for p in (root / 'src/JavaScript').rglob('*')
+    prefix = f'echidnae_javascript-{version}'
+    modules = {p.relative_to(root / 'src').as_posix(): p for p in (root / 'src/echidnae/javascript').rglob('*')
                if p.is_file() and (p.suffix in {'.py', '.mjs'} or p.name == 'py.typed')}
     wheels = list(directory.glob('*.whl'))
     sources = list(directory.glob('*.tar.gz'))
@@ -26,15 +26,15 @@ def main():
     with zipfile.ZipFile(wheels[0]) as archive:
         names = [item.filename for item in archive.infolist() if not item.is_dir()]
         assert len(names) == len(set(names)), 'Duplicate wheel files'
-        assert set(names) == set(modules) | {info + name for name in ['METADATA', 'WHEEL', 'RECORD']}, 'Unexpected wheel files'
+        assert set(names) == set(modules) | {info + name for name in ['METADATA', 'WHEEL', 'RECORD', 'licenses/LICENSE.md']}, 'Unexpected wheel files'
         for name, path in modules.items():
             assert archive.read(name) == path.read_bytes(), name
         metadata = BytesParser().parsebytes(archive.read(info + 'METADATA'))
         assert metadata['Name'] == project['name'] and metadata['Version'] == version
         assert metadata['Requires-Python'] == project['requires-python']
-        expected_dependencies = {'javascript-fetch-api>=0.2.0,<0.3.0', 'javascript-json>=0.1.0,<0.2.0'}
+        expected_dependencies = {'echidnae-fetch>=0.2.1,<0.3.0', 'echidnae-json>=0.1.1,<0.2.0'}
         assert set(metadata.get_all('Requires-Dist', [])) == expected_dependencies
-    allowed = {'PKG-INFO', 'pyproject.toml', 'pyproject.toml.orig', 'README.md'}
+    allowed = {'PKG-INFO', 'pyproject.toml', 'pyproject.toml.orig', 'README.md', 'LICENSE.md'}
     allowed |= {'src/' + name for name in modules}
     for pattern in project_data['tool']['uv']['build-backend']['source-include']:
         allowed |= {p.relative_to(root).as_posix() for p in root.glob(pattern) if p.is_file()}

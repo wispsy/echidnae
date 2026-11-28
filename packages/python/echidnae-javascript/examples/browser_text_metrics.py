@@ -5,13 +5,13 @@ import hashlib
 import json
 from pathlib import Path
 
-from JavaScript.browser import compile_browser
-from JavaScript.emitter import OutputFile
-from JavaScript.modules import SourceModule
+from echidnae.javascript.browser import compile_browser
+from echidnae.javascript.emitter import OutputFile
+from echidnae.javascript.modules import SourceModule
 
 
 ROOT = Path(__file__).resolve().parents[1]
-APP = '''from JavaScript.browser import on_click
+APP = '''from echidnae.javascript.browser import on_click
 from text_metrics import metrics
 async def display(text):
     print(metrics(text))

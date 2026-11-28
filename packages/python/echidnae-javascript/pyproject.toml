@@ -1,35 +1,25 @@
 [project]
-name = "Python-JavaScript"
-version = "0.2.0"
-description = "JavaScript-style Python values and a bounded Python-to-JavaScript browser compiler"
+name = "echidnae-javascript"
+version = "0.3.0"
+description = "JavaScript-style Python values and a bounded Python-to-JavaScript compiler"
 readme = "README.md"
-authors = [
-    { name = "ellainng", email = "299958882+ellainng@users.noreply.github.com" }
-]
+authors = [{ name = "ellainng", email = "299958882+ellainng@users.noreply.github.com" }]
 requires-python = ">=3.14"
-dependencies = [
-    "JavaScript-Fetch-API>=0.2.0,<0.3.0",
-    "JavaScript-JSON>=0.1.0,<0.2.0",
-]
-classifiers = [
-    "Development Status :: 3 - Alpha",
-    "Intended Audience :: Developers",
-    "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.14",
-]
-keywords = ["javascript", "ecmascript", "objects", "arrays"]
+license = "MIT"
+license-files = ["LICENSE.md"]
+dependencies = ['echidnae-fetch>=0.2.1,<0.3.0', 'echidnae-json>=0.1.1,<0.2.0']
+classifiers = ["Development Status :: 3 - Alpha", "Programming Language :: Python :: 3.14"]
 
 [project.urls]
-Homepage = "https://github.com/wispsy/Python-JavaScript"
-Repository = "https://github.com/wispsy/Python-JavaScript"
-Issues = "https://github.com/wispsy/Python-JavaScript/issues"
+Repository = "https://github.com/wispsy/echidnae"
+Issues = "https://github.com/wispsy/echidnae/issues"
 
 [build-system]
 requires = ["uv_build>=0.12.19,<0.13.0"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]
-module-name = "JavaScript"
+module-name = "echidnae.javascript"
 source-include = [
     "tests/test_*.py",
     "tests/fixtures/conformance.mjs",
@@ -52,6 +42,3 @@ source-include = [
     "CHANGELOG.md",
     "RELEASING.md",
 ]
-
-[dependency-groups]
-browser-tests = ["playwright==1.64.0"]

@@ -1,12 +1,12 @@
 # Compiling local source modules
 
-Version 0.2.0 provides `JavaScript.modules.compile_modules`. The
+Version 0.2.0 provides `echidnae.javascript.modules.compile_modules`. The
 published 0.1.0 package predates this API. `python-browser-modules/1` extends the
 [single-module language](compiler-language.md) with explicit named source imports.
 
 ```python
 from pathlib import Path
-from JavaScript.modules import SourceModule, compile_modules
+from echidnae.javascript.modules import SourceModule, compile_modules
 
 sources = (
     SourceModule.from_text("app", "from helpers import size\nprint(size('A😀'))"),
@@ -69,7 +69,7 @@ original Python values. Each `createModule` call creates independent state.
 
 ## Artifacts and limits
 
-The manifest has kind `python-javascript-compiled`, schema 1, compiler ABI
+The manifest has kind `echidnae-javascript-compiled`, schema 1, compiler ABI
 `python-browser-modules-esm/1` and language profile `python-browser-modules/1`.
 It records selected modules/exports, Python source import edges, per-module
 source hashes and filenames, the static emitted import closure, required helper

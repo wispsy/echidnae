@@ -2,7 +2,7 @@ import asyncio
 import threading
 import unittest
 
-from fetch_api import Promise
+from echidnae.fetch import Promise
 
 
 def deferred():

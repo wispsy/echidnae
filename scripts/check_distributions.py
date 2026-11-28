@@ -1,5 +1,6 @@
-"""Enforce distribution allowlists and test isolated installed artifacts."""
+"""Verify namespace ownership, artifacts, independent installs and uninstall isolation."""
 
+from email.parser import BytesParser
 from pathlib import Path
 import subprocess
 import sys
@@ -8,119 +9,99 @@ import tempfile
 import tomllib
 import zipfile
 
-directory = Path(sys.argv[1] if len(sys.argv) > 1 else "dist")
-project = tomllib.loads(Path("pyproject.toml").read_text())["project"]
-version = project["version"]
-modules = {path.relative_to("src").as_posix() for path in Path("src/pocket_python").rglob("*") if path.is_file() and (path.suffix == ".py" or path.name == "py.typed")}
-info = f"pocket_python-{version}.dist-info"
-wheels = list(directory.glob("pocket_python-*.whl"))
-sdists = list(directory.glob("pocket_python-*.tar.gz"))
-assert len(wheels) == len(sdists) == 1
-with zipfile.ZipFile(wheels[0]) as archive:
-    expected = modules | {f"{info}/{name}" for name in ["METADATA", "WHEEL", "entry_points.txt", "RECORD", "licenses/LICENSE"]}
-    assert {item.filename for item in archive.infolist() if not item.is_dir()} == expected, "Unexpected wheel files"
-    for name in modules:
-        assert archive.read(name) == (Path("src") / name).read_bytes()
-    metadata = archive.read(f"{info}/METADATA").decode()
-    assert f"Version: {version}\n" in metadata and "License-Expression: MIT\n" in metadata
-    assert "Requires-Dist:" not in metadata
-with tarfile.open(sdists[0]) as archive:
-    expected = {f"pocket_python-{version}/{name}" for name in ["pyproject.toml", "pyproject.toml.orig", "README.md", "LICENSE", "PKG-INFO"]}
-    expected |= {f"pocket_python-{version}/src/{name}" for name in modules}
-    assert {item.name for item in archive.getmembers() if item.isfile()} == expected, "Unexpected source distribution files"
+ROOT = Path(__file__).resolve().parents[1]
+DIRECTORY = Path(sys.argv[1]).resolve() if sys.argv[1:] else ROOT / "dist/python"
 
-with tempfile.TemporaryDirectory() as temporary:
-    root = Path(temporary)
-    script = root / "installed_check.py"
-    script.write_text('''import importlib.metadata as metadata
-import json
-from pathlib import Path
-import sys
-from pocket_python import __version__
-from pocket_python.assets import file_record, json_bytes, read_runtime, runtime_lock
-from pocket_python.bundles import read_bundle
-from pocket_python.cli import main
-from pocket_python.web import build_web
-assert __version__ == metadata.version("pocket-python") == sys.argv[1]
-assert metadata.metadata("pocket-python")["License-Expression"] == "MIT"
-assert not metadata.requires("pocket-python")
-root = Path.cwd()
-runtime = root / "runtime"
-runtime.mkdir()
-for name, data in {"micropython.mjs": b"// synthetic smoke fixture", "micropython.wasm": b"fixture", "LICENSE": b"Synthetic test license"}.items():
-    (runtime / name).write_bytes(data)
-assert main(["lock-runtime", str(runtime), "--runtime-version", "test", "--source-url", "https://example.test/runtime", "--file", "micropython.mjs", "--file", "micropython.wasm", "--license-file", "LICENSE", "--output", str(root / "lock.json")]) == 0
-bundle = root / "bundle"
-(bundle / "_sources").mkdir(parents=True)
-files = {"_sources/app.py": b"print('installed smoke')", "run.py": b"# fixture"}
-for name, data in files.items():
-    (bundle / name).write_bytes(data)
-source = file_record("_sources/app.py", files["_sources/app.py"])
-manifest = {"schema_version": 1, "mode": "modules", "entrypoint": "_sources/app.py", "launcher": "run.py", "stdlib_modules": [], "distributions": [], "sources": [{"module": "__main__", "output": "_sources/app.py", "sha256": source["sha256"], "size_bytes": source["size_bytes"], "distribution": None}], "files": [file_record(name, data) for name,data in files.items()]}
-(bundle / "SHIMIFY-MANIFEST.json").write_bytes(json_bytes(manifest))
-assert main(["inspect", str(bundle)]) == 0
-assert main(["web", str(bundle), "--runtime", str(runtime), "--runtime-lock", str(root / "lock.json"), "--output", str(root / "web")]) == 0
-artifact = json.loads((root / "web/POCKET-PYTHON.json").read_bytes())
-assert artifact["pocket_python_version"] == __version__
-assert (root / "web/runtime/LICENSE").read_bytes() == b"Synthetic test license"
-if sys.argv[2] == "compiled":
-    from pocket_python._compiler_lock import COMPILER_VERSION, COMPILER_FINGERPRINT
-    from pocket_python.compiled import build_compiled, read_client
-    assert metadata.version("Python-JavaScript") == COMPILER_VERSION == "0.2.0"
-    client = root / "client"
-    client.mkdir()
-    source = b"from JavaScript.browser import on_click\\nasync def show(text):\\n    print(len(text))\\nasync def main():\\n    await on_click('run', show)\\n"
-    (client / "app.py").write_bytes(source)
-    (client / "LICENSES").mkdir()
-    notice = b"Synthetic installed-artifact fixture notice"
-    (client / "LICENSES/test.txt").write_bytes(notice)
-    manifest = {"kind": "pocket-python-client", "schema_version": 1, "target": "client", "entrypoint": "app", "source_map": True,
-        "sources": [{**file_record("app.py", source), "module": "app", "is_package": False, "role": "client-source"}],
-        "notices": [{**file_record("LICENSES/test.txt", notice), "role": "notice"}], "fetch_urls": []}
-    (client / "CLIENT-SOURCES.json").write_bytes(json_bytes(manifest))
-    receipt = build_compiled(read_client(client / "CLIENT-SOURCES.json"), root / "compiled-web")
-    assert receipt["schema_version"] == 2 and receipt["profile"] == "compiled-javascript" and receipt["engine"] is None
-    assert receipt["pocket_python_version"] == __version__
-    assert receipt["producer"]["source_fingerprint"] == COMPILER_FINGERPRINT
-    assert receipt["size"]["artifact_bytes"] == sum(p.stat().st_size for p in (root / "compiled-web").rglob("*") if p.is_file())
-    assert not any(p.suffix == ".wasm" for p in (root / "compiled-web").rglob("*"))
-else:
-    from pocket_python.assets import ArtifactError
-    from pocket_python.compiled import _compiler
-    try:
-        _compiler()
-    except ArtifactError:
-        pass
-    else:
-        raise AssertionError("A default installation unexpectedly supplied compiler tooling")
-print("Installed distribution verified", __version__, sys.argv[2])
-from pocket_python.interpreter import build_interpreter, read_console_source, read_interpreter
-client = root / "console-source"
-(client / "LICENSES").mkdir(parents=True)
-source, notice = b"print('installed console')", b"Synthetic supplied-source notice"
-(client / "app.py").write_bytes(source)
-(client / "LICENSES/source.txt").write_bytes(notice)
-manifest = {"kind": "pocket-python-console-source", "schema_version": 1, "target": "client",
-    "source": {**file_record("app.py", source), "role": "client-source"},
-    "notice": {**file_record("LICENSES/source.txt", notice), "role": "notice"}}
-(client / "CONSOLE-SOURCE.json").write_bytes(json_bytes(manifest))
-for library_profile in ["core-only/1", "operator/1"]:
-    for language_profile in ["core-source/1", "classes-source/1"]:
-        output = root / ("console-" + library_profile.split("/")[0] + "-" + language_profile.split("/")[0])
-        receipt = build_interpreter(read_console_source(client / "CONSOLE-SOURCE.json"), read_interpreter(sys.argv[3], library_profile=library_profile), output, language_profile=language_profile)
-        assert receipt["profile"] == "in-house-interpreter" and receipt["source_execution"]
-        assert receipt["library_profile"]["id"] == library_profile
-        assert receipt["engine"]["language_profile"] == language_profile
-        assert receipt["engine"]["bytecode_version"] == (5 if language_profile == "classes-source/1" else 4)
-        assert receipt["size"]["artifact_bytes"] == sum(path.stat().st_size for path in output.rglob("*") if path.is_file())
-        assert not any(path.suffix == ".wasm" for path in output.rglob("*"))
-print("Installed source-console assembly verified with explicitly supplied engine and library assets")
-''')
-    for index, artifact in enumerate([wheels[0], sdists[0]]):
-        for profile in ["default", "compiled"]:
-            work = root / (str(index) + "-" + profile)
-            work.mkdir()
-            tooling = ["--with", "Python-JavaScript==0.2.0"] if profile == "compiled" else []
-            subprocess.run(["uv", "run", "--isolated", "--no-project", "--python", sys.executable,
-                "--with", str(artifact.resolve()), *tooling, "python", "-I", str(script), version, profile,
-                str(Path('runtime').resolve())], check=True, cwd=work)
+
+def command(*args, **kwargs):
+    subprocess.run(args, check=True, **kwargs)
+
+
+def check_archives():
+    owners, projects = set(), {}
+    for package in sorted((ROOT / "packages/python").iterdir()):
+        data = tomllib.loads((package / "pyproject.toml").read_text(encoding="utf-8"))
+        project = data["project"]
+        name, version = project["name"], project["version"]
+        prefix = name.replace("-", "_") + "-" + version
+        wheel, source = DIRECTORY / (prefix + "-py3-none-any.whl"), DIRECTORY / (prefix + ".tar.gz")
+        info = prefix + ".dist-info/"
+        modules = {p.relative_to(package / "src").as_posix(): p for p in (package / "src").rglob("*")
+                   if p.is_file() and "__pycache__" not in p.parts}
+        assert "echidnae/__init__.py" not in modules and not owners.intersection(modules)
+        owners.update(modules)
+        if name == "echidnae":
+            assert not modules, "The umbrella must contain metadata only"
+        else:
+            namespace = name.removeprefix("echidnae-")
+            assert modules and all(p.startswith(f"echidnae/{namespace}/") for p in modules)
+        expected = set(modules) | {info + p for p in ["METADATA", "WHEEL", "RECORD"]}
+        expected |= {info + "licenses/" + p for p in project["license-files"]}
+        if project.get("scripts"):
+            expected.add(info + "entry_points.txt")
+        with zipfile.ZipFile(wheel) as archive:
+            names = [p.filename for p in archive.infolist() if not p.is_dir()]
+            assert len(names) == len(set(names)) and set(names) == expected, (name, "wheel contents")
+            for path, local in modules.items():
+                assert archive.read(path) == local.read_bytes(), path
+            metadata = BytesParser().parsebytes(archive.read(info + "METADATA"))
+            assert metadata["Name"] == name and metadata["Version"] == version
+            assert metadata["License-Expression"] == "MIT"
+            assert not any(p.lower().startswith(("pocket-python", "python-javascript", "javascript-json", "javascript-fetch-api"))
+                           for p in metadata.get_all("Requires-Dist", []))
+        allowed = {"pyproject.toml", "pyproject.toml.orig", "PKG-INFO", project["readme"], *project["license-files"]}
+        allowed |= {"src/" + path for path in modules}
+        for pattern in data.get("tool", {}).get("uv", {}).get("build-backend", {}).get("source-include", []):
+            allowed |= {p.relative_to(package).as_posix() for p in package.glob(pattern) if p.is_file()}
+        with tarfile.open(source) as archive:
+            names = [p.name for p in archive.getmembers() if p.isfile()]
+            assert len(names) == len(set(names)) and all(p.isdir() or p.isfile() for p in archive.getmembers())
+            assert set(names) == {prefix + "/" + p for p in allowed}, (name, "sdist contents")
+        projects[name] = (version, wheel, source)
+    return projects
+
+
+def installation_checks(projects):
+    checks = {
+        "echidnae-json": "from echidnae.json import JSON; assert JSON.parse('{\"x\":1}').x == 1",
+        "echidnae-fetch": "from echidnae.fetch import Headers; assert Headers({'X-Test':'yes'}).get('x-test') == 'yes'",
+        "echidnae-javascript": "from echidnae.javascript import Array, JSON; from echidnae.fetch import fetch; import echidnae.javascript; assert echidnae.javascript.fetch is fetch; assert Array.of(2,3).join(',') == '2,3'; assert JSON.parse('{\"x\":2}').x == 2",
+        "echidnae-python": "from echidnae.python import __version__; assert __version__ == '" + projects["echidnae-python"][0] + "'",
+    }
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        def install(label, names, *, source=False):
+            env = root / label
+            command("uv", "venv", "--python", sys.executable, str(env))
+            python = env / ("Scripts/python.exe" if sys.platform == "win32" else "bin/python")
+            command("uv", "pip", "install", "--no-cache", *( [] if source else ["--no-index"]),
+                    "--python", str(python), "--find-links", str(DIRECTORY),
+                    *[str(projects[name][2 if source else 1]) for name in names])
+            command(str(python), "-I", "-c", "import echidnae; assert echidnae.__file__ is None; import json; assert json.loads('1') == 1", cwd=root)
+            return python
+        def smoke(python, names):
+            for name in names:
+                command(str(python), "-I", "-c", checks[name], cwd=root)
+        for name in checks:
+            python = install(name, [name])
+            smoke(python, [name])
+            if name == "echidnae-python":
+                work = root / "default-assembly"
+                work.mkdir()
+                command(str(python), "-I", str(ROOT / "scripts/installed_python_smoke.py"), projects[name][0], "default", str(ROOT / "runtime"), cwd=work)
+        python = install("suite", ["echidnae", "echidnae-python"])
+        smoke(python, checks)
+        work = root / "compiled-assembly"
+        work.mkdir()
+        command(str(python), "-I", str(ROOT / "scripts/installed_python_smoke.py"), projects["echidnae-python"][0], "compiled", str(ROOT / "runtime"), cwd=work)
+        command("uv", "pip", "uninstall", "--python", str(python), "echidnae", "echidnae-javascript")
+        smoke(python, ["echidnae-json", "echidnae-fetch", "echidnae-python"])
+        command("uv", "pip", "uninstall", "--python", str(python), "echidnae-fetch")
+        smoke(python, ["echidnae-json", "echidnae-python"])
+        python = install("sources", list(projects), source=True)
+        smoke(python, checks)
+    print("Verified five wheel/sdist distributions, independent and combined installs, and uninstall isolation")
+
+
+if __name__ == "__main__":
+    installation_checks(check_archives())

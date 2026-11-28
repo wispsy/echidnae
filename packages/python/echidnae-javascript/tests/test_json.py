@@ -1,9 +1,9 @@
 import math
 import unittest
 
-import JSON as standalone
+import echidnae.json as standalone
 
-from JavaScript import Array, JSON, Number, Object, String, undefined
+from echidnae.javascript import Array, JSON, Number, Object, String, undefined
 
 
 class JSONTests(unittest.TestCase):

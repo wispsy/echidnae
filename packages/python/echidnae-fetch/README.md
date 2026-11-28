@@ -1,4 +1,4 @@
-# JavaScript-Fetch-API
+# echidnae-fetch
 
 A Python 3.14 implementation of the core JavaScript Fetch API, built with the
 standard library. There are no runtime dependencies. The HTTP transport uses
@@ -8,10 +8,10 @@ the asyncio event loop.
 ## Install
 
 ```sh
-python -m pip install JavaScript-Fetch-API
+python -m pip install echidnae-fetch
 ```
 
-The Python import is `from fetch_api import fetch`.
+The Python import is `from echidnae.fetch import fetch`.
 
 ## GET and JSON
 
@@ -20,7 +20,7 @@ Replace the example URL with an HTTP(S) endpoint that returns JSON:
 ```python
 import asyncio
 
-from fetch_api import JSONObject, fetch
+from echidnae.fetch import JSONObject, fetch
 
 
 async def main() -> None:
@@ -146,7 +146,7 @@ Handlers return a value or another `Promise`; returned promises are adopted,
 and exceptions raised by handlers reject the next promise.
 
 ```python
-from fetch_api import fetch
+from echidnae.fetch import fetch
 
 
 def read_json(response):

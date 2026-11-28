@@ -1,12 +1,12 @@
 # Experimental ES module emitter
 
-Version 0.2.0 exposes `JavaScript.emitter.compile_source`. It
+Version 0.2.0 exposes `echidnae.javascript.emitter.compile_source`. It
 validates source through the python-browser/1 front end, lowers the immutable IR
 and returns a CompiledArtifact without executing input or writing files. The
 published 0.1.0 package predates this compiler implementation.
 
 ```python
-from JavaScript.emitter import compile_source
+from echidnae.javascript.emitter import compile_source
 
 artifact = compile_source(
     "def count(text):\n    return len(text)",

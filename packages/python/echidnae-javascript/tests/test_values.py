@@ -3,8 +3,8 @@ import math
 import pickle
 import unittest
 
-from JavaScript import isFinite, isNaN, strictEqual, truthy, typeof, undefined
-from JavaScript._values import callback, same_value, same_value_zero, to_number, to_string
+from echidnae.javascript import isFinite, isNaN, strictEqual, truthy, typeof, undefined
+from echidnae.javascript._values import callback, same_value, same_value_zero, to_number, to_string
 
 
 class ValueTests(unittest.TestCase):

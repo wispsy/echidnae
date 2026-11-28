@@ -19,11 +19,11 @@ def main():
     # New interpreter: imports must resolve from the installed artifact, not src.
     subprocess.run([
         sys.executable, "-c",
-        "from importlib.metadata import version; import sys; import JavaScript, fetch_api, JSON; "
-        "assert version('Python-JavaScript') == sys.argv[1]; "
-        "assert 'site-packages' in JavaScript.__file__; "
-        "assert JavaScript.fetch is fetch_api.fetch; "
-        "print('Installed namespace:', JavaScript.__file__)",
+        "from importlib.metadata import version; import sys; import echidnae.javascript, echidnae.fetch, echidnae.json; "
+        "assert version('echidnae-javascript') == sys.argv[1]; "
+        "assert 'site-packages' in echidnae.javascript.__file__; "
+        "assert echidnae.javascript.fetch is echidnae.fetch.fetch; "
+        "print('Installed namespace:', echidnae.javascript.__file__)",
         version,
     ], check=True)
 

@@ -1,0 +1,40 @@
+{
+  "name": "@echidnae/python",
+  "version": "0.3.0-alpha.1",
+  "description": "An independent Python interpreter implemented in JavaScript with explicit language profiles and owned execution",
+  "type": "module",
+  "license": "MIT",
+  "author": "Ella Inng",
+  "engines": {
+    "node": ">=24"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/wispsy/echidnae.git",
+    "directory": "packages/javascript/echidnae-python"
+  },
+  "homepage": "https://github.com/wispsy/echidnae",
+  "bugs": {
+    "url": "https://github.com/wispsy/echidnae/issues"
+  },
+  "exports": {
+    ".": "./index.mjs",
+    "./host": "./lib/interpreter-host.mjs",
+    "./worker": "./lib/interpreter-worker.mjs",
+    "./package.json": "./package.json"
+  },
+  "files": [
+    "index.mjs",
+    "lib/",
+    "LICENSE",
+    "README.md"
+  ],
+  "scripts": {
+    "prepack": "node ../../../scripts/prepare_npm.mjs",
+    "test": "node ../../../scripts/prepare_npm.mjs && node --test test/*.test.mjs"
+  },
+  "publishConfig": {
+    "access": "public",
+    "registry": "https://registry.npmjs.org/"
+  }
+}

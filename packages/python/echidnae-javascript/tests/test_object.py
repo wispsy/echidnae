@@ -1,7 +1,7 @@
 import math
 import unittest
 
-from JavaScript import Array, Object, undefined
+from echidnae.javascript import Array, Object, undefined
 
 
 class ObjectTests(unittest.TestCase):
