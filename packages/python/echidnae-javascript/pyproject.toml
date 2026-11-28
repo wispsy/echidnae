@@ -1,0 +1,57 @@
+[project]
+name = "Python-JavaScript"
+version = "0.2.0"
+description = "JavaScript-style Python values and a bounded Python-to-JavaScript browser compiler"
+readme = "README.md"
+authors = [
+    { name = "ellainng", email = "299958882+ellainng@users.noreply.github.com" }
+]
+requires-python = ">=3.14"
+dependencies = [
+    "JavaScript-Fetch-API>=0.2.0,<0.3.0",
+    "JavaScript-JSON>=0.1.0,<0.2.0",
+]
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.14",
+]
+keywords = ["javascript", "ecmascript", "objects", "arrays"]
+
+[project.urls]
+Homepage = "https://github.com/wispsy/Python-JavaScript"
+Repository = "https://github.com/wispsy/Python-JavaScript"
+Issues = "https://github.com/wispsy/Python-JavaScript/issues"
+
+[build-system]
+requires = ["uv_build>=0.12.19,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "JavaScript"
+source-include = [
+    "tests/test_*.py",
+    "tests/fixtures/conformance.mjs",
+    "tests/fixtures/browser_protocol.mjs",
+    "tests/fixtures/compiler_contract.json",
+    "tests/fixtures/compiler_parity.json",
+    "tests/fixtures/licenses/SHIMIFY-LICENSE.txt",
+    "docs/compatibility.md",
+    "docs/compiler*.md",
+    "docs/release-*.md",
+    "scripts/check_distribution_files.py",
+    "scripts/install_distribution.py",
+    "scripts/compiler_browser_smoke.py",
+    "scripts/compiler_conformance.py",
+    "scripts/compiler_conformance.mjs",
+    "scripts/measure_compiler.py",
+    "scripts/measure_compiler.mjs",
+    "docs/measurements/*.json",
+    "examples/browser_text_metrics.py",
+    "CHANGELOG.md",
+    "RELEASING.md",
+]
+
+[dependency-groups]
+browser-tests = ["playwright==1.64.0"]

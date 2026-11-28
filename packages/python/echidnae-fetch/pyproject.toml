@@ -1,0 +1,30 @@
+[project]
+name = "JavaScript-Fetch-API"
+version = "0.2.0"
+description = "JavaScript-style Fetch API and promises for Python using the standard library"
+readme = "README.md"
+authors = [
+    { name = "ellainng", email = "299958882+ellainng@users.noreply.github.com" }
+]
+requires-python = ">=3.14"
+dependencies = []
+
+classifiers = [
+    "Development Status :: 3 - Alpha",
+    "Intended Audience :: Developers",
+    "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.14",
+]
+keywords = ["javascript", "fetch"]
+
+[project.urls]
+Homepage = "https://github.com/wispsy/JavaScript-Fetch-API"
+Repository = "https://github.com/wispsy/JavaScript-Fetch-API"
+Issues = "https://github.com/wispsy/JavaScript-Fetch-API/issues"
+
+[build-system]
+requires = ["uv_build>=0.12.19,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "fetch_api"
