@@ -11,19 +11,19 @@ and tag `v0.1.0` point to `c0389e4645c39f3db23ad2e911475fdd3188dad5`.
 
 | Task | Completed PR |
 | --- | --- |
-| FET-01 | [Fetch #2](https://github.com/wispsy/echidnae-fetch/pull/2), published as 0.2.0 |
-| JS-01 | [#16](https://github.com/wispsy/echidnae-javascript/pull/16) |
-| JS-02 | [#17](https://github.com/wispsy/echidnae-javascript/pull/17) |
-| JS-03 | [#18](https://github.com/wispsy/echidnae-javascript/pull/18) |
-| QA-01 | [#19](https://github.com/wispsy/echidnae-javascript/pull/19) |
-| CORE-01 | [#21](https://github.com/wispsy/echidnae-javascript/pull/21), review-discovered edge-case fix |
+| FET-01 | [Fetch #2](https://github.com/wispsy/JavaScript-Fetch-API/pull/2), published as 0.2.0 |
+| JS-01 | [#16](https://github.com/wispsy/Python-JavaScript/pull/16) |
+| JS-02 | [#17](https://github.com/wispsy/Python-JavaScript/pull/17) |
+| JS-03 | [#18](https://github.com/wispsy/Python-JavaScript/pull/18) |
+| QA-01 | [#19](https://github.com/wispsy/Python-JavaScript/pull/19) |
+| CORE-01 | [#21](https://github.com/wispsy/Python-JavaScript/pull/21), review-discovered edge-case fix |
 
 Verification: 46 tests, including independent native Node observations;
 Linux/macOS/Windows Python 3.14 final-main CI; installed wheel and source tests;
 strict metadata checks; reviewed distribution contents; README examples; fresh
 PyPI-only installation; and SHA256 agreement for both published artifacts with
-[the Release build](https://github.com/wispsy/echidnae-javascript/actions/runs/38959744536).
-[Final-main CI](https://github.com/wispsy/echidnae-javascript/actions/runs/38959517890)
+[the Release build](https://github.com/wispsy/Python-JavaScript/actions/runs/38959744536).
+[Final-main CI](https://github.com/wispsy/Python-JavaScript/actions/runs/38959517890)
 passes. The installed dependencies are echidnae-fetch 0.2.0 and
 echidnae-json 0.1.0. The locked local development environment is ready.
 
@@ -32,7 +32,7 @@ Published SHA256:
 - `python_javascript-0.1.0-py3-none-any.whl`: `3909129535faa257b58a99b39e40e86c0e88c547c32cb8c111ff9e1b8ebeb564`
 - `python_javascript-0.1.0.tar.gz`: `1d3e72381e8dde4b010430acb8d8a19b16caa01f223686c80bd95725fd70b8bb`
 
-The [compatibility matrix](https://github.com/wispsy/echidnae-javascript/blob/v0.1.0/docs/compatibility.md)
+The [compatibility matrix](https://github.com/wispsy/Python-JavaScript/blob/v0.1.0/docs/compatibility.md)
 records the supported subset and deviations; it is also included in the source
 distribution. The translator remains a later milestone. Future tasks remain in
 Triage until their precise contracts are adopted.
@@ -320,7 +320,7 @@ package compatibility is implied.
 Related plans:
 
 - [Source reduction](https://github.com/wispsy/shimify/blob/main/IMPLEMENTATION_PLAN03.md)
-- [Compiler/browser target](https://github.com/wispsy/echidnae-javascript/blob/main/IMPLEMENTATION_PLAN.md)
+- [Compiler/browser target](https://github.com/wispsy/Python-JavaScript/blob/main/IMPLEMENTATION_PLAN.md)
 - [Application assembly](https://github.com/wispsy/echidnae/blob/main/IMPLEMENTATION_PLAN.md)
 - [Independent interpreter](https://github.com/wispsy/echidnae/blob/main/IMPLEMENTATION_PLAN_INTERPRETER.md)
 
