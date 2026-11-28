@@ -14,7 +14,7 @@ from threading import Thread
 
 from playwright.sync_api import sync_playwright
 
-from pocket_python.compiled import build_compiled
+from echidnae.python.compiled import build_compiled
 
 
 ROOT = Path(__file__).resolve().parents[1]

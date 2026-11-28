@@ -19,7 +19,7 @@ SPEC.loader.exec_module(MEASURE)
 
 def component_fixture():
     source_hash=hashlib.sha256(MEASURE.shared.computation_bytes()).hexdigest()
-    return {'kind':'python-javascript-compiler-measurements','schema_version':1,'suite':'compiler-footprint/1',
+    return {'kind':'echidnae-javascript-compiler-measurements','schema_version':1,'suite':'compiler-footprint/1',
             'compiler_source_sha256':MEASURE.installed_compiler_hashes(),'compiler_version':'fixture',
             'python':'fixture','node':'fixture','host':{'system':'fixture'},'methods':{'scope':'synthetic component fixture'},
             'helper_conformance':{'node':'pass','browser':'pass'},'browser':{'version':'fixture','playwright_version':'fixture'},

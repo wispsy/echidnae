@@ -8,11 +8,11 @@ import argparse
 from pathlib import Path
 import tempfile
 
-from pocket_python.assets import file_record, json_bytes
-from pocket_python.compiled import build_compiled, read_client
+from echidnae.python.assets import file_record, json_bytes
+from echidnae.python.compiled import build_compiled, read_client
 
 
-APP = '''from JavaScript.browser import on_click
+APP = '''from echidnae.javascript.browser import on_click
 from text_metrics import metrics
 async def display(text):
     print(metrics(text))
