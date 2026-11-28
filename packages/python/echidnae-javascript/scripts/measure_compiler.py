@@ -24,10 +24,10 @@ from urllib.parse import urlsplit
 from urllib.request import url2pathname
 import zlib
 
-import JavaScript
-from JavaScript._compiler_runtime import HELPERS, helper_closure
-from JavaScript.emitter import OutputFile
-from JavaScript.modules import SourceModule, compile_modules
+import echidnae.javascript
+from echidnae.javascript._compiler_runtime import HELPERS, helper_closure
+from echidnae.javascript.emitter import OutputFile
+from echidnae.javascript.modules import SourceModule, compile_modules
 
 import compiler_conformance as parity
 
@@ -76,7 +76,7 @@ def compile_case(case, *, all_helpers=False, source_map=True):
     if not case.get('async'):
         available -= {'async', 'async-expose'}
     if all_helpers:
-        with patch('JavaScript.modules.helper_closure', return_value=helper_closure(available)):
+        with patch('echidnae.javascript.modules.helper_closure', return_value=helper_closure(available)):
             return compile_modules(sources, entrypoint='app', source_map=source_map,
                                    async_enabled=case.get('async', False), notices=notices)
     return compile_modules(sources, entrypoint='app', source_map=source_map,
@@ -332,12 +332,12 @@ def measure(output,*,repeats=5,browser=False,channel=None):
         browser_info=observe_browser(root,rows,entries,expected,channel=channel,repeats=repeats) if browser else None
         revision=subprocess.check_output(['git','rev-parse','HEAD'],cwd=ROOT,text=True).strip()
         modified=bool(subprocess.check_output(['git','status','--porcelain'],cwd=ROOT,text=True))
-        package_root=Path(JavaScript.__file__).parent
+        package_root=Path(echidnae.javascript.__file__).parent
         compiler_sources={path.relative_to(package_root).as_posix():hashlib.sha256(path.read_bytes().replace(b'\r\n',b'\n')).hexdigest()
                           for path in sorted(package_root.rglob('*')) if path.is_file() and path.suffix in {'.py','.mjs'}}
-        report={'kind':'python-javascript-compiler-measurements','schema_version':1,'suite':'compiler-footprint/1',
+        report={'kind':'echidnae-javascript-compiler-measurements','schema_version':1,'suite':'compiler-footprint/1',
                 'collected_at_utc':datetime.now(UTC).isoformat(),'repository_revision':revision,'working_tree_modified':modified,
-                'compiler_version':version('Python-JavaScript'),'compiler_source_sha256':compiler_sources,
+                'compiler_version':version('echidnae-javascript'),'compiler_source_sha256':compiler_sources,
                 'compiler_source_hash_policy':'Installed .py/.mjs files with canonical LF line endings',
                 'python':platform.python_version(),
                 'node':subprocess.check_output(['node','--version'],text=True).strip(),

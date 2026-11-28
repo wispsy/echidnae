@@ -1,7 +1,7 @@
 import math
 import unittest
 
-from JavaScript import Array, Boolean, Math, Number, String, isFinite, parseFloat, parseInt, strictEqual, typeof, undefined
+from echidnae.javascript import Array, Boolean, Math, Number, String, isFinite, parseFloat, parseInt, strictEqual, typeof, undefined
 
 
 class StringTests(unittest.TestCase):

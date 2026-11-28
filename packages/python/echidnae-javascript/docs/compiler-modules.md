@@ -1,12 +1,12 @@
 # Compiling local source modules
 
-Version 0.2.0 provides `JavaScript.modules.compile_modules`. The
+Version 0.2.0 provides `echidnae.javascript.modules.compile_modules`. The
 published 0.1.0 package predates this API. `python-browser-modules/1` extends the
 [single-module language](compiler-language.md) with explicit named source imports.
 
 ```python
 from pathlib import Path
-from JavaScript.modules import SourceModule, compile_modules
+from echidnae.javascript.modules import SourceModule, compile_modules
 
 sources = (
     SourceModule.from_text("app", "from helpers import size\nprint(size('A😀'))"),
@@ -37,7 +37,7 @@ imported or executed during compilation.
 
 The allowlist contains at most 32 modules, 1 MiB per module and 8 MiB total.
 Module identities use ordinary ASCII Python names and cannot shadow the stdlib
-or the JavaScript registry. Module names and portable logical filenames must be
+or the echidnae.javascript registry. Module names and portable logical filenames must be
 unique, including when case folded. Every parent package needs an explicitly
 declared `is_package=True` initializer. Only reachable modules and their parent
 initializers are parsed and emitted; supplied unused modules are omitted.
@@ -51,7 +51,7 @@ from .helpers import character_count as count_characters
 ```
 
 Exports can be supported plain functions, immutable module constants or
-re-exported source bindings. JavaScript registry imports retain their separate
+re-exported source bindings. echidnae.javascript registry imports retain their separate
 binding rules and cannot be re-exported through the Python source namespace.
 Plain local `import module`, wildcard, conditional/function-local, dynamic,
 stdlib/native-extension and undeclared imports fail with source-located
@@ -64,12 +64,12 @@ application context, and parents initialize before children. Reading a binding
 before its defining statement still raises the adopted Python error. One shared
 runtime preserves imported callable, tuple and string identities, immutable
 function defaults, recursion limits and the output sink. Entry exports wrap
-callables once per context for JavaScript invocation; internal imports use the
+callables once per context for echidnae.javascript invocation; internal imports use the
 original Python values. Each `createModule` call creates independent state.
 
 ## Artifacts and limits
 
-The manifest has kind `python-javascript-compiled`, schema 1, compiler ABI
+The manifest has kind `echidnae-javascript-compiled`, schema 1, compiler ABI
 `python-browser-modules-esm/1` and language profile `python-browser-modules/1`.
 It records selected modules/exports, Python source import edges, per-module
 source hashes and filenames, the static emitted import closure, required helper

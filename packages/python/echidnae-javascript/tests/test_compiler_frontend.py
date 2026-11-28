@@ -3,7 +3,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from JavaScript.compiler import CompileError, parse_source
+from echidnae.javascript.compiler import CompileError, parse_source
 
 
 CORPUS = Path(__file__).parent / 'fixtures' / 'compiler_contract.json'
@@ -37,14 +37,17 @@ class CompilerFrontEndTests(unittest.TestCase):
         self.assertNotEqual(module.bindings[0].name, 'changed')
 
     def test_aliases_resolve_by_binding_and_shadowing_is_not_intrinsic(self):
-        for statement in ['import JavaScript as JS', 'from JavaScript import Array as A']:
-            expression = 'JS.Array.of(1)' if statement.startswith('import ') else 'A.of(1)'
+        for statement, expression in [
+            ('import echidnae.javascript as JS', 'JS.Array.of(1)'),
+            ('import echidnae.javascript', 'echidnae.javascript.Array.of(1)'),
+            ('from echidnae.javascript import Array as A', 'A.of(1)'),
+        ]:
             module = parse_source(statement + '\ndef selected():\n    return ' + expression + '.length')
             encoded = json.dumps(module.to_dict())
-            self.assertIn('JavaScript.Array.of', encoded)
+            self.assertIn('echidnae.javascript.Array.of', encoded)
             self.assertIn('javascript-array', encoded)
         for source in [
-            'from JavaScript import Array as A\ndef selected(A):\n    return A.of(1)',
+            'from echidnae.javascript import Array as A\ndef selected(A):\n    return A.of(1)',
             'def selected(len):\n    return len(1)',
         ]:
             with self.assertRaises(CompileError) as caught:

@@ -1,8 +1,8 @@
-# Compiled JavaScript offline applications
+# Compiled echidnae.javascript offline applications
 
 Version 0.2.0 can assemble a compiled-javascript/1 PWA. Approved
 Python source is compiled at build time; a browser module worker executes the
-emitted JavaScript and original compatibility helpers. The application includes
+emitted echidnae.javascript and original compatibility helpers. The application includes
 no Python interpreter, CDN imports or server computation. It does not parse new
 Python source after deployment. The independent interpreter and its browser
 parser remain separate milestones. Published pocket-python 0.1.0 predates this
@@ -71,8 +71,8 @@ are outside this initial UI profile.
 
 Compilation is optional build tooling. The package's runtime dependencies remain
 empty. The compiled-build group pins the published
-`Python-JavaScript==0.2.0`. Outside a checkout, install that compiler explicitly
-with `python -m pip install Python-JavaScript==0.2.0`; it is optional build tooling.
+`echidnae-javascript==0.2.0`. Outside a checkout, install that compiler explicitly
+with `python -m pip install echidnae-javascript==0.2.0`; it is optional build tooling.
 Before importing the compiler, the builder checks its exact installed version
 and source fingerprint across the adopted files (canonical LF line endings).
 The receipt retains the adopted release commit as provenance. No compiler is fetched or installed by the CLI at runtime. A different
@@ -82,10 +82,10 @@ To consume existing compiler output, save its manifest bytes as
 COMPILED-MANIFEST.json alongside its immutable artifact files, then pass
 --compiled DIRECTORY. The reader recompiles the verified client allowlist with
 the pinned compiler and compares the manifest and every selected output byte.
-Rehashing edited JavaScript or declaring an incomplete import graph cannot make
-it pass. Input Python/JavaScript is never executed during assembly. The builder
+Rehashing edited echidnae.javascript or declaring an incomplete import graph cannot make
+it pass. Input Python/echidnae.javascript is never executed during assembly. The builder
 uses known generated output, including the worker and dynamic worker asset edge,
-rather than treating arbitrary JavaScript and a self-declared edge list as proof
+rather than treating arbitrary echidnae.javascript and a self-declared edge list as proof
 of a complete dependency set. Validated snapshots survive later input-file
 changes; altered in-memory snapshots fail validation.
 

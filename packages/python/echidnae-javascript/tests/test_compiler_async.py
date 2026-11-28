@@ -5,9 +5,9 @@ import sys
 import tempfile
 import unittest
 
-from JavaScript.compiler import CompileError, parse_source
-from JavaScript.emitter import compile_source
-from JavaScript.modules import SourceModule, compile_modules
+from echidnae.javascript.compiler import CompileError, parse_source
+from echidnae.javascript.emitter import compile_source
+from echidnae.javascript.modules import SourceModule, compile_modules
 
 
 def run_async(artifact, invocation='await app.main();', options='write: text=>stdout+=text'):
@@ -62,7 +62,7 @@ async def main():
         self.assertEqual(result['error']['message'], 'cannot reuse already awaited coroutine')
 
     def test_promise_conversion_chained_callbacks_and_errors_once(self):
-        source = '''from JavaScript import Promise as P
+        source = '''from echidnae.javascript import Promise as P
 def add(value):
     print("callback", value)
     return P.resolve(value + 1)
@@ -74,7 +74,7 @@ async def main():
     print(await P.reject(TypeError("bad")).then(None, recover))
 '''
         self.assert_parity(source)
-        result = self.assert_parity('''from JavaScript import Promise
+        result = self.assert_parity('''from echidnae.javascript import Promise
 def fail(value):
     print("once")
     raise TypeError("callback failed")
@@ -85,7 +85,7 @@ async def main():
         self.assertEqual(result['error']['location']['line'], 4)
 
     def test_await_in_chained_comparisons_short_circuit_and_loops(self):
-        self.assert_parity('''import JavaScript as JS
+        self.assert_parity('''import echidnae.javascript as JS
 async def mark(value):
     print(value)
     return await JS.Promise.resolve(value)
@@ -100,7 +100,7 @@ async def main():
 
     def test_cross_module_await_preserves_values_and_provenance(self):
         sources = (SourceModule.from_text('app', 'from helper import selected as main'),
-                   SourceModule.from_text('helper', 'from JavaScript import Promise\nasync def selected():\n    print(await Promise.resolve(("😀", 9007199254740993)))'))
+                   SourceModule.from_text('helper', 'from echidnae.javascript import Promise\nasync def selected():\n    print(await Promise.resolve(("😀", 9007199254740993)))'))
         artifact = compile_modules(sources, entrypoint='app', async_enabled=True)
         result = run_async(artifact)
         self.assertIsNone(result['error'])
@@ -114,7 +114,7 @@ async def main():
         self.assertEqual(error['location']['line'], 2)
 
     def test_cancellation_checkpoints_release_listeners_and_reject_exports(self):
-        artifact = compile_source('from JavaScript import Promise\nasync def main():\n    print("begin")\n'
+        artifact = compile_source('from echidnae.javascript import Promise\nasync def main():\n    print("begin")\n'
                                   '    value = await Promise.resolve(1)\n    print("after", value)', async_enabled=True)
         for invocation in ['controller.abort();await app.main();',
                            'const pending=app.main();queueMicrotask(()=>controller.abort());await pending;']:
@@ -135,14 +135,14 @@ async def main():
         artifact = compile_source('async def main():\n    return await main()', async_enabled=True)
         self.assertEqual(run_async(artifact)['error']['name'], 'RecursionError')
         sources = ['async def main():\n    return await 1',
-                   'from JavaScript import Promise\nasync def callback(value):\n    return value\n'
+                   'from echidnae.javascript import Promise\nasync def callback(value):\n    return value\n'
                    'async def main():\n    return await Promise.resolve(1).then(callback)',
-                   'from JavaScript import Promise\nasync def main():\n    return Promise.resolve(1)',
+                   'from echidnae.javascript import Promise\nasync def main():\n    return Promise.resolve(1)',
                    'async def main():\n    return main()',
                    'async def main():\n    async for value in ():\n        pass',
                    'async def main():\n    async with thing:\n        pass',
-                   'from JavaScript import fetch\nasync def main():\n    return await fetch("url")',
-                   'from JavaScript import Promise\nPromise.all(())']
+                   'from echidnae.javascript import fetch\nasync def main():\n    return await fetch("url")',
+                   'from echidnae.javascript import Promise\nPromise.all(())']
         for source in sources:
             with self.subTest(source=source), self.assertRaises(CompileError):
                 compile_source(source, async_enabled=True)

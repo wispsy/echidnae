@@ -5,8 +5,8 @@ import sys
 import tempfile
 import unittest
 
-from JavaScript.emitter import compile_source
-from JavaScript.modules import SourceModule, compile_modules
+from echidnae.javascript.emitter import compile_source
+from echidnae.javascript.modules import SourceModule, compile_modules
 from test_compiler_async import run_async
 from test_compiler_emitter import run_node
 
@@ -43,17 +43,17 @@ try:
 
     def test_promise_value_origin_and_prior_callback_runtime_origins(self):
         cases = [
-            'from JavaScript import Promise\nasync def main():\n    error=TypeError("rejected")\n    pending=Promise.reject(error)\n    await pending',
-            'from JavaScript import Promise\ndef callback(value):\n    print("once")\n    error=TypeError("callback")\n    raise error\nasync def main():\n    await Promise.resolve(1).then(callback)',
+            'from echidnae.javascript import Promise\nasync def main():\n    error=TypeError("rejected")\n    pending=Promise.reject(error)\n    await pending',
+            'from echidnae.javascript import Promise\ndef callback(value):\n    print("once")\n    error=TypeError("callback")\n    raise error\nasync def main():\n    await Promise.resolve(1).then(callback)',
             'async def inner():\n    return 1//0\nasync def main():\n    return await inner()',
-            'from JavaScript import Promise\ndef identity(value):\n    return value\nasync def main():\n    error=TypeError("same object")\n    observed=await Promise.reject(error).then(None,identity)\n    print(error is observed)\n    raise error',
+            'from echidnae.javascript import Promise\ndef identity(value):\n    return value\nasync def main():\n    error=TypeError("same object")\n    observed=await Promise.reject(error).then(None,identity)\n    print(error is observed)\n    raise error',
         ]
         for source in cases:
             with self.subTest(source=source):
                 self.assert_origin(source, asynchronous=True)
 
     def test_shared_runtime_retains_callback_module_origin(self):
-        sources = (SourceModule.from_text('app', 'from JavaScript import Promise\nfrom helper import callback\nasync def main():\n    await Promise.resolve(1).then(callback)'),
+        sources = (SourceModule.from_text('app', 'from echidnae.javascript import Promise\nfrom helper import callback\nasync def main():\n    await Promise.resolve(1).then(callback)'),
                    SourceModule.from_text('helper', 'def callback(value):\n    error=TypeError("module")\n    raise error'))
         result = run_async(compile_modules(sources, entrypoint='app', async_enabled=True))
         self.assertEqual(result['error']['location']['filename'], 'helper.py')

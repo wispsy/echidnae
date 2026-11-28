@@ -35,7 +35,7 @@
     },
     {
       "id": "alias",
-      "source": "from JavaScript import Array as A\nprint(A.of(1, 2).length)",
+      "source": "from echidnae.javascript import Array as A\nprint(A.of(1, 2).length)",
       "stdout": "2\n"
     },
     {

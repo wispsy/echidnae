@@ -36,7 +36,7 @@ fields and argument layouts; broader exception payloads remain #124.
 Dynamic code retains the original logical filename, spans, source text,
 constants and immutable verifier-authorized pool. The O73 finite code metadata,
 nested code constants and stable cached fields apply. No CPython bytecode,
-JavaScript executable, foreign-owner pool or arbitrary code constructor is
+echidnae.javascript executable, foreign-owner pool or arbitrary code constructor is
 accepted. The optional verified source mode survives registry serialization;
 interactive display instructions require that mode and a module body.
 
@@ -196,7 +196,7 @@ classes-source/1 with operator/1.
 
 O91–O94 have 208 pinned source cases across all six Node/Chromium drivers
 (1,248 observations). All 16 relevant jobs pass in the
-[corrected batch CI](https://github.com/wispsy/pocket-python/actions/runs/41241336439),
+[corrected batch CI](https://github.com/wispsy/echidnae/actions/runs/41241336439),
 including installed offline console execution, profile updates and Stop/Restart.
 The [versioned acceptance record](measurements/2026-10-31-dynamic-source.json)
 links the seven focused feature/correction PRs, source manifests, exact engine

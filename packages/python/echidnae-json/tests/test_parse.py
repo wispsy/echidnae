@@ -5,10 +5,17 @@ import json
 import math
 import unittest
 
-import JSON
+import echidnae.json as JSON
 
 
 class ParseTests(unittest.TestCase):
+    def test_json_facade_uses_the_standalone_parser_and_serializer(self):
+        from echidnae.json import JSON as facade
+
+        self.assertIs(facade.parse, JSON.parse)
+        self.assertIs(facade.stringify, JSON.stringify)
+        self.assertEqual(facade.parse(facade.stringify({"nested": {"x": 1}})).nested.x, 1)
+
     def test_requested_javascript_style_traversal(self):
         obj = JSON.parse('[{"key": {"value": "hello"}}]')
 

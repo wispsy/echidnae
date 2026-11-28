@@ -20,7 +20,7 @@ this compiler.
 
 The schema-1 corpus consists of compiler_contract.json plus compiler_parity.json.
 The initial matrix has 24 supported cases and 10 explicit boundary cases. Its
-report also records three native observations in both JavaScript targets:
+report also records three native observations in both echidnae.javascript targets:
 Array.of length, Promise callback ordering and UTF-16 string length. These are
 native API observations, not CPython-language assertions. Compiler Promise cases
 compare the adopted Python wrapper with emitted modules separately.

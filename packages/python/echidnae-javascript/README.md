@@ -1,15 +1,15 @@
-# Python-JavaScript
+# echidnae-javascript
 
 JavaScript-style objects, methods and functions for Python 3.14+, using the
-case-sensitive `JavaScript` namespace. An alpha compatibility layer with a
+case-sensitive `echidnae.javascript` namespace. An alpha compatibility layer with a
 documented subset of ECMAScript behavior.
 
 ```sh
-python -m pip install Python-JavaScript==0.2.0
+python -m pip install echidnae-javascript==0.2.0
 ```
 
 ```python
-from JavaScript import Array, JSON, Math, Object, String, undefined
+from echidnae.javascript import Array, JSON, Math, Object, String, undefined
 
 people = JSON.parse('[{"name":"Ada","score":8},{"name":"Lin","score":6}]')
 names = people.filter(lambda person: person.score >= 7).map(
@@ -24,10 +24,10 @@ assert Math.round(2.5) == 3
 assert JSON.stringify(profile) == '{"name":"Ada","scores":[8,6]}'
 ```
 
-Explicit `Object`, `Array`, `String` and `Number` values expose JavaScript names
+Explicit `Object`, `Array`, `String` and `Number` values expose echidnae.javascript names
 and behavior. Ordinary Python literals and operators retain Python semantics.
 Objects and arrays compare by identity and remain truthy when empty. Use
-`Boolean(value)` or `truthy(value)` when testing JavaScript truthiness of values
+`Boolean(value)` or `truthy(value)` when testing echidnae.javascript truthiness of values
 that might include Python containers.
 
 ## Standalone packages
@@ -36,13 +36,13 @@ Installation includes two independently useful dependencies:
 
 | Distribution | Import | Purpose |
 | --- | --- | --- |
-| `JavaScript-Fetch-API>=0.2.0,<0.3.0` | `fetch_api` | Standard-library HTTP Fetch and Promise APIs |
-| `JavaScript-JSON>=0.1.0,<0.2.0` | `JSON` | Python-friendly JSON parsing, serialization and dot traversal |
+| `echidnae-fetch>=0.2.0,<0.3.0` | `echidnae.fetch` | Standard-library HTTP Fetch and Promise APIs |
+| `echidnae-json>=0.1.0,<0.2.0` | `JSON` | Python-friendly JSON parsing, serialization and dot traversal |
 
 ```python
 import asyncio
-from fetch_api import fetch
-from JavaScript import JSON
+from echidnae.fetch import fetch
+from echidnae.javascript import echidnae.json as JSON
 
 async def main():
     response = await fetch("https://example.com/api/people")
@@ -55,14 +55,14 @@ async def main():
 # people = asyncio.run(main())
 ```
 
-`JavaScript.fetch`, `Promise`, `Headers`, `Request`, `Response` and `FetchError`
-are the same objects exported by `fetch_api`. Fetch 0.2.0 changes the old
-`from javascript import fetch` spelling to `from fetch_api import fetch`.
+`echidnae.javascript.fetch`, `Promise`, `Headers`, `Request`, `Response` and `FetchError`
+are the same objects exported by `echidnae.fetch`. Fetch 0.2.0 changes the old
+`from javascript import fetch` spelling to `from echidnae.fetch import fetch`.
 
 `response.json()` retains Fetch's standalone `JSONObject`/list result. Use
-`JavaScript.JSON.parse(await response.text())` for runtime Object/Array/String
-values. Standalone `import JSON` preserves Python integers and containers;
-`from JavaScript import JSON` uses binary64 numbers and JavaScript serialization
+`echidnae.javascript.JSON.parse(await response.text())` for runtime Object/Array/String
+values. Standalone `import echidnae.json as JSON` preserves Python integers and containers;
+`from echidnae.javascript import echidnae.json as JSON` uses binary64 numbers and echidnae.javascript serialization
 rules for its supported subset.
 
 ## Supported surface
@@ -74,11 +74,11 @@ standalone Fetch/Promise APIs. See the complete
 
 Python keywords require `Array.from_`, `Object.is_`, and `Promise.finally_`.
 `None` represents `null`; `undefined` is a separate singleton. Array bracket
-indices follow JavaScript rules: `values[-1]` is a named property, and
+indices follow echidnae.javascript rules: `values[-1]` is a named property, and
 `values.at(-1)` accesses the last element. `Array(3)` creates three holes;
 `Array.of(3)` creates one element containing 3.
 
-Version 0.2.0 also includes a bounded Python-to-JavaScript compiler: a
+Version 0.2.0 also includes a bounded Python-to-echidnae.javascript compiler: a
 [binding-aware front end](docs/compiler-front-end.md), [ES module emitter](docs/compiler-emitter.md),
 [local-module compiler](docs/compiler-modules.md), [async profile](docs/compiler-async.md)
 and [browser worker/host target](docs/compiler-browser.md). Python parses source
@@ -86,17 +86,17 @@ at build time; generated modules and selected helpers execute on the client.
 The separate pocket-python interpreter will parse newly entered Python in the browser.
 
 ```python
-from JavaScript.emitter import compile_source
+from echidnae.javascript.emitter import compile_source
 
 artifact = compile_source("def count(text):\n    return len(text)", filename="counter.py")
-# artifact.files contains emitted JavaScript, source map and provenance notice.
+# artifact.files contains emitted echidnae.javascript, source map and provenance notice.
 ```
 
 This alpha supports the explicit [compiler language](docs/compiler-language.md),
 not arbitrary Python dependencies or complete ECMAScript. Prototypes, descriptors,
 Date, RegExp, Map/Set, typed arrays and unlisted APIs remain future work. See
 [0.2.0 release notes](docs/release-0.2.0.md), the [implementation plan](IMPLEMENTATION_PLAN.md),
-[issues](https://github.com/wispsy/Python-JavaScript/issues) and
+[issues](https://github.com/wispsy/echidnae-javascript/issues) and
 [Project](https://github.com/orgs/wispsy/projects/11).
 
 ## Development

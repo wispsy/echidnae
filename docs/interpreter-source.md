@@ -1,7 +1,7 @@
 # Independent source front end
 
 INT-08 provides `pocket-python-source/1`, the `core-source/1` profile. The same
-JavaScript tokenizer, parser, binding/compiler passes and VM execute newly
+echidnae.javascript tokenizer, parser, binding/compiler passes and VM execute newly
 supplied Python in Node and browser module workers. They do not call CPython's
 parser, a server, another interpreter, our application compiler or `eval`.
 CPython is a test oracle only. This engine remains a repository prototype;
@@ -11,7 +11,7 @@ INT-WEB-01's editor, application assembly and browser/offline acceptance.
 
 ## Compile and run
 
-From a checkout, use the JavaScript modules directly:
+From a checkout, use the echidnae.javascript modules directly:
 
 ```javascript
 import {compileSource} from './runtime/source-compiler.mjs';
@@ -41,7 +41,7 @@ try {
 syntax tree. `compileSource` resolves lexical scopes, lowers into version 4
 bytecode, runs the structural/value verifier and returns a frozen program,
 static import descriptions, logical source identity and compilation statistics.
-It emits no JavaScript. The program is executed through a verified module
+It emits no echidnae.javascript. The program is executed through a verified module
 registry, retaining its defining globals/default pools and source locations.
 
 `compileSourceModules` takes 1–64 explicit records containing name, package,
@@ -62,7 +62,7 @@ The entry executes under its declared module name, not an implicit `__main__`.
 
 ## Source and grammar
 
-Input is UTF-8 or a JavaScript string. Malformed UTF-8, literal nulls and lone
+Input is UTF-8 or a echidnae.javascript string. Malformed UTF-8, literal nulls and lone
 surrogate points in source are refused; escaped surrogate points inside strings
 are preserved. A UTF-8 BOM is accepted at the start of a byte array. CRLF/CR
 physical lines normalize to LF. Encoding comments do not select another codec.

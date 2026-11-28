@@ -1,9 +1,9 @@
 # Compiler front end
 
-Version 0.2.0 provides JavaScript.compiler.parse_source(source,
+Version 0.2.0 provides echidnae.javascript.compiler.parse_source(source,
 filename=...) for the adopted python-browser/1 profile. It parses, binds and
 validates source without running target code, then returns an immutable ModuleIR.
-Use `JavaScript.emitter.compile_source` to emit executable JavaScript from this IR.
+Use `echidnae.javascript.emitter.compile_source` to emit executable echidnae.javascript from this IR.
 
 The API uses only the declared Python runtime and standard library. A ModuleIR
 records profile/schema identity, SHA-256 of UTF-8 input, stable lexical binding
@@ -12,7 +12,7 @@ JSON-serializable snapshot; integer constants are decimal strings tagged as
 python-int so an IR consumer cannot lose precision through JSON numbers.
 
 Bindings distinguish module constants/functions, function parameters/locals,
-builtin APIs and explicit JavaScript registry aliases. Alias resolution follows
+builtin APIs and explicit echidnae.javascript registry aliases. Alias resolution follows
 binding identity: a parameter named len or Array is not rewritten to a builtin
 or imported intrinsic. Branch and loop value types merge conservatively; source
 order, guards, defaults and errors remain represented for the emitter.

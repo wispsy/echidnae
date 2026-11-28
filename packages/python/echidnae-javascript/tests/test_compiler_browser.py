@@ -5,14 +5,14 @@ import subprocess
 import tempfile
 import unittest
 
-import JavaScript
-from JavaScript.browser import compile_browser
-from JavaScript.compiler import CompileError
-from JavaScript.emitter import compile_source
-from JavaScript.modules import SourceModule
+import echidnae.javascript
+from echidnae.javascript.browser import compile_browser
+from echidnae.javascript.compiler import CompileError
+from echidnae.javascript.emitter import compile_source
+from echidnae.javascript.modules import SourceModule
 
 
-SOURCE = '''from JavaScript.browser import read_text as read, write_text, on_click, unsubscribe, fetch_text
+SOURCE = '''from echidnae.javascript.browser import read_text as read, write_text, on_click, unsubscribe, fetch_text
 async def selected(text):
     print(text)
 async def main():
@@ -74,16 +74,16 @@ console.log(JSON.stringify({stdout,calls,released:callback===null}));
         self.assertEqual(result['calls'][2]['args']['text']['codepoints'], [65, 0x1f600])
 
     def test_protocol_shapes_sequences_stale_sessions_and_negative_capabilities(self):
-        protocol = Path(JavaScript.__file__).parent / '_browser/browser-protocol.mjs'
+        protocol = Path(echidnae.javascript.__file__).parent / '_browser/browser-protocol.mjs'
         fixture = Path(__file__).parent / 'fixtures/browser_protocol.mjs'
         subprocess.run(['node', str(fixture), protocol.as_uri()], check=True, capture_output=True, text=True, timeout=10)
 
     def test_browser_imports_initialization_and_entry_boundaries_fail_without_execution(self):
         sources = ['print("initialization")\nasync def main():\n    pass',
                    'async def main(value):\n    return value', 'def main():\n    return 1',
-                   'from JavaScript.browser import location\nasync def main():\n    pass',
-                   'from JavaScript.browser import on_click\nasync def main():\n    await on_click("run",1)',
-                   'from JavaScript.browser import *\nasync def main():\n    pass']
+                   'from echidnae.javascript.browser import location\nasync def main():\n    pass',
+                   'from echidnae.javascript.browser import on_click\nasync def main():\n    await on_click("run",1)',
+                   'from echidnae.javascript.browser import *\nasync def main():\n    pass']
         for source in sources:
             with self.subTest(source=source), self.assertRaises(CompileError):
                 compile_browser((SourceModule.from_text('app', source),), entrypoint='app')

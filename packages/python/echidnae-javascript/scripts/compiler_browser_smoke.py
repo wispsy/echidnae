@@ -14,14 +14,14 @@ import time
 
 from playwright.sync_api import sync_playwright
 
-from JavaScript.browser import compile_browser
-from JavaScript.emitter import OutputFile
-from JavaScript.modules import SourceModule
+from echidnae.javascript.browser import compile_browser
+from echidnae.javascript.emitter import OutputFile
+from echidnae.javascript.modules import SourceModule
 
 
 ROOT = Path(__file__).resolve().parents[1]
-APP = '''from JavaScript import Promise
-from JavaScript.browser import read_text, write_text, on_click, unsubscribe, fetch_text
+APP = '''from echidnae.javascript import Promise
+from echidnae.javascript.browser import read_text, write_text, on_click, unsubscribe, fetch_text
 from text_metrics import metrics
 async def run(text):
     current = await read_text("input")

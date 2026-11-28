@@ -103,7 +103,7 @@ globals and captured cells are explicit arena edges. Bounded creation/lookup/C3
 work polls cancellation. Failed mutations restore the previous map and accounting.
 Class/instance/method cycles must collect after roots are released; close must
 leave zero logical bytes/roots/frames. No Python destructor or host finalizer is
-introduced. Arena accounting is separate from JavaScript GC and process RSS.
+introduced. Arena accounting is separate from echidnae.javascript GC and process RSS.
 
 `tests/fixtures/interpreter/classes.json` records stage-tagged original programs
 and explicit stdout/error-type expectations. `python runtime/check_classes.py

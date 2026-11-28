@@ -18,7 +18,7 @@ SERVER_ONLY_CANARY = 'synthetic-server-only-input-341bc98'
 CASES = {'empty':'', 'simple':'hello world', 'whitespace':' \t\n\v\f',
          'unicode':'A😀 é\nline two', 'non-ascii-space':'a\u00a0b',
          'server-only':SERVER_ONLY_CANARY, 'type-error':None}
-LOCAL_APP = '''from JavaScript.browser import on_click
+LOCAL_APP = '''from echidnae.javascript.browser import on_click
 from text_metrics import metrics
 async def display(text):
     print(metrics(text))
@@ -51,7 +51,7 @@ def endpoint(origin, name):
 
 
 def remote_source(origin):
-    lines = ['from JavaScript.browser import on_click, fetch_text', 'async def display(case):']
+    lines = ['from echidnae.javascript.browser import on_click, fetch_text', 'async def display(case):']
     for index, name in enumerate(CASES):
         lines += [('    if ' if index == 0 else '    elif ') + 'case == ' + json.dumps(name) + ':',
                   '        response = await fetch_text(' + json.dumps(endpoint(origin,name)) + ')']
@@ -63,8 +63,8 @@ def remote_source(origin):
 def client_sources(root, app, *, fetch_urls=()):
     # Select only the client adapter, exact shared computation and its notice.
     from examples.compiled_text_metrics import write_client
-    from pocket_python.assets import json_bytes
-    from pocket_python.compiled import read_client
+    from echidnae.python.assets import json_bytes
+    from echidnae.python.compiled import read_client
     client = write_client(root, app=app, computation=computation_bytes().decode('utf-8'))
     path = client.root / 'CLIENT-SOURCES.json'
     descriptor = json.loads(client.manifest_bytes)
@@ -77,9 +77,9 @@ def build_fixture(output, origin):
     output = Path(output).absolute()
     if output.exists() or output.is_symlink():
         raise ValueError('Output already exists; choose a new directory.')
-    from pocket_python.assets import json_bytes
-    from pocket_python.compiled import build_compiled
-    from pocket_python.web import _publish
+    from echidnae.python.assets import json_bytes
+    from echidnae.python.compiled import build_compiled
+    from echidnae.python.web import _publish
     payload, applications = {}, {}
     variants = [('local',LOCAL_APP,(),'Local text metrics'),
                 ('remote',remote_source(origin),tuple(endpoint(origin,name) for name in CASES),'Server reference cases'),

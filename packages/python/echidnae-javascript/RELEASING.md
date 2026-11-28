@@ -1,6 +1,6 @@
-# Publishing Python-JavaScript
+# Publishing echidnae-javascript
 
-The distribution name is `Python-JavaScript`; the Python import is `JavaScript`.
+The distribution name is `echidnae-javascript`; the Python import is `echidnae.javascript`.
 Requires Python 3.14 or later.
 
 ## Trusted Publisher
@@ -9,9 +9,9 @@ The PyPI publisher must match these values exactly:
 
 | Field | Value |
 | --- | --- |
-| PyPI project | `Python-JavaScript` |
+| PyPI project | `echidnae-javascript` |
 | GitHub owner | `wispsy` |
-| Repository | `Python-JavaScript` |
+| Repository | `echidnae-javascript` |
 | Workflow | `release.yaml` |
 | Environment | `pypi` |
 
@@ -27,7 +27,7 @@ token belongs in the repository or workflow.
    release with tag `v<version>` targeting the verified main commit.
 4. Monitor Release: tag/version validation, source/wheel build, strict metadata,
    installed-wheel and installed-sdist tests, then publication via `pypi`.
-5. Verify a new environment can install `Python-JavaScript==<version>` from PyPI,
+5. Verify a new environment can install `echidnae-javascript==<version>` from PyPI,
    run the examples/tests, and compare published SHA256 hashes with build artifacts.
 
 Publishing a GitHub release triggers upload; a tag push alone does not. PyPI

@@ -7,7 +7,7 @@ import shutil
 import subprocess
 import unittest
 
-from JavaScript import Array, Boolean, JSON, Math, Number, Object, String, parseFloat, parseInt, strictEqual, typeof, undefined
+from echidnae.javascript import Array, Boolean, JSON, Math, Number, Object, String, parseFloat, parseInt, strictEqual, typeof, undefined
 
 
 def encode(value):

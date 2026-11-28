@@ -15,9 +15,9 @@ import tempfile
 from threading import Thread
 import traceback
 
-from JavaScript.compiler import CompileError
-from JavaScript.emitter import OutputFile, compile_source
-from JavaScript.modules import SourceModule, compile_modules
+from echidnae.javascript.compiler import CompileError
+from echidnae.javascript.emitter import OutputFile, compile_source
+from echidnae.javascript.modules import SourceModule, compile_modules
 
 
 ROOT = Path(__file__).resolve().parents[1]

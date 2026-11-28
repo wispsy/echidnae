@@ -79,21 +79,21 @@
     },
     {
       "id": "promise-callback-once",
-      "source": "from JavaScript import Promise\ndef callback(value):\n    print(\"callback\",value)\n    return value+1\nasync def main():\n    return await Promise.resolve(9007199254740993).then(callback)",
+      "source": "from echidnae.javascript import Promise\ndef callback(value):\n    print(\"callback\",value)\n    return value+1\nasync def main():\n    return await Promise.resolve(9007199254740993).then(callback)",
       "family": "async",
       "export": "main",
       "async": true
     },
     {
       "id": "promise-rejection-value",
-      "source": "from JavaScript import Promise\nasync def main():\n    error=TypeError(\"rejected\")\n    pending=Promise.reject(error)\n    await pending",
+      "source": "from echidnae.javascript import Promise\nasync def main():\n    error=TypeError(\"rejected\")\n    pending=Promise.reject(error)\n    await pending",
       "family": "errors",
       "export": "main",
       "async": true
     },
     {
       "id": "promise-callback-raise",
-      "source": "from JavaScript import Promise\ndef callback(value):\n    print(\"once\")\n    error=TypeError(\"callback error\")\n    raise error\nasync def main():\n    return await Promise.resolve(1).then(callback)",
+      "source": "from echidnae.javascript import Promise\ndef callback(value):\n    print(\"once\")\n    error=TypeError(\"callback error\")\n    raise error\nasync def main():\n    return await Promise.resolve(1).then(callback)",
       "family": "errors",
       "export": "main",
       "traceback": true,
@@ -131,7 +131,7 @@
       "modules": [
         {
           "name": "app",
-          "source": "from JavaScript import Promise\nfrom helpers import callback\nasync def main():\n    return await Promise.resolve(1).then(callback)"
+          "source": "from echidnae.javascript import Promise\nfrom helpers import callback\nasync def main():\n    return await Promise.resolve(1).then(callback)"
         },
         {
           "name": "helpers",
@@ -157,7 +157,7 @@
     },
     {
       "id": "unapproved-promise-method",
-      "source": "from JavaScript import Promise\nasync def main():\n    return await Promise.all(())",
+      "source": "from echidnae.javascript import Promise\nasync def main():\n    return await Promise.all(())",
       "async": true,
       "classification": "rejected",
       "diagnostic": "PJS110"

@@ -58,6 +58,9 @@ jobs:
           version: "0.12.19"
           enable-cache: true
       - run: uv sync --locked --group compiled-build
+      - run: uv run --no-sync python -m unittest discover -s packages/python/echidnae-json/tests -v
+      - run: uv run --no-sync python -m unittest discover -s packages/python/echidnae-fetch/tests -v
+      - run: uv run --no-sync python -m unittest discover -s packages/python/echidnae-javascript/tests -v
       - run: uv run --no-sync python scripts/run_tests.py python
       - uses: actions/upload-artifact@v5
         if: always()

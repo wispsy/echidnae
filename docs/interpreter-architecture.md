@@ -1,16 +1,16 @@
-# JavaScript-first interpreter architecture
+# echidnae.javascript-first interpreter architecture
 
-INT-02 records the selected first implementation: an ES module JavaScript VM
+INT-02 records the selected first implementation: an ES module echidnae.javascript VM
 under runtime/ in pocket-python, with Node as its CLI/test host and the same
 engine inside a browser worker. The owner selected this route on 2026-10-20 and
 retained C/Rust-to-WebAssembly as an explicit later backend.
 
 ## Decision and ownership
 
-JavaScript supplies BigInt, Unicode-capable strings and host garbage collection,
+echidnae.javascript supplies BigInt, Unicode-capable strings and host garbage collection,
 and loads directly in browser workers. We implement Python behavior deliberately
 on top: Python truthiness, integer/float rules, strings, values, scopes, exceptions,
-modules and source parsing do not arise automatically from using JavaScript.
+modules and source parsing do not arise automatically from using echidnae.javascript.
 The compiler's ECMAScript compatibility values are a separate API.
 
 Keep engine development and build/test inputs under runtime/ initially. The
@@ -42,7 +42,7 @@ The measured prototype source is 3,090 uncompressed bytes plus 422 bytes for the
 worker adapter on 2026-10-20. These counts exclude a Python parser, language/value
 implementation, libraries, browser UI and packaging. They are not a prediction
 of interpreter size, startup time or memory. C/Rust/WASM performance has not been
-measured by this spike; INT-WASM-01 follows a useful measured JavaScript baseline.
+measured by this spike; INT-WASM-01 follows a useful measured echidnae.javascript baseline.
 
 Reproduce:
 
@@ -64,9 +64,9 @@ the real worker alongside the current MicroPython PWA regression.
    and execution loop. Reject unknown versions, malformed control flow and
    unsupported operations; retain negative and budget evidence.
 3. Python ints use BigInt with explicit operation limits. Python floats and
-   JavaScript Number values remain distinguishable. Strings need code-point
+   echidnae.javascript Number values remain distinguishable. Strings need code-point
    indexing/iteration helpers; tuples, lists and dicts need Python semantics.
-4. JavaScript GC manages host allocations, while our VM tracks supported object
+4. echidnae.javascript GC manages host allocations, while our VM tracks supported object
    ownership, closure/host handles and conservative accounted-allocation/work
    budgets. These are not a hard operating-system RSS limit. Expensive native
    primitives require prechecks; worker termination is the final browser stop.
@@ -81,7 +81,7 @@ security sandbox. It is architecture evidence, not the interpreter alpha.
 ## Later C/Rust WebAssembly backend
 
 INT-WASM-01 selects C or Rust and a pinned reproducible toolchain after the
-JavaScript baseline is measurable. INT-WASM-02 implements its native/Wasm engine;
+echidnae.javascript baseline is measurable. INT-WASM-02 implements its native/Wasm engine;
 INT-WASM-03 integrates it and compares common native/browser behavior, asset
 closure, startup, memory, cancellation and offline new-source execution.
 

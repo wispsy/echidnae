@@ -3,8 +3,8 @@
 import argparse
 from pathlib import Path
 
-from pocket_python.assets import file_record, json_bytes
-from pocket_python.interpreter import build_interpreter, read_console_source, read_interpreter
+from echidnae.python.assets import file_record, json_bytes
+from echidnae.python.interpreter import build_interpreter, read_console_source, read_interpreter
 
 
 ROOT = Path(__file__).resolve().parents[1]

@@ -1,13 +1,13 @@
 # Compiled browser target
 
-Version 0.2.0 provides `JavaScript.browser.compile_browser`. It
+Version 0.2.0 provides `echidnae.javascript.browser.compile_browser`. It
 compiles verified [local source modules](compiler-modules.md), enables the
 [async profile](compiler-async.md), and records the complete local worker/host
 asset closure. It is included in 0.2.0; the published 0.1.0 distribution predates this API.
 
 The target is `python-browser-modules-host-async/1`, compiler ABI
 `python-browser-host-esm/1`, using host protocol `pocket-python-host` version 1.
-Python computation executes as our emitted JavaScript and compatibility helpers
+Python computation executes as our emitted echidnae.javascript and compatibility helpers
 inside a module worker. No interpreter, server execution or alternate engine is
 loaded. New-source parsing remains the independent interpreter's later milestone.
 
@@ -36,11 +36,11 @@ server/client packaging demonstration.
 
 ## Python namespace and entry
 
-Only named imports from the compiler's `JavaScript.browser` namespace are
+Only named imports from the compiler's `echidnae.javascript.browser` namespace are
 adopted. They belong in the client entry; they are not CPython DOM functions.
 
 ```python
-from JavaScript.browser import on_click, read_text, write_text, fetch_text
+from echidnae.javascript.browser import on_click, read_text, write_text, fetch_text
 from text_metrics import metrics
 
 async def display(text):
@@ -65,10 +65,10 @@ module initialization contains imports, definitions, immutable constants, pass o
 docstrings. Browser entry requires a directly defined async `main()` without
 required arguments. This prevents host calls before the ready handshake.
 
-The original JavaScript Array/Promise registry keeps its own contract.
-`from JavaScript import fetch`, arbitrary globals/attributes, selectors, innerHTML,
+The original echidnae.javascript Array/Promise registry keeps its own contract.
+`from echidnae.javascript import fetch`, arbitrary globals/attributes, selectors, innerHTML,
 DOM nodes, POST/options/headers, streaming and response JSON APIs remain outside
-this language profile. CPython uses the published `fetch_api` companion through
+this language profile. CPython uses the published `echidnae.fetch` companion through
 its server adapter; that implementation is not embedded in browser output.
 
 ## Main-thread configuration
@@ -98,7 +98,7 @@ HTML or arbitrary host properties to these operations.
 
 ## Ordering, lifetime and limits
 
-The adapter implements the [HOST-01 envelope and lifecycle](https://github.com/wispsy/pocket-python/blob/main/docs/browser-host-protocol.md)
+The adapter implements the [HOST-01 envelope and lifecycle](https://github.com/wispsy/echidnae/blob/main/docs/browser-host-protocol.md)
 for this adopted surface: fresh 128-bit sessions, independent monotonic sequence
 counters, unique request IDs, bounded pending work and terminal replies. Stale
 sessions do not advance counters. Malformed active messages/replays close the

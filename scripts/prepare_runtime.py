@@ -7,7 +7,7 @@ import sys
 import tarfile
 from urllib.request import urlopen
 
-from pocket_python.assets import json_bytes, runtime_lock
+from echidnae.python.assets import json_bytes, runtime_lock
 
 VERSION = "1.29.0-6"
 TARBALL_URL = "https://registry.npmjs.org/@micropython/micropython-webassembly-pyscript/-/micropython-webassembly-pyscript-1.29.0-6.tgz"

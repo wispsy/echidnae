@@ -42,7 +42,7 @@ if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--write', action='store_true', help='Refresh the checked-in allowlist after reviewing engine changes.')
     args = parser.parse_args()
-    target = ROOT / 'src/pocket_python/_interpreter_lock.py'
+    target = ROOT / 'packages/python/echidnae-python/src/echidnae/python/_interpreter_lock.py'
     expected = generate()
     if args.write:
         target.write_text(expected, encoding='utf-8', newline='\n')

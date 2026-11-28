@@ -1,6 +1,6 @@
-# Publishing JavaScript-JSON
+# Publishing echidnae-json
 
-The v0.1.0 distribution name is `JavaScript-JSON`; its Python import is `JSON`.
+The v0.1.0 distribution name is `echidnae-json`; its Python import is `JSON`.
 Requires Python 3.14 or later.
 
 ## One-time PyPI setup
@@ -9,9 +9,9 @@ At https://pypi.org/manage/account/publishing/ add a pending GitHub publisher:
 
 | Field | Value |
 | --- | --- |
-| PyPI project name | `JavaScript-JSON` |
+| PyPI project name | `echidnae-json` |
 | Owner | `wispsy` |
-| Repository | `JavaScript-JSON` |
+| Repository | `echidnae-json` |
 | Workflow filename | `release.yaml` |
 | Environment | `pypi` |
 
@@ -28,7 +28,7 @@ The GitHub repository uses an environment named `pypi`. No PyPI API token is nee
 3. Monitor the Release workflow. It checks the tag, builds an sdist and a wheel
    from that sdist, validates metadata, and tests the installed wheel before
    publishing through the `pypi` environment using OpenID Connect.
-4. Verify installation with `python -m pip install JavaScript-JSON==0.1.0`.
+4. Verify installation with `python -m pip install echidnae-json==0.1.0`.
 
 Publishing a GitHub release triggers the upload; pushing a tag alone does not.
 PyPI versions cannot be overwritten. Future releases must update the version

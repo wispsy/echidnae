@@ -20,7 +20,7 @@ and its ownership tests. Classes remain explicit in classes-source/1, bytecode 5
 | O8 | Ordinary instance `__class__` reads obey custom hooks and class descriptors/values; the native default otherwise returns the actual type. `type(value)`, implicit protocols and successful actual-type checks bypass advertised identities. `isinstance` traverses bounded nested class-info tuples in order, checking the actual type before an advertised class for each valid candidate. `AttributeError` in the advertised read means false; other exceptions propagate. `super` first accepts real instance/subtype relationships, then tries an advertised class. A missing/invalid/unrelated advertised class produces `TypeError`; other lookup failures propagate. |
 | Future | Custom metaclass attribute hooks, namespace preparation, class keywords, `__init_subclass__`, `__mro_entries__`, builtin layouts, `__dict__`/mapping proxies, dir/vars/globals/locals/id and dynamic source admission retain separate contracts. Async scheduling and host capabilities remain under #34. |
 
-The existing bounded string-name contract applies: at most 256 JavaScript code
+The existing bounded string-name contract applies: at most 256 echidnae.javascript code
 units, no identifier normalization for reflective calls, and no private-name
 mangling of supplied strings. Unsupported special attributes retain their
 explicit refusal before custom hook effects. Signatures and name types are

@@ -40,7 +40,7 @@ not reinterpret schema 1 as this schema.
 | `target` | `client` for browser assembly. A server build is a separate input and entrypoint. |
 | `producer` | Tool name/version and language/target profile identities. |
 | `entrypoint` | Recorded relative file path and kind: `es-module`, `python-source` or `bytecode`, as allowed by the profile. |
-| `engine` | Implementation/version and asset entrypoint for interpreted profiles; `null` for compiled JavaScript. |
+| `engine` | Implementation/version and asset entrypoint for interpreted profiles; `null` for compiled echidnae.javascript. |
 | `files` | Sorted unique records: relative path, exact byte count, lowercase SHA-256 and role. |
 | `imports` | Sorted static module edges between recorded local files. No unspecified lazy dependencies. |
 | `licenses` | Recorded nonempty notice/license paths with original attribution. |
@@ -79,12 +79,12 @@ Read supplied files once, verify their hashes and sizes, and assemble those
 verified bytes. Recheck any mutable in-memory snapshots before publication.
 Hash/version the complete emitted asset set for scoped cache updates. Output is
 a new directory outside input roots, with current exclusive-publication and
-rollback behavior. Assembly never executes input Python, JavaScript or bytecode.
+rollback behavior. Assembly never executes input Python, echidnae.javascript or bytecode.
 
-JavaScript imports require an explicit supported local static-module form; reject
+echidnae.javascript imports require an explicit supported local static-module form; reject
 remote URLs, computed imports and unresolved bare specifiers. Validate known
 compiler output rather than treating a manifest's edge list as proof that
-arbitrary JavaScript has no additional network or executable dependencies.
+arbitrary echidnae.javascript has no additional network or executable dependencies.
 Runtime network operations are separate host capabilities, not import closure.
 
 Source maps are an explicit output option: every retained map/source is hashed

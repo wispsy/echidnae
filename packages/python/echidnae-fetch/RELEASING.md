@@ -1,6 +1,6 @@
-# Publishing JavaScript-Fetch-API
+# Publishing echidnae-fetch
 
-The v0.2.0 distribution name is `JavaScript-Fetch-API`; its Python import is `fetch_api`.
+The v0.2.0 distribution name is `echidnae-fetch`; its Python import is `echidnae.fetch`.
 Requires Python 3.14 or later.
 
 ## One-time PyPI setup
@@ -9,9 +9,9 @@ At https://pypi.org/manage/account/publishing/ add a pending GitHub publisher:
 
 | Field | Value |
 | --- | --- |
-| PyPI project name | `JavaScript-Fetch-API` |
+| PyPI project name | `echidnae-fetch` |
 | Owner | `wispsy` |
-| Repository | `JavaScript-Fetch-API` |
+| Repository | `echidnae-fetch` |
 | Workflow filename | `release.yaml` |
 | Environment | `pypi` |
 
@@ -28,7 +28,7 @@ The GitHub repository uses an environment named `pypi`. No PyPI API token is nee
 3. Monitor the Release workflow. It checks the tag, builds an sdist and a wheel
    from that sdist, validates metadata, and tests the installed wheel before
    publishing through the `pypi` environment using OpenID Connect.
-4. Verify installation with `python -m pip install JavaScript-Fetch-API==0.2.0`.
+4. Verify installation with `python -m pip install echidnae-fetch==0.2.0`.
 
 Publishing a GitHub release triggers the upload; pushing a tag alone does not.
 PyPI versions cannot be overwritten. Future releases must update the version

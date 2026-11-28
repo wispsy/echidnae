@@ -6,8 +6,8 @@ import sys
 import tempfile
 import unittest
 
-from JavaScript.compiler import CompileError
-from JavaScript.emitter import compile_source
+from echidnae.javascript.compiler import CompileError
+from echidnae.javascript.emitter import compile_source
 
 
 CORPUS = Path(__file__).parent / 'fixtures' / 'compiler_contract.json'
@@ -71,7 +71,7 @@ print(mark(()) or mark('fallback'))
 print(selected())''')
 
     def test_scalar_tuple_unicode_and_registry_semantics(self):
-        self.assert_parity('''import JavaScript as JS
+        self.assert_parity('''import echidnae.javascript as JS
 def selected():
     original = (1,)
     alias = original
@@ -82,6 +82,9 @@ print(('a\\nb', "a'b", '\\x08', '\\u00a0', '\\ud800'))
 print(('\\U0001fae9', '\\u0301'))
 print(len('\\ud83d\\ude00'), len('😀'), '\\ud83d\\ude00' == '😀')
 print(-7 // 3, 7 // -3, -7 % 3, 7 % -3, (1, 2) < (1, 3))''')
+
+    def test_dotted_registry_import_preserves_python_module_binding(self):
+        self.assert_parity('import echidnae.javascript\nprint(echidnae.javascript.Array.of(1, 2).length)')
 
     def test_defaults_preserve_definition_time_identity_and_recursion(self):
         self.assert_parity('''def same(value=(1, 2)):
@@ -105,7 +108,7 @@ print(selected(), factorial(6))''')
             'print(later())\ndef later():\n    return 1',
             'def selected(value):\n    return value + 1\nselected()',
             'def selected(value):\n    if not isinstance(value, str):\n        raise TypeError("text must be str")\n    return len(value)\nselected(1)',
-            'A.of(1)\nfrom JavaScript import Array as A',
+            'A.of(1)\nfrom echidnae.javascript import Array as A',
         ]
         for source in sources:
             with self.subTest(source=source):

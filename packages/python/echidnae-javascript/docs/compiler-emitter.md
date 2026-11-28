@@ -1,12 +1,12 @@
 # Experimental ES module emitter
 
-Version 0.2.0 exposes `JavaScript.emitter.compile_source`. It
+Version 0.2.0 exposes `echidnae.javascript.emitter.compile_source`. It
 validates source through the python-browser/1 front end, lowers the immutable IR
 and returns a CompiledArtifact without executing input or writing files. The
 published 0.1.0 package predates this compiler implementation.
 
 ```python
-from JavaScript.emitter import compile_source
+from echidnae.javascript.emitter import compile_source
 
 artifact = compile_source(
     "def count(text):\n    return len(text)",
@@ -36,16 +36,16 @@ print/call statements execute at that time. Functions are assigned when their
 definition executes; immutable literal defaults are created once per definition,
 including tuple identity across calls. Function-local unbound values and global
 use before definition raise source-located Python errors. Imports/aliases resolve
-through the validated JavaScript registry; only Array.of/length are adopted.
+through the validated echidnae.javascript registry; only Array.of/length are adopted.
 The default output sink uses console.log with the print newline removed.
 
-External function arguments accept BigInt, bool, null and native JavaScript
+External function arguments accept BigInt, bool, null and native echidnae.javascript
 strings. Number is rejected to avoid ambiguous rounded integers. An explicit
 `{type:'str', codepoints:[...]}` preserves Python surrogate/code-point distinctions;
 `{type:'tuple', items:[...]}` constructs a Python tuple. Cycles, arbitrary host
 objects and input depth over 64 fail explicitly. Native string input iterates
 Unicode code points at the boundary. Exported strings/tuples retain their frozen
-str/codepoints or tuple/items wrappers; they are not JavaScript arrays. The host
+str/codepoints or tuple/items wrappers; they are not echidnae.javascript arrays. The host
 protocol adapter will serialize these values separately.
 
 Python integers use BigInt, including signed floor division/modulo and numeric
@@ -56,13 +56,13 @@ once, in order, with short-circuiting and original operand results.
 
 Print formats supported values using Python spelling and tuple/string repr.
 The compiler generates a compact nonprintable-range table from its CPython
-Unicode database and records that database version, so a newer JavaScript
+Unicode database and records that database version, so a newer echidnae.javascript
 Unicode database cannot silently change repr. This is build-time data, not
 runtime Python delegation. Raw surrogate text output requires a separately
 adopted sink and fails explicitly; escaped surrogate tuple repr is supported.
 Integer/string interning identity remains outside the profile. Dynamic values
 outside an adopted operation fail with a source-located TypeError rather than
-coercing to native JavaScript behavior.
+coercing to native echidnae.javascript behavior.
 
 Compiled calls use an explicit depth limit of 128 and report RecursionError
 before depending on host stack exhaustion. This is a profile resource limit,

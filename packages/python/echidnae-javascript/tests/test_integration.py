@@ -1,15 +1,15 @@
 import asyncio
 import unittest
 
-import fetch_api
+import echidnae.fetch
 
-from JavaScript import JSON, Array, FetchError, Headers, Promise, Request, Response, fetch
+from echidnae.javascript import JSON, Array, FetchError, Headers, Promise, Request, Response, fetch
 
 
 class CompanionTests(unittest.TestCase):
     def test_fetch_and_promise_are_standalone_identities(self):
         for value in (FetchError, Headers, Promise, Request, Response, fetch):
-            self.assertIs(value, getattr(fetch_api, value.__name__))
+            self.assertIs(value, getattr(echidnae.fetch, value.__name__))
 
     def test_runtime_transform_after_response_text(self):
         async def run():
@@ -21,6 +21,6 @@ class CompanionTests(unittest.TestCase):
 
     def test_fetch_json_retains_standalone_contract(self):
         value = Response('{"names": ["Ada"]}').json().result(timeout=2)
-        self.assertIsInstance(value, fetch_api.JSONObject)
+        self.assertIsInstance(value, echidnae.fetch.JSONObject)
         self.assertIs(type(value.names), list)
         self.assertFalse(Array.isArray(value.names))

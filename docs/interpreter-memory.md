@@ -1,12 +1,12 @@
 # Independent VM lifetime and resource control
 
 The development engine uses explicit roots and deterministic logical allocation
-accounting around JavaScript's garbage collector. It does not implement a second
+accounting around echidnae.javascript's garbage collector. It does not implement a second
 physical heap or rely on finalizers/WeakRef timing. At instruction safe points
 and before adopted allocation/growth, an iterative traversal marks supported
 objects reachable from active constant/operand roots, result leases and declared
 host captures. Object aliases count once; cycles terminate through identity
-tracking. Unreachable records lose their strong references and JavaScript may
+tracking. Unreachable records lose their strong references and echidnae.javascript may
 then reclaim their physical storage. `reclaimed` counts removed accounting
 records, not observed garbage collections or released operating-system pages.
 
@@ -45,7 +45,7 @@ bytes and 8–32 peak bytes, with normal traversal work. The preceding counters
 remain in `accounting_2_cases`, and internal entry functions and bytecode 3/4
 keep their prior storage. Failed mutation restores the old edge.
 
-These are versioned accounting rules, not estimates of a particular JavaScript
+These are versioned accounting rules, not estimates of a particular echidnae.javascript
 engine's RSS. Host object internals, JS engine overhead, transport copies,
 verifier snapshots and bounded primitive temporaries have separate bounds or
 declared estimates. String/container/digit limits, one-million-unit constant
@@ -96,7 +96,7 @@ const handle = session.handles.create(callback, {
 });
 ```
 
-Arbitrary native JavaScript closure captures cannot be inspected or discovered
+Arbitrary native echidnae.javascript closure captures cannot be inspected or discovered
 automatically. A host using MemoryArena/ValueRuntime directly must lease values
 that survive a safe point; native host locals are not implicit VM roots. Mutable
 VM representations are internal: a trusted adapter must use their runtime

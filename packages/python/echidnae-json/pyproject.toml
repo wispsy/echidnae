@@ -1,30 +1,22 @@
 [project]
-name = "JavaScript-JSON"
-version = "0.1.0"
-description = "Parse JSON with JavaScript-style object traversal in Python."
+name = "echidnae-json"
+version = "0.1.1"
+description = "JSON parsing, serialization and JavaScript-style object traversal"
 readme = "README.md"
-authors = [
-    { name = "ellainng", email = "299958882+ellainng@users.noreply.github.com" }
-]
+authors = [{ name = "ellainng", email = "299958882+ellainng@users.noreply.github.com" }]
 requires-python = ">=3.14"
+license = "MIT"
+license-files = ["LICENSE.md"]
 dependencies = []
-
-classifiers = [
-    "Development Status :: 3 - Alpha",
-    "Intended Audience :: Developers",
-    "Programming Language :: Python :: 3",
-    "Programming Language :: Python :: 3.14",
-]
-keywords = ["javascript", "json"]
+classifiers = ["Development Status :: 3 - Alpha", "Programming Language :: Python :: 3.14"]
 
 [project.urls]
-Homepage = "https://github.com/wispsy/JavaScript-JSON"
-Repository = "https://github.com/wispsy/JavaScript-JSON"
-Issues = "https://github.com/wispsy/JavaScript-JSON/issues"
+Repository = "https://github.com/wispsy/echidnae"
+Issues = "https://github.com/wispsy/echidnae/issues"
 
 [build-system]
 requires = ["uv_build>=0.12.19,<0.13.0"]
 build-backend = "uv_build"
 
 [tool.uv.build-backend]
-module-name = "JSON"
+module-name = "echidnae.json"

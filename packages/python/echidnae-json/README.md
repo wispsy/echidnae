@@ -1,9 +1,9 @@
-# JavaScript-JSON
+# echidnae-json
 
 Parse JSON in Python and traverse its objects with JavaScript-style dot access:
 
 ```python
-import JSON
+import echidnae.json as JSON
 
 obj = JSON.parse('[{"key": {"value": "hello"}}]')
 
@@ -13,15 +13,15 @@ assert obj[0]["key"]["value"] == "hello"
 
 Requires Python 3.14 or later and has no runtime dependencies. The import name is
 uppercase `JSON`; Python's lowercase `json` remains available. The distribution
-name is `JavaScript-JSON`.
+name is `echidnae-json`.
 
 ## Install
 
 ```sh
-python -m pip install JavaScript-JSON
+python -m pip install echidnae-json
 ```
 
-The Python import remains `import JSON`.
+The Python import remains `import echidnae.json as JSON`.
 
 ## Installation and tests
 
