@@ -246,13 +246,16 @@ def checks(costs_path=None):
         '--traversals', '--report', 'build/ordinary-traversals-browser-report.json', seconds=30)
     add('ordinary-ordering-browser', 'browser-integration', 'python', 'scripts/ordinary_browser_smoke.py',
         '--ordering', '--report', 'build/ordinary-ordering-browser-report.json', seconds=40)
+    add('compiler-component-measurements', 'measurements', 'python',
+        'packages/python/echidnae-javascript/scripts/measure_compiler.py',
+        '--output', 'build/compiler-measurements', '--repeats', '3', '--browser', seconds=30)
     add('interpreter-node-measurements', 'measurements', 'python', 'scripts/interpreter_measurements.py',
         '--no-browser', '--repeats', '3', '--output', 'build/interpreter-node-measurements', seconds=10)
     add('interpreter-browser-measurements', 'measurements', 'python', 'scripts/interpreter_measurements.py',
         '--compiled', '--micropython-runtime', 'build/runtime', '--repeats', '3',
         '--output', 'build/interpreter-measurements', seconds=30)
     add('application-measurements', 'measurements', 'python', 'scripts/measure_applications.py',
-        '--compiler-report', 'build/compiler-reference/docs/measurements/2026-10-20-compiler.json',
+        '--compiler-report', 'build/compiler-measurements/report.json',
         '--repeats', '3', '--output', 'build/application-measurements', seconds=30)
     add('smoke-build-wheel', 'smoke', 'uv', 'build', '--package', 'echidnae-python', '--wheel', '--out-dir', 'dist/python')
     add('smoke-installed-cli', 'smoke', 'python', 'scripts/smoke_install.py')

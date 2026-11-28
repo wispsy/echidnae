@@ -36,7 +36,7 @@ fields and argument layouts; broader exception payloads remain #124.
 Dynamic code retains the original logical filename, spans, source text,
 constants and immutable verifier-authorized pool. The O73 finite code metadata,
 nested code constants and stable cached fields apply. No CPython bytecode,
-echidnae.javascript executable, foreign-owner pool or arbitrary code constructor is
+JavaScript executable, foreign-owner pool or arbitrary code constructor is
 accepted. The optional verified source mode survives registry serialization;
 interactive display instructions require that mode and a module body.
 

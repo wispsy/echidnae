@@ -6,7 +6,7 @@ versioned bytecode and executes it with explicit resource limits and ownership.
 It has no runtime npm dependencies and embeds no CPython or WebAssembly binary.
 
 ```sh
-npm install @echidnae/python
+npm install @echidnae/python@alpha
 ```
 
 ```js
@@ -45,7 +45,7 @@ profile; `classes-source/1` additionally admits the qualified class protocols.
 Async Python, unrestricted standard-library/third-party packages, native
 extensions and arbitrary browser APIs are not implied. See the
 [language scope](https://github.com/wispsy/echidnae/blob/main/docs/interpreter-source.md),
-[compatibility inventory](https://github.com/wispsy/echidnae/blob/main/docs/python-compatibility.md)
+[compatibility inventory](https://github.com/wispsy/echidnae/blob/main/docs/interpreter-compatibility.md)
 and [testing guide](https://github.com/wispsy/echidnae/blob/main/docs/testing.md).
 
 The npm source is assembled from the monorepo's reviewed `runtime/` closure.

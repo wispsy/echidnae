@@ -1,11 +1,11 @@
 # echidnae-javascript
 
 JavaScript-style objects, methods and functions for Python 3.14+, using the
-case-sensitive `echidnae.javascript` namespace. An alpha compatibility layer with a
+shared `echidnae.javascript` namespace. An alpha compatibility layer with a
 documented subset of ECMAScript behavior.
 
 ```sh
-python -m pip install echidnae-javascript==0.2.0
+python -m pip install echidnae-javascript==0.3.0
 ```
 
 ```python
@@ -24,10 +24,10 @@ assert Math.round(2.5) == 3
 assert JSON.stringify(profile) == '{"name":"Ada","scores":[8,6]}'
 ```
 
-Explicit `Object`, `Array`, `String` and `Number` values expose echidnae.javascript names
+Explicit `Object`, `Array`, `String` and `Number` values expose JavaScript names
 and behavior. Ordinary Python literals and operators retain Python semantics.
 Objects and arrays compare by identity and remain truthy when empty. Use
-`Boolean(value)` or `truthy(value)` when testing echidnae.javascript truthiness of values
+`Boolean(value)` or `truthy(value)` when testing JavaScript truthiness of values
 that might include Python containers.
 
 ## Standalone packages
@@ -36,8 +36,8 @@ Installation includes two independently useful dependencies:
 
 | Distribution | Import | Purpose |
 | --- | --- | --- |
-| `echidnae-fetch>=0.2.0,<0.3.0` | `echidnae.fetch` | Standard-library HTTP Fetch and Promise APIs |
-| `echidnae-json>=0.1.0,<0.2.0` | `JSON` | Python-friendly JSON parsing, serialization and dot traversal |
+| `echidnae-fetch>=0.2.1,<0.3.0` | `echidnae.fetch` | Standard-library HTTP Fetch and Promise APIs |
+| `echidnae-json>=0.1.1,<0.2.0` | `JSON` | Python-friendly JSON parsing, serialization and dot traversal |
 
 ```python
 import asyncio
@@ -62,7 +62,7 @@ are the same objects exported by `echidnae.fetch`. Fetch 0.2.0 changes the old
 `response.json()` retains Fetch's standalone `JSONObject`/list result. Use
 `echidnae.javascript.JSON.parse(await response.text())` for runtime Object/Array/String
 values. Standalone `import echidnae.json as JSON` preserves Python integers and containers;
-`from echidnae.javascript import echidnae.json as JSON` uses binary64 numbers and echidnae.javascript serialization
+`from echidnae.javascript import echidnae.json as JSON` uses binary64 numbers and JavaScript serialization
 rules for its supported subset.
 
 ## Supported surface
@@ -74,11 +74,11 @@ standalone Fetch/Promise APIs. See the complete
 
 Python keywords require `Array.from_`, `Object.is_`, and `Promise.finally_`.
 `None` represents `null`; `undefined` is a separate singleton. Array bracket
-indices follow echidnae.javascript rules: `values[-1]` is a named property, and
+indices follow JavaScript rules: `values[-1]` is a named property, and
 `values.at(-1)` accesses the last element. `Array(3)` creates three holes;
 `Array.of(3)` creates one element containing 3.
 
-Version 0.2.0 also includes a bounded Python-to-echidnae.javascript compiler: a
+Version 0.3.0 retains a bounded Python-to-JavaScript compiler: a
 [binding-aware front end](docs/compiler-front-end.md), [ES module emitter](docs/compiler-emitter.md),
 [local-module compiler](docs/compiler-modules.md), [async profile](docs/compiler-async.md)
 and [browser worker/host target](docs/compiler-browser.md). Python parses source
@@ -96,7 +96,7 @@ This alpha supports the explicit [compiler language](docs/compiler-language.md),
 not arbitrary Python dependencies or complete ECMAScript. Prototypes, descriptors,
 Date, RegExp, Map/Set, typed arrays and unlisted APIs remain future work. See
 [0.2.0 release notes](docs/release-0.2.0.md), the [implementation plan](IMPLEMENTATION_PLAN.md),
-[issues](https://github.com/wispsy/echidnae-javascript/issues) and
+[issues](https://github.com/wispsy/echidnae/issues) and
 [Project](https://github.com/orgs/wispsy/projects/11).
 
 ## Development
@@ -113,7 +113,7 @@ needs only Python and the two declared companions. Tests make no external
 network requests.
 
 The [compiler emitter](docs/compiler-emitter.md) produces deterministic
-ES modules for the approved single-module Python profile. The compiler APIs are included in the 0.2.0 distribution.
+ES modules for the approved single-module Python profile. The compiler APIs are included in the 0.3.0 distribution.
 
 The explicit [async compiler profile](docs/compiler-async.md) adds lazy coroutines,
 awaited Promise values, callbacks and context cancellation. The [browser target](docs/compiler-browser.md) adds named DOM controls, callbacks,

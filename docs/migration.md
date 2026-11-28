@@ -25,3 +25,7 @@ The following committed main revisions were imported without local working-tree 
 `echidnae` is the metadata-only Python umbrella for the JavaScript, JSON and Fetch components. Python offline application tooling remains independently installable. The JavaScript interpreter is distributed through npm.
 
 The maintainer will delete the old PyPI projects manually after replacement publication and installation verification. No old PyPI project is deleted by the migration workflows.
+
+## Development queue
+
+Project 8 is now **Echidnae**. The seven open JavaScript roadmap issues were transferred to [#1004–#1010](https://github.com/wispsy/echidnae/issues/1004), preserving their scope, comments and original URL redirects. Former Project 10 retains completed component history and is closed to new work. The existing Python interpreter and application tracks remain in Project 8.

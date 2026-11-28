@@ -149,7 +149,7 @@ def read_interpreter(root: str | Path, *, library_profile: str = 'core-only/1') 
 
 
 def build_interpreter(source: ConsoleSource, engine: InterpreterAssets, output: str | Path,
-                      *, title: str = 'Pocket Python Console', host_profile: str = 'output-only/1',
+                      *, title: str = 'Echidnae Python Console', host_profile: str = 'output-only/1',
                       language_profile: str = 'core-source/1') -> dict:
     if not isinstance(language_profile, str) or language_profile not in LANGUAGE_ENGINES:
         raise ArtifactError('Unavailable source language profile.')
@@ -212,7 +212,7 @@ def build_interpreter(source: ConsoleSource, engine: InterpreterAssets, output: 
                'entrypoint': {'path': source_path, 'kind': 'python-source'}, 'ui_entrypoint': 'index.html',
                'launcher': launcher_path, 'configuration': config_path, 'application_manifest': source_root + '/APPLICATION.json',
                'engine': {**language, 'fingerprint': ENGINE_FINGERPRINT, 'entrypoint': engine_root + '/interpreter-worker.mjs'},
-               'producer': {'name': 'pocket-python', 'version': __version__, 'language_profile': language_profile},
+               'producer': {'name': 'echidnae-python', 'version': __version__, 'language_profile': language_profile},
                'source_execution': True, 'input_mode': 'source', 'capabilities': identity['capabilities'], 'limits': LIMITS,
                'library_profile': {'id': profile['id'], 'fingerprint': profile['fingerprint']}, 'libraries': libraries, 'host_profile': host_profile,
                'sources': [{**file_record(source_path, files[source_path]), 'original_path': manifest['source']['path'], 'logical_path': 'sources/app.py'}] +

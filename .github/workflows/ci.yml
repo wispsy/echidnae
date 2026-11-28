@@ -18,6 +18,25 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  changes:
+    runs-on: ubuntu-latest
+    outputs:
+      python: ${{ steps.select.outputs.python }}
+      runtime: ${{ steps.select.outputs.runtime }}
+      browser: ${{ steps.select.outputs.browser }}
+      browser-matrix: ${{ steps.select.outputs.browser-matrix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - id: select
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: python scripts/ci_changes.py
+
   smoke:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
@@ -41,7 +60,8 @@ jobs:
           if-no-files-found: error
 
   test:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/main'
+    needs: changes
+    if: needs.changes.outputs.python == 'true' && (github.event_name != 'push' || github.ref != 'refs/heads/main')
     strategy:
       fail-fast: false
       matrix:
@@ -70,7 +90,8 @@ jobs:
           if-no-files-found: error
 
   interpreter:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/main'
+    needs: changes
+    if: needs.changes.outputs.runtime == 'true' && (github.event_name != 'push' || github.ref != 'refs/heads/main')
     strategy:
       fail-fast: false
       matrix:
@@ -105,22 +126,11 @@ jobs:
           if-no-files-found: error
 
   browser:
-    if: github.event_name != 'push' || github.ref != 'refs/heads/main'
+    needs: changes
+    if: needs.changes.outputs.browser == 'true' && (github.event_name != 'push' || github.ref != 'refs/heads/main')
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - {suite: browser-conformance, shard: 1, shards: 8}
-          - {suite: browser-conformance, shard: 2, shards: 8}
-          - {suite: browser-conformance, shard: 3, shards: 8}
-          - {suite: browser-conformance, shard: 4, shards: 8}
-          - {suite: browser-conformance, shard: 5, shards: 8}
-          - {suite: browser-conformance, shard: 6, shards: 8}
-          - {suite: browser-conformance, shard: 7, shards: 8}
-          - {suite: browser-conformance, shard: 8, shards: 8}
-          - {suite: browser-integration, shard: 1, shards: 3}
-          - {suite: browser-integration, shard: 2, shards: 3}
-          - {suite: browser-integration, shard: 3, shards: 3}
+      matrix: ${{ fromJSON(needs.changes.outputs.browser-matrix) }}
     runs-on: ubuntu-latest
     timeout-minutes: ${{ matrix.suite == 'browser-conformance' && 20 || 15 }}
     env:
@@ -172,12 +182,6 @@ jobs:
       - run: uv sync --locked --group browser-tests --group compiled-build
       - run: uv run --no-sync python scripts/prepare_runtime.py
       - run: uv run --no-sync python scripts/run_tests.py prepare-browser
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          repository: wispsy/Python-JavaScript
-          ref: 804a70fa37ef4ca126519c7222d1862966a63d0c
-          path: build/compiler-reference
-          persist-credentials: false
       - run: uv run --no-sync python scripts/run_tests.py reference measurements smoke
       - uses: actions/upload-artifact@v5
         if: always()

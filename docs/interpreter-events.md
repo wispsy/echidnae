@@ -1,6 +1,6 @@
 # Persistent module events
 
-`module-events/1` extends the trusted echidnae.javascript module-session API. Python source
+`module-events/1` extends the trusted JavaScript module-session API. Python source
 profiles, bytecode identities and import/host grants keep their existing meaning.
 The console host does not gain event or storage capabilities from this API.
 

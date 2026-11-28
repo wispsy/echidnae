@@ -71,7 +71,7 @@ quote and backslash, and use the reference control-character/hex escapes. Preser
 printable Unicode code points, including astral characters and combining marks.
 Escape nonprintable/unassigned/private/surrogate/separator code points according
 to the pinned Unicode 16.0.0 printability classification. Do not rely on a host
-echidnae.javascript engine's potentially different Unicode database.
+JavaScript engine's potentially different Unicode database.
 
 Commit reproducible generated classification data, its generator and the Unicode
 notice in the engine's complete asset closure. Bound each output append and charge
@@ -139,7 +139,7 @@ profiles, including native descriptors and compatible float subclasses. Finite
 values select the shortest decimal that round trips, then the closest decimal
 and even ties, using exact integer ratios. Python fixed/scientific thresholds,
 exponent padding, `.0`, signed zero, `inf` and `nan` spellings are explicit.
-This is independent of echidnae.javascript number display. The bounded conversion charges
+This is independent of JavaScript number display. The bounded conversion charges
 work before exact arithmetic and creates an owned string through the usual value
 limits. Existing profile and bytecode versions retain their meaning.
 
