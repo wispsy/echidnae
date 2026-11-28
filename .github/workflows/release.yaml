@@ -44,7 +44,7 @@ jobs:
 
   validate:
     needs: plan
-    if: needs.plan.outputs.validate == 'true'
+    if: needs.plan.outputs.validate == 'true' && needs.plan.outputs.python == 'true'
     name: Exhaustive source qualification
     uses: ./.github/workflows/ci.yml
 
@@ -126,6 +126,7 @@ jobs:
         with:
           node-version: '24.19.0'
           registry-url: https://registry.npmjs.org/
+          package-manager-cache: false
       - run: npm --prefix packages/javascript/echidnae-python test
       - run: node scripts/check_npm.mjs
       - id: registry

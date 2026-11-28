@@ -21,10 +21,12 @@ must not depend on the umbrella or install an `echidnae/__init__.py` file.
    Update `uv.lock`. Review compiler changes and refresh
    `scripts/lock_compiler.py --write`; interpreter/library asset changes have
    their own explicit lock refresh scripts.
-2. Run affected tests and package checks. The release workflow runs exhaustive
-   Node/Chromium, reference, measurement and platform qualification for a new
-   version. Fresh successful source evidence can cover unchanged development
-   work; release artifact hashes always require explicit verification.
+2. Run affected tests and package checks. Python releases retain exhaustive
+   Node/Chromium, reference, measurement and platform qualification. Runtime
+   source changes require the corresponding full PR CI; npm releases verify
+   the exported API, exact tarball contents and an isolated installation.
+   Metadata-only npm releases reuse passed runtime evidence. Release artifact
+   hashes always require explicit verification.
 3. Merge accepted changes and create the package-qualified tag on that reviewed
    commit. Push without moving or replacing an existing tag. The tag and
    owning metadata must agree exactly.
@@ -44,7 +46,13 @@ npm --prefix packages/javascript/echidnae-python test
 node scripts/check_npm.mjs
 ```
 
-The first npm upload uses a maintainer-supplied token outside the repository.
+The first npm upload uses a maintainer-supplied token outside the repository and
+interactive browser/passkey approval from a real terminal:
+
+```sh
+npm publish dist/npm/*.tgz --access public --tag alpha --auth-type=web
+```
+
 After that package exists, configure its npm trusted publisher for
 `wispsy/echidnae`, `release.yaml`, environment `npm`, with publish permission:
 
@@ -52,9 +60,10 @@ After that package exists, configure its npm trusted publisher for
 npm trust github @echidnae/python --repo wispsy/echidnae --file release.yaml --env npm --allow-publish --yes
 ```
 
-Registry authentication/2FA may require the maintainer. Future npm releases use
-OIDC; no npm token is committed or required as a repository secret. Alpha npm
-versions use the `alpha` dist-tag; stable versions use `latest`.
+The trusted-publisher command also requires the maintainer's authentication.
+Validate it with a subsequent version published by the GitHub workflow. Future
+npm releases use OIDC; no npm token is committed or required as a repository
+secret. Alpha npm versions use the `alpha` dist-tag; stable versions use `latest`.
 
 Original component repositories and `history/` branches preserve source
 history. The maintainer handles old PyPI project deletion manually after the

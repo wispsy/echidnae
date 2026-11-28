@@ -35,5 +35,11 @@ the established exhaustive cross-platform, Node/Chromium, source and offline gat
 Immutable package-qualified tags and per-distribution publishers support
 independent future releases. Conflicting registry artifacts are refused.
 
+The npm bootstrap is `0.3.0-alpha.1`, published with interactive maintainer
+approval. The metadata-only `0.3.0-alpha.2` verifies the approved GitHub trusted
+publisher with the same runtime implementation and an independently checked
+tarball. Initial npm publication and trusted-publisher setup require interactive
+authentication; subsequent workflow publication uses OIDC.
+
 See [release instructions](../RELEASING.md). The old PyPI projects remain under
 maintainer control for manual deletion after replacement publication verification.
