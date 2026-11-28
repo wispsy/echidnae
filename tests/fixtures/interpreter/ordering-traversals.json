@@ -7,7 +7,12 @@
     "LA202",
     "LA203",
     "LA204",
-    "LA205"
+    "LA205",
+    "LA206",
+    "LA207",
+    "LA208",
+    "LA209",
+    "LA210"
   ],
   "cases": [
     {
@@ -847,6 +852,740 @@
       "stage": "LA205",
       "source": "class S:\n def __iter__(self):\n  print(\"iter\")\n  return iter([1,2])\n def __len__(self): return \"bad\"\n def __length_hint__(self): print(\"fallback\");return 2\nprint(list(S()))\n",
       "stdout": "iter\nfallback\n[1, 2]\n"
+    },
+    {
+      "id": "hint-order-list",
+      "stage": "LA206",
+      "source": "class I:\n def __init__(self): self.i=0\n def __iter__(self): print(\"iter-I\");return self\n def __next__(self):\n  self.i+=1\n  if self.i>2: raise StopIteration\n  print(\"pull\",self.i)\n  return self.i\n def __length_hint__(self): print(\"hint-I\");return 2\nclass S:\n def __iter__(self): print(\"iter-S\");return I()\n def __length_hint__(self): print(\"hint-S\");return 2\nprint(list(S()))\n",
+      "stdout": "iter-S\nhint-S\npull 1\npull 2\n[1, 2]\n"
+    },
+    {
+      "id": "hint-order-tuple",
+      "stage": "LA206",
+      "source": "class I:\n def __init__(self): self.i=0\n def __iter__(self): print(\"iter-I\");return self\n def __next__(self):\n  self.i+=1\n  if self.i>2: raise StopIteration\n  print(\"pull\",self.i)\n  return self.i\n def __length_hint__(self): print(\"hint-I\");return 2\nclass S:\n def __iter__(self): print(\"iter-S\");return I()\n def __length_hint__(self): print(\"hint-S\");return 2\nprint(tuple(S()))\n",
+      "stdout": "iter-S\npull 1\npull 2\n(1, 2)\n"
+    },
+    {
+      "id": "hint-order-tuple-iterator",
+      "stage": "LA206",
+      "source": "class I:\n def __init__(self): self.i=0\n def __iter__(self): print(\"iter-I\");return self\n def __next__(self):\n  self.i+=1\n  if self.i>2: raise StopIteration\n  print(\"pull\",self.i)\n  return self.i\n def __length_hint__(self): print(\"hint-I\");return 2\nclass S:\n def __iter__(self): print(\"iter-S\");return I()\n def __length_hint__(self): print(\"hint-S\");return 2\nprint(tuple(I()))\n",
+      "stdout": "iter-I\npull 1\npull 2\n(1, 2)\n"
+    },
+    {
+      "id": "hint-order-single-star",
+      "stage": "LA206",
+      "source": "class I:\n def __init__(self): self.i=0\n def __iter__(self): print(\"iter-I\");return self\n def __next__(self):\n  self.i+=1\n  if self.i>2: raise StopIteration\n  print(\"pull\",self.i)\n  return self.i\n def __length_hint__(self): print(\"hint-I\");return 2\nclass S:\n def __iter__(self): print(\"iter-S\");return I()\n def __length_hint__(self): print(\"hint-S\");return 2\ndef f(*x): print(x)\nf(*S())\n",
+      "stdout": "iter-S\npull 1\npull 2\n(1, 2)\n"
+    },
+    {
+      "id": "hint-order-single-star-iterator",
+      "stage": "LA206",
+      "source": "class I:\n def __init__(self): self.i=0\n def __iter__(self): print(\"iter-I\");return self\n def __next__(self):\n  self.i+=1\n  if self.i>2: raise StopIteration\n  print(\"pull\",self.i)\n  return self.i\n def __length_hint__(self): print(\"hint-I\");return 2\nclass S:\n def __iter__(self): print(\"iter-S\");return I()\n def __length_hint__(self): print(\"hint-S\");return 2\ndef f(*x): print(x)\nf(*I())\n",
+      "stdout": "iter-I\npull 1\npull 2\n(1, 2)\n"
+    },
+    {
+      "id": "hint-order-mixed-star",
+      "stage": "LA206",
+      "source": "class I:\n def __init__(self): self.i=0\n def __iter__(self): print(\"iter-I\");return self\n def __next__(self):\n  self.i+=1\n  if self.i>2: raise StopIteration\n  print(\"pull\",self.i)\n  return self.i\n def __length_hint__(self): print(\"hint-I\");return 2\nclass S:\n def __iter__(self): print(\"iter-S\");return I()\n def __length_hint__(self): print(\"hint-S\");return 2\ndef f(*x): print(x)\nf(0,*S())\n",
+      "stdout": "iter-S\nhint-S\npull 1\npull 2\n(0, 1, 2)\n"
+    },
+    {
+      "id": "hint-order-multiple-star",
+      "stage": "LA206",
+      "source": "class I:\n def __init__(self): self.i=0\n def __iter__(self): print(\"iter-I\");return self\n def __next__(self):\n  self.i+=1\n  if self.i>2: raise StopIteration\n  print(\"pull\",self.i)\n  return self.i\n def __length_hint__(self): print(\"hint-I\");return 2\nclass S:\n def __iter__(self): print(\"iter-S\");return I()\n def __length_hint__(self): print(\"hint-S\");return 2\ndef f(*x): print(x)\nf(*S(),*S())\n",
+      "stdout": "iter-S\nhint-S\npull 1\npull 2\niter-S\nhint-S\npull 1\npull 2\n(1, 2, 1, 2)\n"
+    },
+    {
+      "id": "hint-order-single-star-keyword",
+      "stage": "LA206",
+      "source": "class I:\n def __init__(self): self.i=0\n def __iter__(self): print(\"iter-I\");return self\n def __next__(self):\n  self.i+=1\n  if self.i>2: raise StopIteration\n  print(\"pull\",self.i)\n  return self.i\n def __length_hint__(self): print(\"hint-I\");return 2\nclass S:\n def __iter__(self): print(\"iter-S\");return I()\n def __length_hint__(self): print(\"hint-S\");return 2\ndef f(*x,**kw): print(x,kw)\nf(*S(),x=3)\n",
+      "stdout": "iter-S\npull 1\npull 2\n(1, 2) {'x': 3}\n"
+    },
+    {
+      "id": "hint-order-list-display",
+      "stage": "LA206",
+      "source": "class I:\n def __init__(self): self.i=0\n def __iter__(self): print(\"iter-I\");return self\n def __next__(self):\n  self.i+=1\n  if self.i>2: raise StopIteration\n  print(\"pull\",self.i)\n  return self.i\n def __length_hint__(self): print(\"hint-I\");return 2\nclass S:\n def __iter__(self): print(\"iter-S\");return I()\n def __length_hint__(self): print(\"hint-S\");return 2\nprint([*S()])\n",
+      "stdout": "iter-S\nhint-S\npull 1\npull 2\n[1, 2]\n"
+    },
+    {
+      "id": "hint-order-tuple-display",
+      "stage": "LA206",
+      "source": "class I:\n def __init__(self): self.i=0\n def __iter__(self): print(\"iter-I\");return self\n def __next__(self):\n  self.i+=1\n  if self.i>2: raise StopIteration\n  print(\"pull\",self.i)\n  return self.i\n def __length_hint__(self): print(\"hint-I\");return 2\nclass S:\n def __iter__(self): print(\"iter-S\");return I()\n def __length_hint__(self): print(\"hint-S\");return 2\nprint((*S(),))\n",
+      "stdout": "iter-S\nhint-S\npull 1\npull 2\n(1, 2)\n"
+    },
+    {
+      "id": "hint-order-extend",
+      "stage": "LA206",
+      "source": "class I:\n def __init__(self): self.i=0\n def __iter__(self): print(\"iter-I\");return self\n def __next__(self):\n  self.i+=1\n  if self.i>2: raise StopIteration\n  print(\"pull\",self.i)\n  return self.i\n def __length_hint__(self): print(\"hint-I\");return 2\nclass S:\n def __iter__(self): print(\"iter-S\");return I()\n def __length_hint__(self): print(\"hint-S\");return 2\na=[0]\na.extend(S())\nprint(a)\n",
+      "stdout": "iter-S\nhint-S\npull 1\npull 2\n[0, 1, 2]\n"
+    },
+    {
+      "id": "hint-order-unpack",
+      "stage": "LA206",
+      "source": "class I:\n def __init__(self): self.i=0\n def __iter__(self): print(\"iter-I\");return self\n def __next__(self):\n  self.i+=1\n  if self.i>2: raise StopIteration\n  print(\"pull\",self.i)\n  return self.i\n def __length_hint__(self): print(\"hint-I\");return 2\nclass S:\n def __iter__(self): print(\"iter-S\");return I()\n def __length_hint__(self): print(\"hint-S\");return 2\na,*b=S()\nprint(a,b)\n",
+      "stdout": "iter-S\npull 1\niter-I\nhint-I\npull 2\n1 [2]\n"
+    },
+    {
+      "id": "hint-order-unpack-all",
+      "stage": "LA206",
+      "source": "class I:\n def __init__(self): self.i=0\n def __iter__(self): print(\"iter-I\");return self\n def __next__(self):\n  self.i+=1\n  if self.i>2: raise StopIteration\n  print(\"pull\",self.i)\n  return self.i\n def __length_hint__(self): print(\"hint-I\");return 2\nclass S:\n def __iter__(self): print(\"iter-S\");return I()\n def __length_hint__(self): print(\"hint-S\");return 2\n*a,=S()\nprint(a)\n",
+      "stdout": "iter-S\niter-I\nhint-I\npull 1\npull 2\n[1, 2]\n"
+    },
+    {
+      "id": "hint-order-unpack-before-after",
+      "stage": "LA206",
+      "source": "class I:\n def __init__(self): self.i=0\n def __iter__(self): print(\"iter-I\");return self\n def __next__(self):\n  self.i+=1\n  if self.i>2: raise StopIteration\n  print(\"pull\",self.i)\n  return self.i\n def __length_hint__(self): print(\"hint-I\");return 2\nclass S:\n def __iter__(self): print(\"iter-S\");return I()\n def __length_hint__(self): print(\"hint-S\");return 2\na,*b,c=S()\nprint(a,b,c)\n",
+      "stdout": "iter-S\npull 1\niter-I\nhint-I\npull 2\n1 [] 2\n"
+    },
+    {
+      "id": "hint-order-unpack-no-star",
+      "stage": "LA206",
+      "source": "class I:\n def __init__(self): self.i=0\n def __iter__(self): print(\"iter-I\");return self\n def __next__(self):\n  self.i+=1\n  if self.i>2: raise StopIteration\n  print(\"pull\",self.i)\n  return self.i\n def __length_hint__(self): print(\"hint-I\");return 2\nclass S:\n def __iter__(self): print(\"iter-S\");return I()\n def __length_hint__(self): print(\"hint-S\");return 2\na,b=S()\nprint(a,b)\n",
+      "stdout": "iter-S\npull 1\npull 2\n1 2\n"
+    },
+    {
+      "id": "hint-extend-partial",
+      "stage": "LA206",
+      "source": "class S:\n def __iter__(self): return self\n def __length_hint__(self): print(\"hint\");return 2\n def __next__(self):\n  if self.n==1: raise ValueError(\"pull\")\n  self.n+=1\n  return 7\ns=S()\ns.n=0\na=[1]\ntry: a.extend(s)\nexcept ValueError: print(a)\n",
+      "stdout": "hint\n[1, 7]\n"
+    },
+    {
+      "id": "hint-extend-destination-mutation",
+      "stage": "LA206",
+      "source": "class S:\n def __iter__(self): return iter([7])\n def __len__(self): a.append(2);return 1\na=[1]\na.extend(S())\nprint(a)\n",
+      "stdout": "[1, 2, 7]\n"
+    },
+    {
+      "id": "hint-display-error-after-previous",
+      "stage": "LA206",
+      "source": "class S:\n def __iter__(self): print(\"iter\");return iter([7])\n def __length_hint__(self): raise ValueError(\"hint\")\na=[1]\ntry: a=[0,*S()]\nexcept ValueError as e: print(a,str(e))\n",
+      "stdout": "iter\n[1] hint\n"
+    },
+    {
+      "id": "hint-call-invalid-result",
+      "stage": "LA206",
+      "source": "class S:\n def __iter__(self): print(\"iter\");return iter([7])\n def __length_hint__(self): return \"bad\"\ndef f(*a): print(\"wrong\")\nf(0,*S())\n",
+      "stdout": "iter\n",
+      "error_type": "TypeError"
+    },
+    {
+      "id": "hint-single-call-ignores-invalid",
+      "stage": "LA206",
+      "source": "class S:\n def __iter__(self): print(\"iter\");return iter([7])\n def __length_hint__(self): return \"bad\"\ndef f(*a): print(a)\nf(*S())\n",
+      "stdout": "iter\n(7,)\n"
+    },
+    {
+      "id": "hint-reverse-lazy-composition",
+      "stage": "LA207",
+      "source": "class S:\n def __init__(self): self.data=[-1,3,-2]\n def __iter__(self): print(\"iter\");return iter(self.data)\n def __length_hint__(self): print(\"hint\");return 3\na=[*S()]\nprint(list(enumerate(filter(lambda x:x>1,map(abs,reversed(a))),10)))\n",
+      "stdout": "iter\nhint\n[(10, 2), (11, 3)]\n"
+    },
+    {
+      "id": "hint-temporary-retained-cycle",
+      "stage": "LA207",
+      "source": "class S:\n def __init__(self): self.data=[self,[7]]\n def __iter__(self): return iter(self.data)\n def __length_hint__(self): print(\"hint\");return 2\na=list(S())\nprint(a[0].data[0] is a[0],a[1])\n",
+      "stdout": "hint\nTrue [7]\n"
+    },
+    {
+      "id": "hint-dynamic-callback",
+      "stage": "LA207",
+      "source": "exec('def hint(self):\\n print(\"dynamic hint\")\\n return 1\\n')\nclass S:\n __length_hint__=hint\n def __iter__(self): return iter([7])\nprint([*S()])\n",
+      "stdout": "dynamic hint\n[7]\n"
+    },
+    {
+      "id": "hint-imported-callback",
+      "stage": "LA207",
+      "source": "from helper import S\nprint(list(S()))\n",
+      "imports": [
+        "helper"
+      ],
+      "modules": [
+        {
+          "name": "helper",
+          "source": "class S:\n def __iter__(self): return iter([7])\n def __length_hint__(self): print(\"module hint\");return 1\n",
+          "imports": [],
+          "package": false
+        }
+      ],
+      "stdout": "module hint\n[7]\n"
+    },
+    {
+      "id": "hint-bound-owner",
+      "stage": "LA207",
+      "source": "class H:\n def __init__(self): self.value=2\n def hint(self): print(\"bound\");return self.value\nclass S:\n def __iter__(self): return iter([1,2])\n def __init__(self): self.__class__.__length_hint__=H().hint\nprint(list(S()))\n",
+      "stdout": "bound\n[1, 2]\n"
+    },
+    {
+      "id": "hint-binder-none-falls-back",
+      "stage": "LA207",
+      "source": "class D:\n def __get__(self,obj,owner): print(\"bind\");return None\nclass S:\n __length_hint__=D()\n def __iter__(self): return iter([7])\nprint(list(S()))\n",
+      "stdout": "bind\n[7]\n"
+    },
+    {
+      "id": "hint-length-binding-typeerror",
+      "stage": "LA207",
+      "source": "class D:\n def __get__(self,obj,owner): print(\"bind len\");raise TypeError(\"skip\")\nclass S:\n __len__=D()\n def __iter__(self): return iter([7])\n def __length_hint__(self): print(\"hint\");return 1\nprint(list(S()))\n",
+      "stdout": "bind len\nhint\n[7]\n"
+    },
+    {
+      "id": "hint-indexed-typeerror-is-default",
+      "stage": "LA207",
+      "source": "class S:\n def __len__(self): print(\"len\");raise TypeError(\"skip\")\n def __getitem__(self,i):\n  if i:raise IndexError\n  return 7\nprint(list(iter(S())))\n",
+      "stdout": "len\n[7]\n"
+    },
+    {
+      "id": "hint-no-repeated-hint",
+      "stage": "LA207",
+      "source": "class S:\n def __init__(self): self.i=0\n def __iter__(self): return self\n def __length_hint__(self): print(\"hint\");return 0\n def __next__(self):\n  self.i+=1\n  if self.i>3:raise StopIteration\n  return self.i\nprint(list(S()))\n",
+      "stdout": "hint\n[1, 2, 3]\n"
+    },
+    {
+      "id": "hint-no-consumer-truth",
+      "stage": "LA207",
+      "source": "class S:\n def __iter__(self): return iter([1,0])\n def __length_hint__(self): print(\"wrong\");return 2\nprint(all(S()),any(S()))\n",
+      "stdout": "False True\n"
+    },
+    {
+      "id": "sorted-integers",
+      "stage": "LA208",
+      "source": "print(sorted([3,-1,2,0,2]))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "[-1, 0, 2, 2, 3]\n"
+    },
+    {
+      "id": "sorted-huge",
+      "stage": "LA208",
+      "source": "print(sorted([2**100,-2**100,0]))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "[-1267650600228229401496703205376, 0, 1267650600228229401496703205376]\n"
+    },
+    {
+      "id": "sorted-mixed-real",
+      "stage": "LA208",
+      "source": "print(sorted([3,1.5,False,True,-2.0]))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "[-2.0, False, True, 1.5, 3]\n"
+    },
+    {
+      "id": "sorted-unicode",
+      "stage": "LA208",
+      "source": "print(sorted(\"z\u00e9\ud83d\ude00a\"))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "['a', 'z', '\u00e9', '\ud83d\ude00']\n"
+    },
+    {
+      "id": "sorted-tuples",
+      "stage": "LA208",
+      "source": "print(sorted([(2,1),(1,3),(1,2)]))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "[(1, 2), (1, 3), (2, 1)]\n"
+    },
+    {
+      "id": "sorted-bytes",
+      "stage": "LA208",
+      "source": "print(sorted(b\"cab\"))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "[97, 98, 99]\n"
+    },
+    {
+      "id": "sorted-range",
+      "stage": "LA208",
+      "source": "print(sorted(reversed(range(4))))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "[0, 1, 2, 3]\n"
+    },
+    {
+      "id": "sorted-dict",
+      "stage": "LA208",
+      "source": "print(sorted({3:7,1:8,2:9}))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "[1, 2, 3]\n"
+    },
+    {
+      "id": "sorted-generator",
+      "stage": "LA208",
+      "source": "print(sorted(x*x for x in [-2,0,1]))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "[0, 1, 4]\n"
+    },
+    {
+      "id": "sorted-lazy",
+      "stage": "LA208",
+      "source": "print(sorted(filter(None,map(abs,[-2,0,3,-1]))))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "[1, 2, 3]\n"
+    },
+    {
+      "id": "sorted-empty-key",
+      "stage": "LA208",
+      "source": "print(sorted([],key=3))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "[]\n"
+    },
+    {
+      "id": "sorted-singleton-key",
+      "stage": "LA208",
+      "source": "print(sorted([1],key=3))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "",
+      "error_type": "TypeError"
+    },
+    {
+      "id": "sorted-none-key",
+      "stage": "LA208",
+      "source": "print(sorted([2,1],key=None))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "[1, 2]\n"
+    },
+    {
+      "id": "sorted-reverse-float",
+      "stage": "LA208",
+      "source": "print(sorted([1,3,2],reverse=1.5))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "[3, 2, 1]\n"
+    },
+    {
+      "id": "sorted-reverse-large",
+      "stage": "LA208",
+      "source": "print(sorted([1,3,2],reverse=2**100))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "[3, 2, 1]\n"
+    },
+    {
+      "id": "sorted-reverse-none",
+      "stage": "LA208",
+      "source": "print(sorted([1,3,2],reverse=None))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "[1, 2, 3]\n"
+    },
+    {
+      "id": "sorted-stable-key",
+      "stage": "LA208",
+      "source": "print(sorted([(1,\"a\"),(2,\"b\"),(1,\"c\")],key=lambda x:x[0]))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "[(1, 'a'), (1, 'c'), (2, 'b')]\n"
+    },
+    {
+      "id": "sorted-stable-reverse",
+      "stage": "LA208",
+      "source": "print(sorted([(1,\"a\"),(2,\"b\"),(1,\"c\")],key=lambda x:x[0],reverse=True))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "[(2, 'b'), (1, 'a'), (1, 'c')]\n"
+    },
+    {
+      "id": "sorted-fresh-copy",
+      "stage": "LA208",
+      "source": "a=[1,2]\nb=sorted(a)\nprint(a is b,a,b)\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "False [1, 2] [1, 2]\n"
+    },
+    {
+      "id": "sorted-key-order",
+      "stage": "LA208",
+      "source": "def key(x): print(\"key\",x);return -x\nprint(sorted([1,3,2],key=key,reverse=True))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "key 1\nkey 3\nkey 2\n[1, 2, 3]\n"
+    },
+    {
+      "id": "sorted-none-values",
+      "stage": "LA208",
+      "source": "print(sorted([None,None]))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "",
+      "error_type": "TypeError"
+    },
+    {
+      "id": "sorted-mixed-values",
+      "stage": "LA208",
+      "source": "print(sorted([1,\"a\"]))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "",
+      "error_type": "TypeError"
+    },
+    {
+      "id": "sorted-not-iterable",
+      "stage": "LA208",
+      "source": "sorted(7)\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "",
+      "error_type": "TypeError"
+    },
+    {
+      "id": "sorted-no-args",
+      "stage": "LA208",
+      "source": "sorted()\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "",
+      "error_type": "TypeError"
+    },
+    {
+      "id": "sorted-two-args",
+      "stage": "LA208",
+      "source": "sorted([],[])\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "",
+      "error_type": "TypeError"
+    },
+    {
+      "id": "sorted-keyword-iterable",
+      "stage": "LA208",
+      "source": "sorted(iterable=[])\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "",
+      "error_type": "TypeError"
+    },
+    {
+      "id": "sorted-consume-before-invalid-keyword",
+      "stage": "LA208",
+      "source": "class S:\n def __iter__(self): print(\"iter\");return iter([3,1])\n def __length_hint__(self): print(\"hint\");return 2\nsorted(S(),bad=1)\n",
+      "stdout": "iter\nhint\n",
+      "error_type": "TypeError"
+    },
+    {
+      "id": "sorted-reverse-truth-before-keys",
+      "stage": "LA208",
+      "source": "class R:\n def __bool__(self): print(\"reverse\");return True\n def __index__(self): print(\"wrong\");return 0\ndef key(x): print(\"key\",x);return x\nprint(sorted([1,3,2],key=key,reverse=R()))\n",
+      "stdout": "reverse\nkey 1\nkey 3\nkey 2\n[3, 2, 1]\n"
+    },
+    {
+      "id": "sorted-reverse-truth-failure",
+      "stage": "LA208",
+      "source": "class R:\n def __bool__(self): raise ValueError(\"reverse truth\")\ndef key(x): print(\"wrong\");return x\nsorted([1],key=key,reverse=R())\n",
+      "stdout": "",
+      "error_type": "ValueError"
+    },
+    {
+      "id": "sorted-key-mutation",
+      "stage": "LA208",
+      "source": "a=[3,1,2]\ndef key(x):\n a.clear()\n return x\nprint(sorted(a,key=key),a)\n",
+      "stdout": "[1, 2, 3] []\n"
+    },
+    {
+      "id": "sorted-owned-source-hint",
+      "stage": "LA208",
+      "source": "class S:\n def __iter__(self): print(\"iter\");return iter([3,1,2])\n def __length_hint__(self): print(\"hint\");return 3\nprint(sorted(S()))\n",
+      "stdout": "iter\nhint\n[1, 2, 3]\n"
+    },
+    {
+      "id": "sorted-owned-stability",
+      "stage": "LA209",
+      "source": "class V:\n def __init__(self,n,label): self.n=n;self.label=label\n def __lt__(self,other): return self.n<other.n\na=[V(2,\"a\"),V(1,\"b\"),V(2,\"c\")]\nprint([x.label for x in sorted(a)])\nprint([x.label for x in sorted(a,reverse=True)])\n",
+      "stdout": "['b', 'a', 'c']\n['a', 'c', 'b']\n"
+    },
+    {
+      "id": "sorted-rich-truth",
+      "stage": "LA209",
+      "source": "class T:\n def __init__(self,b):self.b=b\n def __bool__(self):print(\"truth\");return self.b\nclass V:\n def __init__(self,n):self.n=n\n def __lt__(self,other):return T(self.n<other.n)\nprint([x.n for x in sorted([V(2),V(1)])])\n",
+      "stdout": "truth\n[1, 2]\n"
+    },
+    {
+      "id": "sorted-reflected-ordering",
+      "stage": "LA209",
+      "source": "class V:\n def __init__(self,n):self.n=n\n def __lt__(self,other):return NotImplemented\n def __gt__(self,other):return self.n>other.n\nprint([x.n for x in sorted([V(3),V(1),V(2)])])\n",
+      "stdout": "[1, 2, 3]\n"
+    },
+    {
+      "id": "sorted-type-priority",
+      "stage": "LA209",
+      "source": "class A:\n def __lt__(self,other):print(\"left\");return False\nclass B(A):\n def __gt__(self,other):print(\"reflected\");return True\na=A()\nb=B()\nprint(sorted([b,a])[0] is a)\n",
+      "stdout": "reflected\nTrue\n"
+    },
+    {
+      "id": "sorted-key-owned-comparison",
+      "stage": "LA209",
+      "source": "class V:\n def __init__(self,n,label): self.n=n;self.label=label\n def __lt__(self,other): return self.n<other.n\ndef key(x):return V(x[0],x[1])\na=[(2,\"a\"),(1,\"b\"),(2,\"c\")]\nprint(sorted(a,key=key,reverse=True))\n",
+      "stdout": "[(2, 'a'), (2, 'c'), (1, 'b')]\n"
+    },
+    {
+      "id": "sorted-temporary-key-owner",
+      "stage": "LA209",
+      "source": "class K:\n def __init__(self):self.scale=-1\n def key(self,x):return self.scale*x\nprint(sorted([1,3,2],key=K().key))\n",
+      "stdout": "[3, 2, 1]\n"
+    },
+    {
+      "id": "sorted-compare-mutates-source",
+      "stage": "LA209",
+      "source": "class V:\n def __init__(self,n):self.n=n\n def __lt__(self,other):a.clear();return self.n<other.n\na=[V(3),V(1),V(2)]\nprint([x.n for x in sorted(a)],a)\n",
+      "stdout": "[1, 2, 3] []\n"
+    },
+    {
+      "id": "sorted-nested-key",
+      "stage": "LA209",
+      "source": "def key(x):\n print(\"key\",x)\n return sorted([x,-x])[0]\nprint(sorted([1,3,2],key=key))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "key 1\nkey 3\nkey 2\n[3, 2, 1]\n"
+    },
+    {
+      "id": "sorted-tie-identity",
+      "stage": "LA209",
+      "source": "a=[1]\nb=[1]\nr=sorted([a,b],key=lambda x:0,reverse=True)\nprint(r[0] is a,r[1] is b)\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "True True\n"
+    },
+    {
+      "id": "sorted-equality-never-called",
+      "stage": "LA209",
+      "source": "class V:\n def __init__(self,n):self.n=n\n def __lt__(self,other):return self.n<other.n\n def __eq__(self,other):raise ValueError(\"wrong equality\")\nprint([x.n for x in sorted([V(2),V(1),V(2)])])\n",
+      "stdout": "[1, 2, 2]\n"
+    },
+    {
+      "id": "sorted-original-dynamic-error",
+      "stage": "LA209",
+      "source": "code=compile('def key(x):\\n raise ValueError(\"original sorted key\")\\n',\"ordering-original.py\",\"exec\")\nexec(code)\nsorted([1],key=key)\n",
+      "stdout": "",
+      "error_type": "ValueError"
+    },
+    {
+      "id": "sorted-key-generator-error",
+      "stage": "LA209",
+      "source": "def key(x):return (n for n in [x])\nsorted([2,1],key=key)\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "",
+      "error_type": "TypeError"
+    },
+    {
+      "id": "sorted-key-value",
+      "stage": "LA209",
+      "source": "def key(x):print(\"key\",x);raise ValueError(\"key\")\nsorted([3,1],key=key)\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "key 3\n",
+      "error_type": "ValueError"
+    },
+    {
+      "id": "sorted-key-stop",
+      "stage": "LA209",
+      "source": "def key(x):print(\"key\",x);raise StopIteration(\"key\")\nsorted([3,1],key=key)\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "key 3\n",
+      "error_type": "StopIteration"
+    },
+    {
+      "id": "sorted-compare-value",
+      "stage": "LA209",
+      "source": "class V:\n def __lt__(self,other):raise ValueError(\"comparison\")\nsorted([V(),V()])\n",
+      "stdout": "",
+      "error_type": "ValueError"
+    },
+    {
+      "id": "sorted-compare-stop",
+      "stage": "LA209",
+      "source": "class V:\n def __lt__(self,other):raise StopIteration(\"comparison\")\nsorted([V(),V()])\n",
+      "stdout": "",
+      "error_type": "StopIteration"
+    },
+    {
+      "id": "sorted-truth-failure",
+      "stage": "LA209",
+      "source": "class T:\n def __bool__(self):raise ValueError(\"comparison truth\")\nclass V:\n def __lt__(self,other):return T()\nsorted([V(),V()])\n",
+      "stdout": "",
+      "error_type": "ValueError"
+    },
+    {
+      "id": "sorted-comparison-cycle",
+      "stage": "LA209",
+      "source": "class V:\n def __init__(self,n):self.n=n;self.link=self\n def __lt__(self,other):return self.link.n<other.link.n\nprint([x.n for x in sorted([V(3),V(1),V(2)])])\n",
+      "stdout": "[1, 2, 3]\n"
+    },
+    {
+      "id": "ordering-practical-report",
+      "stage": "LA210",
+      "source": "class Records:\n def __iter__(self): return iter([(\"apple\",3),(\"pear\",1),(\"plum\",3)])\n def __length_hint__(self): print(\"hint\");return 3\na=[*Records()]\nr=sorted(a,key=lambda x:x[1],reverse=True)\nprint(list(enumerate(r,1)))\nprint(list(zip(reversed(r),map(lambda x:x[0],r),strict=True)))\n",
+      "stdout": "hint\n[(1, ('apple', 3)), (2, ('plum', 3)), (3, ('pear', 1))]\n[(('pear', 1), 'apple'), (('plum', 3), 'plum'), (('apple', 3), 'pear')]\n"
+    },
+    {
+      "id": "ordering-nested-pipeline",
+      "stage": "LA210",
+      "source": "a=map(lambda n:(n,n*n),filter(lambda n:n%2,range(8)))\nprint(sorted(a,key=lambda x:x[1],reverse=True))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "[(7, 49), (5, 25), (3, 9), (1, 1)]\n"
+    },
+    {
+      "id": "ordering-core-reload",
+      "stage": "LA210",
+      "source": "print(sorted(map(abs,reversed([-3,1,-2])))),print(list(zip([1,2],[3,4],strict=True)))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "[1, 2, 3]\n[(1, 3), (2, 4)]\n"
+    },
+    {
+      "id": "ordering-original-dynamic-frame",
+      "stage": "LA210",
+      "source": "exec(compile('def key(x):\\n raise ValueError(\"original key\")\\n',\"ordering-original.py\",\"exec\"))\nsorted([1],key=key)\n",
+      "stdout": "",
+      "error_type": "ValueError"
+    },
+    {
+      "id": "ordering-module-key",
+      "stage": "LA210",
+      "source": "from helper import key\nprint(sorted(reversed([1,-3,2]),key=key))\n",
+      "imports": [
+        "helper"
+      ],
+      "modules": [
+        {
+          "name": "helper",
+          "source": "def key(x): return abs(x)\n",
+          "imports": [],
+          "package": false
+        }
+      ],
+      "stdout": "[1, 2, -3]\n"
+    },
+    {
+      "id": "ordering-key-generator-cleanup",
+      "stage": "LA210",
+      "source": "def g():\n try:\n  yield 3\n  yield 1\n finally: print(\"closed\")\nprint(sorted(g(),key=lambda x:-x))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "closed\n[3, 1]\n"
+    },
+    {
+      "id": "ordering-cyclic-records",
+      "stage": "LA210",
+      "source": "class V:\n def __init__(self,n):self.n=n;self.link=self\na=[V(2),V(1)]\nr=sorted(reversed(a),key=lambda x:x.link.n)\nprint([x.n for x in r],r[0].link is r[0],r[1] is a[0])\n",
+      "stdout": "[1, 2] True True\n"
+    },
+    {
+      "id": "ordering-captured-builtins",
+      "stage": "LA210",
+      "source": "s=sorted\nr=reversed\nprint(s(r([3,1,2]),reverse=True))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "[3, 2, 1]\n"
+    },
+    {
+      "id": "reverse-subtype-boundary",
+      "stage": "Future",
+      "source": "class R(reversed): pass\nprint(list(R([1,2])))\n",
+      "owner": "#116",
+      "boundary": "Reverse iterator subclass layouts require separate construction and native ownership qualification.",
+      "stdout": "[2, 1]\n"
+    },
+    {
+      "id": "reverse-reduce-boundary",
+      "stage": "Future",
+      "source": "i=reversed((1,2))\nprint(i.__reduce__()[0] is reversed)\n",
+      "owner": "#126",
+      "boundary": "Reverse iterator serialization remains outside the consumer contract.",
+      "stdout": "True\n"
+    },
+    {
+      "id": "reverse-setstate-boundary",
+      "stage": "Future",
+      "source": "i=reversed((1,2))\ni.__setstate__(0)\nprint(list(i))\n",
+      "owner": "#126",
+      "boundary": "Reverse iterator serialization state mutation requires its own protocol.",
+      "stdout": "[1]\n"
+    },
+    {
+      "id": "list-sort-boundary",
+      "stage": "Future",
+      "source": "a=[2,1]\na.sort()\nprint(a)\n",
+      "owner": "#116",
+      "boundary": "In-place list sorting and mutation during sorting remain separately owned.",
+      "stdout": "[1, 2]\n"
     }
   ]
 }

@@ -191,7 +191,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     if (frame.pool.code.version === 5 && key === "object") return objectType();
     if (frame.pool.code.version === 5 && key === "NotImplemented") return moduleContext.builtin(key, () => allocate(NotImplementedValue));
     if (builtinNames.has(key) || (moduleContext && ["isinstance", "bool", "iter", "next"].includes(key)) ||
-        (frame.pool.code.version >= 4 && ["reversed", "map", "filter", "enumerate", "zip", "sum", "min", "max", "memoryview", "bytes", "bytearray", "set", "frozenset", "all", "any", "list", "tuple", "range", "int", "float", "complex", "abs", "divmod", "pow", "round", "bin", "oct", "hex", "chr", "ord"].includes(key)) ||
+        (frame.pool.code.version >= 4 && ["sorted", "reversed", "map", "filter", "enumerate", "zip", "sum", "min", "max", "memoryview", "bytes", "bytearray", "set", "frozenset", "all", "any", "list", "tuple", "range", "int", "float", "complex", "abs", "divmod", "pow", "round", "bin", "oct", "hex", "chr", "ord"].includes(key)) ||
         (frame.pool.code.version === 5 && ["__import__", "exec", "eval", "compile", "id", "globals", "locals", "vars", "dir", "dict", "super", "getattr", "setattr", "delattr", "hasattr", "type", "issubclass", "property", "staticmethod", "classmethod", "callable", "slice", "hash", "reversed"].includes(key))) {
       if (moduleContext) return moduleContext.builtin(key, () => allocate(BuiltinValue, key));
       if (!state.builtins.has(key)) state.builtins.set(key, allocate(BuiltinValue, key));
@@ -973,7 +973,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       } else if (op === "call-start") stack.push(allocate(CallArguments, stack.pop()));
       else if (["call-argument", "call-keyword", "call-star", "call-mapping"].includes(op)) {
         const value = stack.pop(), receiver = stack.pop();
-        if (op === "call-star") dispatch(expandArguments(receiver, value, summary(frame, cursor)));
+        if (op === "call-star") dispatch(expandArguments(receiver, value, summary(frame, cursor), arg === "list"));
         else if (op === "call-mapping") dispatch(expandMapping(receiver, value, summary(frame, cursor)));
         else if (op === "call-keyword") dispatch(keywordArgument(receiver, arg, value, summary(frame, cursor)));
         else { appendArgument(receiver, value); stack.push(receiver); }

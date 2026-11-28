@@ -1,7 +1,7 @@
 import json
 from pathlib import Path
 
-from pocket_python.assets import file_record, json_bytes, runtime_lock
+from echidnae.python.assets import file_record, json_bytes, runtime_lock
 
 
 def make_bundle(root: Path, source=b"print('hello pocket')\n") -> Path:

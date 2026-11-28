@@ -52,7 +52,7 @@ integration checks. `reference` contains standalone CPython reference runs;
 these, including preparation and the short `smoke` suite, in dependency order.
 `pr` runs the regression suites without standalone references or measurements.
 For application measurements,
-place the Python-JavaScript checkout at `build/compiler-reference`, at revision
+place the echidnae-javascript checkout at `build/compiler-reference`, at revision
 `804a70fa37ef4ca126519c7222d1862966a63d0c`; CI supplies that reference automatically.
 
 Repeat `--feature` to select multiple check ID substrings. `--list` (or `--dry-run`)
@@ -112,7 +112,7 @@ then run:
 
 ```sh
 uv run --no-sync python scripts/update_test_costs.py build/ci-timings \
-  --source https://github.com/wispsy/pocket-python/actions/runs/RUN_ID
+  --source https://github.com/wispsy/echidnae/actions/runs/RUN_ID
 ```
 
 The importer records report hashes/revisions, ignores removed IDs, deduplicates
