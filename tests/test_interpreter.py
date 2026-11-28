@@ -7,10 +7,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from pocket_python._interpreter_lock import ENGINE_FILES, ENGINE_FINGERPRINT, ENGINE_IMPORTS
-from pocket_python.assets import ArtifactError, json_bytes
-from pocket_python.cli import main
-from pocket_python.interpreter import build_interpreter, read_console_source, read_interpreter
+from echidnae.python._interpreter_lock import ENGINE_FILES, ENGINE_FINGERPRINT, ENGINE_IMPORTS
+from echidnae.python.assets import ArtifactError, json_bytes
+from echidnae.python.cli import main
+from echidnae.python.interpreter import build_interpreter, read_console_source, read_interpreter
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -181,14 +181,14 @@ class InterpreterTests(unittest.TestCase):
     def test_output_exclusivity_overlap_rollback_and_cli(self):
         with self.assertRaisesRegex(ArtifactError, 'overlaps'):
             build_interpreter(self.source, self.engine, self.source.root / 'output')
-        with patch('pocket_python.web.os.link', side_effect=OSError('fixture publication failure')):
+        with patch('echidnae.python.web.os.link', side_effect=OSError('fixture publication failure')):
             with self.assertRaises(OSError):
                 build_interpreter(self.source, self.engine, self.output)
         self.assertFalse(self.output.exists())
         self.assertEqual(main(['interpreter-web', str(self.source.root / 'CONSOLE-SOURCE.json'), '--engine', str(ROOT / 'runtime'), '--output', str(self.output)]), 0)
         with self.assertRaisesRegex(ArtifactError, 'already exists'):
             build_interpreter(self.source, self.engine, self.output)
-        with patch('pocket_python.interpreter.__version__', 'fixture-next'):
+        with patch('echidnae.python.interpreter.__version__', 'fixture-next'):
             updated = build_interpreter(self.source, self.engine, self.root / 'updated')
         current = json.loads((self.output / 'POCKET-PYTHON.json').read_bytes())
         self.assertNotEqual(current['cache_version'], updated['cache_version'])

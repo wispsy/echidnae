@@ -37,6 +37,7 @@ SUITES = {
 }
 
 CORPORA = (
+    'ordering-traversals',
     'traversals',
     'aggregations',
     'syntax-errors',
@@ -80,11 +81,12 @@ CORPORA = (
     'subclass-initialization', 'metaclass-attributes', 'nested-descriptors',
     'native-descriptors', 'descriptor-binding', 'native-rebinding', 'property-names', 'abstract-flags', 'documentation', 'function-metadata', 'type-reflection', 'execution', 'object-hashing', 'ordering', 'object-protocols',
 )
-CORE_CORPORA = {'traversals', 'aggregations', 'formatting', 'exceptions', 'practical-containers', 'sequences', 'function-binding', 'ordinary-syntax', 'value-families',
+CORE_CORPORA = {'ordering-traversals', 'traversals', 'aggregations', 'formatting', 'exceptions', 'practical-containers', 'sequences', 'function-binding', 'ordinary-syntax', 'value-families',
                 'generators', 'repetition', 'ordering'}
-PARKED_CORPORA = {'traversals', 'aggregations', 'syntax-errors', 'exceptions', 'practical-containers', 'object-integration','dynamic-imports', 'dynamic-exec', 'dynamic-eval', 'dynamic-compile','property-diagnostics','native-attributes', 'native-protocols','arithmetic-dispatch','reassignment','native-object-subclasses','mutable-subclasses','immutable-subclasses','slots','metaclass-protocols','custom-mro','metaclass-factories','prepared-class-namespaces','expanded-class-bases','native-directory-closure','wrapper-super-directories','advertised-directories','integer-identity','generator-frames','code-cells','function-state','wrapper-metadata','class-mapping-proxies', 'native-namespaces', 'class-body-namespaces', 'module-namespaces', 'iterator-type-directories', 'callable-type-directories', 'container-type-directories', 'numeric-type-directories', 'instance-directories', 'class-directories', 'namespace-view-directories', 'property-directories', 'native-callable-directories', 'generator-directories', 'iterator-directories', 'numeric-directories', 'sequence-directories', 'container-directories', 'buffer-directories', 'instance-directories', 'class-directories', 'method-directories', 'function-directories', 'class-namespaces', 'instance-dictionaries', 'function-dictionaries', 'metaclass-attributes', 'nested-descriptors', 'native-descriptors', 'descriptor-binding', 'native-rebinding', 'property-names', 'abstract-flags', 'documentation', 'function-metadata', 'type-reflection',
+PARKED_CORPORA = {'ordering-traversals', 'traversals', 'aggregations', 'syntax-errors', 'exceptions', 'practical-containers', 'object-integration','dynamic-imports', 'dynamic-exec', 'dynamic-eval', 'dynamic-compile','property-diagnostics','native-attributes', 'native-protocols','arithmetic-dispatch','reassignment','native-object-subclasses','mutable-subclasses','immutable-subclasses','slots','metaclass-protocols','custom-mro','metaclass-factories','prepared-class-namespaces','expanded-class-bases','native-directory-closure','wrapper-super-directories','advertised-directories','integer-identity','generator-frames','code-cells','function-state','wrapper-metadata','class-mapping-proxies', 'native-namespaces', 'class-body-namespaces', 'module-namespaces', 'iterator-type-directories', 'callable-type-directories', 'container-type-directories', 'numeric-type-directories', 'instance-directories', 'class-directories', 'namespace-view-directories', 'property-directories', 'native-callable-directories', 'generator-directories', 'iterator-directories', 'numeric-directories', 'sequence-directories', 'container-directories', 'buffer-directories', 'instance-directories', 'class-directories', 'method-directories', 'function-directories', 'class-namespaces', 'instance-dictionaries', 'function-dictionaries', 'metaclass-attributes', 'nested-descriptors', 'native-descriptors', 'descriptor-binding', 'native-rebinding', 'property-names', 'abstract-flags', 'documentation', 'function-metadata', 'type-reflection',
                   'execution', 'object-hashing'}
 REFERENCE_CORPORA = {
+    'ordering-traversals',
     'traversals',
     'aggregations',
     'syntax-errors',
@@ -128,7 +130,7 @@ REFERENCE_CORPORA = {
     'numeric',
 }
 STAGES = {'numeric': ('N1', 'N2', 'N3', 'N4', 'N5', 'Future'),
-          'sequences': ('Q1', 'Q2', 'Q3', 'Hints')}
+          'sequences': ('Q1', 'Q2', 'Q3', 'LA205')}
 
 
 def measured_costs(path):
@@ -154,8 +156,9 @@ def checks(costs_path=None):
         ('prepare-runtime', ('python', 'scripts/prepare_runtime.py')),
         ('lock-interpreter', ('python', 'scripts/lock_interpreter.py')),
         ('lock-library-profiles', ('python', 'scripts/lock_library_profiles.py')),
+        ('lock-compiler', ('python', 'scripts/lock_compiler.py')),
         ('python-unit', ('python', '-m', 'unittest', 'discover', '-s', 'tests', '-v')),
-        ('build-distributions', ('uv', 'build')),
+        ('build-distributions', ('uv', 'build', '--all-packages', '--out-dir', 'dist/python')),
         ('check-distributions', ('python', 'scripts/check_distributions.py')),
     ):
         add(name, 'python', *command)
@@ -241,15 +244,20 @@ def checks(costs_path=None):
         '--aggregations', '--report', 'build/ordinary-aggregations-browser-report.json', seconds=30)
     add('ordinary-traversals-browser', 'browser-integration', 'python', 'scripts/ordinary_browser_smoke.py',
         '--traversals', '--report', 'build/ordinary-traversals-browser-report.json', seconds=30)
+    add('ordinary-ordering-browser', 'browser-integration', 'python', 'scripts/ordinary_browser_smoke.py',
+        '--ordering', '--report', 'build/ordinary-ordering-browser-report.json', seconds=40)
+    add('compiler-component-measurements', 'measurements', 'python',
+        'packages/python/echidnae-javascript/scripts/measure_compiler.py',
+        '--output', 'build/compiler-measurements', '--repeats', '3', '--browser', seconds=30)
     add('interpreter-node-measurements', 'measurements', 'python', 'scripts/interpreter_measurements.py',
         '--no-browser', '--repeats', '3', '--output', 'build/interpreter-node-measurements', seconds=10)
     add('interpreter-browser-measurements', 'measurements', 'python', 'scripts/interpreter_measurements.py',
         '--compiled', '--micropython-runtime', 'build/runtime', '--repeats', '3',
         '--output', 'build/interpreter-measurements', seconds=30)
     add('application-measurements', 'measurements', 'python', 'scripts/measure_applications.py',
-        '--compiler-report', 'build/compiler-reference/docs/measurements/2026-10-20-compiler.json',
+        '--compiler-report', 'build/compiler-measurements/report.json',
         '--repeats', '3', '--output', 'build/application-measurements', seconds=30)
-    add('smoke-build-wheel', 'smoke', 'uv', 'build', '--wheel')
+    add('smoke-build-wheel', 'smoke', 'uv', 'build', '--package', 'echidnae-python', '--wheel', '--out-dir', 'dist/python')
     add('smoke-installed-cli', 'smoke', 'python', 'scripts/smoke_install.py')
     add('smoke-interpreter-startup', 'smoke', 'node', 'scripts/startup_smoke.mjs')
     costs = measured_costs(costs_path or ROOT / 'scripts/test_costs.json')

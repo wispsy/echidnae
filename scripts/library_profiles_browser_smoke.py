@@ -14,7 +14,7 @@ from threading import Thread
 from playwright.sync_api import sync_playwright
 
 from interpreter_browser_smoke import EXAMPLE, Handler, Server
-from pocket_python.interpreter import build_interpreter, read_interpreter
+from echidnae.python.interpreter import build_interpreter, read_interpreter
 
 ROOT = Path(__file__).resolve().parents[1]
 
