@@ -30,7 +30,7 @@ one source and one nonempty UTF-8 provenance/license notice. To assemble that
 selection with the CLI into another new directory:
 
 ```sh
-uv run pocket-python interpreter-web build/console-source/CONSOLE-SOURCE.json \
+uv run echidnae-python interpreter-web build/console-source/CONSOLE-SOURCE.json \
   --engine runtime --output build/another-console --title "Local Python"
 ```
 

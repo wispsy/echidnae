@@ -15,7 +15,7 @@ class SequenceContractTests(unittest.TestCase):
         self.assertEqual(corpus["reference_version"], "3.14.7")
         cases = corpus["cases"]
         self.assertEqual(len({case["id"] for case in cases}), len(cases))
-        self.assertLessEqual(set(corpus["implemented_stages"]), {"Q1", "Q2", "Q3"})
+        self.assertLessEqual(set(corpus["implemented_stages"]), {"Q1", "Q2", "Q3", "LA205"})
         process = subprocess.run(
             [sys.executable, "runtime/check_classes.py", "--reference-only", "--corpus", str(CORPUS)],
             cwd=ROOT, capture_output=True, text=True, encoding="utf-8", timeout=30,

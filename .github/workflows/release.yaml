@@ -1,73 +1,141 @@
-name: Publish pocket-python to PyPI
+name: Independent package releases
 
 on:
   release:
     types: [published]
+  workflow_dispatch:
+    inputs:
+      package:
+        description: Package to publish; immutable matching tags must already exist
+        type: choice
+        required: true
+        default: all-python
+        options: [all-python, echidnae, echidnae-javascript, echidnae-json, echidnae-fetch, echidnae-python, npm-python]
 
 permissions:
   contents: read
 
 concurrency:
-  group: pocket-python-pypi-release
+  group: echidnae-release-${{ github.event.release.tag_name || inputs.package }}
   cancel-in-progress: false
 
 jobs:
-  validate:
-    name: Exhaustive validation
-    uses: ./.github/workflows/ci.yml
-
-  build:
-    name: Build and verify distribution
-    needs: validate
+  plan:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
-    env:
-      POCKET_PYTHON_RUNTIME: ${{ github.workspace }}/build/runtime
+    outputs:
+      matrix: ${{ steps.select.outputs.matrix }}
+      python: ${{ steps.select.outputs.python }}
+      npm: ${{ steps.select.outputs.npm }}
+      npm-tag: ${{ steps.select.outputs.npm-tag }}
+      validate: ${{ steps.select.outputs.validate }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          ref: ${{ github.event.release.tag_name }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.14'
+      - id: select
+        env:
+          SELECTED_PACKAGE: ${{ inputs.package || 'all-python' }}
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: python scripts/release_plan.py --package "$SELECTED_PACKAGE" --tag "$RELEASE_TAG" --sha "$GITHUB_SHA"
+
+  validate:
+    needs: plan
+    if: needs.plan.outputs.validate == 'true'
+    name: Exhaustive source qualification
+    uses: ./.github/workflows/ci.yml
+
+  build-python:
+    needs: [plan, validate]
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.python == 'true' && (needs.validate.result == 'success' || needs.validate.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
           persist-credentials: false
       - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9 # v9.0.0
         with:
-          version: "0.12.19"
-          enable-cache: true
-      - name: Verify release tag
-        env:
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
-        run: |
-          uv run --no-project --python 3.14 python - <<'PY'
-          import os, tomllib
-          from pathlib import Path
-          project = tomllib.loads(Path('pyproject.toml').read_text())['project']
-          assert project['name'] == 'pocket-python'
-          assert os.environ['RELEASE_TAG'] == 'v' + project['version'], 'Tag must match the package version'
-          PY
-      - run: uv sync --locked --group compiled-build
-      - run: uv run --no-sync python scripts/prepare_runtime.py
-      - run: uv run --no-sync python -m unittest discover -s tests -v
-      - run: uv build
-      - run: uvx --from twine twine check --strict dist/*
+          version: '0.12.19'
+      - run: uv sync --locked --all-packages
+      - run: uv build --all-packages --out-dir dist/python
       - run: uv run --no-sync python scripts/check_distributions.py
-      - uses: actions/upload-artifact@v5
+      - run: uvx --from twine twine check --strict dist/python/*
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          name: pocket-python-distributions
-          path: dist/
+          name: python-distributions
+          path: dist/python/
           if-no-files-found: error
-          retention-days: 7
+          retention-days: 14
 
-  publish:
-    name: Publish distribution to PyPI
-    needs: build
+  publish-python:
+    needs: [plan, build-python]
+    if: always() && needs.build-python.result == 'success'
+    strategy:
+      fail-fast: false
+      max-parallel: 1
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     runs-on: ubuntu-latest
+    timeout-minutes: 5
     environment:
-      name: pypi
-      url: https://pypi.org/project/pocket-python/
+      name: ${{ matrix.environment }}
+      url: https://pypi.org/project/${{ matrix.name }}/
     permissions:
+      contents: read
       id-token: write
     steps:
-      - uses: actions/download-artifact@v6
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          name: pocket-python-distributions
-          path: dist/
-      - uses: pypa/gh-action-pypi-publish@release/v1
+          persist-credentials: false
+      - uses: actions/setup-python@5fda3b95a4ea91299a34e894583c3862153e4b97 # v7.0.0
+        with:
+          python-version: '3.14'
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: python-distributions
+          path: dist/python/
+      - id: registry
+        run: python scripts/publication_state.py --package '${{ matrix.name }}' --directory dist/python --stage dist/upload
+      - name: Publish to PyPI using Trusted Publishing
+        if: steps.registry.outputs.publish == 'true'
+        uses: pypa/gh-action-pypi-publish@dc37677b2e1c63e2034f94d8a5b11f265b73ba33 # release/v1
+        with:
+          packages-dir: dist/upload/
+      - name: Verify actual registry artifact hashes
+        run: python scripts/publication_state.py --package '${{ matrix.name }}' --directory dist/python --require-published --attempts 6
+
+  publish-npm:
+    needs: [plan, validate]
+    if: always() && needs.plan.result == 'success' && needs.plan.outputs.npm == 'true' && (needs.validate.result == 'success' || needs.validate.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment:
+      name: npm
+      url: https://www.npmjs.com/package/@echidnae/python
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.19.0'
+          registry-url: https://registry.npmjs.org/
+      - run: npm --prefix packages/javascript/echidnae-python test
+      - run: node scripts/check_npm.mjs
+      - id: registry
+        run: python scripts/publication_state.py --package npm-python --directory dist/npm
+      - name: Publish through npm trusted publishing
+        if: steps.registry.outputs.publish == 'true'
+        run: npm publish dist/npm/*.tgz --access public --tag '${{ needs.plan.outputs.npm-tag }}'
+      - run: python scripts/publication_state.py --package npm-python --directory dist/npm --require-published --attempts 6
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: npm-release
+          path: dist/npm/
+          if-no-files-found: error

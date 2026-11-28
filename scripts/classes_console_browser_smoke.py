@@ -16,7 +16,7 @@ from playwright.sync_api import sync_playwright
 
 from interpreter_browser_smoke import EXAMPLE, Handler, Server
 from console_cases import program_expectations
-from pocket_python.interpreter import build_interpreter, read_interpreter
+from echidnae.python.interpreter import build_interpreter, read_interpreter
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -536,8 +536,7 @@ def smoke(channel=None):
                     assert 'sources/app.py:3' in page.locator('#status').inner_text()
                     refused('print("entered")\nlen(range(10**100))\n', 'OverflowError:')
                     assert page.locator('#result').inner_text() == 'entered\n'
-                    refused('class A:\n def __iter__(self):\n  print("bad")\n  return iter([1])\n def __len__(self): return 1\nlist(A())\n', 'UnsupportedOperationError:')
-                    assert page.locator('#result').inner_text() == ''
+                    run('class A:\n def __iter__(self):\n  print("iter")\n  return iter([1])\n def __len__(self): return 1\nprint(list(A()))\n', 'iter\n[1]\n')
                     refused('class V:\n def __bool__(self): raise StopIteration("truth")\nall([V()])\n', 'StopIteration:')
                     assert '__bool__ at sources/app.py:2' in page.locator('#diagnostic').inner_text()
                     refused('class A:\n def __iter__(self): return self\n def __next__(self): return 1//0\nlist(A())\n', 'ZeroDivisionError:')
