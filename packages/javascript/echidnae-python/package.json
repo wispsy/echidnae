@@ -1,6 +1,6 @@
 {
   "name": "@echidnae/python",
-  "version": "0.3.0-alpha.1",
+  "version": "0.3.0-alpha.2",
   "description": "An independent Python interpreter implemented in JavaScript with explicit language profiles and owned execution",
   "type": "module",
   "license": "MIT",
