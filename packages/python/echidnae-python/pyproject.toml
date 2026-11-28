@@ -1,0 +1,25 @@
+[project]
+name = "echidnae-python"
+version = "0.3.0"
+description = "Verified offline Python application assembly and runtime interfaces"
+readme = "README.md"
+authors = [{ name = "ellainng", email = "299958882+ellainng@users.noreply.github.com" }]
+requires-python = ">=3.14"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = []
+classifiers = ["Development Status :: 3 - Alpha", "Programming Language :: Python :: 3.14"]
+
+[project.urls]
+Repository = "https://github.com/wispsy/echidnae"
+Issues = "https://github.com/wispsy/echidnae/issues"
+
+[project.scripts]
+echidnae-python = "echidnae.python.cli:main"
+
+[build-system]
+requires = ["uv_build>=0.12.19,<0.13.0"]
+build-backend = "uv_build"
+
+[tool.uv.build-backend]
+module-name = "echidnae.python"

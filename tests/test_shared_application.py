@@ -10,7 +10,7 @@ from urllib.error import HTTPError
 from urllib.request import urlopen
 
 from examples.shared_text_metrics import __main__ as shared
-from pocket_python.compiled import build_compiled, read_client
+from echidnae.python.compiled import build_compiled, read_client
 
 
 ROOT = Path(__file__).resolve().parents[1]

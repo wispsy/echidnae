@@ -1,36 +1,22 @@
 [project]
-name = "pocket-python"
-version = "0.2.0"
-description = "Auditable compiled JavaScript and supplied MicroPython offline application bundles"
-readme = "README.md"
-authors = [{ name = "ellainng", email = "299958882+ellainng@users.noreply.github.com" }]
+name = "echidnae-workspace"
+version = "0.1.0"
 requires-python = ">=3.14"
-license = "MIT"
-license-files = ["LICENSE"]
-classifiers = [
-    "Development Status :: 3 - Alpha",
-    "Intended Audience :: Developers",
-    "Programming Language :: Python :: 3 :: Only",
-    "Programming Language :: Python :: 3.14",
-    "Topic :: Software Development :: Build Tools",
-]
-dependencies = []
+dependencies = ["echidnae==0.1.0", "echidnae-python==0.3.0"]
 
-[project.scripts]
-pocket-python = "pocket_python.cli:main"
+[tool.uv]
+package = false
 
-[project.urls]
-Repository = "https://github.com/wispsy/pocket-python"
-Issues = "https://github.com/wispsy/pocket-python/issues"
+[tool.uv.workspace]
+members = ["packages/python/*"]
 
-[build-system]
-requires = ["uv_build>=0.12.19,<0.13.0"]
-build-backend = "uv_build"
+[tool.uv.sources]
+echidnae = { workspace = true }
+echidnae-javascript = { workspace = true }
+echidnae-json = { workspace = true }
+echidnae-fetch = { workspace = true }
+echidnae-python = { workspace = true }
 
 [dependency-groups]
-browser-tests = [
-    "playwright==1.64.0",
-]
-compiled-build = [
-    "python-javascript==0.2.0",
-]
+browser-tests = ["playwright==1.64.0"]
+compiled-build = ["echidnae-javascript==0.3.0"]

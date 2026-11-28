@@ -11,9 +11,9 @@ from threading import Thread
 
 from playwright.sync_api import expect, sync_playwright
 
-from pocket_python.assets import file_record, json_bytes, read_runtime
-from pocket_python.bundles import read_bundle
-from pocket_python.web import build_web
+from echidnae.python.assets import file_record, json_bytes, read_runtime
+from echidnae.python.bundles import read_bundle
+from echidnae.python.web import build_web
 
 
 class QuietHandler(SimpleHTTPRequestHandler):
