@@ -62,7 +62,7 @@ different promise from the Python syntax and behavior the client can execute.
 
 ## Execution foundation adopted
 
-Retain the echidnae.javascript VM, independent parser/compiler, verified bytecode, Python
+Retain the JavaScript VM, independent parser/compiler, verified bytecode, Python
 values, class model, explicit capabilities and offline assembly. The iterative
 dispatcher now runs as an owned execution machine. The C/Rust-to-Wasm path remains
 separately planned in [INT-WASM-01 #40](https://github.com/wispsy/echidnae/issues/40)

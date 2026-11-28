@@ -52,7 +52,7 @@ native ownership report does not invoke or certify every listed library method.
 | Expanded default/float/complex/container displays, recursive property diagnostic displays, formatting and f-/t-strings | #127 |
 | General complex powers, non-finite numeric recovery and extra numeric methods | #184 |
 | Native coroutine/await, async protocols, host adapters and durable application acceptance | #34 |
-| Raw CPython/echidnae.javascript executable data, backend function/code constructors/replacement, C ABI/layout interchange, frame tracing/jumping/clearing/bytecode positions, finalizer scheduling and raw addresses | Outside the finite independent source interface |
+| Raw CPython/JavaScript executable data, backend function/code constructors/replacement, C ABI/layout interchange, frame tracing/jumping/clearing/bytecode positions, finalizer scheduling and raw addresses | Outside the finite independent source interface |
 | Class/metadata/directory operations in the reduced core profile and legacy bytecode formats | Explicit profile boundary; classes-source/1 is the adopted object profile |
 
 Namespace operations introduced by O67/O70/O80 remain responsible for their own

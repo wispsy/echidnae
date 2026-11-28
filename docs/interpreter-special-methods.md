@@ -76,7 +76,7 @@ redirects respect the execution depth limit. Unwrapping retained bound methods
 and native static wrappers stays work-bounded without adding Python-frame depth. Work,
 cancellation, memory limits and original source locations continue to apply.
 Close must leave zero logical bytes/roots/frames. This accounting does not claim
-zero physical retention or a hard echidnae.javascript-process memory ceiling.
+zero physical retention or a hard JavaScript-process memory ceiling.
 
 Nested descriptor-valued setters/deleters/name-notification hooks remain the C2
 refusals. Supporting descriptor binding for __call__ does not adopt those other
@@ -127,7 +127,7 @@ A direct method call returns its raw result without implicit protocol validation
 Normal length dispatch requires a native integer result (bool is accepted as 0/1),
 rejects negative values with ValueError, and rejects values above 9223372036854775807
 with OverflowError. This signed-64-bit positive maximum is a virtual-machine
-contract shared by Node and browsers, independent of echidnae.javascript safe-number
+contract shared by Node and browsers, independent of JavaScript safe-number
 limits and the host pointer size. It matches the pinned 64-bit CPython reference.
 Returning a custom __index__ object remains outside admission until that protocol
 has its own contract. Other result types raise TypeError.

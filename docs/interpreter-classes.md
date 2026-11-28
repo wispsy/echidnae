@@ -103,7 +103,7 @@ globals and captured cells are explicit arena edges. Bounded creation/lookup/C3
 work polls cancellation. Failed mutations restore the previous map and accounting.
 Class/instance/method cycles must collect after roots are released; close must
 leave zero logical bytes/roots/frames. No Python destructor or host finalizer is
-introduced. Arena accounting is separate from echidnae.javascript GC and process RSS.
+introduced. Arena accounting is separate from JavaScript GC and process RSS.
 
 `tests/fixtures/interpreter/classes.json` records stage-tagged original programs
 and explicit stdout/error-type expectations. `python runtime/check_classes.py
@@ -184,7 +184,7 @@ offline. Each Run has fresh variables, classes and instances. Stop terminates a
 busy worker; Restart creates a fresh session with the editor text retained.
 
 For an existing CONSOLE-SOURCE.json selection, add
-`--language-profile classes-source/1` to `pocket-python interpreter-web`.
+`--language-profile classes-source/1` to `echidnae-python interpreter-web`.
 The Python builder accepts `build_interpreter(..., language_profile='classes-source/1')`.
 Omitting the selection retains core-source/1 and bytecode 4. Unknown profiles and
 mismatched profile/bytecode identities fail explicitly; initialization and Ready

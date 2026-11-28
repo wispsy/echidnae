@@ -18,7 +18,7 @@ async def main():
 ```
 
 Compile this source with the async flag, import its generated `createModule`,
-then use `await createModule().main()` in echidnae.javascript. An exported async function
+then use `await createModule().main()` in JavaScript. An exported async function
 returns a native Promise, including for invalid arguments and cancellation.
 Python integers, strings and tuples keep their adopted runtime representation;
 no implicit Number conversion is added. Synchronous exports returning an adopted
@@ -36,7 +36,7 @@ async iteration/context managers, asyncio task APIs, gather and top-level await
 are deferred. Unawaited coroutines have no execution side effect; no finalizer
 warning is promised.
 
-The approved async echidnae.javascript registry adds `Promise.resolve(value)`,
+The approved async JavaScript registry adds `Promise.resolve(value)`,
 `Promise.reject(TypeError(message))` and `promise.then(on_fulfilled, on_rejected)`.
 Registry imports/aliases resolve by binding identity. A handler is a supported
 plain synchronous Python function or None; omitted/None handlers forward outcomes.
@@ -56,7 +56,7 @@ concurrent active bodies and is not CPython's recursion limit.
 
 ## Scheduling and cancellation
 
-An exported async invocation starts on a echidnae.javascript microtask. Internal coroutine
+An exported async invocation starts on a JavaScript microtask. Internal coroutine
 creation remains lazy; native async lowering and Promise continuations preserve
 source evaluation order, short circuiting, and callback single invocation.
 Awaited boolean/chained-comparison expressions may add a continuation even on a

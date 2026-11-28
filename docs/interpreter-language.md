@@ -20,7 +20,7 @@ API boundaries, known divergences and the finite follow-up queue.
 | --- | --- | --- |
 | Scalars | None, bool, arbitrary-precision int, binary64 float and Unicode str; Python truthiness and comparison rules. | Complex and bytes/buffer operations need separate cases. |
 | Containers | Staged list, tuple and dict with Python identity, mutation, equality, key/hash and iteration behavior. | Sets, custom hash/equality and arbitrary user objects follow class support. |
-| Expressions | Literals, names, arithmetic including floor division/modulo, integer true division/power and bitwise/shift operators, boolean short-circuiting, comparisons, indexing/slicing and calls as their value operations land. | Unsupported operators fail explicitly; no echidnae.javascript coercion. |
+| Expressions | Literals, names, arithmetic including floor division/modulo, integer true division/power and bitwise/shift operators, boolean short-circuiting, comparisons, indexing/slicing and calls as their value operations land. | Unsupported operators fail explicitly; no JavaScript coercion. |
 | Control flow | Assignment, expression statements, if/elif/else, while/for, break/continue and return, with defined evaluation order. | Comprehensions, generators, pattern matching and exception groups are deferred. |
 | Functions | Positional/keyword/variadic binding, definition-time computed/mutable defaults, global/nonlocal state, lexical closures and owned starred calls. | User construction hints and annotations retain separate contracts; see interpreter-function-binding.md. |
 | Errors | Adopted builtin exception classes, raise, try/except/finally, propagation, unwinding and original source locations. | Arbitrary exception subclasses follow class support. |
@@ -39,7 +39,7 @@ implementation, negative tests and feature-tagged native/browser conformance lan
 
 Integers must preserve Python precision, including values beyond 2**53. A
 resource-limited operation may raise an explicit budget error; it must not return
-a rounded echidnae.javascript Number or silently wrap a C integer. Floats preserve the
+a rounded JavaScript Number or silently wrap a C integer. Floats preserve the
 adopted signed-zero, NaN/infinity and division/error behavior. The
 [numeric contract](interpreter-numeric.md) adds exact integer-ratio division,
 integer power, bitwise/shift operations, numeric helpers, real constructors and
@@ -51,7 +51,7 @@ in transport even where Python numeric equality treats it as an integer.
 
 Strings count/index Unicode code points, with no implicit normalization; astral
 characters and combining marks require separate cases. Adopt slicing and lone-
-surrogate transport deliberately. Explicit echidnae.javascript compatibility String values
+surrogate transport deliberately. Explicit JavaScript compatibility String values
 have a different API and do not change builtin str semantics.
 
 Containers preserve aliases, iteration order and mutation rules. Hash/equality
@@ -71,7 +71,7 @@ or class behavior receive explicit errors.
 Browser source execution requires our tokenizer, indentation handling, parser,
 binding/compiler passes and verifier locally. Building acceptance bytecode with
 CPython ast during VM development is temporary tooling; calling CPython, a
-server, MicroPython, Pyodide or our echidnae.javascript application compiler at execution
+server, MicroPython, Pyodide or our JavaScript application compiler at execution
 time never satisfies the independent-engine milestone.
 
 Use our own versioned bytecode identity, source spans and supported-feature list.

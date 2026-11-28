@@ -12,7 +12,7 @@ output-only adapter and the profile's `interpreter.run` control operation.
 The main thread owns the DOM, events, network/storage adapters and worker lifetime.
 The worker owns language execution and its Python objects. All host calls are
 asynchronous. A compiler must adopt its async adapter before lowering a Python
-host call; receiving a echidnae.javascript Promise does not implement Python await.
+host call; receiving a JavaScript Promise does not implement Python await.
 
 An application manifest declares required capability/version pairs. A trusted
 host configuration grants a subset with explicit named controls, URLs, virtual
