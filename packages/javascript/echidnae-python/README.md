@@ -5,6 +5,8 @@ and modern browsers. It compiles newly supplied Python source to its own
 versioned bytecode and executes it with explicit resource limits and ownership.
 It has no runtime npm dependencies and embeds no CPython or WebAssembly binary.
 
+## Quickstart
+
 ```sh
 npm install @echidnae/python@alpha
 ```

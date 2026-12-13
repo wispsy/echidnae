@@ -1,7 +1,15 @@
 {
   "name": "@echidnae/python",
   "version": "0.3.0-alpha.2",
-  "description": "An independent Python interpreter implemented in JavaScript with explicit language profiles and owned execution",
+  "description": "An independent Python interpreter in JavaScript for Node.js and browsers, with versioned bytecode and explicit resource limits",
+  "keywords": [
+    "python-interpreter",
+    "python-runtime",
+    "javascript",
+    "bytecode",
+    "browser",
+    "resource-limits"
+  ],
   "type": "module",
   "license": "MIT",
   "author": "Ella Inng",
@@ -13,7 +21,7 @@
     "url": "git+https://github.com/wispsy/echidnae.git",
     "directory": "packages/javascript/echidnae-python"
   },
-  "homepage": "https://github.com/wispsy/echidnae",
+  "homepage": "https://github.com/wispsy/echidnae/blob/main/packages/javascript/echidnae-python/README.md",
   "bugs": {
     "url": "https://github.com/wispsy/echidnae/issues"
   },
