@@ -1,11 +1,6 @@
 name: npm package
 
 on:
-  push:
-    branches: [main]
-    paths: ['packages/javascript/**', 'runtime/**', 'scripts/*npm*', '.github/workflows/npm.yaml']
-  pull_request:
-    paths: ['packages/javascript/**', 'runtime/**', 'scripts/*npm*', '.github/workflows/npm.yaml']
   workflow_dispatch:
 
 permissions:
