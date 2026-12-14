@@ -1,0 +1,19 @@
+# Manual-only mirror validation; no credentials, release, or registry writes.
+workflow:
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "web" && $CI_COMMIT_BRANCH'
+    - when: never
+
+npm-package:
+  image: node:24.19.0-bookworm
+  when: manual
+  allow_failure: false
+  timeout: 10m
+  script:
+    - npm --prefix packages/javascript/echidnae-python test
+    - node scripts/check_npm.mjs
+    - printf '%s\n' "$CI_COMMIT_SHA" > dist/npm/source-commit.txt
+  artifacts:
+    expire_in: 1 week
+    paths:
+      - dist/npm/

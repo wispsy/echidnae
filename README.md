@@ -1,4 +1,18 @@
-# Echidnae
+<table>
+  <tr>
+    <td valign="middle">
+      <img src="docs/assets/echidnae-avatar.png" width="75" alt="echidnae mark" />
+    </td>
+    <td valign="middle">
+      <h1>echidnae</h1>
+      <a href="https://pypi.org/project/echidnae/"><img src="https://img.shields.io/pypi/v/echidnae" alt="PyPI version" /></a>
+      <a href="#quickstart"><img src="https://img.shields.io/badge/Python-3.14%2B-blue" alt="Python 3.14+" /></a>
+      <a href="https://www.npmjs.com/package/@echidnae/python"><img src="https://img.shields.io/npm/v/%40echidnae%2Fpython/alpha" alt="npm alpha version" /></a>
+    </td>
+  </tr>
+</table>
+
+[![CI: manual](https://img.shields.io/badge/CI%20%F0%9F%8D%91-manual-737373)](docs/manual-verification.md)
 
 Independent language implementations and interoperability across Python and
 JavaScript, maintained in one monorepo with independently installable packages.
@@ -12,7 +26,9 @@ JavaScript, maintained in one monorepo with independently installable packages.
 | `echidnae-python` | PyPI | `echidnae.python`: verified offline application tooling |
 | `@echidnae/python` | npm | Independent Python interpreter implemented in JavaScript |
 
-## Python
+## Quickstart
+
+### Python
 
 Requires Python 3.14 or later. Install the suite or just the components you use:
 
@@ -38,7 +54,7 @@ JSON package preserves Python integers and containers. `echidnae.javascript.JSON
 provides the separate JavaScript-value adaptation and serialization semantics.
 See the [JavaScript compatibility matrix](packages/python/echidnae-javascript/docs/compatibility.md).
 
-## Python running in JavaScript
+### Python running in JavaScript
 
 ```sh
 npm install @echidnae/python@alpha

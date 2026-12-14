@@ -1,22 +1,25 @@
 name: Independent package releases
 
 on:
-  release:
-    types: [published]
   workflow_dispatch:
     inputs:
       package:
         description: Package to publish; immutable matching tags must already exist
         type: choice
         required: true
-        default: all-python
-        options: [all-python, echidnae, echidnae-javascript, echidnae-json, echidnae-fetch, echidnae-python, npm-python]
+        default: select-package
+        options: [select-package, all-python, echidnae, echidnae-javascript, echidnae-json, echidnae-fetch, echidnae-python, npm-python]
+
+      publish:
+        description: Publish qualified files using the existing registry identities
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 concurrency:
-  group: echidnae-release-${{ github.event.release.tag_name || inputs.package }}
+  group: echidnae-release
   cancel-in-progress: false
 
 jobs:
@@ -38,9 +41,11 @@ jobs:
           python-version: '3.14'
       - id: select
         env:
-          SELECTED_PACKAGE: ${{ inputs.package || 'all-python' }}
-          RELEASE_TAG: ${{ github.event.release.tag_name }}
-        run: python scripts/release_plan.py --package "$SELECTED_PACKAGE" --tag "$RELEASE_TAG" --sha "$GITHUB_SHA"
+          SELECTED_PACKAGE: ${{ inputs.package }}
+          DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+        run: |
+          git merge-base --is-ancestor HEAD origin/"$DEFAULT_BRANCH"
+          python scripts/release_plan.py --package "$SELECTED_PACKAGE" --sha "$GITHUB_SHA"
 
   validate:
     needs: plan
@@ -73,7 +78,7 @@ jobs:
 
   publish-python:
     needs: [plan, build-python]
-    if: always() && needs.build-python.result == 'success'
+    if: inputs.publish && !cancelled() && needs.build-python.result == 'success'
     strategy:
       fail-fast: false
       max-parallel: 1
@@ -107,9 +112,31 @@ jobs:
       - name: Verify actual registry artifact hashes
         run: python scripts/publication_state.py --package '${{ matrix.name }}' --directory dist/python --require-published --attempts 40
 
-  publish-npm:
+  build-npm:
     needs: [plan, validate]
     if: always() && needs.plan.result == 'success' && needs.plan.outputs.npm == 'true' && (needs.validate.result == 'success' || needs.validate.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: '24.19.0'
+          package-manager-cache: false
+      - run: npm --prefix packages/javascript/echidnae-python test
+      - run: node scripts/check_npm.mjs
+      - run: (cd dist/npm && sha256sum -- *.tgz > npm-artifacts.sha256)
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: qualified-npm-package
+          path: dist/npm/
+          if-no-files-found: error
+
+  publish-npm:
+    needs: [plan, build-npm]
+    if: inputs.publish && !cancelled() && needs.build-npm.result == 'success'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     environment:
@@ -127,8 +154,11 @@ jobs:
           node-version: '24.19.0'
           registry-url: https://registry.npmjs.org/
           package-manager-cache: false
-      - run: npm --prefix packages/javascript/echidnae-python test
-      - run: node scripts/check_npm.mjs
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: qualified-npm-package
+          path: dist/npm/
+      - run: (cd dist/npm && sha256sum --strict --check npm-artifacts.sha256)
       - id: registry
         run: python scripts/publication_state.py --package npm-python --directory dist/npm
       - name: Publish through npm trusted publishing
