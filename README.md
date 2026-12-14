@@ -5,14 +5,13 @@
     </td>
     <td valign="middle">
       <h1>echidnae</h1>
+      <a href="docs/manual-verification.md"><img src="https://img.shields.io/badge/CI%20%F0%9F%8D%91-manual-737373" alt="CI: manual" /></a>
       <a href="https://pypi.org/project/echidnae/"><img src="https://img.shields.io/pypi/v/echidnae" alt="PyPI version" /></a>
       <a href="#quickstart"><img src="https://img.shields.io/badge/Python-3.14%2B-blue" alt="Python 3.14+" /></a>
       <a href="https://www.npmjs.com/package/@echidnae/python"><img src="https://img.shields.io/npm/v/%40echidnae%2Fpython/alpha" alt="npm alpha version" /></a>
     </td>
   </tr>
 </table>
-
-[![CI: manual](https://img.shields.io/badge/CI%20%F0%9F%8D%91-manual-737373)](docs/manual-verification.md)
 
 Independent language implementations and interoperability across Python and
 JavaScript, maintained in one monorepo with independently installable packages.

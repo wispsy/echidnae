@@ -1,4 +1,16 @@
-# @echidnae/python
+<table>
+  <tr>
+    <td valign="middle">
+      <img src="https://raw.githubusercontent.com/wispsy/echidnae/main/docs/assets/echidnae-python-npm-avatar.png" width="75" alt="@echidnae/python mark" />
+    </td>
+    <td valign="middle">
+      <h1>@echidnae/python</h1>
+      <a href="https://github.com/wispsy/echidnae/blob/main/docs/manual-verification.md"><img src="https://img.shields.io/badge/CI%20%F0%9F%8D%91-manual-737373" alt="CI: manual" /></a>
+      <a href="https://www.npmjs.com/package/@echidnae/python"><img src="https://img.shields.io/npm/v/%40echidnae%2Fpython/alpha" alt="npm alpha version" /></a>
+      <a href="https://nodejs.org/"><img src="https://img.shields.io/badge/Node.js-24%2B-339933" alt="Node.js 24+" /></a>
+    </td>
+  </tr>
+</table>
 
 An independent Python interpreter implemented in JavaScript, for Node.js 24+
 and modern browsers. It compiles newly supplied Python source to its own

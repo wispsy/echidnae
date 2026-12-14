@@ -1,11 +1,23 @@
-# echidnae-fetch
+<table>
+  <tr>
+    <td valign="middle">
+      <img src="../../../docs/assets/echidnae-fetch-avatar.png" width="75" alt="echidnae-fetch mark" />
+    </td>
+    <td valign="middle">
+      <h1>echidnae-fetch</h1>
+      <a href="../../../docs/manual-verification.md"><img src="https://img.shields.io/badge/CI%20%F0%9F%8D%91-manual-737373" alt="CI: manual" /></a>
+      <a href="https://pypi.org/project/echidnae-fetch/"><img src="https://img.shields.io/pypi/v/echidnae-fetch" alt="PyPI version" /></a>
+      <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.14%2B-blue" alt="Python 3.14+" /></a>
+    </td>
+  </tr>
+</table>
 
 A Python 3.14 implementation of the core JavaScript Fetch API, built with the
 standard library. There are no runtime dependencies. The HTTP transport uses
 `urllib.request`; requests run on background threads so `await` does not block
 the asyncio event loop.
 
-## Install
+## Quickstart
 
 ```sh
 python -m pip install echidnae-fetch
