@@ -1,6 +1,16 @@
-# <img src="docs/assets/echidnae-avatar.png" width="40" alt="" /> echidnae
-
-[![PyPI version](https://img.shields.io/pypi/v/echidnae)](https://pypi.org/project/echidnae/) [![Python 3.14+](https://img.shields.io/badge/Python-3.14%2B-blue)](#quickstart) [npm alpha](https://www.npmjs.com/package/@echidnae/python)
+<table>
+  <tr>
+    <td valign="middle">
+      <img src="docs/assets/echidnae-avatar.png" width="75" alt="echidnae mark" />
+    </td>
+    <td valign="middle">
+      <h1>echidnae</h1>
+      <a href="https://pypi.org/project/echidnae/"><img src="https://img.shields.io/pypi/v/echidnae" alt="PyPI version" /></a>
+      <a href="#quickstart"><img src="https://img.shields.io/badge/Python-3.14%2B-blue" alt="Python 3.14+" /></a>
+      <a href="https://www.npmjs.com/package/@echidnae/python"><img src="https://img.shields.io/npm/v/%40echidnae%2Fpython/alpha" alt="npm alpha version" /></a>
+    </td>
+  </tr>
+</table>
 
 Independent language implementations and interoperability across Python and
 JavaScript, maintained in one monorepo with independently installable packages.
