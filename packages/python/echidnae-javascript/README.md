@@ -1,11 +1,11 @@
 <table>
   <tr>
     <td valign="middle">
-      <img src="https://raw.githubusercontent.com/wispsy/echidnae/main/docs/assets/echidnae-javascript-avatar.png" width="75" alt="echidnae-javascript mark" />
+      <img src="../../../docs/assets/echidnae-javascript-avatar.png" width="75" alt="echidnae-javascript mark" />
     </td>
     <td valign="middle">
       <h1>echidnae-javascript</h1>
-      <a href="https://github.com/wispsy/echidnae/blob/main/docs/manual-verification.md"><img src="https://img.shields.io/badge/CI%20%F0%9F%8D%91-manual-737373" alt="CI: manual" /></a>
+      <a href="../../../docs/manual-verification.md"><img src="https://img.shields.io/badge/CI%20%F0%9F%8D%91-manual-737373" alt="CI: manual" /></a>
       <a href="https://pypi.org/project/echidnae-javascript/"><img src="https://img.shields.io/pypi/v/echidnae-javascript" alt="PyPI version" /></a>
       <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.14%2B-blue" alt="Python 3.14+" /></a>
     </td>
@@ -15,6 +15,8 @@
 JavaScript-style objects, methods and functions for Python 3.14+, using the
 shared `echidnae.javascript` namespace. An alpha compatibility layer with a
 documented subset of ECMAScript behavior.
+
+## Quickstart
 
 ```sh
 python -m pip install echidnae-javascript==0.3.0

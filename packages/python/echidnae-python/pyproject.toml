@@ -2,7 +2,7 @@
 name = "echidnae-python"
 version = "0.3.0"
 description = "Verified offline Python application assembly and runtime interfaces"
-readme = "README.md"
+readme = "README-pypi.md"
 authors = [{ name = "ellainng", email = "299958882+ellainng@users.noreply.github.com" }]
 requires-python = ">=3.14"
 license = "MIT"

@@ -35,6 +35,7 @@ def check_archives():
         else:
             namespace = name.removeprefix("echidnae-")
             assert modules and all(p.startswith(f"echidnae/{namespace}/") for p in modules)
+        expected_readme = (package / project["readme"]).read_text(encoding="utf-8").strip()
         expected = set(modules) | {info + p for p in ["METADATA", "WHEEL", "RECORD"]}
         expected |= {info + "licenses/" + p for p in project["license-files"]}
         if project.get("scripts"):
@@ -47,6 +48,7 @@ def check_archives():
             metadata = BytesParser().parsebytes(archive.read(info + "METADATA"))
             assert metadata["Name"] == name and metadata["Version"] == version
             assert metadata["License-Expression"] == "MIT"
+            assert metadata.get_payload(decode=True).decode("utf-8").strip() == expected_readme, (name, "wheel README")
             assert not any(p.lower().startswith(("pocket-python", "python-javascript", "javascript-json", "javascript-fetch-api"))
                            for p in metadata.get_all("Requires-Dist", []))
         allowed = {"pyproject.toml", "pyproject.toml.orig", "PKG-INFO", project["readme"], *project["license-files"]}
@@ -57,6 +59,11 @@ def check_archives():
             names = [p.name for p in archive.getmembers() if p.isfile()]
             assert len(names) == len(set(names)) and all(p.isdir() or p.isfile() for p in archive.getmembers())
             assert set(names) == {prefix + "/" + p for p in allowed}, (name, "sdist contents")
+            file = archive.extractfile(prefix + "/PKG-INFO")
+            assert file is not None
+            with file:
+                metadata = BytesParser().parsebytes(file.read())
+            assert metadata.get_payload(decode=True).decode("utf-8").strip() == expected_readme, (name, "sdist README")
         projects[name] = (version, wheel, source)
     return projects
 
