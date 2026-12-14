@@ -1,4 +1,16 @@
-# echidnae-json
+<table>
+  <tr>
+    <td valign="middle">
+      <img src="https://raw.githubusercontent.com/wispsy/echidnae/main/docs/assets/echidnae-json-avatar.png" width="75" alt="echidnae-json mark" />
+    </td>
+    <td valign="middle">
+      <h1>echidnae-json</h1>
+      <a href="https://github.com/wispsy/echidnae/blob/main/docs/manual-verification.md"><img src="https://img.shields.io/badge/CI%20%F0%9F%8D%91-manual-737373" alt="CI: manual" /></a>
+      <a href="https://pypi.org/project/echidnae-json/"><img src="https://img.shields.io/pypi/v/echidnae-json" alt="PyPI version" /></a>
+      <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.14%2B-blue" alt="Python 3.14+" /></a>
+    </td>
+  </tr>
+</table>
 
 Parse JSON in Python and traverse its objects with JavaScript-style dot access:
 
