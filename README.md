@@ -12,6 +12,8 @@
   </tr>
 </table>
 
+[![CI: manual](https://img.shields.io/badge/CI%20%F0%9F%8D%91-manual-737373)](docs/manual-verification.md)
+
 Independent language implementations and interoperability across Python and
 JavaScript, maintained in one monorepo with independently installable packages.
 
