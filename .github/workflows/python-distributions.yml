@@ -36,7 +36,8 @@ jobs:
       - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
         with:
           node-version: '24.19.0'
-      - run: python -m pip --isolated install --only-binary=:all: --require-hashes -r .ci/python-build-tools.txt
+      - run: >-
+          python -m pip --isolated install --only-binary=:all: --require-hashes -r .ci/python-build-tools.txt
       - name: Build and verify all Python distributions
         run: |
           for package in packages/python/*/pyproject.toml; do
