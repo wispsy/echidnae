@@ -51,9 +51,9 @@ def check_archives():
             assert metadata.get_payload(decode=True).decode("utf-8").strip() == expected_readme, (name, "wheel README")
             assert not any(p.lower().startswith(("pocket-python", "python-javascript", "javascript-json", "javascript-fetch-api"))
                            for p in metadata.get_all("Requires-Dist", []))
-        allowed = {"pyproject.toml", "pyproject.toml.orig", "PKG-INFO", project["readme"], *project["license-files"]}
+        allowed = {"pyproject.toml", "PKG-INFO", project["readme"], *project["license-files"]}
         allowed |= {"src/" + path for path in modules}
-        for pattern in data.get("tool", {}).get("uv", {}).get("build-backend", {}).get("source-include", []):
+        for pattern in data["tool"]["evok-build"].get("source-include", []):
             allowed |= {p.relative_to(package).as_posix() for p in package.glob(pattern) if p.is_file()}
         with tarfile.open(source) as archive:
             names = [p.name for p in archive.getmembers() if p.isfile()]
