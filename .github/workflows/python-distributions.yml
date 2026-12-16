@@ -1,0 +1,46 @@
+name: Python distributions
+
+on:
+  pull_request:
+    paths:
+      - .github/workflows/python-distributions.yml
+      - .ci/python-build-tools.txt
+      - packages/python/**
+      - scripts/check_distributions.py
+      - scripts/installed_python_smoke.py
+  push:
+    branches: [main]
+    paths:
+      - .github/workflows/python-distributions.yml
+      - .ci/python-build-tools.txt
+      - packages/python/**
+      - scripts/check_distributions.py
+      - scripts/installed_python_smoke.py
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  qualification:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1
+        with:
+          python-version: '3.14'
+      - uses: astral-sh/setup-uv@c771a70e6277c0a99b617c7a806ffedaca235ff9
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.19.0'
+      - run: >-
+          python -m pip --isolated install --only-binary=:all: --require-hashes -r .ci/python-build-tools.txt
+      - name: Build and verify all Python distributions
+        run: |
+          for package in packages/python/*/pyproject.toml; do
+            ev build "${package%/pyproject.toml}" --backend declared --dist dist/python
+          done
+          python scripts/check_distributions.py
