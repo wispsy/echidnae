@@ -2,7 +2,7 @@
 name = "echidnae-workspace"
 version = "0.1.0"
 requires-python = ">=3.14"
-dependencies = ["echidnae==0.1.0", "echidnae-python==0.3.0"]
+dependencies = ["echidnae==0.1.1", "echidnae-python==0.3.1"]
 
 [tool.uv]
 package = false
@@ -19,4 +19,4 @@ echidnae-python = { workspace = true }
 
 [dependency-groups]
 browser-tests = ["playwright==1.64.0"]
-compiled-build = ["echidnae-javascript==0.3.0"]
+compiled-build = ["echidnae-javascript==0.3.1"]

@@ -1,13 +1,13 @@
 <table>
   <tr>
     <td valign="middle">
-      <img src="../../../docs/assets/echidnae-fetch-avatar.png" width="75" alt="echidnae-fetch mark" />
+      <img src="https://raw.githubusercontent.com/wispsy/echidnae/main/docs/assets/echidnae-fetch-avatar.png" width="75" alt="echidnae-fetch mark" />
     </td>
     <td valign="middle">
       <h1>echidnae-fetch</h1>
-      <a href="../../../docs/manual-verification.md"><img src="https://img.shields.io/badge/CI%20%F0%9F%8D%91-manual-737373" alt="CI: manual" /></a>
-      <a href="https://pypi.org/project/echidnae-fetch/"><img src="https://img.shields.io/pypi/v/echidnae-fetch" alt="PyPI version" /></a>
-      <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.14%2B-blue" alt="Python 3.14+" /></a>
+      <a href="https://github.com/wispsy/echidnae/blob/main/docs/manual-verification.md"><img src="https://img.shields.io/badge/CI%20%F0%9F%8D%91-manual-737373" alt="CI: manual" /></a>
+      <a href="https://pypi.org/project/echidnae-fetch/"><img src="https://img.shields.io/pypi/v/echidnae-fetch?label=pypi" alt="pypi" /></a>
+      <a href="https://www.python.org/"><img src="https://img.shields.io/badge/python-3.14%2B-blue" alt="python 3.14+" /></a>
     </td>
   </tr>
 </table>
@@ -16,6 +16,13 @@ A Python 3.14 implementation of the core JavaScript Fetch API, built with the
 standard library. There are no runtime dependencies. The HTTP transport uses
 `urllib.request`; requests run on background threads so `await` does not block
 the asyncio event loop.
+
+In an existing [Evok](https://github.com/wispsy/evok) project, run
+
+```sh
+ev add echidnae-fetch
+ev install
+```
 
 ## Quickstart
 
@@ -238,3 +245,8 @@ without installing the package or its build backend:
 ```sh
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```
+
+## Documentation
+
+- [Echidnae source and package guide](https://github.com/wispsy/echidnae)
+- [Evok package management and builds](https://github.com/wispsy/evok)

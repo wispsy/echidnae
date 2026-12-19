@@ -6,9 +6,8 @@
     <td valign="middle">
       <h1>echidnae</h1>
       <a href="docs/manual-verification.md"><img src="https://img.shields.io/badge/CI%20%F0%9F%8D%91-manual-737373" alt="CI: manual" /></a>
-      <a href="https://pypi.org/project/echidnae/"><img src="https://img.shields.io/pypi/v/echidnae" alt="PyPI version" /></a>
-      <a href="#quickstart"><img src="https://img.shields.io/badge/Python-3.14%2B-blue" alt="Python 3.14+" /></a>
-      <a href="https://www.npmjs.com/package/@echidnae/python"><img src="https://img.shields.io/npm/v/%40echidnae%2Fpython/alpha" alt="npm alpha version" /></a>
+      <a href="https://pypi.org/project/echidnae/"><img src="https://img.shields.io/pypi/v/echidnae?label=pypi" alt="pypi" /></a>
+      <a href="#quickstart"><img src="https://img.shields.io/badge/python-3.14%2B-blue" alt="python 3.14+" /></a>
     </td>
   </tr>
 </table>
@@ -114,3 +113,5 @@ Node/Chromium conformance. See [release instructions](RELEASING.md),
 and the [Echidnae Project](https://github.com/orgs/wispsy/projects/8).
 Original component histories are preserved under `history/` branches and in
 their former repositories. MIT license; preserve the bundled CPython and Unicode notices.
+
+[Evok](https://github.com/wispsy/evok) can manage Python environments for the independently installed packages.

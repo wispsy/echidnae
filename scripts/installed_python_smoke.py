@@ -34,7 +34,7 @@ assert (root / "web/runtime/LICENSE").read_bytes() == b"Synthetic test license"
 if sys.argv[2] == "compiled":
     from echidnae.python._compiler_lock import COMPILER_VERSION, COMPILER_FINGERPRINT
     from echidnae.python.compiled import build_compiled, read_client
-    assert metadata.version("echidnae-javascript") == COMPILER_VERSION == "0.3.0"
+    assert metadata.version("echidnae-javascript") == COMPILER_VERSION
     client = root / "client"
     client.mkdir()
     source = b"from echidnae.javascript.browser import on_click\nasync def show(text):\n    print(len(text))\nasync def main():\n    await on_click('run', show)\n"

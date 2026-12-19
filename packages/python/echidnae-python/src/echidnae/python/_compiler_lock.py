@@ -1,7 +1,7 @@
 """Build-only compiler source identity adopted for compiled-javascript/1."""
 
-COMPILER_REVISION = "echidnae-javascript/0.3.0"
-COMPILER_VERSION = "0.3.0"
+COMPILER_REVISION = "echidnae-javascript/0.3.1"
+COMPILER_VERSION = "0.3.1"
 COMPILER_FINGERPRINT = 'd5a97426fea9d7620933b44661288a10c50248337ec7861295a342457f63f312'
 COMPILER_FILES = (
     '__init__.py',

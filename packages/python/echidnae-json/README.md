@@ -1,16 +1,29 @@
 <table>
   <tr>
     <td valign="middle">
-      <img src="../../../docs/assets/echidnae-json-avatar.png" width="75" alt="echidnae-json mark" />
+      <img src="https://raw.githubusercontent.com/wispsy/echidnae/main/docs/assets/echidnae-json-avatar.png" width="75" alt="echidnae-json mark" />
     </td>
     <td valign="middle">
       <h1>echidnae-json</h1>
-      <a href="../../../docs/manual-verification.md"><img src="https://img.shields.io/badge/CI%20%F0%9F%8D%91-manual-737373" alt="CI: manual" /></a>
-      <a href="https://pypi.org/project/echidnae-json/"><img src="https://img.shields.io/pypi/v/echidnae-json" alt="PyPI version" /></a>
-      <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.14%2B-blue" alt="Python 3.14+" /></a>
+      <a href="https://github.com/wispsy/echidnae/blob/main/docs/manual-verification.md"><img src="https://img.shields.io/badge/CI%20%F0%9F%8D%91-manual-737373" alt="CI: manual" /></a>
+      <a href="https://pypi.org/project/echidnae-json/"><img src="https://img.shields.io/pypi/v/echidnae-json?label=pypi" alt="pypi" /></a>
+      <a href="https://www.python.org/"><img src="https://img.shields.io/badge/python-3.14%2B-blue" alt="python 3.14+" /></a>
     </td>
   </tr>
 </table>
+
+In an existing [Evok](https://github.com/wispsy/evok) project, run
+
+```sh
+ev add echidnae-json
+ev install
+```
+
+## Quickstart
+
+```sh
+python -m pip install echidnae-json
+```
 
 Parse JSON in Python and traverse its objects with JavaScript-style dot access:
 
@@ -25,12 +38,6 @@ assert obj[0]["key"]["value"] == "hello"
 
 Requires Python 3.14 or later and has no runtime dependencies. The import is `echidnae.json`; Python's standard-library `json` remains available. The distribution
 name is `echidnae-json`.
-
-## Quickstart
-
-```sh
-python -m pip install echidnae-json
-```
 
 Use `from echidnae.json import JSON` for the facade, or `import echidnae.json as JSON` for the module API.
 
@@ -155,3 +162,8 @@ non-finite numbers with `ValueError`, and rejects unsupported Python objects
 with `TypeError`. Use `JSON.stringify()` or `JSON.dumps()` to serialize parsed
 objects: they convert containers to plain dictionaries and lists before
 encoding, so JSON keys such as `items` do not interfere with the encoder.
+
+## Documentation
+
+- [Echidnae source and package guide](https://github.com/wispsy/echidnae)
+- [Evok package management and builds](https://github.com/wispsy/evok)

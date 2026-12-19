@@ -3,15 +3,21 @@ import assert from "node:assert/strict";
 import {execFileSync} from "node:child_process";
 import {readFileSync, mkdirSync, mkdtempSync, rmSync, writeFileSync} from "node:fs";
 import {tmpdir} from "node:os";
-import {resolve} from "node:path";
+import {dirname, resolve} from "node:path";
 import {fileURLToPath} from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const packageRoot = resolve(root, "packages/javascript/echidnae-python");
 const directory = resolve(root, "dist/npm");
 mkdirSync(directory, {recursive: true});
-const npm = process.platform === "win32" ? "npm.cmd" : "npm";
-const [packed] = JSON.parse(execFileSync(npm, ["pack", "--json", "--pack-destination", directory],
+function runNpm(args, options) {
+  if (process.platform === "win32") {
+    const cli = resolve(dirname(process.execPath), "node_modules/npm/bin/npm-cli.js");
+    return execFileSync(process.execPath, [cli, ...args], options);
+  }
+  return execFileSync("npm", args, options);
+}
+const [packed] = JSON.parse(runNpm(["pack", "--json", "--pack-destination", directory],
   {cwd: packageRoot, encoding: "utf8", stdio: ["ignore", "pipe", "inherit"]}));
 assert.equal(packed.name, "@echidnae/python");
 const files = JSON.parse(readFileSync(resolve(packageRoot, "runtime-files.json"), "utf8"));
@@ -19,7 +25,7 @@ assert.deepEqual(packed.files.map(file => file.path).sort(),
   ["package.json", "index.mjs", "README.md", "LICENSE", ...files.map(name => "lib/" + name)].sort());
 const temporary = mkdtempSync(resolve(tmpdir(), "echidnae-npm-"));
 try {
-  execFileSync(npm, ["install", "--ignore-scripts", "--no-audit", "--no-fund", "--package-lock=false", resolve(directory, packed.filename)],
+  runNpm(["install", "--ignore-scripts", "--no-audit", "--no-fund", "--package-lock=false", resolve(directory, packed.filename)],
     {cwd: temporary, stdio: "inherit"});
   for (const name of files) {
     assert.deepEqual(readFileSync(resolve(temporary, "node_modules/@echidnae/python/lib", name)),

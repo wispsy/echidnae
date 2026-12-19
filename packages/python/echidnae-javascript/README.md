@@ -1,13 +1,13 @@
 <table>
   <tr>
     <td valign="middle">
-      <img src="../../../docs/assets/echidnae-javascript-avatar.png" width="75" alt="echidnae-javascript mark" />
+      <img src="https://raw.githubusercontent.com/wispsy/echidnae/main/docs/assets/echidnae-javascript-avatar.png" width="75" alt="echidnae-javascript mark" />
     </td>
     <td valign="middle">
       <h1>echidnae-javascript</h1>
-      <a href="../../../docs/manual-verification.md"><img src="https://img.shields.io/badge/CI%20%F0%9F%8D%91-manual-737373" alt="CI: manual" /></a>
-      <a href="https://pypi.org/project/echidnae-javascript/"><img src="https://img.shields.io/pypi/v/echidnae-javascript" alt="PyPI version" /></a>
-      <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.14%2B-blue" alt="Python 3.14+" /></a>
+      <a href="https://github.com/wispsy/echidnae/blob/main/docs/manual-verification.md"><img src="https://img.shields.io/badge/CI%20%F0%9F%8D%91-manual-737373" alt="CI: manual" /></a>
+      <a href="https://pypi.org/project/echidnae-javascript/"><img src="https://img.shields.io/pypi/v/echidnae-javascript?label=pypi" alt="pypi" /></a>
+      <a href="https://www.python.org/"><img src="https://img.shields.io/badge/python-3.14%2B-blue" alt="python 3.14+" /></a>
     </td>
   </tr>
 </table>
@@ -16,10 +16,17 @@ JavaScript-style objects, methods and functions for Python 3.14+, using the
 shared `echidnae.javascript` namespace. An alpha compatibility layer with a
 documented subset of ECMAScript behavior.
 
+In an existing [Evok](https://github.com/wispsy/evok) project, run
+
+```sh
+ev add echidnae-javascript
+ev install
+```
+
 ## Quickstart
 
 ```sh
-python -m pip install echidnae-javascript==0.3.0
+python -m pip install echidnae-javascript
 ```
 
 ```python
@@ -84,7 +91,7 @@ rules for its supported subset.
 Core data objects and sparse arrays; UTF-16 String methods; Number predicates and
 prefix parsers; Boolean conversion; selected Math functions; JSON; and the
 standalone Fetch/Promise APIs. See the complete
-[compatibility matrix](docs/compatibility.md) for method lists and limits.
+[compatibility matrix](https://github.com/wispsy/echidnae/blob/main/packages/python/echidnae-javascript/docs/compatibility.md) for method lists and limits.
 
 Python keywords require `Array.from_`, `Object.is_`, and `Promise.finally_`.
 `None` represents `null`; `undefined` is a separate singleton. Array bracket
@@ -93,9 +100,9 @@ indices follow JavaScript rules: `values[-1]` is a named property, and
 `Array.of(3)` creates one element containing 3.
 
 Version 0.3.0 retains a bounded Python-to-JavaScript compiler: a
-[binding-aware front end](docs/compiler-front-end.md), [ES module emitter](docs/compiler-emitter.md),
-[local-module compiler](docs/compiler-modules.md), [async profile](docs/compiler-async.md)
-and [browser worker/host target](docs/compiler-browser.md). Python parses source
+[binding-aware front end](https://github.com/wispsy/echidnae/blob/main/packages/python/echidnae-javascript/docs/compiler-front-end.md), [ES module emitter](https://github.com/wispsy/echidnae/blob/main/packages/python/echidnae-javascript/docs/compiler-emitter.md),
+[local-module compiler](https://github.com/wispsy/echidnae/blob/main/packages/python/echidnae-javascript/docs/compiler-modules.md), [async profile](https://github.com/wispsy/echidnae/blob/main/packages/python/echidnae-javascript/docs/compiler-async.md)
+and [browser worker/host target](https://github.com/wispsy/echidnae/blob/main/packages/python/echidnae-javascript/docs/compiler-browser.md). Python parses source
 at build time; generated modules and selected helpers execute on the client.
 The separate pocket-python interpreter will parse newly entered Python in the browser.
 
@@ -106,10 +113,10 @@ artifact = compile_source("def count(text):\n    return len(text)", filename="co
 # artifact.files contains emitted echidnae.javascript, source map and provenance notice.
 ```
 
-This alpha supports the explicit [compiler language](docs/compiler-language.md),
+This alpha supports the explicit [compiler language](https://github.com/wispsy/echidnae/blob/main/packages/python/echidnae-javascript/docs/compiler-language.md),
 not arbitrary Python dependencies or complete ECMAScript. Prototypes, descriptors,
 Date, RegExp, Map/Set, typed arrays and unlisted APIs remain future work. See
-[0.2.0 release notes](docs/release-0.2.0.md), the [implementation plan](IMPLEMENTATION_PLAN.md),
+[0.2.0 release notes](https://github.com/wispsy/echidnae/blob/main/packages/python/echidnae-javascript/docs/release-0.2.0.md), the [implementation plan](https://github.com/wispsy/echidnae/blob/main/packages/python/echidnae-javascript/IMPLEMENTATION_PLAN.md),
 [issues](https://github.com/wispsy/echidnae/issues) and
 [Project](https://github.com/orgs/wispsy/projects/11).
 
@@ -126,16 +133,21 @@ when Node is absent locally; CI and release builds require it. Runtime code
 needs only Python and the two declared companions. Tests make no external
 network requests.
 
-The [compiler emitter](docs/compiler-emitter.md) produces deterministic
+The [compiler emitter](https://github.com/wispsy/echidnae/blob/main/packages/python/echidnae-javascript/docs/compiler-emitter.md) produces deterministic
 ES modules for the approved single-module Python profile. The compiler APIs are included in the 0.3.0 distribution.
 
-The explicit [async compiler profile](docs/compiler-async.md) adds lazy coroutines,
-awaited Promise values, callbacks and context cancellation. The [browser target](docs/compiler-browser.md) adds named DOM controls, callbacks,
+The explicit [async compiler profile](https://github.com/wispsy/echidnae/blob/main/packages/python/echidnae-javascript/docs/compiler-async.md) adds lazy coroutines,
+awaited Promise values, callbacks and context cancellation. The [browser target](https://github.com/wispsy/echidnae/blob/main/packages/python/echidnae-javascript/docs/compiler-browser.md) adds named DOM controls, callbacks,
 native Fetch text and worker stop/restart.
 
-Build the local [text_metrics browser example](docs/compiler-browser.md#run-the-example)
+Build the local [text_metrics browser example](https://github.com/wispsy/echidnae/blob/main/packages/python/echidnae-javascript/docs/compiler-browser.md#run-the-example)
 with `uv run python examples/browser_text_metrics.py --output build/browser-text-metrics`.
 It uses our emitted modules and helpers in a worker; source parsing remains the
 separate independent-interpreter milestone.
 
-The compiler has a versioned [CPython/Node/browser parity suite](docs/compiler-conformance.md) with typed results, source-map error checks and explicit unsupported boundaries.
+The compiler has a versioned [CPython/Node/browser parity suite](https://github.com/wispsy/echidnae/blob/main/packages/python/echidnae-javascript/docs/compiler-conformance.md) with typed results, source-map error checks and explicit unsupported boundaries.
+
+## Documentation
+
+- [Echidnae source and package guide](https://github.com/wispsy/echidnae)
+- [Evok package management and builds](https://github.com/wispsy/evok)
