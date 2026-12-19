@@ -2,7 +2,8 @@
 name = "echidnae-javascript"
 version = "0.3.0"
 description = "JavaScript-style Python values and a bounded Python-to-JavaScript compiler"
-readme = "README-pypi.md"
+readme = "README.md"
+keywords = ["javascript", "compiler", "ecmascript", "interop", "python"]
 authors = [{ name = "ellainng", email = "299958882+ellainng@users.noreply.github.com" }]
 requires-python = ">=3.14"
 license = "MIT"

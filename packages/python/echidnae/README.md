@@ -1,13 +1,13 @@
 <table>
   <tr>
     <td valign="middle">
-      <img src="../../../docs/assets/echidnae-avatar.png" width="75" alt="echidnae mark" />
+      <img src="https://raw.githubusercontent.com/wispsy/echidnae/main/docs/assets/echidnae-avatar.png" width="75" alt="echidnae mark" />
     </td>
     <td valign="middle">
       <h1>echidnae</h1>
-      <a href="../../../docs/manual-verification.md"><img src="https://img.shields.io/badge/CI%20%F0%9F%8D%91-manual-737373" alt="CI: manual" /></a>
-      <a href="https://pypi.org/project/echidnae/"><img src="https://img.shields.io/pypi/v/echidnae" alt="PyPI version" /></a>
-      <a href="https://www.python.org/"><img src="https://img.shields.io/badge/Python-3.14%2B-blue" alt="Python 3.14+" /></a>
+      <a href="https://github.com/wispsy/echidnae/blob/main/docs/manual-verification.md"><img src="https://img.shields.io/badge/CI%20%F0%9F%8D%91-manual-737373" alt="CI: manual" /></a>
+      <a href="https://pypi.org/project/echidnae/"><img src="https://img.shields.io/pypi/v/echidnae?label=pypi" alt="pypi" /></a>
+      <a href="https://www.python.org/"><img src="https://img.shields.io/badge/python-3.14%2B-blue" alt="python 3.14+" /></a>
     </td>
   </tr>
 </table>
@@ -28,4 +28,9 @@ from echidnae.json import JSON
 from echidnae.fetch import fetch
 ```
 
-Install `echidnae-python` separately for offline Python application tooling, or `@echidnae/python` from npm for the JavaScript Python interpreter. See [the repository](../../../README.md) for scope, examples and release notes.
+Install `echidnae-python` separately for offline Python application tooling, or `@echidnae/python` from npm for the JavaScript Python interpreter. See [the repository](https://github.com/wispsy/echidnae) for scope, examples and release notes.
+
+## Documentation
+
+- [Echidnae source and package guide](https://github.com/wispsy/echidnae)
+- [Evok package management and builds](https://github.com/wispsy/evok)

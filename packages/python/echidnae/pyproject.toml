@@ -2,7 +2,8 @@
 name = "echidnae"
 version = "0.1.0"
 description = "Independent language implementations and interoperability"
-readme = "README-pypi.md"
+readme = "README.md"
+keywords = ["interoperability", "javascript", "json", "fetch", "language-runtime"]
 requires-python = ">=3.14"
 license = "MIT"
 license-files = ["LICENSE"]

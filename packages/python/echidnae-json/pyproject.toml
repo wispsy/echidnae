@@ -2,7 +2,8 @@
 name = "echidnae-json"
 version = "0.1.1"
 description = "JSON parsing, serialization and JavaScript-style object traversal"
-readme = "README-pypi.md"
+readme = "README.md"
+keywords = ["json", "serialization", "deserialization", "object-traversal"]
 authors = [{ name = "ellainng", email = "299958882+ellainng@users.noreply.github.com" }]
 requires-python = ">=3.14"
 license = "MIT"
