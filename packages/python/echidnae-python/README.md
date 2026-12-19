@@ -14,6 +14,13 @@
 
 Python 3.14+ tooling for assembling verified offline applications from explicit source and runtime assets. This is the Python interface; the independent JavaScript Python interpreter is distributed as `@echidnae/python` on npm.
 
+In an existing [Evok](https://github.com/wispsy/evok) project, run
+
+```sh
+ev add echidnae-python
+ev install
+```
+
 ## Quickstart
 
 ```sh

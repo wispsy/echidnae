@@ -16,6 +16,13 @@ JavaScript-style objects, methods and functions for Python 3.14+, using the
 shared `echidnae.javascript` namespace. An alpha compatibility layer with a
 documented subset of ECMAScript behavior.
 
+In an existing [Evok](https://github.com/wispsy/evok) project, run
+
+```sh
+ev add echidnae-javascript
+ev install
+```
+
 ## Quickstart
 
 ```sh

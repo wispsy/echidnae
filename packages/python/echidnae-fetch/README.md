@@ -17,6 +17,13 @@ standard library. There are no runtime dependencies. The HTTP transport uses
 `urllib.request`; requests run on background threads so `await` does not block
 the asyncio event loop.
 
+In an existing [Evok](https://github.com/wispsy/evok) project, run
+
+```sh
+ev add echidnae-fetch
+ev install
+```
+
 ## Quickstart
 
 ```sh

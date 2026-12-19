@@ -12,6 +12,13 @@
   </tr>
 </table>
 
+In an existing [Evok](https://github.com/wispsy/evok) project, run
+
+```sh
+ev add echidnae-json
+ev install
+```
+
 ## Quickstart
 
 ```sh
