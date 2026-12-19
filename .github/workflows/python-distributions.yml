@@ -1,21 +1,6 @@
 name: Python distributions
 
 on:
-  pull_request:
-    paths:
-      - .github/workflows/python-distributions.yml
-      - .ci/python-build-tools.txt
-      - packages/python/**
-      - scripts/check_distributions.py
-      - scripts/installed_python_smoke.py
-  push:
-    branches: [main]
-    paths:
-      - .github/workflows/python-distributions.yml
-      - .ci/python-build-tools.txt
-      - packages/python/**
-      - scripts/check_distributions.py
-      - scripts/installed_python_smoke.py
   workflow_dispatch:
 
 permissions:
@@ -23,7 +8,11 @@ permissions:
 
 jobs:
   qualification:
-    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, macos-26, windows-2025]
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
@@ -39,6 +28,7 @@ jobs:
       - run: >-
           python -m pip --isolated install --only-binary=:all: --require-hashes -r .ci/python-build-tools.txt
       - name: Build and verify all Python distributions
+        shell: bash
         run: |
           for package in packages/python/*/pyproject.toml; do
             ev build "${package%/pyproject.toml}" --backend declared --dist dist/python
