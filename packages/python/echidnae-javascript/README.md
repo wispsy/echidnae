@@ -19,7 +19,7 @@ documented subset of ECMAScript behavior.
 ## Quickstart
 
 ```sh
-python -m pip install echidnae-javascript==0.3.0
+python -m pip install echidnae-javascript
 ```
 
 ```python

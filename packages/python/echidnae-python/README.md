@@ -17,7 +17,7 @@ Python 3.14+ tooling for assembling verified offline applications from explicit 
 ## Quickstart
 
 ```sh
-python -m pip install echidnae-python==0.3.0
+python -m pip install echidnae-python
 echidnae-python --help
 ```
 
@@ -26,7 +26,10 @@ from echidnae.python.interpreter import build_interpreter, read_interpreter
 from echidnae.python.compiled import build_compiled, read_client
 ```
 
-Runtime assets are supplied explicitly. Compiled applications require `echidnae-javascript==0.3.0` as build tooling. No compiler, interpreter binary or network download is installed implicitly. Existing versioned artifact identifiers are retained for compatibility. See the [application guides](https://github.com/wispsy/echidnae/tree/main/docs) and [migration guide](https://github.com/wispsy/echidnae/blob/main/docs/migration.md).
+Runtime assets are supplied explicitly. Compiled applications use
+`echidnae-javascript==0.3.1` as build tooling. Install the compiler separately.
+See the [application guides](https://github.com/wispsy/echidnae/tree/main/docs)
+and [migration guide](https://github.com/wispsy/echidnae/blob/main/docs/migration.md).
 
 The interpreter remains an alpha implementation with explicit language and library profiles; installation does not certify unrestricted Python or third-party package compatibility. MIT license.
 

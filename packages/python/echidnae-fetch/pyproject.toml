@@ -1,6 +1,6 @@
 [project]
 name = "echidnae-fetch"
-version = "0.2.1"
+version = "0.2.2"
 description = "JavaScript-style Fetch and Promise APIs for Python"
 readme = "README.md"
 keywords = ["http", "fetch", "promise", "asyncio", "javascript"]

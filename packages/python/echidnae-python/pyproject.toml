@@ -1,6 +1,6 @@
 [project]
 name = "echidnae-python"
-version = "0.3.0"
+version = "0.3.1"
 description = "Verified offline Python application assembly and runtime interfaces"
 readme = "README.md"
 keywords = ["offline-applications", "application-builder", "python-runtime", "webassembly"]

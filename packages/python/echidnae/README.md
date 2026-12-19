@@ -17,7 +17,7 @@ Independent language implementations and interoperability.
 ## Quickstart
 
 ```sh
-python -m pip install echidnae==0.1.0
+python -m pip install echidnae
 ```
 
 Installs `echidnae-javascript`, `echidnae-json` and `echidnae-fetch`. Each component can also be installed independently and contributes to the implicit `echidnae` Python namespace.

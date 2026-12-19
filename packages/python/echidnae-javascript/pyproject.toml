@@ -1,6 +1,6 @@
 [project]
 name = "echidnae-javascript"
-version = "0.3.0"
+version = "0.3.1"
 description = "JavaScript-style Python values and a bounded Python-to-JavaScript compiler"
 readme = "README.md"
 keywords = ["javascript", "compiler", "ecmascript", "interop", "python"]

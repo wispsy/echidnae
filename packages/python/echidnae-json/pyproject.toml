@@ -1,6 +1,6 @@
 [project]
 name = "echidnae-json"
-version = "0.1.1"
+version = "0.1.2"
 description = "JSON parsing, serialization and JavaScript-style object traversal"
 readme = "README.md"
 keywords = ["json", "serialization", "deserialization", "object-traversal"]
