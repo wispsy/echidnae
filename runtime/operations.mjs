@@ -397,6 +397,11 @@ export function completion(kind, fields = {}) {
     case "name-stored": record = {kind}; break;
     case "with-exit-bound": case "with-enter-bound": case "with-entered": case "with-exited": case "with-tested": record = {kind}; break;
     case "match-sequence-length": record = {kind, receiver: fields.receiver, count: fields.count, star: fields.star, mode: fields.mode}; break;
+    case "match-mapping-length": record = {kind, count: fields.count}; break;
+    case "match-mapping-lookup":
+      record = {kind, receiver: fields.receiver, keys: fields.keys, seen: fields.seen, result: fields.result,
+        position: fields.position, phase: fields.phase, getter: fields.getter ?? null, sentinel: fields.sentinel ?? null}; break;
+    case "match-mapping-remove": record = {kind, keys: fields.keys, result: fields.result, position: fields.position}; break;
     case "discard": record = {kind}; break;
     default: throw new TypeError("Unknown operation completion: " + kind);
   }
@@ -435,6 +440,9 @@ function visit(record) {
     case "class": case "condition": case "name-stored": case "discard": case "for-iter": case "for-next": case "for-exhausted": return [];
     case "with-exit-bound": case "with-enter-bound": case "with-entered": case "with-exited": case "with-tested": return [];
     case "match-sequence-length": return [record.receiver];
+    case "match-mapping-length": return [];
+    case "match-mapping-lookup": return [record.receiver, record.keys, record.seen, record.result, record.getter, record.sentinel];
+    case "match-mapping-remove": return [record.keys, record.result];
     case "init": return [record.instance, ...completionRoots(record.after)];
     case "hierarchy-result": case "hierarchy-iter": case "hierarchy-sequence": return [record.transaction, record.type, ...record.before, ...record.pending, ...completionRoots(record.after)];
     case "native-doc-result":

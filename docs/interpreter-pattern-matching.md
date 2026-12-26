@@ -28,5 +28,13 @@ ordinary and captured-star patterns. A captured star produces a fresh list.
 Pattern failure keeps the subject and candidate work private until another
 case is selected.
 
-Mapping and class patterns have separate admission slices under #121.
+LA-219 adopts mapping patterns for dictionaries and dictionary subclasses.
+The shape test runs before key expressions. All requested values are found
+before nested patterns run. A subclass can supply its usual `get` callback,
+which receives the same private default on each lookup. A miss leaves
+captures untouched, and duplicate keys fail at compilation for equal literals
+or during lookup for equal dotted values. Successful rest capture creates
+an ordered shallow dictionary copy after the other patterns match.
+
+Class patterns and mapping proxy patterns retain separate admission under #121.
 Core-source/1 retains its explicit match refusal.
