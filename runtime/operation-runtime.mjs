@@ -888,6 +888,15 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const result = values.list([]); state.temporaries.push(result);
     return unaryTask("iter", receiver, site, continuation("unpack-iter", {receiver, result, before, tail}));
   };
+  const matchSequence = (receiver, count, star, mode, site) => {
+    const payload = classes.payload(receiver);
+    if (!["list", "tuple", "range", "memoryview"].includes(values.typeName(payload)))
+      return valueTask(null, site);
+    // A lone star requires only sequence admission.
+    if (count === 1 && star === 0)
+      return mode === "unpack" ? expandUnpack(receiver, 0, 0, site) : valueTask(receiver, site);
+    return unaryTask("len", receiver, site, continuation("match-sequence-length", {receiver, count, star, mode}));
+  };
   const unpackFinish = (record, site) => {
     const items = record.result.items;
     if (items.length < record.before + (record.tail ?? 0)) return unaryTask("unpack-short", record.result, site, record.after);
@@ -1352,6 +1361,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return result.task ?? valueTask(result.value, site, completion.after);
     }
     if (completion?.kind === "store-body") { block(state.frames.at(-1), completion.body); return null; }
+    if (completion?.kind === "match-sequence-length") {
+      const {receiver, count, star, mode} = completion;
+      if (star === null ? value !== BigInt(count) : value < BigInt(count - 1)) return valueTask(null, site);
+      if (mode !== "unpack") return valueTask(receiver, site);
+      return expandUnpack(receiver, star ?? count, star === null ? null : count - star - 1, site);
+    }
     if (completion?.kind.startsWith("with-")) return withResult(completion.kind, value, site);
     if (completion?.kind === "resume-control") { settle({kind: completion.signal, value: completion.value}); return null; }
     if (completion?.kind === "module-entry") return moduleEntry(completion, site, value.items[0], value.items[1]);
@@ -4269,5 +4284,5 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   };
   const call = (callable, args, keywords, keywordValues, site, completion = null) =>
     dispatch(callTask(callable, args, keywords, keywordValues, site, completion));
-  return Object.freeze({dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, resolveClassBases, prepareClass, importStatement: importer.statement});
+  return Object.freeze({dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, matchSequence, resolveClassBases, prepareClass, importStatement: importer.statement});
 }

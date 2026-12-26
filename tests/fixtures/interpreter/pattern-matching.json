@@ -4,7 +4,8 @@
   "profile": "classes-source/1",
   "reference_version": "3.14.7",
   "implemented_stages": [
-    "LA217"
+    "LA217",
+    "LA218"
   ],
   "cases": [
     {
@@ -77,12 +78,10 @@
       "error_type": "SyntaxError"
     },
     {
-      "id": "sequence-pattern-deferred",
-      "stage": "Future",
+      "id": "sequence-pattern",
+      "stage": "LA218",
       "source": "match [1, 2]:\n    case [first, last]: print(first + last)\n",
-      "stdout": "3\n",
-      "owner": "#121",
-      "boundary": "Sequence patterns retain their own extraction contract."
+      "stdout": "3\n"
     },
     {
       "id": "mapping-pattern-deferred",
@@ -99,6 +98,50 @@
       "stdout": "8\n",
       "owner": "#121",
       "boundary": "Class patterns retain their own type and attribute contract."
+    },
+    {
+      "id": "sequence-admission-and-star-captures",
+      "stage": "LA218",
+      "source": "class Duck:\n    def __len__(self): raise AssertionError(\"not a sequence\")\n    def __getitem__(self, key): raise AssertionError(\"not a sequence\")\nfor item in (Duck(), \"ab\", b\"ab\", bytearray(b\"ab\")):\n    match item:\n        case [_, _]: print(\"unexpected\")\n        case _: print(type(item).__name__)\nmatch range(4):\n    case (first, *rest, last): print(first, rest, last, type(rest).__name__)\nmatch memoryview(b\"ab\"):\n    case left, right: print(left, right)\nmatch ():\n    case []: print(\"empty\")\n",
+      "stdout": "Duck\nstr\nbytes\nbytearray\n0 [1, 2] 3 list\n97 98\nempty\n"
+    },
+    {
+      "id": "sequence-protocol-operation-order",
+      "stage": "LA218",
+      "source": "class Values(list):\n    def __len__(self):\n        print(\"length\")\n        return super().__len__()\n    def __iter__(self):\n        print(\"iterate\")\n        return super().__iter__()\n    def __getitem__(self, key):\n        print(\"item\", key)\n        return super().__getitem__(key)\nsource = Values([1, 2, 3])\nmatch source:\n    case [_, _, _]: print(\"shape\")\nmatch source:\n    case [head, *rest]: print(head, rest)\nmatch source:\n    case [head, *_, last]: print(head, last)\nmatch source:\n    case [*_]: print(\"any shape\")\n",
+      "stdout": "length\nshape\nlength\niterate\n1 [2, 3]\nlength\nitem 0\nlength\nitem 2\n1 3\nany shape\n"
+    },
+    {
+      "id": "failed-sequence-publishes-no-early-captures",
+      "stage": "LA218",
+      "source": "early = \"unchanged\"\nmatch [7, 9, 11]:\n    case [early, 0, *rest]: print(\"unexpected\")\n    case _: print(early)\n",
+      "stdout": "unchanged\n"
+    },
+    {
+      "id": "nested-alternative-keeps-sibling-captures",
+      "stage": "LA218",
+      "source": "match [\"head\", [7, 2], \"tail\"]:\n    case [before, ([1, part] | [part, 2]) as inner, after]:\n        print(before, part, inner, after)\n",
+      "stdout": "head 7 [7, 2] tail\n"
+    },
+    {
+      "id": "generator-suspends-after-binding-before-guard",
+      "stage": "LA218",
+      "source": "def worker():\n    match [17]:\n        case [captured] if (yield captured): print(\"accepted\", captured)\n        case _: print(\"fallback\", captured)\n    yield captured\ngenerator = worker()\nprint(next(generator))\nprint(generator.send(False))\n",
+      "stdout": "17\nfallback 17\n17\n"
+    },
+    {
+      "id": "repeated-sequence-capture",
+      "stage": "LA218",
+      "source": "match [1, 2]:\n case [same, same]: pass\n",
+      "stdout": "",
+      "error_type": "SyntaxError"
+    },
+    {
+      "id": "multiple-star-patterns",
+      "stage": "LA218",
+      "source": "match [1, 2]:\n case [*left, *right]: pass\n",
+      "stdout": "",
+      "error_type": "SyntaxError"
     }
   ]
 }

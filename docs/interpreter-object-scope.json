@@ -251,30 +251,6 @@
     },
     {
       "path": "runtime/source-parser.mjs",
-      "site": "if (this.at(\")\")) this.unsupported(\"Sequence patterns require a later stage.\");",
-      "owner": "#121",
-      "boundary": "Pattern admission is limited to classes-source/1 and the adopted pattern forms."
-    },
-    {
-      "path": "runtime/source-parser.mjs",
-      "site": "if (this.at(\",\")) this.unsupported(\"Open sequence patterns require a later stage.\");",
-      "owner": "#121",
-      "boundary": "Pattern admission is limited to classes-source/1 and the adopted pattern forms."
-    },
-    {
-      "path": "runtime/source-parser.mjs",
-      "site": "if (this.at(\",\")) this.unsupported(\"Sequence patterns require a later stage.\");",
-      "owner": "#121",
-      "boundary": "Pattern admission is limited to classes-source/1 and the adopted pattern forms."
-    },
-    {
-      "path": "runtime/source-parser.mjs",
-      "site": "if (this.at(\"[\")) this.unsupported(\"Sequence patterns require a later stage.\");",
-      "owner": "#121",
-      "boundary": "Pattern admission is limited to classes-source/1 and the adopted pattern forms."
-    },
-    {
-      "path": "runtime/source-parser.mjs",
       "site": "if (this.at(\"{\")) this.unsupported(\"Mapping patterns require a later stage.\");",
       "owner": "#121",
       "boundary": "Pattern admission is limited to classes-source/1 and the adopted pattern forms."

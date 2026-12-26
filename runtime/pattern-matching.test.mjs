@@ -4,6 +4,7 @@ import {compileSource} from './source-compiler.mjs';
 import {compileSourceModules} from './source-modules.mjs';
 import {ModuleSession} from './module-session.mjs';
 import {Execution} from './functions.mjs';
+import {verifyFunctions} from './function-bytecode.mjs';
 
 const profile = {languageProfile: 'classes-source/1'};
 
@@ -11,6 +12,17 @@ test('match is a soft keyword and source admission is explicit', () => {
   assert.doesNotThrow(() => compileSource('match=7\ncase=match\n'));
   assert.throws(() => compileSource('match 7:\n case _: pass\n'), {code: 'UNSUPPORTED'});
   assert.throws(() => compileSource('match 7:\n case _ as _: pass\n', profile), {code: 'SYNTAX'});
+});
+
+test('sequence extraction verifies its width, star index and extraction mode', () => {
+  const source = 'match item:\n case [head, *rest]: pass\n';
+  for (const [index, value] of [[1, 129], [2, 2], [3, 'unknown']]) {
+    const code = structuredClone(compileSource(source, profile).program);
+    const sequence = code.functions[0].blocks.flatMap(block => block.instructions)
+      .find(([op]) => op === 'match-sequence');
+    sequence[index] = value;
+    assert.throws(() => verifyFunctions(code), /Invalid sequence pattern operands/);
+  }
 });
 
 test('owned subject and bindings survive collection during a guard and release on interruption', async () => {

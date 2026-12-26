@@ -907,8 +907,9 @@ class Parser {
     while (!this.kind("dedent") && !this.kind("eof")) {
       if (this.kind("newline")) { this.take(); continue; }
       if (!this.kind("name") || this.peek().value !== "case") this.fail("Expected a case clause.");
-      const clause = this.take(), pattern = this.pattern();
-      if (this.at(",")) this.unsupported("Open sequence patterns require a later stage.");
+      const clause = this.take(), first = this.patternItem();
+      const pattern = this.at(",") ? this.sequencePattern(first, [first], null) : first;
+      if (pattern.kind === "MatchStar") this.fail("A starred pattern requires a sequence.", pattern);
       const guard = this.eat("if") ? this.namedExpression() : null;
       const info = this.patternBindings(pattern);
       const body = this.suite(clause);
@@ -934,6 +935,20 @@ class Parser {
     if (token.value === "__debug__" || !wildcard && token.value === "_") this.fail("Invalid pattern capture target.", token);
     return this.node("MatchCapture", token, {name: token.value === "_" ? null : token.value});
   }
+  patternItem() {
+    const star = this.eat("*");
+    return star ? this.node("MatchStar", star, {target: this.patternCapture()}) : this.pattern();
+  }
+  sequencePattern(start, items, closing) {
+    while (this.eat(",")) {
+      if (closing ? this.at(closing) : this.at(":") || this.at("if")) break;
+      items.push(this.patternItem());
+    }
+    if (closing) this.expect(closing);
+    if (items.filter(item => item.kind === "MatchStar").length > 1)
+      this.fail("Multiple starred names in a sequence pattern.", start);
+    return this.node("MatchSequence", start, {items});
+  }
   patternLiteral() {
     const start = this.peek(), negative = this.eat("-");
     if (negative && !this.kind("number")) this.fail("Expected a signed numeric pattern.");
@@ -948,12 +963,13 @@ class Parser {
   }
   closedPattern() {
     const start = this.peek();
-    if (this.at("[")) this.unsupported("Sequence patterns require a later stage.");
+    if (this.eat("[")) return this.sequencePattern(start, this.at("]") ? [] : [this.patternItem()], "]");
     if (this.at("{")) this.unsupported("Mapping patterns require a later stage.");
     if (this.eat("(")) {
-      if (this.at(")")) this.unsupported("Sequence patterns require a later stage.");
-      const value = this.pattern();
-      if (this.at(",")) this.unsupported("Sequence patterns require a later stage.");
+      if (this.at(")")) return this.sequencePattern(start, [], ")");
+      const value = this.patternItem();
+      if (this.at(",")) return this.sequencePattern(start, [value], ")");
+      if (value.kind === "MatchStar") this.fail("A starred pattern requires a sequence.", value);
       this.expect(")"); return value;
     }
     if (this.kind("name")) {
@@ -975,6 +991,8 @@ class Parser {
     this.charge();
     if (pattern.kind === "MatchCapture") return {names: new Set(pattern.name === null ? [] : [pattern.name]), irrefutable: true};
     if (pattern.kind === "MatchValue") return {names: new Set(), irrefutable: false};
+    if (pattern.kind === "MatchStar") return this.patternBindings(pattern.target);
+    if (pattern.kind === "MatchSequence") return this.compositeBindings(pattern.items);
     if (pattern.kind === "MatchAs") {
       const info = this.patternBindings(pattern.pattern), name = pattern.target.name;
       if (info.names.has(name)) this.fail("Multiple assignments to the same name in a pattern.", pattern.target);
@@ -987,6 +1005,14 @@ class Parser {
       this.fail("Alternative patterns bind different names.", pattern);
     pattern.names = [...names];
     return {names, irrefutable: choices.at(-1).irrefutable};
+  }
+  compositeBindings(patterns) {
+    const names = new Set();
+    for (const pattern of patterns) for (const name of this.patternBindings(pattern).names) {
+      if (names.has(name)) this.fail("Multiple assignments to the same name in a pattern.", pattern);
+      names.add(name);
+    }
+    return {names, irrefutable: false};
   }
   groupedWithItems() {
     if (!this.at("(")) return false;

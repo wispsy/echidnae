@@ -19,5 +19,14 @@ unreachable. The compiler clears private subject and candidate cells on
 normal and exceptional transfer. Hard interruption releases them through
 ordinary execution teardown.
 
-Sequence, mapping and class patterns have separate admission slices under #121.
+LA-218 adopts bracketed, parenthesized and open sequence patterns with
+nested patterns and one optional star. Lists, tuples, ranges and memoryviews
+qualify. Text and bytes-like scalars and ordinary objects with indexing
+methods fail the sequence test. The verified extraction selects a length-only
+check, indexed reads for a discarded star, or the owned unpack path for
+ordinary and captured-star patterns. A captured star produces a fresh list.
+Pattern failure keeps the subject and candidate work private until another
+case is selected.
+
+Mapping and class patterns have separate admission slices under #121.
 Core-source/1 retains its explicit match refusal.
