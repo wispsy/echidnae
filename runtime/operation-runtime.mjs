@@ -2424,6 +2424,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       "probe", null, values.dictionaryEntryHash(entry));
   };
   const proxyRelay = (left, right, after) => continuation("relay", {receiver: left, after: continuation("relay", {receiver: right, after})});
+  const nativeDictionaryIteration = receiver => {
+    if (!(receiver instanceof InstanceValue) || !classes.hasSlot(receiver.type, "__iter__")) return true;
+    const entry = classes.lookup(receiver.type, "__iter__").value;
+    return entry instanceof BuiltinValue && entry.name === "dict.__iter__";
+  };
   const unionNext = (record, site) => {
     const {left, right, result, size, depth, after} = record;
     state.temporaries.push(left, right, result);
@@ -3326,6 +3331,18 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               task = valueTask(values.stripText(receiver, chars, receiver === original, nativeName), site, completion); continue;
             }
             if (containerOwner === "dict") {
+              if (nativeName === "copy") {
+                if (keywords.length || rest.length) python("TypeError", "dict.copy() takes no arguments");
+                if (!nativeDictionaryIteration(original)) {
+                  const result = values.dict([]);
+                  task = attributeTask(original, "keys", site,
+                    continuation("call-map-lookup", {receiver: result, mapping: original, mode: "display", after: completion}), depth);
+                } else if (receiver.ownedKeys && receiver.entries.length < Math.floor(receiver.slots * 2 / 3)) {
+                  const result = values.dict([]);
+                  task = unionNext({left: original, right: receiver, result, serial: -1, size: receiver.entries.length, depth, after: completion}, site);
+                } else task = valueTask(values.copyDictionary(receiver, {fresh: true}), site, completion);
+                continue;
+              }
               if (["keys", "values", "items"].includes(nativeName)) {
                 if (keywords.length || rest.length) python("TypeError", nativeName + "() takes no arguments");
                 values.enableNamespace(receiver);

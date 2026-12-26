@@ -21,7 +21,8 @@
     "LA-231",
     "LA-232",
     "LA-233",
-    "LA-234"
+    "LA-234",
+    "LA-236"
   ],
   "cases": [
     {
@@ -2211,6 +2212,52 @@
         "classes-source/1",
         "core-source/1"
       ]
+    },
+    {
+      "id": "dict-copy-shallow-order",
+      "stage": "LA-236",
+      "source": "shared=[]\nd={'first':shared,'second':[7]}\nc=d.copy()\nc['third']=8\nshared.append(9)\nprint(list(c),list(d),c['first'] is shared,c['first'][0],c is d)\n",
+      "stdout": "['first', 'second', 'third'] ['first', 'second'] True 9 False\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "dict-copy-receiver",
+      "stage": "LA-236",
+      "source": "dict.copy([])\n",
+      "stdout": "",
+      "error_type": "TypeError"
+    },
+    {
+      "id": "dict-copy-reject-keyword",
+      "stage": "LA-236",
+      "source": "{}.copy(extra=1)\n",
+      "stdout": "",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ],
+      "error_type": "TypeError"
+    },
+    {
+      "id": "dict-copy-dense-cached-keys",
+      "stage": "LA-236",
+      "source": "class K:\n def __hash__(self):\n  print('hash')\n  return 7\nkey=K()\nd={key:[]}\nf=d.copy\nprint('copy')\nc=f()\nprint(next(iter(c)) is key,next(iter(c.values())) is next(iter(d.values())))\n",
+      "stdout": "hash\ncopy\nTrue True\n"
+    },
+    {
+      "id": "dict-copy-sparse-owned-comparison",
+      "stage": "LA-236",
+      "source": "armed=False\nclass K:\n def __hash__(self):\n  if armed: print('unexpected hash')\n  return 7\n def __eq__(self,other):\n  if armed: print('equal')\n  return self is other\na=K(); b=K()\nd={a:1,b:2,3:3,4:4,5:5,6:6}\nfor key in (3,4,5,6): del d[key]\narmed=True\nprint(list(d.copy().values()))\n",
+      "stdout": "equal\n[1, 2]\n"
+    },
+    {
+      "id": "dict-copy-native-and-mapping-subtypes",
+      "stage": "LA-236",
+      "source": "class Native(dict):\n def keys(self): raise AssertionError('native copy')\nclass Mapping(dict):\n def __iter__(self): raise AssertionError('must use keys')\n def keys(self):\n  print('keys')\n  return ['virtual']\n def __getitem__(self,key):\n  print('get',key)\n  return 8\na=Native(); a[1]=7\nb=Mapping(); b[1]=7\nprint(type(a.copy()) is dict,dict.copy(a),dict.copy(b))\n",
+      "stdout": "keys\nget virtual\nTrue {1: 7} {'virtual': 8}\n"
     }
   ]
 }
