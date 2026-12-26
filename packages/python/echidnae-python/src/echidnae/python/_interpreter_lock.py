@@ -1,10 +1,10 @@
 """Known source-console assets, canonical LF bytes; refresh with scripts/lock_interpreter.py."""
 
-ENGINE_FINGERPRINT = 'e3bb1cc1f415418fb8caca314d567f958ec3b0ff29c39bbb96f37b901eece95f'
+ENGINE_FINGERPRINT = 'e3451bb226bccb33203f16f9943bababd389b17159c6022e5d99bde3cc16ba29'
 ENGINE_FILES = (
     ('browser-protocol.mjs', 10966, '85f50d640eaa5324cf62e75f5dc6050186bf167201208d26e84a49efd74bf499'),
     ('bytecode.mjs', 6836, 'e76fabeea879bc1da8016283f7e74df5974479666b100199c2d3c31a53b8ecf4'),
-    ('class-policy.mjs', 5812, '6f02c5a00154496f66447719d9a4758e4e95044d44ba4e110cbce799e31106fb'),
+    ('class-policy.mjs', 5858, 'c11b8c20e8325de2cf11951df1eff5b2a9bce27d7a0f12bf42e983b7345d2873'),
     ('class-values.mjs', 164920, 'bb772b6b51051ca740d59d8d895d50598bd79e0822a8e795c992789cbfca04b0'),
     ('dynamic-evaluation.mjs', 6820, '44ad82dae7fa185c524e163440a96db953e800e96baa372249dd5e9d613b9eca'),
     ('dynamic-imports.mjs', 9307, '9996c3f3f7e82cd440cf16244176d37e9456c8dd9bbac2e5ac675cf22497c951'),
@@ -26,8 +26,8 @@ ENGINE_FILES = (
     ('module-session.mjs', 12883, 'b7b7859d18ecfee53cc79fbb3eb92820eabe0ad67ea97f5d317d5c59bd0619f1'),
     ('native-namespaces.mjs', 222970, '82fe51b162840bae67e65c61de875d6379b3fc15bd8f04f3a0cecf7b0ded42c9'),
     ('numeric.mjs', 16962, 'c6c05590f995d4cd8fbd77eae4cacc85e4604f42de7cfdbfacd66d61939c645a'),
-    ('operation-runtime.mjs', 357004, 'c41fc7343e7da58d3c9b4ce7561d145017df8ed529679f6f361a7e041f3a7ce9'),
-    ('operations.mjs', 65706, '29ead7844d0af991ca4868ae36bf76f39e5da83db9467536e423dabe171f97af'),
+    ('operation-runtime.mjs', 358673, '8f097aba4f7dee86ccbcbadadd8dacf4f0fa10c3b5dfad5f01845566d18d141e'),
+    ('operations.mjs', 65966, '378933554fc5af507c7f557a6bcacdc4f70c429e4b9528cf040aeaf80f62bdc8'),
     ('sorting.mjs', 4000, '31a667c0d866cb2aedb53c91b9ec628b905ebcc60692bb8639868faf36b55cfb'),
     ('source-compiler.mjs', 64191, '3a87a91fa75333e1cc8b41c009f85e430035e2a3d156e83b6cbc2cd45a7737c1'),
     ('source-identifiers.mjs', 25949, '1e4e6a90728a2d9393eb4b2055d4bd759542f4768d1870b508d629c6888e8914'),

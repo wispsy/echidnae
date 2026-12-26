@@ -24,7 +24,8 @@
     "LA-234",
     "LA-236",
     "LA-237",
-    "LA-238"
+    "LA-238",
+    "LA-239"
   ],
   "cases": [
     {
@@ -1322,12 +1323,10 @@
       "stdout": "9 1 True\n"
     },
     {
-      "id": "dict-missing-hook-boundary",
-      "stage": "MissingHook",
+      "id": "dict-missing-does-not-route-convenience-methods",
+      "stage": "LA-239",
       "source": "class D(dict):\n def __missing__(self,key): return 9\nd=D()\nprint(d.get(1) is None,d.setdefault(1,7),d.pop(1))\n",
-      "stdout": "True 7 7\n",
-      "owner": "#116",
-      "boundary": "Defining __missing__ requires its own dictionary item-fallback contract."
+      "stdout": "True 7 7\n"
     },
     {
       "id": "dict-keys-ordered",
@@ -2380,6 +2379,43 @@
         "classes-source/1",
         "core-source/1"
       ]
+    },
+    {
+      "id": "dict-missing-native-and-super",
+      "stage": "LA-239",
+      "source": "class D(dict):\n def __missing__(self,key):\n  print('missing',key)\n  return key+7\nclass E(D):\n def __getitem__(self,key): return super().__getitem__(key)\nd=E(); d[4]=9\nprint(d[4],d[3],dict.__getitem__(d,2),len(d))\n",
+      "stdout": "missing 3\nmissing 2\n9 10 9 1\n"
+    },
+    {
+      "id": "dict-missing-ignores-instance-shadow",
+      "stage": "LA-239",
+      "source": "class D(dict):\n def __missing__(self,key): return 'type'\nd=D(); d.__missing__=lambda key:'instance'\nprint(d[1],d.__missing__(1))\n",
+      "stdout": "type instance\n"
+    },
+    {
+      "id": "dict-missing-exact-key-identity",
+      "stage": "LA-239",
+      "source": "class K:\n def __hash__(self): return 7\nclass D(dict):\n def __missing__(self,key): return key\nk=K(); d=D()\nprint(d[k] is k,len(d))\n",
+      "stdout": "True 0\n"
+    },
+    {
+      "id": "dict-missing-fetches-current-hook-after-hash",
+      "stage": "LA-239",
+      "source": "class D(dict): pass\nclass K:\n def __hash__(self):\n  D.__missing__=lambda self,k:k\n  return 7\nk=K(); d=D()\nprint(dict.__getitem__(d,k) is k,len(d))\n",
+      "stdout": "True 0\n"
+    },
+    {
+      "id": "dict-missing-ordinary-key-error-identity",
+      "stage": "LA-239",
+      "source": "class K:\n def __hash__(self): return 7\nclass D(dict): pass\nk=K(); d=D()\ntry: d[k]\nexcept KeyError as error: print(error.args[0] is k)\n",
+      "stdout": "True\n"
+    },
+    {
+      "id": "dict-missing-failed-hash-bypasses-hook",
+      "stage": "LA-239",
+      "source": "class K:\n def __hash__(self): raise ValueError('hash failure')\nclass D(dict):\n def __missing__(self,key): raise AssertionError('must not run')\nD()[K()]\n",
+      "stdout": "",
+      "error_type": "ValueError"
     }
   ]
 }

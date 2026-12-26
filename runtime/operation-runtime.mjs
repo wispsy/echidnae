@@ -1682,6 +1682,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (!found && completion.missing) python("KeyError", "Dictionary key not found", [completion.key]);
       return valueTask(found ? item : completion.fallback, site, completion.after);
     }
+    if (completion?.kind === "dict-subtype-read") {
+      const [found, item] = values.comparisonSequence(value);
+      const {receiver, key, after, depth} = completion;
+      return found ? valueTask(item, site, after) : dictionaryMissing(receiver, key, site, after, depth);
+    }
     if (completion?.kind === "sequence-bound") {
       const {receiver, key, position, depth, after} = completion, maximum = (1n << 63n) - 1n;
       const bounds = completion.bounds.map((bound, index) => index === position ? value < -maximum - 1n ? -maximum - 1n : value > maximum ? maximum : value : bound);
@@ -2428,6 +2433,16 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (!(receiver instanceof InstanceValue) || !classes.hasSlot(receiver.type, "__iter__")) return true;
     const entry = classes.lookup(receiver.type, "__iter__").value;
     return entry instanceof BuiltinValue && entry.name === "dict.__iter__";
+  };
+  const dictionaryMissing = (receiver, key, site, after, depth) => {
+    const type = receiver.type, hook = classes.lookup(type, "__missing__");
+    if (!hook.found) python("KeyError", "Dictionary key not found", [key]);
+    if (++depth > maxDepth) python("RecursionError", "maximum dictionary missing-key dispatch depth exceeded");
+    const plan = classes.bindAttribute(hook.value, receiver, type);
+    const finish = continuation("relay", {receiver, after});
+    return plan.kind === "value" ? callTask(plan.value, [key], [], [], site, finish, depth) :
+      callTask(plan.callable, plan.args, [], [], site,
+        continuation("invoke", {args: [key], keywords: [], keywordValues: [], after: finish, depth}), depth);
   };
   const unionNext = (record, site) => {
     const {left, right, result, size, depth, after} = record;
@@ -3668,7 +3683,18 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             }
             if (nativeName === "__getitem__") {
               if (keywords.length || rest.length !== 1) python("TypeError", "__getitem__ takes one argument");
-              task = itemTask(receiver, rest[0], site, finish, depth); continue;
+              const key = rest[0];
+              if (nativeOwner === "dict" && original instanceof InstanceValue) {
+                if (values.dictionaryNeedsProtocol(receiver, key)) {
+                  task = dictionaryTask(receiver, key, site, continuation("dict-subtype-read", {receiver: original, key, after: completion, depth}),
+                    depth, "probe");
+                } else {
+                  const index = values.find(receiver, key);
+                  task = index >= 0 ? valueTask(receiver.entries[index].value, site, finish) :
+                    dictionaryMissing(original, key, site, finish, depth);
+                }
+              } else task = itemTask(receiver, key, site, finish, depth);
+              continue;
             }
             if (nativeName === "__contains__") {
               if (keywords.length || rest.length !== 1) python("TypeError", "__contains__ takes one argument");
