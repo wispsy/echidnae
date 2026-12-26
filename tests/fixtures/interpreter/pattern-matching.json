@@ -10,7 +10,8 @@
     "LA220",
     "LA221",
     "LA222",
-    "LA223"
+    "LA223",
+    "LA224"
   ],
   "cases": [
     {
@@ -355,6 +356,12 @@
       "source": "def choose(view):\n    match view:\n        case {\"value\": first, **rest} if (yield (first, rest[\"extra\"])):\n            print(\"unexpected\")\n        case {\"value\": second, **later}:\n            print(first, second, rest[\"extra\"], later[\"extra\"], list(rest), list(later))\n            yield later\nbacking = {\"value\": 1, \"extra\": 2}\ngenerator = choose(backing.keys().mapping)\nprint(next(generator))\nbacking[\"value\"] = 3\nbacking[\"extra\"] = 4\nbacking[\"added\"] = 5\nprint(generator.send(False))\ngenerator.close()\n",
       "stage": "LA223",
       "stdout": "(1, 2)\n1 3 2 4 ['extra'] ['extra', 'added']\n{'extra': 4, 'added': 5}\n"
+    },
+    {
+      "id": "wide-native-proxy-rest-stays-within-work-budget",
+      "stage": "LA224",
+      "source": "backing = {}\nfor index in range(256):\n    backing[index] = index\nmatch backing.keys().mapping:\n    case {0: first, **rest}: print(first, len(rest), next(iter(rest)), rest[255], len(backing))\n",
+      "stdout": "0 255 1 255 256\n"
     }
   ]
 }

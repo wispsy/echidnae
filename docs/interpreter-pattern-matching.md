@@ -60,6 +60,11 @@ suspended guards. It also checks collection, cancellation and teardown
 during proxy rest reinsertion, and runs the public npm entry point from an
 isolated tarball installation.
 
+LA-224 builds the rest dictionary directly from native storage for proxies
+whose integer, boolean or string keys cannot invoke Python during the copy.
+The pinned suite includes a 256-entry proxy within the ordinary conformance
+work budget.
+
 The adopted proxies wrap class namespaces, native dictionaries or other
 adopted proxies. General user-defined mapping proxy construction is tracked
 under #116.
