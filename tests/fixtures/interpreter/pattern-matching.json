@@ -1,0 +1,104 @@
+{
+  "schema_version": 1,
+  "suite": "interpreter-pattern-matching/1",
+  "profile": "classes-source/1",
+  "reference_version": "3.14.7",
+  "implemented_stages": [
+    "LA217"
+  ],
+  "cases": [
+    {
+      "id": "subject-once-and-guard-order",
+      "stage": "LA217",
+      "source": "def subject():\n    print(\"subject\")\n    return 7\ndef check(name, flag):\n    print(name, flag)\n    return flag\nmatch subject():\n    case 0 if check(\"unexpected\", True): print(\"unexpected\")\n    case captured if check(\"guard\", captured < 0): print(\"unexpected\")\n    case 7 if check(\"fallback\", captured == 7): print(captured)\n    case _: print(\"unexpected\")\nprint(captured)\n",
+      "stdout": "subject\nguard False\nfallback True\n7\n7\n"
+    },
+    {
+      "id": "dotted-values-use-owned-equality-and-truth",
+      "stage": "LA217",
+      "source": "class Truth:\n    def __bool__(self):\n        print(\"truth\")\n        return True\nclass Value:\n    def __eq__(self, other):\n        print(\"equal\", other)\n        return Truth()\nclass Table:\n    @property\n    def member(self):\n        print(\"lookup\")\n        return 7\ntable = Table()\nmatch Value():\n    case table.member as original: print(type(original) is Value)\n",
+      "stdout": "lookup\nequal 7\ntruth\nTrue\n"
+    },
+    {
+      "id": "soft-keywords-and-wildcard",
+      "stage": "LA217",
+      "source": "_ = \"wildcard was ignored\"\nmatch = 3\ncase = 4\nmatch match + case:\n    case _: print(_, match, case)\n",
+      "stdout": "wildcard was ignored 3 4\n"
+    },
+    {
+      "id": "singleton-and-numeric-patterns",
+      "stage": "LA217",
+      "source": "match 1:\n    case True: print(\"unexpected\")\n    case 1: print(\"integer\")\nmatch True:\n    case 1: print(\"numeric equality\")\nmatch -3+4j:\n    case -3+4j: print(\"complex\")\nmatch b\"ab\":\n    case b\"a\" b\"b\": print(\"bytes\")\nmatch None:\n    case None: print(\"none\")\n",
+      "stdout": "integer\nnumeric equality\ncomplex\nbytes\nnone\n"
+    },
+    {
+      "id": "alternatives-bind-and-guard-once",
+      "stage": "LA217",
+      "source": "def guard(value):\n    print(\"guard\", value)\n    return False\nmatch 7:\n    case (1 | 7 | 7) as selected if guard(selected):\n        print(\"unexpected\")\n    case _: print(\"fallback\", selected)\n",
+      "stdout": "guard 7\nfallback 7\n"
+    },
+    {
+      "id": "guard-failure-keeps-published-binding",
+      "stage": "LA217",
+      "source": "def fail(value):\n    raise LookupError(value)\ntry:\n    match 13:\n        case captured if fail(captured): pass\nexcept LookupError as error:\n    print(error.args[0], captured)\n",
+      "stdout": "13 13\n"
+    },
+    {
+      "id": "capture-closure-and-class-mangling",
+      "stage": "LA217",
+      "source": "def enclosing():\n    shared = 0\n    def update():\n        nonlocal shared\n        match [8]:\n            case shared if len(shared) == 1: return lambda: shared[0]\n    return update()\nclass Reader:\n    def read(self):\n        match 11:\n            case __value: return locals()[\"_Reader__value\"]\nprint(enclosing()(), Reader().read())\n",
+      "stdout": "8 11\n"
+    },
+    {
+      "id": "dispatch-preserves-containing-loop-control",
+      "stage": "LA217",
+      "source": "def first():\n    for item in (0, 1, 2):\n        match item:\n            case 0: continue\n            case 1: break\n            case _: return \"unexpected\"\n    return item\nprint(first())\n",
+      "stdout": "1\n"
+    },
+    {
+      "id": "different-alternative-bindings",
+      "stage": "LA217",
+      "source": "match 7:\n    case 0 | captured: pass\n",
+      "stdout": "",
+      "error_type": "SyntaxError"
+    },
+    {
+      "id": "repeated-pattern-binding",
+      "stage": "LA217",
+      "source": "match 7:\n    case captured as captured: pass\n",
+      "stdout": "",
+      "error_type": "SyntaxError"
+    },
+    {
+      "id": "unreachable-case-after-wildcard",
+      "stage": "LA217",
+      "source": "match 7:\n    case _: pass\n    case 7: pass\n",
+      "stdout": "",
+      "error_type": "SyntaxError"
+    },
+    {
+      "id": "sequence-pattern-deferred",
+      "stage": "Future",
+      "source": "match [1, 2]:\n    case [first, last]: print(first + last)\n",
+      "stdout": "3\n",
+      "owner": "#121",
+      "boundary": "Sequence patterns retain their own extraction contract."
+    },
+    {
+      "id": "mapping-pattern-deferred",
+      "stage": "Future",
+      "source": "match {\"x\": 8}:\n    case {\"x\": result}: print(result)\n",
+      "stdout": "8\n",
+      "owner": "#121",
+      "boundary": "Mapping patterns retain their own lookup contract."
+    },
+    {
+      "id": "class-pattern-deferred",
+      "stage": "Future",
+      "source": "match 8:\n    case int(result): print(result)\n",
+      "stdout": "8\n",
+      "owner": "#121",
+      "boundary": "Class patterns retain their own type and attribute contract."
+    }
+  ]
+}

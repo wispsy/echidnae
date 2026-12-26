@@ -77,6 +77,8 @@ class Compiler {
       if (["Name", "Attribute", "NamedExpression"].includes(value.kind)) result.name = name(value.name, owner, value);
       if (value.kind === "Attribute") result.staticAttributeName = value.name;
       if (value.kind === "Handler" && value.alias) result.alias = name(value.alias, owner, value);
+      if (value.kind === "MatchCapture" && value.name !== null) result.name = name(value.name, owner, value);
+      if (["MatchCase", "MatchOr"].includes(value.kind)) result.names = value.names.map(key => name(key, owner, value));
       if (value.kind === "Declaration") result.names = value.names.map(key => name(key, owner, value));
       return result;
     };
@@ -152,6 +154,7 @@ class Compiler {
       if (value.kind === "For") target(value.target);
       if (value.kind === "With") for (const item of value.items) if (item.target) target(item.target);
       if (value.kind === "Handler" && value.alias) binding(value.alias, value);
+      if (value.kind === "MatchCapture" && value.name !== null) binding(value.name, value);
       if (value.kind === "Import") for (const alias of value.aliases) binding(alias.bindingName ?? alias.asname ?? (value.specifier === null ? alias.name.split(".")[0] : alias.name), value);
       for (const [key, child] of Object.entries(value)) if (key !== "span") this.children(child, visit);
     };
@@ -512,6 +515,37 @@ class Compiler {
         }
         expr(target.value); expr(target.index); emit(target, "load", item); emit(target, "setitem"); emit(target, "pop"); emit(target, "delete", item);
       };
+      const clearMatchCells = (names, site) => {
+        for (const name of names) { pushNone(site); emit(site, "store", name); }
+      };
+      const matchPattern = (pattern, subject, captures, misses) => {
+        this.charge(pattern);
+        if (pattern.kind === "MatchCapture") {
+          if (pattern.name !== null) {
+            emit(pattern, "load", subject);
+            emit(pattern, "store", captures.get(pattern.name));
+          }
+        } else if (pattern.kind === "MatchValue") {
+          emit(pattern, "load", subject);
+          expr(pattern.value);
+          emit(pattern, pattern.identity ? "is" : "equal");
+          misses.push(emit(pattern, "jump-if-false", 0));
+        } else if (pattern.kind === "MatchAs") {
+          matchPattern(pattern.pattern, subject, captures, misses);
+          matchPattern(pattern.target, subject, captures, misses);
+        } else {
+          const joined = [];
+          for (const choice of pattern.alternatives.slice(0, -1)) {
+            const retry = [];
+            matchPattern(choice, subject, captures, retry);
+            joined.push(emit(choice, "jump", 0));
+            for (const jump of retry) instructions[jump][1] = instructions.length;
+            clearMatchCells(pattern.names.map(name => captures.get(name)), choice);
+          }
+          matchPattern(pattern.alternatives.at(-1), subject, captures, misses);
+          for (const jump of joined) instructions[jump][1] = instructions.length;
+        }
+      };
       const statement = value => {
         this.charge(value);
         if (value.kind === "Pass" || value.kind === "Declaration") return;
@@ -612,6 +646,38 @@ class Compiler {
         }
         else if (value.kind === "Break" || value.kind === "Continue") emit(value, value.kind.toLowerCase());
         else if (value.kind === "If") { expr(value.test); emit(value, "if", makeBlock(value.body), makeBlock(value.otherwise)); }
+        else if (value.kind === "Match") {
+          const before = new Set(scope.locals), span = value.span;
+          const dispatch = makeBlock([{...value, kind: "MatchDispatch"}]);
+          const cleanup = makeBlock([...scope.locals].filter(name => !before.has(name)).map(name =>
+            ({kind: "Assign", span, targets: [{kind: "Name", span, name}], value: {kind: "Literal", span, literal: NONE}})));
+          emit(value, "try", dispatch, [], null, cleanup);
+        }
+        else if (value.kind === "MatchDispatch") {
+          const subject = this.temporary(scope, value.subject), empty = makeBlock([]), done = [];
+          expr(value.subject); emit(value.subject, "store", subject);
+          for (const clause of value.cases) {
+            const captures = new Map(clause.names.map(name => [name, this.temporary(scope, clause)]));
+            const misses = [];
+            matchPattern(clause.pattern, subject, captures, misses);
+            for (const [name, cell] of captures) {
+              emit(clause.pattern, "load", cell);
+              emit(clause.pattern, "store", name);
+            }
+            clearMatchCells(captures.values(), clause.pattern);
+            if (clause.guard) {
+              expr(clause.guard);
+              misses.push(emit(clause.guard, "jump-if-false", 0));
+            }
+            clearMatchCells([subject], clause);
+            emit(clause, "const", this.constant({type: "bool", value: true}, clause));
+            emit(clause, "if", makeBlock(clause.body), empty);
+            done.push(emit(clause, "jump", 0));
+            for (const jump of misses) instructions[jump][1] = instructions.length;
+            clearMatchCells(captures.values(), clause.pattern);
+          }
+          for (const jump of done) instructions[jump][1] = instructions.length;
+        }
         else if (value.kind === "While") emit(value, "while", makeBlock([value.test], true), makeBlock(value.body), makeBlock(value.otherwise));
         else if (value.kind === "For") {
           if (value.target.kind === "Name") emit(value, value.acquired ? "for-iterator" : "for", value.target.name, makeBlock([value.iterable], true), makeBlock(value.body), makeBlock(value.otherwise));
