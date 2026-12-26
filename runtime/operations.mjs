@@ -303,6 +303,8 @@ export function completion(kind, fields = {}) {
       break;
     case "raise-value": record = {kind, cause: fields.cause, explicit: fields.explicit}; break;
     case "raise-cause": record = {kind, receiver: fields.receiver}; break;
+    case "generator-throw-normalize": record = {kind, receiver: fields.receiver, type: fields.type, after}; break;
+    case "generator-throw-resume": record = {kind, receiver: fields.receiver, after}; break;
     case "exception-args": record = {kind, receiver: fields.receiver, after}; break;
     case "exception-note-get": case "exception-note-store":
       record = {kind, receiver: fields.receiver, note: fields.note, result: fields.result ?? null, depth: fields.depth, after};
@@ -519,6 +521,8 @@ function visit(record) {
     case "slice-index": return [record.receiver, ...record.parts, ...(record.operation === "set" ? [record.item] : []), ...completionRoots(record.after)];
     case "raise-value": return [record.cause];
     case "raise-cause": return [record.receiver];
+    case "generator-throw-normalize": return [record.receiver, record.type, ...completionRoots(record.after)];
+    case "generator-throw-resume": return [record.receiver, ...completionRoots(record.after)];
     case "exception-args": return [record.receiver, ...completionRoots(record.after)];
     case "exception-note-get": case "exception-note-store": return [record.receiver, record.note, record.result, ...completionRoots(record.after)];
     case "print-argument": return [...record.args, ...completionRoots(record.after)];

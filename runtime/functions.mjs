@@ -605,10 +605,15 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     else { frame.tasks.pop(); frame.tasks.at(-1).stack.push(value); }
     return null;
   };
-  const resumeGenerator = (generator, mode, value, site, completion) => {
+  const resumeGenerator = (generator, mode, value, site, completion, directThrow = false) => {
+    if (mode === "throw" && value instanceof ClassValue && exceptionClass(value)) {
+      if (generator.status === "suspended" && generator.frame.tasks.at(-1).type === "delegate") hard("UNSUPPORTED", "UnsupportedOperationError", "Delegated generator throw of a user exception class remains under #120");
+      return callTask(value, [], [], [], site, continuation("generator-throw-normalize", {
+        receiver: generator, type: value, after: completion,
+      }));
+    }
     if (generator.status === "running") python("ValueError", "generator already executing");
     if (mode === "throw") {
-      if (value instanceof ClassValue && exceptionClass(value)) hard("UNSUPPORTED", "UnsupportedOperationError", "Generator throw class normalization remains under #120");
       if (value instanceof BuiltinValue && Object.hasOwn(EXCEPTIONS, value.name)) value = allocate(ExceptionValue, value.name, [], "");
       if (!(value instanceof ExceptionValue)) python("TypeError", "exceptions must derive from BaseException");
     }
@@ -642,7 +647,8 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     generator.frame.active = true; generator.frame.parent = state.frames.at(-2) ?? null;
     if (generator.reflector) { generator.reflector.raw = generator.frame; generator.reflector.back = generator.frame.parent ? reflectFrame(generator.frame.parent) : null; const layout = valueLayout(generator.reflector); memory.resize(generator.reflector, layout.bytes, layout.children); }
     const frame = generator.frame; frame.generatorMode = mode;
-    if (frame.tasks.at(-1).type === "delegate") delegateAdvance(mode, value);
+    // A constructor can enter delegation after the throw chose direct injection.
+    if (frame.tasks.at(-1).type === "delegate" && !directThrow) delegateAdvance(mode, value);
     else if (mode === "close") injectGenerator(allocate(ExceptionValue, "GeneratorExit", [], ""));
     else if (mode === "throw") injectGenerator(value);
     else if (!fresh) frame.tasks.at(-1).stack.push(value);

@@ -65,7 +65,8 @@
     "LA61",
     "LA62",
     "LA62C",
-    "LA64"
+    "LA64",
+    "LA211"
   ],
   "cases": [
     {
@@ -956,12 +957,83 @@
       "boundary": "Native exception repr requires the formatting profile"
     },
     {
-      "id": "exception-generator-throw-class-deferred",
-      "stage": "Future",
+      "id": "exception-generator-throw-class",
+      "stage": "LA211",
       "source": "class DomainError(ValueError): pass\ndef work():\n try: yield 7\n except DomainError: print(\"caught\")\ni=work()\nprint(next(i))\ntry: i.throw(DomainError)\nexcept StopIteration: pass\n",
-      "stdout": "7\ncaught\n",
+      "stdout": "7\ncaught\n"
+    },
+    {
+      "id": "exception-generator-throw-fresh-closed",
+      "stage": "LA211",
+      "source": "class Error(ValueError):\n    def __init__(self):\n        print(\"init\")\n        self.args = (19,)\ndef work():\n    print(\"body\")\n    yield 7\ng = work()\nfor i in (1, 2):\n    try: g.throw(Error)\n    except Error as e: print(type(e) is Error, e.args[0], g.gi_frame is None)\n",
+      "stdout": "init\nTrue 19 True\ninit\nTrue 19 True\n"
+    },
+    {
+      "id": "exception-generator-throw-constructor-failure",
+      "stage": "LA211",
+      "source": "class Error(ValueError):\n    def __init__(self): raise LookupError(\"constructor\")\ndef work():\n    try: yield 1\n    except LookupError as e: yield e.args[0]\n    finally: print(\"finally\")\ng = work()\nprint(next(g), g.throw(Error))\nprint(g.close())\n",
+      "stdout": "1 constructor\nfinally\nNone\n"
+    },
+    {
+      "id": "exception-generator-throw-constructor-frames",
+      "stage": "LA211",
+      "source": "class Error(ValueError):\n    def __init__(self): raise LookupError(\"constructor\")\ndef work():\n    yield 1\ng = work()\nnext(g)\ng.throw(Error)\n",
+      "stdout": "",
+      "error_type": "LookupError",
+      "error_frames": [
+        {
+          "function": "<module>",
+          "line": 7
+        },
+        {
+          "function": "work",
+          "line": 4
+        },
+        {
+          "function": "__init__",
+          "line": 2
+        }
+      ]
+    },
+    {
+      "id": "exception-generator-throw-reentry",
+      "stage": "LA211",
+      "source": "def work():\n    try: yield 1\n    except Error as e: yield e.args[0]\ng = work()\nclass Error(ValueError):\n    def __init__(self):\n        self.args = (27,)\n        print(g.gi_running, next(g))\nprint(g.throw(Error))\nprint(next(g, \"done\"))\n",
+      "stdout": "False 1\n27\ndone\n"
+    },
+    {
+      "id": "exception-generator-throw-reentry-into-delegation",
+      "stage": "LA211",
+      "source": "def inner():\n    try: yield 1\n    except Error: yield 2\ndef outer():\n    try: yield from inner()\n    except Error: yield 3\ng = outer()\nclass Error(ValueError):\n    def __init__(self): print(\"entered\", next(g))\nprint(g.throw(Error))\n",
+      "stdout": "entered 1\n3\n"
+    },
+    {
+      "id": "exception-generator-throw-invalid-constructor-result",
+      "stage": "LA211",
+      "source": "class Error(ValueError):\n    def __new__(cls): return 7\ndef work():\n    try: yield 1\n    except TypeError: yield 2\ng = work()\nprint(next(g), g.throw(Error))\n",
+      "stdout": "1 2\n"
+    },
+    {
+      "id": "exception-generator-throw-ancestry-and-context",
+      "stage": "LA211",
+      "source": "class Halt(StopIteration): pass\ndef work():\n    try: raise LookupError(\"active\")\n    except LookupError:\n        yield 1\ng = work()\nprint(next(g))\ntry: g.throw(Halt)\nexcept RuntimeError as e:\n    print(type(e.__cause__) is Halt, type(e.__cause__.__context__) is LookupError)\n",
+      "stdout": "1\nTrue True\n"
+    },
+    {
+      "id": "exception-generator-throw-delegated-class-deferred",
+      "stage": "Future",
+      "source": "class Error(ValueError): pass\ndef inner():\n    try: yield 1\n    except Error: yield 2\ndef outer():\n    yield from inner()\ng = outer()\nprint(next(g), g.throw(Error))\n",
+      "stdout": "1 2\n",
       "owner": "#120",
-      "boundary": "Generator throw of a user class requires its separate normalization continuation"
+      "boundary": "Delegated user-class throws require raw argument forwarding before normalization"
+    },
+    {
+      "id": "exception-generator-throw-renormalization-deferred",
+      "stage": "Future",
+      "source": "class Error(ValueError):\n    def __new__(cls, *args): return TypeError(\"different\")\ndef work():\n    try: yield 1\n    except TypeError as e: yield e.args[0]\ng = work()\nprint(next(g), g.throw(Error))\n",
+      "stdout": "1 different\n",
+      "owner": "#120",
+      "boundary": "CPython can normalize again when construction returns an unrelated exception"
     },
     {
       "id": "exception-generic-base-matrix",
