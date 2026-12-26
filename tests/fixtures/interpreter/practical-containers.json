@@ -12,7 +12,16 @@
     "LA-6",
     "LA-7",
     "LA-6A",
-    "LA206"
+    "LA206",
+    "LA-226",
+    "LA-227",
+    "LA-228",
+    "LA-229",
+    "LA-230",
+    "LA-231",
+    "LA-232",
+    "LA-233",
+    "LA-234"
   ],
   "cases": [
     {
@@ -1771,6 +1780,437 @@
       "stage": "LA-6A",
       "source": "class D(dict): pass\nd=D()\nd.saved=[7]\nd[1]=9\ni=type(d.keys()).__reversed__(d.keys())\ndel d\nprint(list(i)==[1])\n",
       "stdout": "True\n"
+    },
+    {
+      "id": "strip-python-whitespace",
+      "stage": "LA-226",
+      "source": "print(repr(\"\\x1c\\x85\\u2007payload\\u202f\\u3000\".strip()),repr(\"\\ufeffx\\ufeff\".strip()))\n",
+      "stdout": "'payload' '\\ufeffx\\ufeff'\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "strip-code-point-set",
+      "stage": "LA-226",
+      "source": "print(\"\ud83d\ude00abc\ud83d\ude00xyz\ud83d\ude00\".strip(\"\ud83d\ude00xyz\"), repr(\"aaaa\".strip(\"a\")), repr(\" a \".strip(\"\")))\n",
+      "stdout": "abc '' ' a '\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "strip-detached-exact-identity",
+      "stage": "LA-226",
+      "source": "s=\"two\"+\" words\"\nf=s.strip\nprint(f(None) is s)\n",
+      "stdout": "True\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "strip-subtype",
+      "stage": "LA-226",
+      "source": "class S(str): pass\ns=S(\"word\")\nr=s.strip(S(\"!?\"))\nprint(type(r) is str,r,r is s)\n",
+      "stdout": "True word False\n"
+    },
+    {
+      "id": "strip-arg-type",
+      "stage": "LA-226",
+      "source": "\"x\".strip(4)\n",
+      "stdout": "",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ],
+      "error_type": "TypeError"
+    },
+    {
+      "id": "strip-positional-only",
+      "stage": "LA-226",
+      "source": "\"x\".strip(chars=\"x\")\n",
+      "stdout": "",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ],
+      "error_type": "TypeError"
+    },
+    {
+      "id": "strip-receiver-type",
+      "stage": "LA-226",
+      "source": "str.strip(7)\n",
+      "stdout": "",
+      "error_type": "TypeError"
+    },
+    {
+      "id": "strip-unbound",
+      "stage": "LA-226",
+      "source": "s=\"two words\"\nprint(str.strip(s,\"!?\") is s)\n",
+      "stdout": "True\n"
+    },
+    {
+      "id": "strip-one-side-whitespace",
+      "stage": "LA-227",
+      "source": "s='\\u0085 x \\u2029'\nprint(repr(s.lstrip()),repr(s.rstrip()))\n",
+      "stdout": "'x \\u2029' '\\x85 x'\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "strip-one-side-sequence",
+      "stage": "LA-227",
+      "source": "s='\ud83d\ude00aa\ud83d\ude00'\nprint(s.lstrip('\ud83d\ude00'),s.rstrip('\ud83d\ude00'),s.lstrip('a') is s,s.rstrip('a') is s)\n",
+      "stdout": "aa\ud83d\ude00 \ud83d\ude00aa True True\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "strip-one-side-subtype",
+      "stage": "LA-227",
+      "source": "class S(str): pass\ns=S(' x ')\nprint(type(str.lstrip(s)) is str,repr(str.rstrip(s)))\n",
+      "stdout": "True ' x'\n"
+    },
+    {
+      "id": "strip-one-side-keyword",
+      "stage": "LA-227",
+      "source": "'x'.lstrip(chars='x')\n",
+      "stdout": "",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ],
+      "error_type": "TypeError"
+    },
+    {
+      "id": "strip-one-side-extra",
+      "stage": "LA-227",
+      "source": "'x'.rstrip('x','y')\n",
+      "stdout": "",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ],
+      "error_type": "TypeError"
+    },
+    {
+      "id": "strip-compose-lines",
+      "stage": "LA-228",
+      "source": "lines=['\\x85  label  ', '###name##', 'tail\ud83d\ude00\ud83d\ude00']\ntrim=lines[0].strip\nprint(trim(),lines[1].lstrip('#').rstrip('#'),lines[2].rstrip('\ud83d\ude00'))\n",
+      "stdout": "label name tail\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "strip-native-override-selection",
+      "stage": "LA-228",
+      "source": "class S(str):\n def strip(self): return 'override'\ns=S(' actual ')\nmethod=str.strip.__get__(s)\nprint(s.strip(),method(),type(method()) is str)\n",
+      "stdout": "override actual True\n"
+    },
+    {
+      "id": "text-find-code-points",
+      "stage": "LA-229",
+      "source": "s='\ud83d\ude00a\ud83d\ude00ab\ud83d\ude00'\nprint(s.find('a\ud83d\ude00'),s.find('ab',-4),s.find('\ud83d\ude00',2,4),s.find('ab',None,-3))\n",
+      "stdout": "1 3 2 -1\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-find-surrogates",
+      "stage": "LA-229",
+      "source": "print('\ud83d\ude00'.find('\\ud83d'), 'x\\ud83d\ud83d\ude00'.find('\\ud83d'), 'x\\ud83d\ud83d\ude00'.find('\ud83d\ude00'))\n",
+      "stdout": "-1 1 2\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-find-empty-and-extreme-bounds",
+      "stage": "LA-229",
+      "source": "s='abc'\nprint(s.find('',3),s.find('',4),s.find('',2,1),s.find('',-10**90,10**90),s.find('',10**90),s.find('b',0,-10**90))\n",
+      "stdout": "3 -1 -1 0 -1 -1\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-find-owned-index-order",
+      "stage": "LA-229",
+      "source": "class Index:\n def __init__(self,n): self.n=n\n def __index__(self):\n  print('index',self.n)\n  return self.n\nprint('\ud83d\ude00ab'.find('b',Index(1),Index(3)))\ntry:\n 'abc'.find(2,Index(0),Index(3))\nexcept TypeError: print('needle first')\n",
+      "stdout": "index 1\nindex 3\n2\nneedle first\n"
+    },
+    {
+      "id": "text-find-int-and-str-subtypes",
+      "stage": "LA-229",
+      "source": "class Bound(int):\n def __index__(self): raise AssertionError('no callback')\nclass S(str): pass\nprint(str.find(S('\ud83d\ude00aba'),S('a'),Bound(2)))\n",
+      "stdout": "3\n"
+    },
+    {
+      "id": "text-find-positional-only",
+      "stage": "LA-229",
+      "source": "'x'.find('x',start=0)\n",
+      "stdout": "",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ],
+      "error_type": "TypeError"
+    },
+    {
+      "id": "text-replace-nonoverlap-and-code-points",
+      "stage": "LA-230",
+      "source": "print('aaaaa'.replace('aa','\ud83d\ude00'), '\ud83d\ude00a\ud83d\ude00'.replace('\ud83d\ude00','xy',count=1), '\ud83d\ude00'.replace('\\ud83d','?'))\n",
+      "stdout": "\ud83d\ude00\ud83d\ude00a xya\ud83d\ude00 \ud83d\ude00\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-replace-empty-and-count",
+      "stage": "LA-230",
+      "source": "print('\ud83d\ude00b'.replace('','.'), '\ud83d\ude00b'.replace('','.',2), ''.replace('','z'), 'aaa'.replace('a','b',-8))\n",
+      "stdout": ".\ud83d\ude00.b. .\ud83d\ude00.b z bbb\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-replace-unchanged-identity",
+      "stage": "LA-230",
+      "source": "s='text '+str(7)\nkey='t'\nprint(s.replace('unused','v') is s,s.replace(key,key) is s,s.replace('t','y',count=0) is s)\n",
+      "stdout": "True True True\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-replace-subtype-result",
+      "stage": "LA-230",
+      "source": "class S(str): pass\ns=S('x')\nprint(type(str.replace(s,S('x'),S('z'))) is str, str.replace(s,'y','z') is s)\n",
+      "stdout": "True False\n"
+    },
+    {
+      "id": "text-replace-owned-count",
+      "stage": "LA-230",
+      "source": "class Count:\n def __index__(self):\n  print('count')\n  return 1\nprint('aaaa'.replace('a','y',count=Count()))\nfor old,new in [(4,'x'),('a',5)]:\n try: 'abc'.replace(old,new,Count())\n except TypeError: print('string type first')\n",
+      "stdout": "count\nyaaa\nstring type first\nstring type first\n"
+    },
+    {
+      "id": "text-replace-ssize-overflow",
+      "stage": "LA-230",
+      "source": "'abc'.replace('a','b',10**100)\n",
+      "stdout": "",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ],
+      "error_type": "OverflowError"
+    },
+    {
+      "id": "text-replace-duplicate-count",
+      "stage": "LA-230",
+      "source": "'abc'.replace('a','b',1,count=2)\n",
+      "stdout": "",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ],
+      "error_type": "TypeError"
+    },
+    {
+      "id": "text-search-and-replace-record",
+      "stage": "LA-231",
+      "source": "record='\\u2007\ud83d\ude00\ud83d\ude00 route=old route=old  '\nclean=record.strip()\nstart=clean.find('route=')\nprint(start,clean[start:].replace('old','new',count=1),clean.find('missing'))\n",
+      "stdout": "3 route=new route=old -1\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-find-bound-failure-stops-conversion",
+      "stage": "LA-231",
+      "source": "class Start:\n def __index__(self):\n  print('start')\n  raise ValueError('bad')\nclass End:\n def __index__(self): raise AssertionError('must not run')\ntry: 'x'.find('x', Start(), End())\nexcept ValueError: print('propagated')\n",
+      "stdout": "start\npropagated\n"
+    },
+    {
+      "id": "text-split-python-whitespace",
+      "stage": "LA-232",
+      "source": "s='\\x1c a\\u202f\\u2007b\\u3000 c  '\nprint(s.split(),s.split(maxsplit=1),s.split(None,0))\nprint(''.split(), '  '.split(), '\\ufeffx\\ufeff'.split())\n",
+      "stdout": "['a', 'b', 'c'] ['a', 'b\\u3000 c  '] ['a\\u202f\\u2007b\\u3000 c  ']\n[] [] ['\\ufeffx\\ufeff']\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-split-explicit-and-nonoverlap",
+      "stage": "LA-232",
+      "source": "print('\ud83d\ude00a\ud83d\ude00\ud83d\ude00b\ud83d\ude00'.split(sep='\ud83d\ude00',maxsplit=3), 'aaaaa'.split('aa'), ''.split(','))\n",
+      "stdout": "['', 'a', '', 'b\ud83d\ude00'] ['', '', 'a'] ['']\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-split-identity",
+      "stage": "LA-232",
+      "source": "s='a'+str(42)\nprint(s.split()[0] is s,s.split(maxsplit=0)[0] is s,s.split(':',0)[0] is s,s.split(':')[0] is s)\n",
+      "stdout": "True False True True\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-split-subtype",
+      "stage": "LA-232",
+      "source": "class S(str): pass\ns=S('alpha')\nprint(str.split(s,S(':')),type(s.split()[0]) is str,s.split()[0] is s)\n",
+      "stdout": "['alpha'] True False\n"
+    },
+    {
+      "id": "text-split-index-order",
+      "stage": "LA-232",
+      "source": "class I:\n def __index__(self):\n  print('index')\n  return 1\nprint('a--b--c'.split('--',I()))\nfor sep in [7,'']:\n try: 'x'.split(sep,I())\n except (TypeError,ValueError) as error: print(type(error).__name__)\n",
+      "stdout": "index\n['a', 'b--c']\nindex\nTypeError\nindex\nValueError\n"
+    },
+    {
+      "id": "text-split-duplicate",
+      "stage": "LA-232",
+      "source": "'x'.split(',',sep=',')\n",
+      "stdout": "",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ],
+      "error_type": "TypeError"
+    },
+    {
+      "id": "text-split-overflow",
+      "stage": "LA-232",
+      "source": "'x'.split(maxsplit=10**100)\n",
+      "stdout": "",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ],
+      "error_type": "OverflowError"
+    },
+    {
+      "id": "text-join-native-iterables",
+      "stage": "LA-233",
+      "source": "print('\ud83d\ude00'.join(['a','b','']),':'.join(('a','b')),','.join('a\ud83d\ude00b'),','.join({'a':1,'b':2}))\n",
+      "stdout": "a\ud83d\ude00b\ud83d\ude00 a:b a,\ud83d\ude00,b a,b\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-join-empty-and-identity",
+      "stage": "LA-233",
+      "source": "s='word'+str(4)\nprint(repr('x'.join([])),','.join([s]) is s,','.join((s,)) is s)\n",
+      "stdout": "'' True True\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-join-str-subtypes",
+      "stage": "LA-233",
+      "source": "class S(str): pass\ns=S('text')\nprint(type(str.join(S(':'),[s])) is str,':'.join([s]) is s,':'.join([s,'b']))\n",
+      "stdout": "True False text:b\n"
+    },
+    {
+      "id": "text-join-owned-iteration-order",
+      "stage": "LA-233",
+      "source": "class I:\n def __iter__(self):\n  print('iterator')\n  return self\n def __length_hint__(self):\n  print('hint')\n  return 2\n def __next__(self):\n  self.n+=1\n  print('next',self.n)\n  if self.n>2: raise StopIteration\n  return str(self.n)\nclass Source(list):\n def __iter__(self):\n  print('source')\n  i=I()\n  i.n=0\n  return i\n def __len__(self): raise AssertionError('do not hint on the source')\nprint(':'.join(Source(['ignored'])))\n",
+      "stdout": "source\niterator\nhint\nnext 1\nnext 2\nnext 3\n1:2\n"
+    },
+    {
+      "id": "text-join-materializes-before-validation",
+      "stage": "LA-233",
+      "source": "def source():\n print('invalid')\n yield 4\n print('valid')\n yield 'last'\ntry: ''.join(source())\nexcept TypeError as e: print(str(e))\n",
+      "stdout": "invalid\nvalid\nsequence item 0: expected str instance, int found\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-join-initial-iter-type-error",
+      "stage": "LA-233",
+      "source": "class Broken:\n def __iter__(self): raise TypeError('custom error')\ntry: ''.join(Broken())\nexcept TypeError as e: print(str(e))\n",
+      "stdout": "can only join an iterable\n"
+    },
+    {
+      "id": "text-join-iterator-failure-precedes-item-error",
+      "stage": "LA-233",
+      "source": "def source():\n yield 4\n raise ValueError('late failure')\ntry: ''.join(source())\nexcept ValueError as e: print(str(e))\n",
+      "stdout": "late failure\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-join-invalid-iterable",
+      "stage": "LA-233",
+      "source": "try: ''.join(7)\nexcept TypeError as e: print(str(e))\n",
+      "stdout": "can only join an iterable\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-join-positional-only",
+      "stage": "LA-233",
+      "source": "''.join(iterable=['a'])\n",
+      "stdout": "",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ],
+      "error_type": "TypeError"
+    },
+    {
+      "id": "text-pipeline-owned-generator",
+      "stage": "LA-234",
+      "source": "def fields(line):\n text=line.strip().replace('old','new',1)\n offset=text.find(':')\n for part in text[offset+1:].split(sep=',',maxsplit=2):\n  yield part.strip()\nprint(' / '.join(fields('\\u0085\ud83d\ude00: old, value , tail  ')))\n",
+      "stdout": "new / value / tail\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-pipeline-escaped-delimiters",
+      "stage": "LA-234",
+      "source": "label='!!!\ud83d\ude00::left::right::!!!'.lstrip('!').rstrip('!')\nprint(label.find('::'),'/'.join(label.split('::',2)))\n",
+      "stdout": "1 \ud83d\ude00/left/right::\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
     }
   ]
 }
