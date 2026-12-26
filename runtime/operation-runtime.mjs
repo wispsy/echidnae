@@ -1246,6 +1246,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (["unpack-next", "unpack-rest-next"].includes(current.kind)) return unpackFinish(current, site);
       if (current.kind === "call-star-next") return valueTask(current.receiver, site, current.after);
       if (current.kind === "consume-next") return consumeFinish(current.name, current.result, site, current.after);
+      if (current.kind === "dict-fromkeys-next") return valueTask(current.result, site, current.after);
       if (current.kind === "dict-update-pair-next") return valueTask(null, site, current.after);
       if (current.kind === "selection-next") return selectionFinish(current, site);
       if (current.kind === "sum-next") return valueTask(sumMaterialize(current), site, current.after);
@@ -1377,6 +1378,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         compareTask("equal", item, needle, site, continuation("contains-result", completion), completion.depth);
     }
     if (completion?.kind === "dict-union") return unionNext(completion, site);
+    if (completion?.kind === "dict-fromkeys-iter")
+      return dictionaryFromKeysNext({...completion, iterator: value}, site);
+    if (completion?.kind === "dict-fromkeys-next")
+      return itemTask(completion.result, value, site, continuation("dict-fromkeys-stored", completion), completion.depth, "set", completion.item);
+    if (completion?.kind === "dict-fromkeys-stored") return dictionaryFromKeysNext(completion, site);
+    if (completion?.kind === "dict-fromkeys-cached") return dictionaryFromKeysCached(completion, site);
     if (completion?.kind === "dict-update-keywords") return updateDictionaryKeywords(completion, site);
     if (completion?.kind === "dict-update-pairs")
       return unaryTask("iter", completion.source, site, continuation("dict-update-pair-iterator", completion), completion.depth);
@@ -2493,6 +2500,18 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return valueTask(null, site, after);
     }
     return unionNext({left: original, right: source, result: receiver, serial: -1, size, after, depth}, site);
+  };
+  const dictionaryFromKeysNext = (record, site) =>
+    unaryTask("next", record.iterator, site, continuation("dict-fromkeys-next", record), record.depth);
+  const dictionaryFromKeysCached = (record, site) => {
+    const {result, source, item, position, after, depth} = record;
+    state.temporaries.push(result, source, item);
+    const index = values.dictionaryPosition(source, position);
+    if (index < 0) return valueTask(result, site, after);
+    const entry = source.entries[index];
+    return dictionaryTask(result, entry.key, site,
+      continuation("dict-fromkeys-cached", {...record, position: entry.position + 1}),
+      depth, "set", item, values.dictionaryEntryHash(entry));
   };
   const updateDictionaryKeywords = (record, site) => {
     const {receiver, keywords, items, position, after, depth} = record;
@@ -3704,6 +3723,18 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             const bound = bindNamed(["encoding", "errors"], args.slice(1), keywords, keywordValues);
             const codec = classes.payload(bound.get("encoding")), errors = classes.payload(bound.get("errors"));
             task = valueTask(encoding ? values.encodeText(receiver, codec, errors, false, args[0]) : values.decodeBinary(receiver, codec, errors), site, completion); continue;
+          }
+          if (nativeOwner === "dict" && nativeName === "fromkeys" && args[0] === classes.builtin("dict")) {
+            if (keywords.length) python("TypeError", "dict.fromkeys() takes no keyword arguments");
+            const count = args.length - 1;
+            if (count < 1) python("TypeError", "fromkeys expected at least 1 argument, got " + count);
+            if (count > 2) python("TypeError", "fromkeys expected at most 2 arguments, got " + count);
+            const [, iterable, item = null] = args, result = values.dict([]);
+            const source = values.isDict(iterable) ? iterable : values.isSet(iterable) ? iterable.storage : null;
+            const record = {result, item, after: completion, depth};
+            task = source ? dictionaryFromKeysCached({...record, source, position: 0}, site) :
+              unaryTask("iter", iterable, site, continuation("dict-fromkeys-iter", record), depth);
+            continue;
           }
           if (nativeOwner === "dict" && nativeName === "__init__") {
             const [receiver, ...rest] = args;
