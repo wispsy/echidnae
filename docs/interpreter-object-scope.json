@@ -238,12 +238,6 @@
   ],
   "source_refusals": [
     {
-      "path": "runtime/operation-runtime.mjs",
-      "site": "if (proxy) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Mapping proxy rest capture requires its own #121 contract.\");",
-      "owner": "#121",
-      "boundary": "Proxy rest capture requires owned iteration and reinsertion."
-    },
-    {
       "path": "runtime/source-parser.mjs",
       "site": "if (!this.classes) this.unsupported(\"Structural patterns require classes-source/1.\", start);",
       "owner": "#121",

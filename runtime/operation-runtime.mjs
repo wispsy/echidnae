@@ -820,12 +820,13 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (record.version !== null && record.mapping.version !== record.version)
       hard("UNSUPPORTED", "UnsupportedOperationError", "Structural source dictionary mutation during keyword expansion requires its restart stage.");
   };
-  const mappingStorage = record => record.mode === "display" ? record.receiver : record.receiver.keywordMap;
+  const copiesMappingEntries = mode => mode === "display" || mode === "pattern-rest";
+  const mappingStorage = record => copiesMappingEntries(record.mode) ? record.receiver : record.receiver.keywordMap;
   const mappingNext = (record, site) => {
     checkMapping(record);
     for (let position = record.position; position < record.keys.items.length; position++) {
       const key = record.keys.items[position], next = {...record, position, key, hash: null, item: null};
-      if (record.mode === "display") {
+      if (copiesMappingEntries(record.mode)) {
         if (record.version === null) return itemTask(record.mapping, key, site, continuation("call-map-value", next));
         const item = record.mapping.entries[position].value;
         if (!values.dictionaryNeedsProtocol(record.receiver, key)) { values.set(record.receiver, key, item); continue; }
@@ -918,8 +919,18 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       hard("BYTECODE", "BytecodeError", "Invalid mapping pattern extraction operands.");
     state.temporaries.push(receiver, keys);
     if (rest) {
-      if (proxy) hard("UNSUPPORTED", "UnsupportedOperationError", "Mapping proxy rest capture requires its own #121 contract.");
-      return matchMappingRemove({keys, result: values.copyDictionary(dictionary), position: 0}, site);
+      const backing = proxy ? values.classNamespaceDictionary(receiver) : dictionary;
+      // These native keys cannot run Python while the snapshot is copied.
+      const nativeKeys = proxy && !backing.ownedKeys &&
+        backing.entries.every(({key}) => typeof key === "bigint" || typeof key === "boolean" || values.isString(key));
+      if (proxy && !nativeKeys) {
+        const snapshot = values.tuple(backing.entries.map(entry => entry.key)); state.temporaries.push(snapshot);
+        const result = values.dict([]);
+        return mappingNext({receiver: result, mapping: receiver, keys: snapshot, position: 0, version: null, mode: "pattern-rest",
+          after: continuation("match-mapping-remove", {keys, result, position: 0})}, site);
+      }
+      const result = proxy ? values.dict(backing.entries.map(({key, value}) => [key, value])) : values.copyDictionary(backing);
+      return matchMappingRemove({keys, result, position: 0}, site);
     }
     const seen = values.dict([]); state.temporaries.push(seen);
     const result = values.list([]); state.temporaries.push(result);
@@ -1172,9 +1183,15 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         return attributeTask(current.receiver, "__notes__", site, continuation("exception-note-store", {...current, result}), current.depth, "set", null, null, result);
       }
       if (current.kind === "delegate-bind" && value.name === "AttributeError") return unaryTask("delegate-raise", current.receiver, site);
-      if (current.kind.startsWith("call-map-") && (value.name === "AttributeError" || value.name === "KeyError" && current.mode !== "display"))
-        return value.name === "KeyError" ? duplicateKeyword(current.receiver, value.args[0] ?? current.key, site, current.after) :
-          unaryTask("call-mapping-required", current.receiver, site, current.after);
+      if (current.kind.startsWith("call-map-")) {
+        if (current.mode === "pattern-rest") {
+          if (isException(value, "AttributeError")) return unaryTask("match-rest-mapping-required", current.mapping, site);
+        } else {
+          if (value.name === "AttributeError") return unaryTask("call-mapping-required", current.receiver, site, current.after);
+          if (value.name === "KeyError" && current.mode !== "display")
+            return duplicateKeyword(current.receiver, value.args[0] ?? current.key, site, current.after);
+        }
+      }
       if (current.kind === "reverse-item") {
         exhaust(current.receiver);
         if (value.name === "IndexError" || isException(value, "StopIteration"))
@@ -1822,7 +1839,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return itemTask(completion.mapping, completion.key, site, continuation("call-map-value", completion));
     }
     if (completion?.kind === "call-map-value") {
-      if (completion.mode === "display" && !values.dictionaryNeedsProtocol(completion.receiver, completion.key)) {
+      if (copiesMappingEntries(completion.mode) && !values.dictionaryNeedsProtocol(completion.receiver, completion.key)) {
         state.temporaries.push(value); values.set(completion.receiver, completion.key, value);
         return mappingNext({...completion, position: completion.position + 1}, site);
       }
@@ -2566,6 +2583,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           state.temporaries = operationRoots(task); python("ValueError", "Not enough values to unpack");
         }
         if (task.kind === "unary" && task.operation === "class-delete-missing") python("NameError", "name is not defined in class namespace");
+        if (task.kind === "unary" && task.operation === "match-rest-mapping-required")
+          python("TypeError", "'mappingproxy' object is not a mapping");
         if (task.kind === "unary" && ["call-keyword-duplicate", "call-mapping-required"].includes(task.operation)) {
           state.temporaries = operationRoots(task);
           python("TypeError", task.operation === "call-keyword-duplicate" ? "Call received multiple values for a keyword argument" : "Argument after ** must be a mapping");

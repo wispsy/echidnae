@@ -275,7 +275,7 @@ export function completion(kind, fields = {}) {
         key: fields.key ?? null, item: fields.item ?? null, hash: fields.hash ?? null, position: fields.position ?? 0,
         version: fields.version ?? null, mode: fields.mode ?? "mapping", after};
       if (!Number.isSafeInteger(record.position) || record.position < 0 || record.position > 1024 ||
-          record.hash !== null && typeof record.hash !== "bigint" || !["mapping", "keyword", "display"].includes(record.mode) ||
+          record.hash !== null && typeof record.hash !== "bigint" || !["mapping", "keyword", "display", "pattern-rest"].includes(record.mode) ||
           record.version !== null && (!Number.isSafeInteger(record.version) || record.version < 0)) throw new TypeError("Invalid mapping expansion phase.");
       break;
     case "call-star-iter": case "call-star-hinted": case "call-star-next":
