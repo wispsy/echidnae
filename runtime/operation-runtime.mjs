@@ -386,6 +386,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (typeof raw === "bigint") return valueTask(raw, site, after);
     return unaryTask("index", operand, site, after, depth);
   };
+  const textCount = value => {
+    if (value < -(1n << 63n) || value >= 1n << 63n) python("OverflowError", "Python int too large to convert to C ssize_t");
+    return value;
+  };
   const bindNumeric = (name, args, keywords, keywordValues) => {
     if (name === "range") {
       if (args.length < 1 || args.length > 3 || keywords.length) python("TypeError", "range() requires one to three positional arguments");
@@ -1675,6 +1679,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         return textIndex(stop, site, continuation("text-find-bound", {...completion, start: value}), depth);
       const index = values.findText(classes.payload(receiver), key, start ?? value, start === null ? null : value);
       return valueTask(index, site, after);
+    }
+    if (completion?.kind === "text-replace-count") {
+      const {receiver, oldText, newText, after} = completion, text = classes.payload(receiver);
+      const result = values.replaceText(text, classes.payload(oldText), classes.payload(newText),
+        textCount(value), receiver === text, oldText === newText);
+      return valueTask(result, site, after);
     }
     if (completion?.kind === "sequence-scan-equal") return unaryTask("truth", value, site, continuation("sequence-scan-truth", completion), completion.depth);
     if (completion?.kind === "sequence-scan-truth") {
@@ -3245,6 +3255,16 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
                 if (!values.isString(key)) python("TypeError", "find() argument 1 must be str");
                 task = textIndex(rest[1] ?? 0n, site,
                   continuation("text-find-bound", {receiver: original, key, stop: rest[2] ?? null, depth, after: completion}), depth);
+                continue;
+              }
+              if (nativeName === "replace") {
+                if (rest.length < 2) python("TypeError", "replace() takes at least two positional arguments");
+                const bound = bindNamed(["count"], rest.slice(2), keywords, keywordValues);
+                const [oldText, newText] = rest;
+                if (!values.isString(classes.payload(oldText))) python("TypeError", "replace() argument 1 must be str");
+                if (!values.isString(classes.payload(newText))) python("TypeError", "replace() argument 2 must be str");
+                task = textIndex(bound.has("count") ? bound.get("count") : -1n, site,
+                  continuation("text-replace-count", {receiver: original, oldText, newText, after: completion}), depth);
                 continue;
               }
               if (keywords.length || rest.length > 1) python("TypeError", nativeName + "() takes at most one positional argument");

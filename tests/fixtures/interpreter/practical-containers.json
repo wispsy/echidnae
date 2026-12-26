@@ -16,7 +16,8 @@
     "LA-226",
     "LA-227",
     "LA-228",
-    "LA-229"
+    "LA-229",
+    "LA-230"
   ],
   "cases": [
     {
@@ -1957,6 +1958,70 @@
       "id": "text-find-positional-only",
       "stage": "LA-229",
       "source": "'x'.find('x',start=0)\n",
+      "stdout": "",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ],
+      "error_type": "TypeError"
+    },
+    {
+      "id": "text-replace-nonoverlap-and-code-points",
+      "stage": "LA-230",
+      "source": "print('aaaaa'.replace('aa','\ud83d\ude00'), '\ud83d\ude00a\ud83d\ude00'.replace('\ud83d\ude00','xy',count=1), '\ud83d\ude00'.replace('\\ud83d','?'))\n",
+      "stdout": "\ud83d\ude00\ud83d\ude00a xya\ud83d\ude00 \ud83d\ude00\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-replace-empty-and-count",
+      "stage": "LA-230",
+      "source": "print('\ud83d\ude00b'.replace('','.'), '\ud83d\ude00b'.replace('','.',2), ''.replace('','z'), 'aaa'.replace('a','b',-8))\n",
+      "stdout": ".\ud83d\ude00.b. .\ud83d\ude00.b z bbb\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-replace-unchanged-identity",
+      "stage": "LA-230",
+      "source": "s='text '+str(7)\nkey='t'\nprint(s.replace('unused','v') is s,s.replace(key,key) is s,s.replace('t','y',count=0) is s)\n",
+      "stdout": "True True True\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-replace-subtype-result",
+      "stage": "LA-230",
+      "source": "class S(str): pass\ns=S('x')\nprint(type(str.replace(s,S('x'),S('z'))) is str, str.replace(s,'y','z') is s)\n",
+      "stdout": "True False\n"
+    },
+    {
+      "id": "text-replace-owned-count",
+      "stage": "LA-230",
+      "source": "class Count:\n def __index__(self):\n  print('count')\n  return 1\nprint('aaaa'.replace('a','y',count=Count()))\nfor old,new in [(4,'x'),('a',5)]:\n try: 'abc'.replace(old,new,Count())\n except TypeError: print('string type first')\n",
+      "stdout": "count\nyaaa\nstring type first\nstring type first\n"
+    },
+    {
+      "id": "text-replace-ssize-overflow",
+      "stage": "LA-230",
+      "source": "'abc'.replace('a','b',10**100)\n",
+      "stdout": "",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ],
+      "error_type": "OverflowError"
+    },
+    {
+      "id": "text-replace-duplicate-count",
+      "stage": "LA-230",
+      "source": "'abc'.replace('a','b',1,count=2)\n",
       "stdout": "",
       "profiles": [
         "classes-source/1",
