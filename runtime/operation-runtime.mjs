@@ -1396,7 +1396,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return valueTask(value, site, continuation("generator-throw-resume", completion));
     }
     if (completion?.kind === "generator-throw-resume") {
-      resumeGenerator(completion.receiver, "throw", value, site, completion.after);
+      resumeGenerator(completion.receiver, "throw", value, site, completion.after, true);
       return null;
     }
     if (completion?.kind === "exception-note-get" || completion?.kind === "exception-note-store") {

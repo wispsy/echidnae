@@ -1002,6 +1002,12 @@
       "stdout": "False 1\n27\ndone\n"
     },
     {
+      "id": "exception-generator-throw-reentry-into-delegation",
+      "stage": "LA211",
+      "source": "def inner():\n    try: yield 1\n    except Error: yield 2\ndef outer():\n    try: yield from inner()\n    except Error: yield 3\ng = outer()\nclass Error(ValueError):\n    def __init__(self): print(\"entered\", next(g))\nprint(g.throw(Error))\n",
+      "stdout": "entered 1\n3\n"
+    },
+    {
       "id": "exception-generator-throw-invalid-constructor-result",
       "stage": "LA211",
       "source": "class Error(ValueError):\n    def __new__(cls): return 7\ndef work():\n    try: yield 1\n    except TypeError: yield 2\ng = work()\nprint(next(g), g.throw(Error))\n",

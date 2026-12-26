@@ -64,7 +64,9 @@ LA-211 extends `generator.throw(Error)` in classes-source/1. The interpreter
 calls the exception class with no arguments while the receiver is still in
 its current state. A constructor can resume a suspended receiver before
 injection. The resulting exception, or an exception raised by the constructor,
-then enters the receiver at its current suspension site. Fresh and closed
+then enters the receiver at its current suspension site. If the constructor
+advances the receiver into `yield from`, injection still targets the receiver.
+Fresh and closed
 generators propagate the exception to the caller. The generator retains the
 constructor's exception frames and applies the existing active-exception and
 escaping StopIteration rules.
