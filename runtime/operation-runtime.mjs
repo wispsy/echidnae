@@ -390,6 +390,22 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (value < -(1n << 63n) || value >= 1n << 63n) python("OverflowError", "Python int too large to convert to C ssize_t");
     return value;
   };
+  const joinText = (receiver, items, site, after) => {
+    const separator = classes.payload(receiver);
+    const pieces = items.map((item, index) => {
+      const piece = classes.payload(item);
+      if (!values.isString(piece))
+        python("TypeError", "sequence item " + index + ": expected str instance, " + classes.typeOf(item).name + " found");
+      return piece;
+    });
+    if (pieces.length === 1 && pieces[0] === items[0]) return valueTask(items[0], site, after);
+    const points = [];
+    for (let index = 0; index < pieces.length; index++) {
+      if (index) values.appendTextRange(points, separator.points);
+      values.appendTextRange(points, pieces[index].points);
+    }
+    return valueTask(values.string(points), site, after);
+  };
   const bindNumeric = (name, args, keywords, keywordValues) => {
     if (name === "range") {
       if (args.length < 1 || args.length > 3 || keywords.length) python("TypeError", "range() requires one to three positional arguments");
@@ -1105,6 +1121,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const binding = bindingRecovery(value, completion, site);
     if (binding) return binding;
     for (let current = completion; current; current = current.after) {
+      if (current.kind === "text-join-iter" && isException(value, "TypeError"))
+        return valueTask(null, site, continuation("text-join-invalid", {after: current.after}));
       if (current.kind === "match-class" && isException(value, "AttributeError")) {
         if (current.phase === "positional")
           return valueTask(null, site, continuation("match-class", {...current, phase: "missing-positional"}));
@@ -1686,6 +1704,27 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         textCount(value), receiver === text, oldText === newText);
       return valueTask(result, site, after);
     }
+    if (completion?.kind === "text-split-count") {
+      const {receiver, after} = completion, text = classes.payload(receiver);
+      const count = textCount(value), separator = classes.payload(completion.separator);
+      if (separator !== null && !values.isString(separator)) python("TypeError", "split separator must be str or None");
+      if (separator?.points.length === 0) python("ValueError", "empty separator");
+      const preserve = text === receiver && (separator !== null || count !== 0n);
+      const parts = [];
+      for (const [start, end] of values.textSplitRanges(text.points, separator, count)) {
+        if (parts.length >= VALUE_LIMITS.items) hard("BUDGET", "ExecutionLimitError", "Container length budget exceeded.");
+        const part = preserve && start === 0 && end === text.points.length ? text : values.string(text.points.slice(start, end));
+        parts.push(part);
+        state.temporaries.push(part);
+      }
+      return valueTask(values.list(parts), site, after);
+    }
+    if (completion?.kind === "text-join-invalid") python("TypeError", "can only join an iterable");
+    if (completion?.kind === "text-join-iter") {
+      // CPython materializes the acquired iterator before checking item types.
+      return consumeTask("list", value, site, continuation("text-join-values", completion), completion.depth);
+    }
+    if (completion?.kind === "text-join-values") return joinText(completion.receiver, value.items, site, completion.after);
     if (completion?.kind === "sequence-scan-equal") return unaryTask("truth", value, site, continuation("sequence-scan-truth", completion), completion.depth);
     if (completion?.kind === "sequence-scan-truth") {
       if (value && completion.name === "index") return valueTask(values.int(BigInt(completion.position)), site, completion.after);
@@ -3265,6 +3304,20 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
                 if (!values.isString(classes.payload(newText))) python("TypeError", "replace() argument 2 must be str");
                 task = textIndex(bound.has("count") ? bound.get("count") : -1n, site,
                   continuation("text-replace-count", {receiver: original, oldText, newText, after: completion}), depth);
+                continue;
+              }
+              if (nativeName === "split") {
+                const bound = bindNamed(["sep", "maxsplit"], rest, keywords, keywordValues);
+                task = textIndex(bound.has("maxsplit") ? bound.get("maxsplit") : -1n, site,
+                  continuation("text-split-count", {receiver: original, separator: bound.get("sep") ?? null, after: completion}), depth);
+                continue;
+              }
+              if (nativeName === "join") {
+                if (keywords.length || rest.length !== 1) python("TypeError", "join() takes one positional iterable");
+                const source = rest[0];
+                task = values.isSequenceType(source, "list") || values.isSequenceType(source, "tuple") ?
+                  joinText(original, source.items, site, completion) :
+                  unaryTask("iter", source, site, continuation("text-join-iter", {receiver: original, depth, after: completion}), depth);
                 continue;
               }
               if (keywords.length || rest.length > 1) python("TypeError", nativeName + "() takes at most one positional argument");
