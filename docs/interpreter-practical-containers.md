@@ -22,13 +22,14 @@ use their own lookup contracts. Subtype subscription has a separate missing-key 
 | LA-236–LA-238 | `dict.copy()`, `dict.clear()`, `dict.popitem()` | Copies are shallow base dictionaries. Dense native copies preserve stored hashes without callbacks. Sparse owned copies reinsert with stored hashes, and subtypes with a custom iterator use their mapping methods. Clear keeps the dictionary and its live views. Popitem removes and returns the most recently inserted surviving entry with its stored identities. |
 | LA-239–LA-241 | `dict.__getitem__(key, /)` and subtype `__missing__` | An unsuccessful native subtype subscription dispatches to the current type's descriptor with the original key. It ignores instance attributes and retains owned hash, equality and hook failures. Convenience methods and exact dictionaries keep their ordinary lookup behavior. |
 | LA-242–LA-244 | `dict.update([other], /, **kwargs)` | Native dictionaries use stored hashes. Other mappings use their `keys` and item protocol. Iterable sources materialize each pair before writing it. Positional entries precede keywords, failures retain the accepted prefix, and original equal keys keep their identity and position. |
+| LA-245–LA-247 | `dict([source], /, **kwargs)`, `dict.__init__(self, [source], /, **kwargs)` | In classes-source/1, constructors populate a fresh dictionary and native initializers merge into existing storage. Both share dictionary update ordering, stored hashes, mapping probes and pair materialization. Initialization preserves aliasing and partial writes on errors. |
 
 LA-193–LA-195 separately adopt [min/max and sum](interpreter-aggregations.md),
 including owned key/comparison/addition callbacks and composed offline reports.
 LA-196–LA-201 add [lazy map/filter/enumerate/zip](interpreter-traversals.md)
 with owned callbacks, strict traversal and composed reports.
 LA-202–LA-210 adopt [reversed, construction/expansion hints and stable sorted](interpreter-ordering-traversals.md).
-Populated dictionary construction, remaining text methods and in-place list sorting
+Remaining text methods and in-place list sorting
 retain their issue owners and explicit refusals.
 
 `practical-containers.json` records exact source observations. The shared test

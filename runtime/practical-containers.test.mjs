@@ -134,6 +134,17 @@ print(list(result.items()))
   await callbackLifetime(source, "entered\n[('first', [7]), ('second', [8]), ('last', 9)]\n");
 });
 
+test('dictionary construction owns the in-progress result and pending keywords during callbacks', async () => {
+  const source = `
+def rows():
+ yield ("first",[7])
+ print("entered")
+ yield ("second",[8])
+print(dict(rows(),tail=[9]))
+`;
+  await callbackLifetime(source, "entered\n{'first': [7], 'second': [8], 'tail': [9]}\n");
+});
+
 test('search bounds and replacement counts own their operands through parked callbacks', async () => {
   const setup = 'class I:\n def __index__(self):\n  print("entered")\n  return 1\n';
   await callbackLifetime(setup + 'def text(): return "😀ab"+str(7)\nprint(text().find("ab",I(),3))\n', 'entered\n1\n');

@@ -43,14 +43,14 @@ class Records(dict):
     def __missing__(self, key):
         self[key] = []
         return self[key]
-records = Records()
+records = Records(dict([("work", [])]))
 records["work"].append(7)
 view = records.items()
 copy = records.copy()
 key, value = records.popitem()
 records["extra"].append(8)
 records.clear()
-copy.update([("pair", 8)], keyword=9)
+dict.__init__(copy, [("pair", 8)], keyword=9)
 print(type(copy) is dict, key, copy[key] is value, value[0], len(view), copy["pair"], copy["keyword"])
 `;
   writeFileSync(resolve(temporary, "check.mjs"), `
