@@ -50,7 +50,8 @@ copy = records.copy()
 key, value = records.popitem()
 records["extra"].append(8)
 records.clear()
-print(type(copy) is dict, key, copy[key] is value, value[0], len(view))
+copy.update([("pair", 8)], keyword=9)
+print(type(copy) is dict, key, copy[key] is value, value[0], len(view), copy["pair"], copy["keyword"])
 `;
   writeFileSync(resolve(temporary, "check.mjs"), `
 import assert from 'node:assert/strict';
@@ -80,7 +81,7 @@ const dictionary = await runSourceRequest({
   compileOptions: {languageProfile: 'classes-source/1'}
 });
 assert.equal(dictionary.ok, true, JSON.stringify(dictionary.error));
-assert.equal(dictionary.stdout, 'True work True 7 0\\n');
+assert.equal(dictionary.stdout, 'True work True 7 0 8 9\\n');
 for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(dictionary.closed[key], 0, key);
 console.log('Installed @echidnae/python executed new Python source');
 `);
