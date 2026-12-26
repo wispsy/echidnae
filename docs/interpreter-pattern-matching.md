@@ -47,6 +47,12 @@ LA-221 admits live class namespace and dictionary-backed mapping proxies.
 Keyed patterns use the proxy's owned `get` lookup, preserving stored object
 identity and ordinary hash and equality callbacks. Shape failure skips key
 expressions. Captures remain visible after a false guard, and later cases
-read the proxy again. Proxy rest capture retains its explicit refusal.
+read the proxy again.
+
+LA-222 adds `**rest` for the same proxies. Once the nested patterns succeed,
+the interpreter snapshots the live key order, reads and reinserts each
+entry into a fresh plain dictionary, then removes the matched keys. This
+preserves shallow identity and CPython's callback order. Errors during
+copying or removal occur before any captures are published.
 
 Core-source/1 retains its explicit match refusal.

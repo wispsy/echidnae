@@ -8,7 +8,8 @@
     "LA218",
     "LA219",
     "LA220",
-    "LA221"
+    "LA221",
+    "LA222"
   ],
   "cases": [
     {
@@ -284,12 +285,52 @@
       "stdout": "duplicate\n"
     },
     {
-      "id": "proxy-rest-capture-deferred",
-      "stage": "Future",
+      "id": "proxy-rest-capture",
+      "stage": "LA222",
       "source": "source = {\"one\": [7], \"two\": 8}\nmatch source.keys().mapping:\n    case {\"two\": value, **rest}: print(value, rest)\n",
-      "stdout": "8 {'one': [7]}\n",
-      "owner": "#121",
-      "boundary": "Proxy rest captures require owned iteration and reinsertion."
+      "stdout": "8 {'one': [7]}\n"
+    },
+    {
+      "id": "proxy-rest-is-ordered-shallow-and-plain",
+      "stage": "LA222",
+      "source": "shared = [7]\nbacking = {\"first\": shared, \"matched\": 8, \"last\": 9}\nProxy = type(backing.keys().mapping)\nview = Proxy(Proxy(backing))\nmatch view:\n    case {\"matched\": value, **rest}:\n        print(value, type(rest) is dict, list(rest), rest[\"first\"] is shared)\nbacking[\"last\"] = 10\nrest[\"first\"].append(11)\ndel rest[\"last\"]\nprint(list(backing.items()), rest)\nmatch view:\n    case {**all_items}: print(type(all_items) is dict, list(all_items), all_items is backing)\n",
+      "stdout": "8 True ['first', 'last'] True\n[('first', [7, 11]), ('matched', 8), ('last', 10)] {'first': [7, 11]}\nTrue ['first', 'matched', 'last'] False\n"
+    },
+    {
+      "id": "proxy-rest-preserves-class-namespace-values",
+      "stage": "LA222",
+      "source": "class Example:\n    @property\n    def field(self): raise AssertionError(\"unexpected descriptor\")\n    payload = [7]\nview = Example.__dict__\nmatch view:\n    case {\"payload\": value, **rest}:\n        print(value is Example.payload, type(rest) is dict, \"payload\" in rest, rest[\"field\"] is view[\"field\"])\nmatch int.__dict__:\n    case {\"__add__\": add, **rest}:\n        print(\"__add__\" in rest, rest[\"__sub__\"] is int.__dict__[\"__sub__\"])\n",
+      "stdout": "True True False True\nFalse True\n"
+    },
+    {
+      "id": "proxy-rest-rehashes-in-lookup-and-copy-order",
+      "stage": "LA222",
+      "source": "class Key:\n    def __init__(self, name, number): self.name, self.number = name, number\n    def __hash__(self):\n        print(\"hash\", self.name)\n        return self.number\n    def __eq__(self, other):\n        print(\"equal\", self.name, other.name)\n        return self.number == other.number\nclass Keys: field = Key(\"probe\", 7)\nold, extra = Key(\"stored\", 7), Key(\"extra\", 8)\nbacking = {old: [7], extra: [8]}\nview = backing.keys().mapping\nprint(\"copy\")\nsnapshot = view.copy()\nprint(\"match\")\nmatch view:\n    case {Keys.field: captured, **rest}:\n        print(captured, next(iter(rest)) is extra)\n",
+      "stdout": "hash stored\nhash extra\ncopy\nmatch\nhash probe\nhash probe\nhash probe\nequal stored probe\nhash stored\nhash stored\nhash extra\nhash extra\nhash probe\nequal stored probe\n[7] True\n"
+    },
+    {
+      "id": "proxy-rest-observes-mutations-in-nested-pattern",
+      "stage": "LA222",
+      "source": "class Trigger:\n    def __eq__(self, other):\n        backing[\"tail\"] = 20\n        backing[\"new\"] = 30\n        return True\nclass Keys: expected = Trigger()\nbacking = {\"chosen\": Trigger(), \"tail\": 2}\nmatch backing.keys().mapping:\n    case {\"chosen\": Keys.expected, **rest}: print(rest)\n",
+      "stdout": "{'tail': 20, 'new': 30}\n"
+    },
+    {
+      "id": "proxy-rest-deletion-failure-keeps-captures-private",
+      "stage": "LA222",
+      "source": "class Trigger:\n    def __eq__(self, other):\n        del backing[\"chosen\"]\n        return True\nclass Keys: expected = Trigger()\nbacking = {\"first\": 1, \"chosen\": Trigger(), \"tail\": 2}\nfirst, rest = \"before\", \"original\"\ntry:\n    match backing.keys().mapping:\n        case {\"first\": first, \"chosen\": Keys.expected, **rest}: print(\"unexpected\")\nexcept KeyError as error:\n    print(error.args, first, rest, list(backing))\n",
+      "stdout": "('chosen',) before original ['first', 'tail']\n"
+    },
+    {
+      "id": "proxy-rest-reads-live-values-and-converts-attribute-errors",
+      "stage": "LA222",
+      "source": "armed = False\nclass First:\n    def __hash__(self):\n        if armed:\n            print(\"read first\")\n            backing[\"later\"] = 20\n        return 7\nclass Bad:\n    def __hash__(self):\n        if armed: raise AttributeError(\"key callback\")\n        return 8\nfirst, bad = First(), Bad()\nbacking = {first: 1, \"later\": 2}\narmed = True\nmatch backing.keys().mapping:\n    case {**rest}: print(rest[\"later\"])\narmed = False\nbacking[bad] = 3\narmed = True\nrest = \"original\"\ntry:\n    match backing.keys().mapping:\n        case {**rest}: print(\"unexpected\")\nexcept TypeError as error:\n    print(error.args, rest)\n",
+      "stdout": "read first\nread first\n20\nread first\nread first\n(\"'mappingproxy' object is not a mapping\",) original\n"
+    },
+    {
+      "id": "proxy-rest-propagates-missing-snapshot-key",
+      "stage": "LA222",
+      "source": "armed = False\nclass First:\n    def __hash__(self):\n        global armed\n        if armed:\n            del backing[\"later\"]\n            armed = False\n        return 7\nfirst = First()\nbacking = {first: 1, \"later\": 2}\nrest = \"original\"\narmed = True\ntry:\n    match backing.keys().mapping:\n        case {**rest}: print(\"unexpected\")\nexcept KeyError as error:\n    print(error.args, rest, len(backing))\n",
+      "stdout": "('later',) original 1\n"
     }
   ]
 }
