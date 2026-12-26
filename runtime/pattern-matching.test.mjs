@@ -5,6 +5,7 @@ import {compileSourceModules} from './source-modules.mjs';
 import {ModuleSession} from './module-session.mjs';
 import {Execution} from './functions.mjs';
 import {verifyFunctions} from './function-bytecode.mjs';
+import {runSourceRequest} from './source-request.mjs';
 
 const profile = {languageProfile: 'classes-source/1'};
 
@@ -131,4 +132,23 @@ match make_view():
         key = next(iter(rest))
         print(captured is rest[key][0], captured is captured[0], len(rest))
 `, 'reinsert\n', 'reinsert\nTrue True 1\n');
+});
+
+test('native proxy rest has room for the full dictionary container limit', async () => {
+  const source = `
+backing = {}
+for index in range(1024):
+    backing[index] = index
+match backing.keys().mapping:
+    case {0: first, **rest}:
+        print(first, type(rest) is dict, len(rest), next(iter(rest)), rest[1023], len(backing))
+`;
+  const result = await runSourceRequest({
+    modules: [{name: 'app', package: false, imports: [], source, notice: 'Synthetic match fixture'}],
+    compileOptions: profile,
+    options: {maxSteps: 100000, maxWork: 100000000},
+  });
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, '0 True 1023 1 1023 1024\n');
+  for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(result.closed[key], 0, key);
 });

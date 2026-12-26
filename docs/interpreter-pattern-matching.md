@@ -63,7 +63,9 @@ isolated tarball installation.
 LA-224 builds the rest dictionary directly from native storage for proxies
 whose integer, boolean or string keys cannot invoke Python during the copy.
 The pinned suite includes a 256-entry proxy within the ordinary conformance
-work budget.
+work budget. LA-225 copies these entries in bulk into compact plain
+dictionary storage. The runtime boundary check exercises the 1,024-entry
+container limit within the maximum work budget.
 
 The adopted proxies wrap class namespaces, native dictionaries or other
 adopted proxies. General user-defined mapping proxy construction is tracked
