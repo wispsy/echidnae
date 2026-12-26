@@ -81,6 +81,59 @@ async function callbackLifetime(source, expected) {
   } } finally { registry.close(); }
 }
 
+test('dictionary missing-key descriptors retain an unnamed owner through parking and teardown', async () => {
+  const source = `
+class Hook:
+ def __get__(self, receiver, owner):
+  print("entered")
+  return lambda key: key == "lookup" and receiver.saved[0] is receiver.saved
+class Dictionary(dict):
+ __missing__=Hook()
+def make():
+ value=Dictionary()
+ value.saved=[]
+ value.saved.append(value.saved)
+ return value
+print(make()["lookup"])
+`;
+  await callbackLifetime(source, 'entered\nTrue\n');
+});
+
+test('sparse dict.copy owns the original and partial copy across an equality callback', async () => {
+  const source = `
+armed=False
+class Key:
+ def __hash__(self): return 7
+ def __eq__(self, other):
+  if armed: print("entered")
+  return self is other
+def make():
+ global armed
+ result={Key():[1], Key():[2], 3:3, 4:4, 5:5, 6:6}
+ for key in (3,4,5,6): del result[key]
+ armed=True
+ return result
+print(list(make().copy().values()))
+`;
+  await callbackLifetime(source, 'entered\n[[1], [2]]\n');
+});
+
+test('dictionary update owns the partial dictionary across parked pair iteration', async () => {
+  const source = `
+def pair():
+ print("entered")
+ yield "second"
+ yield [8]
+def rows():
+ yield ("first",[7])
+ yield pair()
+result={}
+result.update(rows(),last=9)
+print(list(result.items()))
+`;
+  await callbackLifetime(source, "entered\n[('first', [7]), ('second', [8]), ('last', 9)]\n");
+});
+
 test('search bounds and replacement counts own their operands through parked callbacks', async () => {
   const setup = 'class I:\n def __index__(self):\n  print("entered")\n  return 1\n';
   await callbackLifetime(setup + 'def text(): return "😀ab"+str(7)\nprint(text().find("ab",I(),3))\n', 'entered\n1\n');
