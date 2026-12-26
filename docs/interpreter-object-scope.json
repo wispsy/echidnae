@@ -239,9 +239,9 @@
   "source_refusals": [
     {
       "path": "runtime/operation-runtime.mjs",
-      "site": "if (receiver instanceof ClassNamespaceValue) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Mapping proxy patterns require a separate #121 contract.\");",
+      "site": "if (proxy) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Mapping proxy rest capture requires its own #121 contract.\");",
       "owner": "#121",
-      "boundary": "Mapping proxies have a separate lookup and rest-copy contract."
+      "boundary": "Proxy rest capture requires owned iteration and reinsertion."
     },
     {
       "path": "runtime/source-parser.mjs",

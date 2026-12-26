@@ -43,5 +43,10 @@ lookup in order. An AttributeError makes the pattern fail, while another
 exception propagates. Captures remain private until all nested patterns
 succeed, including when descriptor execution parks or is interrupted.
 
-Mapping proxy patterns retain their explicit refusal under #121.
+LA-221 admits live class namespace and dictionary-backed mapping proxies.
+Keyed patterns use the proxy's owned `get` lookup, preserving stored object
+identity and ordinary hash and equality callbacks. Shape failure skips key
+expressions. Captures remain visible after a false guard, and later cases
+read the proxy again. Proxy rest capture retains its explicit refusal.
+
 Core-source/1 retains its explicit match refusal.

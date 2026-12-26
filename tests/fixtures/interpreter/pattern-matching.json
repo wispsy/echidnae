@@ -7,7 +7,8 @@
     "LA217",
     "LA218",
     "LA219",
-    "LA220"
+    "LA220",
+    "LA221"
   ],
   "cases": [
     {
@@ -179,12 +180,10 @@
       "stdout": "mismatch before rest\nabsent\n"
     },
     {
-      "id": "mapping-proxy-pattern-deferred",
-      "stage": "Future",
+      "id": "class-namespace-proxy-pattern",
+      "stage": "LA221",
       "source": "class Record:\n    field = 7\nmatch Record.__dict__:\n    case {\"field\": value}: print(value)\n",
-      "stdout": "7\n",
-      "owner": "#121",
-      "boundary": "Mapping proxies retain a separate lookup and rest-copy contract."
+      "stdout": "7\n"
     },
     {
       "id": "class-positional-keyword-and-guard",
@@ -247,6 +246,50 @@
       "source": "match 7:\n    case int(name=a, name=b): pass\n",
       "stdout": "",
       "error_type": "SyntaxError"
+    },
+    {
+      "id": "proxy-shape-precedes-keys-and-reads-live-values",
+      "stage": "LA221",
+      "source": "class Records:\n    @property\n    def key(self):\n        print(\"key\")\n        backing[\"selected\"] = None\n        return \"selected\"\nbacking = {}\nProxy = type(backing.keys().mapping)\nview = Proxy(Proxy(backing))\nkeys = Records()\nmatch view:\n    case {keys.key: captured}: print(\"unexpected\")\n    case {}: print(\"empty proxy\")\nbacking[\"selected\"] = 9\nmatch view:\n    case {keys.key: captured} as original:\n        print(captured is None, original is view, backing[\"selected\"] is None)\n",
+      "stdout": "empty proxy\nkey\nTrue True True\n"
+    },
+    {
+      "id": "proxy-miss-does-not-overwrite-binding",
+      "stage": "LA221",
+      "source": "class Records:\n    first = 7\n    padding = 8\nview = Records.__dict__\nfirst = \"old\"\nmatch view:\n    case {\"first\": first, \"absent\": second}: print(\"unexpected\")\n    case _: print(first)\n",
+      "stdout": "old\n"
+    },
+    {
+      "id": "proxy-false-guard-keeps-bindings-and-next-case-reads-live",
+      "stage": "LA221",
+      "source": "class Records:\n    current = [7]\nview = Records.__dict__\ndef replace():\n    Records.current = [9]\n    return False\nmatch view:\n    case {\"current\": captured} if replace(): print(\"unexpected\")\n    case {\"current\": later} as original:\n        print(captured, later, original is view, captured is later)\n",
+      "stdout": "[7] [9] True False\n"
+    },
+    {
+      "id": "proxy-preserves-stored-descriptor-identity",
+      "stage": "LA221",
+      "source": "class Records:\n    @property\n    def field(self):\n        raise AssertionError(\"unexpected descriptor\")\nproxy = Records.__dict__\nmatch proxy:\n    case {\"field\": value}:\n        print(value is proxy[\"field\"], type(value) is property)\nmatch int.__dict__:\n    case {\"__add__\": method}:\n        print(method is int.__dict__[\"__add__\"])\n",
+      "stdout": "True True\nTrue\n"
+    },
+    {
+      "id": "proxy-dynamic-keys-use-owned-hash-and-equality",
+      "stage": "LA221",
+      "source": "class Key:\n    def __init__(self, name): self.name = name\n    def __hash__(self):\n        print(\"hash\", self.name)\n        return 7\n    def __eq__(self, other):\n        print(\"equal\", self.name, other.name)\n        return True\nclass Keys: field = Key(\"probe\")\nbacking = {Key(\"stored\"): [7]}\nview = backing.keys().mapping\nmatch view:\n    case {Keys.field: original}:\n        print(original is next(iter(backing.values())))\n",
+      "stdout": "hash stored\nhash probe\nhash probe\nhash probe\nequal stored probe\nTrue\n"
+    },
+    {
+      "id": "proxy-dynamic-duplicate-keys",
+      "stage": "LA221",
+      "source": "class Keys:\n    one = 1\n    again = True\nview = {1: \"one\", 2: \"padding\"}.keys().mapping\ntry:\n    match view:\n        case {Keys.one: a, Keys.again: b}: print(\"unexpected\")\nexcept ValueError:\n    print(\"duplicate\")\n",
+      "stdout": "duplicate\n"
+    },
+    {
+      "id": "proxy-rest-capture-deferred",
+      "stage": "Future",
+      "source": "source = {\"one\": [7], \"two\": 8}\nmatch source.keys().mapping:\n    case {\"two\": value, **rest}: print(value, rest)\n",
+      "stdout": "8 {'one': [7]}\n",
+      "owner": "#121",
+      "boundary": "Proxy rest captures require owned iteration and reinsertion."
     }
   ]
 }

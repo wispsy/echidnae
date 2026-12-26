@@ -899,8 +899,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     return unaryTask("len", receiver, site, continuation("match-sequence-length", {receiver, count, star, mode}));
   };
   const matchMappingShape = (receiver, count, site) => {
-    if (receiver instanceof ClassNamespaceValue) hard("UNSUPPORTED", "UnsupportedOperationError", "Mapping proxy patterns require a separate #121 contract.");
-    if (!values.isDict(classes.payload(receiver))) return valueTask(false, site);
+    if (!(receiver instanceof ClassNamespaceValue) && !values.isDict(classes.payload(receiver))) return valueTask(false, site);
     return count ? unaryTask("len", receiver, site, continuation("match-mapping-length", {count})) : valueTask(true, site);
   };
   const matchMappingNext = (record, site) => {
@@ -914,15 +913,18 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       continuation("match-mapping-remove", {...record, position: record.position + 1}), 0, "delete");
   };
   const matchMapping = (receiver, keys, rest, site) => {
-    const dictionary = classes.payload(receiver);
-    if (!values.isDict(dictionary) || !values.isSequenceType(keys, "tuple") || keys.items.length > 128)
+    const proxy = receiver instanceof ClassNamespaceValue, dictionary = classes.payload(receiver);
+    if (!(proxy || values.isDict(dictionary)) || !values.isSequenceType(keys, "tuple") || keys.items.length > 128)
       hard("BYTECODE", "BytecodeError", "Invalid mapping pattern extraction operands.");
     state.temporaries.push(receiver, keys);
-    if (rest) return matchMappingRemove({keys, result: values.copyDictionary(dictionary), position: 0}, site);
+    if (rest) {
+      if (proxy) hard("UNSUPPORTED", "UnsupportedOperationError", "Mapping proxy rest capture requires its own #121 contract.");
+      return matchMappingRemove({keys, result: values.copyDictionary(dictionary), position: 0}, site);
+    }
     const seen = values.dict([]); state.temporaries.push(seen);
     const result = values.list([]); state.temporaries.push(result);
     const record = {receiver, keys, seen, result, position: 0};
-    if (classes.isInstance(receiver) && keys.items.length) {
+    if ((proxy || classes.isInstance(receiver)) && keys.items.length) {
       const sentinel = classes.instance(classes.builtin("object"));
       return attributeTask(receiver, "get", site, continuation("match-mapping-lookup", {...record, sentinel, phase: "getter"}));
     }
