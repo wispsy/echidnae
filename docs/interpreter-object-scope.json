@@ -1055,9 +1055,15 @@
     },
     {
       "path": "runtime/functions.mjs",
-      "site": "if (value instanceof ClassValue && exceptionClass(value)) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Generator throw class normalization remains under #120\");",
+      "site": "if (generator.status === \"suspended\" && generator.frame.tasks.at(-1).type === \"delegate\") hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Delegated generator throw of a user exception class remains under #120\");",
       "owner": "#120",
-      "boundary": "Retained exception boundary; see the exact ordinary exception API contract."
+      "boundary": "Forward the original throw argument to an adopted delegate before normalizing locally."
+    },
+    {
+      "path": "runtime/operation-runtime.mjs",
+      "site": "if (!value.type?.mro.includes(completion.type)) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Generator throw renormalization of an unrelated exception remains under #120\");",
+      "owner": "#120",
+      "boundary": "CPython can call the original exception class again when a constructor returns an unrelated exception."
     },
     {
       "path": "runtime/class-values.mjs",

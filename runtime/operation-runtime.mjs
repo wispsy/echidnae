@@ -1013,6 +1013,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const binding = bindingRecovery(value, completion, site);
     if (binding) return binding;
     for (let current = completion; current; current = current.after) {
+      if (current.kind === "generator-throw-normalize")
+        return valueTask(value, site, continuation("generator-throw-resume", current));
       if (["native-mutation-hash", "native-mutation-lookup"].includes(current.kind))
         return nativeMutationResult(current, site);
       if (current.kind === "attribute-context") {
@@ -1388,6 +1390,15 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     }
     if (completion?.kind === "raise-value") return raiseException(value, completion.cause, completion.explicit, site, true);
     if (completion?.kind === "raise-cause") return raiseException(completion.receiver, value, true, site, true, true);
+    if (completion?.kind === "generator-throw-normalize") {
+      if (!(value instanceof ExceptionValue)) python("TypeError", "Exception constructor did not return a BaseException instance");
+      if (!value.type?.mro.includes(completion.type)) hard("UNSUPPORTED", "UnsupportedOperationError", "Generator throw renormalization of an unrelated exception remains under #120");
+      return valueTask(value, site, continuation("generator-throw-resume", completion));
+    }
+    if (completion?.kind === "generator-throw-resume") {
+      resumeGenerator(completion.receiver, "throw", value, site, completion.after);
+      return null;
+    }
     if (completion?.kind === "exception-note-get" || completion?.kind === "exception-note-store") {
       const result = completion.kind === "exception-note-store" ? completion.result : classes.payload(value);
       if (!values.isList(result)) python("TypeError", "Cannot add note: __notes__ is not a list");
@@ -3856,7 +3867,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               python("TypeError", "Invalid generator method arguments");
             }
             if (callable.name === "__iter__") { task = deliver(callable.receiver, completion, site); continue; }
-            resumeGenerator(callable.receiver, callable.name === "__next__" ? "send" : callable.name, args[0] ?? null, site, completion); return;
+            task = resumeGenerator(callable.receiver, callable.name === "__next__" ? "send" : callable.name, args[0] ?? null, site, completion);
+            continue;
           }
           if (callable instanceof ValueMethod && values.isView(callable.receiver)) {
             if (args.length || keywords.length) {

@@ -606,9 +606,14 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     return null;
   };
   const resumeGenerator = (generator, mode, value, site, completion) => {
+    if (mode === "throw" && value instanceof ClassValue && exceptionClass(value)) {
+      if (generator.status === "suspended" && generator.frame.tasks.at(-1).type === "delegate") hard("UNSUPPORTED", "UnsupportedOperationError", "Delegated generator throw of a user exception class remains under #120");
+      return callTask(value, [], [], [], site, continuation("generator-throw-normalize", {
+        receiver: generator, type: value, after: completion,
+      }));
+    }
     if (generator.status === "running") python("ValueError", "generator already executing");
     if (mode === "throw") {
-      if (value instanceof ClassValue && exceptionClass(value)) hard("UNSUPPORTED", "UnsupportedOperationError", "Generator throw class normalization remains under #120");
       if (value instanceof BuiltinValue && Object.hasOwn(EXCEPTIONS, value.name)) value = allocate(ExceptionValue, value.name, [], "");
       if (!(value instanceof ExceptionValue)) python("TypeError", "exceptions must derive from BaseException");
     }

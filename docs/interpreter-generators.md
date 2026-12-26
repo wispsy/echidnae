@@ -57,3 +57,21 @@ throw, generator frame introspection and async retain their future boundaries.
 Injected generator exceptions retain the fresh definition or suspended yield
 frame, delegated yield-from frames and active exception context. The corpus
 checks these frame names and source lines against the pinned executable oracle.
+
+## Direct throws of user exception classes
+
+LA-211 extends `generator.throw(Error)` in classes-source/1. The interpreter
+calls the exception class with no arguments while the receiver is still in
+its current state. A constructor can resume a suspended receiver before
+injection. The resulting exception, or an exception raised by the constructor,
+then enters the receiver at its current suspension site. Fresh and closed
+generators propagate the exception to the caller. The generator retains the
+constructor's exception frames and applies the existing active-exception and
+escaping StopIteration rules.
+
+The exception corpus exercises direct injection, constructor errors and
+reentry. Interruption tests park inside a constructor with a detached
+generator and a cyclic exception payload, collect, then finish, cancel or
+close. User-class arguments to delegates, renormalization after a constructor
+returns an unrelated exception, and deprecated multi-argument throws remain
+separate slices of #120.
