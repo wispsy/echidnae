@@ -929,7 +929,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         return mappingNext({receiver: result, mapping: receiver, keys: snapshot, position: 0, version: null, mode: "pattern-rest",
           after: continuation("match-mapping-remove", {keys, result, position: 0})}, site);
       }
-      const result = proxy ? values.dict(backing.entries.map(({key, value}) => [key, value])) : values.copyDictionary(backing);
+      const result = values.copyDictionary(backing, {fresh: proxy});
       return matchMappingRemove({keys, result, position: 0}, site);
     }
     const seen = values.dict([]); state.temporaries.push(seen);
