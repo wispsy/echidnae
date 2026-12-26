@@ -108,8 +108,8 @@
     {
       "id": "container-values",
       "status": "partial",
-      "scope": "List/tuple/dict literals, item access/mutation, scalar list deletion, primitive reads, list append/aliases/in-place operations and primitive-key dictionary equivalence/order; classes-source/1 also admits bounded list/tuple RHS slice assignment/deletion. Classes-source/1 also adopts user/default dictionary keys and owned list/tuple/dictionary equality. Finite list/tuple construction preserves primitive and owned iterable elements; owned list hints are adopted, while tuple traversal skips hints in the pinned reference. Set/frozenset construction, displays, owned membership/equality, finite mutation APIs and primitive algebra are adopted. Bytes/bytearray values adopt a finite binary-sequence/codec surface. Ordinary list/tuple repetition makes shallow copies with primitive factors in both profiles and owned index callbacks in classes-source/1. LA-1\u2013LA-7 adopt list copy/clear/reverse/insert/pop/count/index/extend, tuple count/index and dict get/setdefault/pop/keys/values/items with owned callbacks and live views; exact signatures and retained boundaries are in docs/interpreter-practical-containers.md. LA-193 adds owned min/max selection with key/default, live iteration and first-tie identity. LA-194 adds sum with owned ordinary addition and explicitly phased numeric accumulation. LA-195 adds composed reports, retained bound keys/accumulators, live mutation, generator cleanup, modules/dynamic source and installed offline Stop/Restart/profile-update acceptance.",
-      "gaps": "Populated dictionary construction/update, remaining list/text/consumer APIs, user length hints, general iterable slice assignment, __missing__ source admission, subtype view proxies and view set operations retain their exact #116/#117 owners; structural dictionary comparison mutation outside adopted native namespaces remains deferred.",
+      "scope": "List/tuple/dict literals, item access/mutation, scalar list deletion, primitive reads, list append/aliases/in-place operations and primitive-key dictionary equivalence/order; classes-source/1 also admits bounded list/tuple RHS slice assignment/deletion. Classes-source/1 also adopts user/default dictionary keys and owned list/tuple/dictionary equality. Finite list/tuple construction preserves primitive and owned iterable elements; owned list hints are adopted, while tuple traversal skips hints in the pinned reference. Set/frozenset construction, displays, owned membership/equality, finite mutation APIs and primitive algebra are adopted. Bytes/bytearray values adopt a finite binary-sequence/codec surface. Ordinary list/tuple repetition makes shallow copies with primitive factors in both profiles and owned index callbacks in classes-source/1. LA-1\u2013LA-7 adopt list copy/clear/reverse/insert/pop/count/index/extend, tuple count/index and dict get/setdefault/pop/keys/values/items with owned callbacks and live views; exact signatures and retained boundaries are in docs/interpreter-practical-containers.md. LA-193 adds owned min/max selection with key/default, live iteration and first-tie identity. LA-194 adds sum with owned ordinary addition and explicitly phased numeric accumulation. LA-195 adds composed reports, retained bound keys/accumulators, live mutation, generator cleanup, modules/dynamic source and installed offline Stop/Restart/profile-update acceptance. LA-236 through LA-244 adopt dict copy, clear, popitem, subtype missing-key dispatch and update via native dictionaries, mapping protocols, pairs and keywords.",
+      "gaps": "Populated dictionary construction, remaining list/text/consumer APIs, user length hints, general iterable slice assignment, subtype view proxies and view set operations retain their exact #116/#117 owners; structural dictionary comparison mutation outside adopted native namespaces remains deferred.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -3397,8 +3397,8 @@
     {
       "id": "dict",
       "status": "partial",
-      "scope": "No-argument dict() in classes-source/1; dictionary literals and existing owned operations retain their separate contracts. Practical get/setdefault/pop and live keys/values/items views have exact positional signatures and owned hash/equality.",
-      "gaps": "Populated construction/update, additional methods, __missing__ source admission, subtype view mapping proxies and set-like view operations remain #116/#117. General exception argument introspection remains #124.",
+      "scope": "No-argument dict() in classes-source/1; dictionary literals and existing owned operations retain their separate contracts. Practical get/setdefault/pop and live keys/values/items views have exact positional signatures and owned hash/equality. Copy, clear and popitem preserve ordered shallow storage behavior. Dictionary subtype subscription adopts owned __missing__ binding after a native lookup miss. Update accepts native dictionaries, mappings, iterable pairs and keyword arguments and retains partial writes on failure.",
+      "gaps": "Populated construction, additional methods, subtype view mapping proxies and set-like view operations remain #116/#117. General exception argument introspection remains #124.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -3417,7 +3417,13 @@
         "tests/fixtures/interpreter/practical-containers.json:dict-items-live",
         "tests/fixtures/interpreter/practical-containers.json:dict-view-subclass",
         "tests/fixtures/interpreter/practical-containers.json:subtype-view-iterator-forward",
-        "tests/fixtures/interpreter/practical-containers.json:subtype-view-iterator-reverse"
+        "tests/fixtures/interpreter/practical-containers.json:subtype-view-iterator-reverse",
+        "tests/fixtures/interpreter/practical-containers.json:dict-storage-composed",
+        "tests/fixtures/interpreter/practical-containers.json:dict-missing-native-and-super",
+        "tests/fixtures/interpreter/practical-containers.json:dict-missing-storage-pipeline",
+        "tests/fixtures/interpreter/practical-containers.json:dict-update-native-and-keywords",
+        "tests/fixtures/interpreter/practical-containers.json:dict-update-mapping-live-key-list",
+        "tests/fixtures/interpreter/practical-containers.json:dict-update-pairs-partial-length-error"
       ]
     },
     {
