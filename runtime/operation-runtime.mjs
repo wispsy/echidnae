@@ -15,6 +15,7 @@ export class Raised { constructor(value) { this.value = value; } }
 
 const NATIVE_COMPARISONS = Object.freeze({__eq__: "equal", __ne__: "not-equal",
   ...Object.fromEntries(Object.entries(ORDERING_SLOTS).map(([op, slots]) => [slots[0], op]))});
+const MATCH_SELF_TYPES = new Set(["bool", "bytearray", "bytes", "dict", "float", "frozenset", "int", "list", "set", "str", "tuple"]);
 const NATIVE_ARITIES = Object.freeze({
   ...Object.fromEntries(["__eq__", "__ne__", "__lt__", "__le__", "__gt__", "__ge__", "__getattribute__", "__delattr__", "__getitem__", "__delitem__", "__contains__", "__delete__"].map(key => [key, [1, 1]])),
   ...Object.fromEntries(["__hash__", "__len__", "__bool__", "__iter__", "__next__", "__neg__", "__pos__", "__invert__", "__int__", "__float__", "__complex__", "__index__", "__abs__", "__bytes__", "__repr__", "__str__"].map(key => [key, [0, 0]])),
@@ -927,6 +928,36 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     }
     return matchMappingNext(record, site);
   };
+  const matchClassAttribute = (record, site) => {
+    const {receiver, type, positional, keywords, names, result, position, seen} = record;
+    if (position === positional + keywords.length) return valueTask(values.tuple(result.items), site);
+    let name;
+    if (position < positional) {
+      const item = names.items[position];
+      if (!values.isString(item)) python("TypeError", "__match_args__ elements must be strings");
+      name = values.text(item);
+    } else name = keywords[position - positional];
+    if (seen.includes(name)) python("TypeError", type.name + "() got multiple sub-patterns for attribute '" + name + "'");
+    return attributeTask(receiver, name, site,
+      continuation("match-class", {...record, phase: "attribute", position: position + 1, seen: [...seen, name]}));
+  };
+  const matchClassArguments = (record, names, missing, site) => {
+    const {receiver, type, positional} = record;
+    if (!missing && !values.isSequenceType(names, "tuple"))
+      python("TypeError", type.name + ".__match_args__ must be a tuple");
+    const self = missing && positional > 0 && classes.mro(type).some(base => base instanceof BuiltinValue && MATCH_SELF_TYPES.has(base.name));
+    const count = missing ? Number(self) : names.items.length;
+    if (positional > count)
+      python("TypeError", type.name + "() accepts " + count + " positional sub-patterns (" + positional + " given)");
+    state.temporaries.push(names);
+    const result = values.list(self ? [receiver] : []);
+    return matchClassAttribute({...record, names, result, position: Number(self)}, site);
+  };
+  const matchClass = (receiver, type, positional, keywords, site) => {
+    state.temporaries.push(receiver, type);
+    if (!classes.isType(type)) python("TypeError", "Called match pattern must be a type");
+    return instanceTask(receiver, type, site, continuation("match-class", {receiver, type, positional, keywords, phase: "check"}));
+  };
   const unpackFinish = (record, site) => {
     const items = record.result.items;
     if (items.length < record.before + (record.tail ?? 0)) return unaryTask("unpack-short", record.result, site, record.after);
@@ -1052,6 +1083,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const binding = bindingRecovery(value, completion, site);
     if (binding) return binding;
     for (let current = completion; current; current = current.after) {
+      if (current.kind === "match-class" && isException(value, "AttributeError")) {
+        if (current.phase === "positional")
+          return valueTask(null, site, continuation("match-class", {...current, phase: "missing-positional"}));
+        if (current.phase === "attribute") return valueTask(null, site);
+      }
       if (current.kind === "generator-throw-normalize")
         return valueTask(value, site, continuation("generator-throw-resume", current));
       if (["native-mutation-hash", "native-mutation-lookup"].includes(current.kind))
@@ -1417,6 +1453,19 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return matchMappingNext({...completion, position: position + 1}, site);
     }
     if (completion?.kind === "match-mapping-remove") return matchMappingRemove(completion, site);
+    if (completion?.kind === "match-class") {
+      if (completion.phase === "check") {
+        if (!value) return valueTask(null, site);
+        return completion.positional ?
+          attributeTask(completion.type, "__match_args__", site, continuation("match-class", {...completion, phase: "positional"})) :
+          matchClassArguments(completion, null, true, site);
+      }
+      if (completion.phase === "positional") return matchClassArguments(completion, value, false, site);
+      if (completion.phase === "missing-positional") return matchClassArguments(completion, null, true, site);
+      state.temporaries.push(value);
+      values.append(completion.result, value);
+      return matchClassAttribute(completion, site);
+    }
     if (completion?.kind.startsWith("with-")) return withResult(completion.kind, value, site);
     if (completion?.kind === "resume-control") { settle({kind: completion.signal, value: completion.value}); return null; }
     if (completion?.kind === "module-entry") return moduleEntry(completion, site, value.items[0], value.items[1]);
@@ -4334,5 +4383,5 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   };
   const call = (callable, args, keywords, keywordValues, site, completion = null) =>
     dispatch(callTask(callable, args, keywords, keywordValues, site, completion));
-  return Object.freeze({dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, matchSequence, matchMappingShape, matchMapping, resolveClassBases, prepareClass, importStatement: importer.statement});
+  return Object.freeze({dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, matchSequence, matchMappingShape, matchMapping, matchClass, resolveClassBases, prepareClass, importStatement: importer.statement});
 }
