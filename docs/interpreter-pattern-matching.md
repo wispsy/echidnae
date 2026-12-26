@@ -19,5 +19,29 @@ unreachable. The compiler clears private subject and candidate cells on
 normal and exceptional transfer. Hard interruption releases them through
 ordinary execution teardown.
 
-Sequence, mapping and class patterns have separate admission slices under #121.
+LA-218 adopts bracketed, parenthesized and open sequence patterns with
+nested patterns and one optional star. Lists, tuples, ranges and memoryviews
+qualify. Text and bytes-like scalars and ordinary objects with indexing
+methods fail the sequence test. The verified extraction selects a length-only
+check, indexed reads for a discarded star, or the owned unpack path for
+ordinary and captured-star patterns. A captured star produces a fresh list.
+Pattern failure keeps the subject and candidate work private until another
+case is selected.
+
+LA-219 adopts mapping patterns for dictionaries and dictionary subclasses.
+The shape test runs before key expressions. All requested values are found
+before nested patterns run. A subclass can supply its usual `get` callback,
+which receives the same private default on each lookup. A miss leaves
+captures untouched, and duplicate keys fail at compilation for equal literals
+or during lookup for equal dotted values. Successful rest capture creates
+an ordered shallow dictionary copy after the other patterns match.
+
+LA-220 adopts class patterns. The owned instance check precedes attribute
+extraction. Positional attributes come from `__match_args__` or the native
+self-match rule. Positional and keyword attributes use ordinary descriptor
+lookup in order. An AttributeError makes the pattern fail, while another
+exception propagates. Captures remain private until all nested patterns
+succeed, including when descriptor execution parks or is interrupted.
+
+Mapping proxy patterns retain their explicit refusal under #121.
 Core-source/1 retains its explicit match refusal.

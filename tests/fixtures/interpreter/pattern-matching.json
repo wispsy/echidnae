@@ -4,7 +4,10 @@
   "profile": "classes-source/1",
   "reference_version": "3.14.7",
   "implemented_stages": [
-    "LA217"
+    "LA217",
+    "LA218",
+    "LA219",
+    "LA220"
   ],
   "cases": [
     {
@@ -77,28 +80,173 @@
       "error_type": "SyntaxError"
     },
     {
-      "id": "sequence-pattern-deferred",
-      "stage": "Future",
+      "id": "sequence-pattern",
+      "stage": "LA218",
       "source": "match [1, 2]:\n    case [first, last]: print(first + last)\n",
-      "stdout": "3\n",
-      "owner": "#121",
-      "boundary": "Sequence patterns retain their own extraction contract."
+      "stdout": "3\n"
     },
     {
-      "id": "mapping-pattern-deferred",
-      "stage": "Future",
+      "id": "mapping-pattern",
+      "stage": "LA219",
       "source": "match {\"x\": 8}:\n    case {\"x\": result}: print(result)\n",
-      "stdout": "8\n",
-      "owner": "#121",
-      "boundary": "Mapping patterns retain their own lookup contract."
+      "stdout": "8\n"
     },
     {
-      "id": "class-pattern-deferred",
-      "stage": "Future",
+      "id": "class-self-pattern",
+      "stage": "LA220",
       "source": "match 8:\n    case int(result): print(result)\n",
-      "stdout": "8\n",
+      "stdout": "8\n"
+    },
+    {
+      "id": "sequence-admission-and-star-captures",
+      "stage": "LA218",
+      "source": "class Duck:\n    def __len__(self): raise AssertionError(\"not a sequence\")\n    def __getitem__(self, key): raise AssertionError(\"not a sequence\")\nfor item in (Duck(), \"ab\", b\"ab\", bytearray(b\"ab\")):\n    match item:\n        case [_, _]: print(\"unexpected\")\n        case _: print(type(item).__name__)\nmatch range(4):\n    case (first, *rest, last): print(first, rest, last, type(rest).__name__)\nmatch memoryview(b\"ab\"):\n    case left, right: print(left, right)\nmatch ():\n    case []: print(\"empty\")\n",
+      "stdout": "Duck\nstr\nbytes\nbytearray\n0 [1, 2] 3 list\n97 98\nempty\n"
+    },
+    {
+      "id": "sequence-protocol-operation-order",
+      "stage": "LA218",
+      "source": "class Values(list):\n    def __len__(self):\n        print(\"length\")\n        return super().__len__()\n    def __iter__(self):\n        print(\"iterate\")\n        return super().__iter__()\n    def __getitem__(self, key):\n        print(\"item\", key)\n        return super().__getitem__(key)\nsource = Values([1, 2, 3])\nmatch source:\n    case [_, _, _]: print(\"shape\")\nmatch source:\n    case [head, *rest]: print(head, rest)\nmatch source:\n    case [head, *_, last]: print(head, last)\nmatch source:\n    case [*_]: print(\"any shape\")\n",
+      "stdout": "length\nshape\nlength\niterate\n1 [2, 3]\nlength\nitem 0\nlength\nitem 2\n1 3\nany shape\n"
+    },
+    {
+      "id": "failed-sequence-publishes-no-early-captures",
+      "stage": "LA218",
+      "source": "early = \"unchanged\"\nmatch [7, 9, 11]:\n    case [early, 0, *rest]: print(\"unexpected\")\n    case _: print(early)\n",
+      "stdout": "unchanged\n"
+    },
+    {
+      "id": "nested-alternative-keeps-sibling-captures",
+      "stage": "LA218",
+      "source": "match [\"head\", [7, 2], \"tail\"]:\n    case [before, ([1, part] | [part, 2]) as inner, after]:\n        print(before, part, inner, after)\n",
+      "stdout": "head 7 [7, 2] tail\n"
+    },
+    {
+      "id": "generator-suspends-after-binding-before-guard",
+      "stage": "LA218",
+      "source": "def worker():\n    match [17]:\n        case [captured] if (yield captured): print(\"accepted\", captured)\n        case _: print(\"fallback\", captured)\n    yield captured\ngenerator = worker()\nprint(next(generator))\nprint(generator.send(False))\n",
+      "stdout": "17\nfallback 17\n17\n"
+    },
+    {
+      "id": "repeated-sequence-capture",
+      "stage": "LA218",
+      "source": "match [1, 2]:\n case [same, same]: pass\n",
+      "stdout": "",
+      "error_type": "SyntaxError"
+    },
+    {
+      "id": "multiple-star-patterns",
+      "stage": "LA218",
+      "source": "match [1, 2]:\n case [*left, *right]: pass\n",
+      "stdout": "",
+      "error_type": "SyntaxError"
+    },
+    {
+      "id": "mapping-rest-is-an-ordered-shallow-copy",
+      "stage": "LA219",
+      "source": "shared = [7]\nsource = {\"before\": shared, \"x\": [1, 2], \"after\": shared}\nmatch source:\n    case {\"x\": [head, *tail], **rest} as original:\n        print(head, tail, original is source, list(rest))\n        rest[\"before\"].append(8)\n        del rest[\"after\"]\n        print(source[\"after\"], \"before\" in source, \"after\" in source)\n",
+      "stdout": "1 [2] True ['before', 'after']\n[7, 8] True True\n"
+    },
+    {
+      "id": "mapping-shape-precedes-keys-and-owned-get",
+      "stage": "LA219",
+      "source": "class Keys:\n    @property\n    def first(self):\n        print(\"key first\")\n        return \"a\"\n    @property\n    def second(self):\n        print(\"key second\")\n        return \"b\"\nclass Values(dict):\n    def __len__(self):\n        print(\"length\")\n        return super().__len__()\n    def get(self, key, fallback):\n        print(\"get\", key, type(fallback) is object)\n        return super().get(key, fallback)\n    def __getitem__(self, key):\n        raise AssertionError(\"unexpected item access\")\nkeys = Keys()\nvalue = Values()\nvalue[\"a\"] = 7\nmatch value:\n    case {keys.first: _, keys.second: _}: print(\"unexpected\")\n    case _: print(\"too short\")\nvalue[\"b\"] = None\nmatch value:\n    case {keys.first: left, keys.second: right}: print(left, right)\n",
+      "stdout": "length\ntoo short\nlength\nkey first\nkey second\nget a True\nget b True\n7 None\n"
+    },
+    {
+      "id": "mapping-get-failure-or-miss",
+      "stage": "LA219",
+      "source": "class Values(dict):\n    def get(self, key, fallback):\n        print(\"get\", key)\n        if key == \"failure\": raise LookupError(\"lookup\")\n        return fallback\nvalue = Values()\nvalue[\"spare\"] = 1\ncaptured = \"unchanged\"\nmatch value:\n    case {\"missing\": captured}: print(\"unexpected\")\n    case {}: print(\"miss\", captured)\ntry:\n    match value:\n        case {\"failure\": captured}: print(\"unexpected\")\nexcept LookupError as error: print(error, captured)\n",
+      "stdout": "get missing\nmiss unchanged\nget failure\nlookup unchanged\n"
+    },
+    {
+      "id": "mapping-dynamic-duplicate-keys",
+      "stage": "LA219",
+      "source": "class Keys:\n    first = 1\n    second = True\ntry:\n    match {1: \"first\", 2: \"padding\"}:\n        case {Keys.first: a, Keys.second: b}: print(\"unexpected\")\nexcept ValueError: print(\"duplicate\")\n",
+      "stdout": "duplicate\n"
+    },
+    {
+      "id": "mapping-static-duplicate-numeric-keys",
+      "stage": "LA219",
+      "source": "match {0: 1, 2: 3}:\n    case {-0.0: a, False: b}: pass\n",
+      "stdout": "",
+      "error_type": "SyntaxError"
+    },
+    {
+      "id": "mapping-rest-removal-follows-subpatterns",
+      "stage": "LA219",
+      "source": "class Values(dict):\n    def get(self, key, fallback): return [7]\nvalue = Values()\nvalue[\"spare\"] = 1\nmatch value:\n    case {\"absent\": [8], **rest}: print(\"unexpected\")\n    case _: print(\"mismatch before rest\")\ntry:\n    match value:\n        case {\"absent\": [7], **rest}: print(\"unexpected\")\nexcept KeyError as error: print(error.args[0])\n",
+      "stdout": "mismatch before rest\nabsent\n"
+    },
+    {
+      "id": "mapping-proxy-pattern-deferred",
+      "stage": "Future",
+      "source": "class Record:\n    field = 7\nmatch Record.__dict__:\n    case {\"field\": value}: print(value)\n",
+      "stdout": "7\n",
       "owner": "#121",
-      "boundary": "Class patterns retain their own type and attribute contract."
+      "boundary": "Mapping proxies retain a separate lookup and rest-copy contract."
+    },
+    {
+      "id": "class-positional-keyword-and-guard",
+      "stage": "LA220",
+      "source": "class Record:\n    __match_args__ = (\"count\", \"data\")\n    def __init__(self):\n        self.count = 2\n        self.data = {\"parts\": [7, 8]}\nclass Derived(Record): pass\nmatch Derived():\n    case Record(2, data={\"parts\": [head, *tail]}) as record if tail == [8]:\n        print(head, tail, type(record).__name__)\n    case _: print(\"unexpected\")\n",
+      "stdout": "7 [8] Derived\n"
+    },
+    {
+      "id": "native-class-self-and-override",
+      "stage": "LA220",
+      "source": "class Native(int): pass\nmatch Native(7):\n    case Native(value): print(value, type(value) is Native)\nclass Explicit(int):\n    __match_args__ = (\"other\",)\n    @property\n    def other(self): return 9\nmatch Explicit(7):\n    case Explicit(value): print(value, type(value) is int)\n",
+      "stdout": "7 True\n9 True\n"
+    },
+    {
+      "id": "class-reads-attributes-before-nested-patterns",
+      "stage": "LA220",
+      "source": "class Record:\n    @property\n    def field(self):\n        print(\"first\")\n        return 7\n    @property\n    def trailing(self):\n        print(\"second\")\n        return [8]\nold = \"retained\"\nmatch Record():\n    case Record(field=1, trailing=[old]): print(\"unexpected\")\n    case _: print(old)\n",
+      "stdout": "first\nsecond\nretained\n"
+    },
+    {
+      "id": "class-metadata-uses-owned-metaclass-getter",
+      "stage": "LA220",
+      "source": "class Meta(type):\n    @property\n    def __match_args__(self):\n        print(\"lookup\")\n        return (\"payload\",)\nclass Item(metaclass=Meta):\n    payload = 17\nmatch \"wrong receiver\":\n    case Item(value): print(\"unexpected\")\n    case _: print(\"type miss\")\nmatch Item():\n    case Item(payload=value): print(\"keyword\", value)\nmatch Item():\n    case Item(value): print(\"positional\", value)\n",
+      "stdout": "type miss\nkeyword 17\nlookup\npositional 17\n"
+    },
+    {
+      "id": "class-match-honors-owned-instance-check",
+      "stage": "LA220",
+      "source": "class Decision:\n    def __bool__(self):\n        print(\"truth\")\n        return True\nclass Meta(type):\n    def __instancecheck__(self, other):\n        print(\"check\")\n        return Decision()\nclass Target(metaclass=Meta): pass\nclass Source:\n    data = 7\nmatch Source():\n    case Target(data=captured): print(captured)\n",
+      "stdout": "check\ntruth\n7\n"
+    },
+    {
+      "id": "class-missing-attribute-falls-through",
+      "stage": "LA220",
+      "source": "class Missing(AttributeError): pass\nclass Item:\n    @property\n    def field(self):\n        print(\"missing\")\n        raise Missing(\"field\")\n    @property\n    def broken(self):\n        raise LookupError(\"broken\")\nmatch Item():\n    case Item(field=captured): print(\"unexpected\")\n    case _: print(\"fallback\")\ntry:\n    match Item():\n        case Item(broken=captured): print(\"unexpected\")\nexcept LookupError as error:\n    print(error)\n",
+      "stdout": "missing\nfallback\nbroken\n"
+    },
+    {
+      "id": "class-match-args-missing-versus-invalid",
+      "stage": "LA220",
+      "source": "class MissingMeta(type):\n    @property\n    def __match_args__(self):\n        raise AttributeError(\"missing\")\nclass Missing(metaclass=MissingMeta): pass\nclass Invalid:\n    __match_args__ = None\nfor kind in (Missing, Invalid):\n    try:\n        match kind():\n            case kind(value): print(\"unexpected\")\n    except TypeError:\n        print(kind.__name__)\n",
+      "stdout": "Missing\nInvalid\n"
+    },
+    {
+      "id": "class-duplicate-positional-and-keyword-attribute",
+      "stage": "LA220",
+      "source": "class Value:\n    __match_args__ = (\"member\",)\n    @property\n    def member(self):\n        print(\"read once\")\n        return 7\ntry:\n    match Value():\n        case Value(first, member=second): print(\"unexpected\")\nexcept TypeError:\n    print(\"duplicate\")\n",
+      "stdout": "read once\nduplicate\n"
+    },
+    {
+      "id": "class-requires-an-actual-type",
+      "stage": "LA220",
+      "source": "target = 7\nmatch 7:\n    case target(): pass\n",
+      "stdout": "",
+      "error_type": "TypeError"
+    },
+    {
+      "id": "class-pattern-keyword-attribute-repeated",
+      "stage": "LA220",
+      "source": "match 7:\n    case int(name=a, name=b): pass\n",
+      "stdout": "",
+      "error_type": "SyntaxError"
     }
   ]
 }

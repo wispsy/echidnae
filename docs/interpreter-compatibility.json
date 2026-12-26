@@ -1488,7 +1488,7 @@
       "id": "context-patterns",
       "status": "partial",
       "scope": "with and synchronous context manager protocols; match/case patterns and guards.",
-      "gaps": "Classes-source/1 adopts single and multiple synchronous managers, ordinary assignment targets, suppression and explicit generator close. LA-217 adopts literal, value, capture, OR and as patterns with guards in classes-source/1. Sequence, mapping and class patterns remain under #121. Native memoryview context methods remain under #117. Async context managers remain under #34.",
+      "gaps": "Classes-source/1 adopts single and multiple synchronous managers, ordinary assignment targets, suppression and explicit generator close. LA-217 adopts literal, value, capture, OR and as patterns with guards in classes-source/1. LA-218 adopts bounded native sequence patterns and starred extraction. LA-219 adopts native dictionary mapping patterns and rest capture. LA-220 adopts owned nominal class patterns, positional match_args and keyword attributes. Mapping proxy patterns remain under #121. Native memoryview context methods remain under #117. Async context managers remain under #34.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -1503,6 +1503,9 @@
       ],
       "evidence": [
         "tests/fixtures/interpreter/pattern-matching.json:subject-once-and-guard-order",
+        "tests/fixtures/interpreter/pattern-matching.json:sequence-protocol-operation-order",
+        "tests/fixtures/interpreter/pattern-matching.json:mapping-shape-precedes-keys-and-owned-get",
+        "tests/fixtures/interpreter/pattern-matching.json:class-positional-keyword-and-guard",
         "tests/fixtures/interpreter/pattern-matching.json:dotted-values-use-owned-equality-and-truth",
         "tests/fixtures/interpreter/context-managers.json:special-lookup-and-exit-capture",
         "tests/fixtures/interpreter/context-managers.json:exit-lookup-failure-before-enter",
@@ -1523,9 +1526,7 @@
         "tests/fixtures/interpreter/context-managers.json:manager-class-uses-metaclass-descriptors"
       ],
       "boundary_evidence": [
-        "tests/fixtures/interpreter/pattern-matching.json:sequence-pattern-deferred",
-        "tests/fixtures/interpreter/pattern-matching.json:mapping-pattern-deferred",
-        "tests/fixtures/interpreter/pattern-matching.json:class-pattern-deferred",
+        "tests/fixtures/interpreter/pattern-matching.json:mapping-proxy-pattern-deferred",
         "tests/fixtures/interpreter/context-managers.json:memoryview-manager-deferred"
       ]
     },
