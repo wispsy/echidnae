@@ -34,7 +34,8 @@
     "LA-245",
     "LA-246",
     "LA-248",
-    "LA-249"
+    "LA-249",
+    "LA-251"
   ],
   "cases": [
     {
@@ -1676,12 +1677,10 @@
       "stdout": "equal\ntruth\nequal\ntruth\nTrue True\n"
     },
     {
-      "id": "dict-subclass-view-proxy-boundary",
-      "stage": "SubtypeProxy",
+      "id": "dict-subclass-view-proxy",
+      "stage": "LA-251",
       "source": "class D(dict): pass\nd=D()\nd[1]=7\nprint(d.keys().mapping[1])\n",
-      "stdout": "7\n",
-      "owner": "#116",
-      "boundary": "Dictionary-subclass view mappings require an adopted mapping override/owner contract."
+      "stdout": "7\n"
     },
     {
       "id": "dict-view-set-boundary",
@@ -2663,6 +2662,12 @@
       "stage": "LA-249",
       "source": "class Foreign(dict):\n def __new__(cls):\n  return [0]\nprint(Foreign.fromkeys([0],8))\nclass Failing(dict):\n def __init__(self):\n  print('init')\n  raise ValueError('stop')\ndef keys():\n print('iteration should not start')\n yield 1\ntry: Failing.fromkeys(keys())\nexcept ValueError: print('stopped')\n",
       "stdout": "[8]\ninit\nstopped\n"
+    },
+    {
+      "id": "dict-subclass-view-proxy-owner",
+      "stage": "LA-251",
+      "source": "class D(dict):\n def __getitem__(self,key):\n  if type(key) is slice: return key.stop\n  if key=='tag': return self.tag\n  return super().__getitem__(key)\n def __iter__(self):\n  print('iter')\n  yield from dict.__iter__(self)\n def __len__(self):\n  print('len')\n  return dict.__len__(self)\n def __missing__(self,key): return key\nd=D(first=[7])\nd.tag=[8]\nview=dict.items(d)\np=view.mapping\nprint(p is view.mapping,p['first'] is d['first'])\nd['second']=9\ndel view\ndel d\nprint(p['tag'],p['missing'],p[0:4],tuple(p))\ntry: p['first']=0\nexcept TypeError: print('read-only')\n",
+      "stdout": "False True\niter\n[8] missing 4 ('first', 'second')\nread-only\n"
     }
   ]
 }

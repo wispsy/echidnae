@@ -593,6 +593,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (receiver instanceof ProtocolIteratorValue && receiver.kind === "indexed")
       return receiver.exhausted ? valueTask(null, site, after) :
         unaryTask("len", receiver.source, site, continuation("hint-indexed", record), depth);
+    if (subtypeProxyOwner(receiver))
+      return unaryTask("len", receiver, site, continuation("hint-length", record), depth);
     if (!userProtocol(receiver)) {
       values.checkConstructionHint(receiver);
       return valueTask(null, site, after);
@@ -2469,6 +2471,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         serial: left.namespace ? entry.position : null}), depth,
       "probe", null, values.dictionaryEntryHash(entry));
   };
+  const subtypeProxyOwner = value =>
+    value instanceof ClassNamespaceValue && values.classNamespaceOwner(value) instanceof InstanceValue ? value.owner : null;
   const proxyRelay = (left, right, after) => continuation("relay", {receiver: left, after: continuation("relay", {receiver: right, after})});
   const nativeDictionaryIteration = receiver => {
     if (!(receiver instanceof InstanceValue) || !classes.hasSlot(receiver.type, "__iter__")) return true;
@@ -3083,6 +3087,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           if (receiver instanceof ClassNamespaceValue) {
             if (operation !== "get") python("TypeError", "Class namespace views do not support item mutation");
+            const owner = subtypeProxyOwner(receiver);
+            if (owner) {
+              const key = task.kind === "slice" ? values.sliceKey(...task.parts) : task.key;
+              task = itemTask(owner, key, site, continuation("relay", {receiver, after: completion}), depth);
+              continue;
+            }
             if (task.kind === "slice") hard("UNSUPPORTED", "UnsupportedOperationError", "Slice namespace keys require their own stage.");
             task = dictionaryTask(values.classNamespaceDictionary(receiver), task.key, site, continuation("relay", {receiver, after: completion}), depth); continue;
           }
@@ -3132,6 +3142,13 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           const {operation, value, optionalLength} = task;
           if (operation === "index" && typeof value?.nativePayload === "bigint") { task = valueTask(value.nativePayload, site, continuation("relay", {receiver: value, after: completion})); continue; }
           state.temporaries.push(...operationRoots(task));
+          if (value instanceof ClassNamespaceValue && ["len", "iter"].includes(operation)) {
+            const owner = subtypeProxyOwner(value);
+            if (owner) {
+              task = unaryTask(operation, owner, site, continuation("relay", {receiver: value, after: completion}), depth);
+              continue;
+            }
+          }
           if (operation === "vars-missing") python("TypeError", "vars() argument must have a __dict__ attribute");
           if (operation === "property-name-missing") python("AttributeError", "'property' object has no attribute '__name__'");
           if (["hash", "hash-unhashable"].includes(operation)) {
@@ -4366,7 +4383,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             count("builtin:" + callable.name);
             if (args.length > 1 || keywords.length) python("TypeError", callable.name + "() accepts at most one positional argument");
             const source = args[0];
-            if (args.length && (source instanceof FrameLocalsValue || source instanceof GeneratorValue || userProtocol(source) || source instanceof ProtocolIteratorValue)) {
+            if (args.length && (source instanceof FrameLocalsValue || source instanceof GeneratorValue || userProtocol(source) || source instanceof ProtocolIteratorValue || subtypeProxyOwner(source))) {
               task = consumeTask(callable.name, source, site, completion, depth); continue;
             }
             if (callable.name === "tuple" && values.isSequenceType(source, "tuple")) { task = valueTask(source, site, completion); continue; }
