@@ -28,7 +28,8 @@
     "LA-239",
     "LA-240",
     "LA-241",
-    "LA-242"
+    "LA-242",
+    "LA-243"
   ],
   "cases": [
     {
@@ -2499,6 +2500,42 @@
         "core-source/1"
       ],
       "error_type": "TypeError"
+    },
+    {
+      "id": "dict-update-mapping-probe-order",
+      "stage": "LA-243",
+      "source": "class Mapping:\n def __getattribute__(self,name):\n  if name=='keys': print('probe')\n  return object.__getattribute__(self,name)\n def keys(self):\n  print('keys')\n  return ['a','b']\n def __getitem__(self,key):\n  print('read',key)\n  return key+'!'\nd={}; d.update(Mapping(),b='keyword')\nprint(d)\n",
+      "stdout": "probe\nprobe\nkeys\nread a\nread b\n{'a': 'a!', 'b': 'keyword'}\n"
+    },
+    {
+      "id": "dict-update-mapping-live-key-list",
+      "stage": "LA-243",
+      "source": "class Mapping:\n def __init__(self): self.order=['a','b']\n def keys(self): return self.order\n def __getitem__(self,key):\n  if key=='a': self.order.append('c')\n  return key\nd={}; d.update(Mapping()); print(list(d))\n",
+      "stdout": "['a', 'b', 'c']\n"
+    },
+    {
+      "id": "dict-update-mapping-materialization-and-partial-failure",
+      "stage": "LA-243",
+      "source": "class Mapping:\n def keys(self):\n  print('key a'); yield 'a'\n  print('key b'); yield 'b'\n def __getitem__(self,key):\n  print('read',key)\n  if key=='b': raise ValueError('stop')\n  return 7\nd={}\ntry: d.update(Mapping(), later=9)\nexcept ValueError: print('stopped')\nprint(d)\n",
+      "stdout": "key a\nkey b\nread a\nread b\nstopped\n{'a': 7}\n"
+    },
+    {
+      "id": "dict-update-subtype-native-and-override",
+      "stage": "LA-243",
+      "source": "class Native(dict):\n @property\n def keys(self):\n  print('probe native')\n  return None\nclass Mapping(dict):\n def __iter__(self): raise AssertionError('must not iterate source')\n def keys(self):\n  print('mapping keys')\n  return ['virtual']\n def __getitem__(self,key): return 9\nn=Native(); n['native']=7\nm=Mapping(); m['stored']=8\nd={}; d.update(n); d.update(m)\nprint(d)\n",
+      "stdout": "probe native\nmapping keys\n{'native': 7, 'virtual': 9}\n"
+    },
+    {
+      "id": "dict-update-mapping-proxy-source",
+      "stage": "LA-243",
+      "source": "backing={'live':7}\nsource=backing.keys().mapping\nbacking['other']=9\nd={}; d.update(source); print(d)\n",
+      "stdout": "{'live': 7, 'other': 9}\n"
+    },
+    {
+      "id": "dict-update-probe-error-stops-before-keywords",
+      "stage": "LA-243",
+      "source": "class M:\n @property\n def keys(self): raise ValueError('keys probe')\nd={}\ntry: d.update(M(),later=9)\nexcept ValueError as e: print(str(e),d)\n",
+      "stdout": "keys probe {}\n"
     }
   ]
 }

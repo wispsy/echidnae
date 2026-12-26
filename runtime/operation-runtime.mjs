@@ -845,7 +845,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (record.version !== null && record.mapping.version !== record.version)
       hard("UNSUPPORTED", "UnsupportedOperationError", "Structural source dictionary mutation during keyword expansion requires its restart stage.");
   };
-  const copiesMappingEntries = mode => mode === "display" || mode === "pattern-rest";
+  const copiesMappingEntries = mode => mode === "display" || mode === "pattern-rest" || mode === "dict-update";
   const mappingStorage = record => copiesMappingEntries(record.mode) ? record.receiver : record.receiver.keywordMap;
   const mappingNext = (record, site) => {
     checkMapping(record);
@@ -1121,6 +1121,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const binding = bindingRecovery(value, completion, site);
     if (binding) return binding;
     for (let current = completion; current; current = current.after) {
+      if (current.kind === "dict-update-probe" && isException(value, "AttributeError"))
+        return valueTask(null, site, continuation("dict-update-pairs", current));
       if (current.kind === "text-join-iter" && isException(value, "TypeError"))
         return valueTask(null, site, continuation("text-join-invalid", {after: current.after}));
       if (current.kind === "match-class" && isException(value, "AttributeError")) {
@@ -1373,6 +1375,15 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     }
     if (completion?.kind === "dict-union") return unionNext(completion, site);
     if (completion?.kind === "dict-update-keywords") return updateDictionaryKeywords(completion, site);
+    if (completion?.kind === "dict-update-pairs")
+      hard("UNSUPPORTED", "UnsupportedOperationError", "Dictionary update from iterable pairs remains under #116.");
+    if (completion?.kind === "dict-update-probe") {
+      const {receiver, source, depth, after} = completion, payload = classes.payload(source);
+      if (values.isDict(payload) && nativeDictionaryIteration(source))
+        return updateNativeDictionary(receiver, payload, site, after, depth);
+      return attributeTask(source, "keys", site,
+        continuation("call-map-lookup", {receiver: classes.payload(receiver), mapping: source, mode: "dict-update", after}), depth);
+    }
     if (completion?.kind === "namespace-build") {
       let task = completion.task;
       const field = completion.field;
@@ -1887,7 +1898,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     }
     if (completion?.kind === "call-duplicate-result") python("TypeError", "Call received multiple values for keyword argument '" + values.text(value) + "'");
     if (completion?.kind === "call-map-lookup") return callTask(value, [], [], [], site, continuation("call-map-keys", completion));
-    if (completion?.kind === "call-map-keys") return consumeTask("list", value, site, continuation("call-map-sequence", completion));
+    if (completion?.kind === "call-map-keys") {
+      if (completion.mode === "dict-update" && values.isList(value))
+        return mappingNext({...completion, keys: value, position: 0}, site);
+      return consumeTask("list", value, site, continuation("call-map-sequence", completion));
+    }
     if (completion?.kind === "call-map-sequence") return mappingNext({...completion, keys: value, position: 0}, site);
     if (completion?.kind === "call-map-hash") {
       checkMapping(completion);
@@ -3375,7 +3390,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
                   {receiver: original, keywords, items: keywordValues, depth, after: completion});
                 if (!rest.length) task = updateDictionaryKeywords(finish, site);
                 else if (values.isDict(rest[0])) task = updateNativeDictionary(original, rest[0], site, finish, depth);
-                else hard("UNSUPPORTED", "UnsupportedOperationError", "Non-native dictionary update sources remain under #116.");
+                else task = attributeTask(rest[0], "keys", site,
+                  continuation("dict-update-probe", {receiver: original, source: rest[0], depth, after: finish}), depth);
                 continue;
               }
               if (nativeName === "popitem") {
