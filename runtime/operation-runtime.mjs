@@ -2436,6 +2436,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         }
         if (task.kind === "unary" && ["with-exit", "with-enter"].includes(task.operation)) {
           state.temporaries = operationRoots(task);
+          if (values.isView(task.value)) hard("UNSUPPORTED", "UnsupportedOperationError", "Native memoryview context methods remain under #117.");
           const type = classes.typeOf(task.value), name = task.operation === "with-exit" ? "__exit__" : "__enter__";
           const entry = classes.lookup(type, name);
           if (!entry.found) python("TypeError", "'" + type.name + "' object does not support the context manager protocol (missed " + name + " method)");

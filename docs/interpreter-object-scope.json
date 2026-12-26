@@ -238,16 +238,10 @@
   ],
   "source_refusals": [
     {
-      "path": "runtime/source-parser.mjs",
-      "site": "if (target && target.kind !== \"Name\") this.unsupported(\"General with targets require a later stage.\", target);",
-      "owner": "#121",
-      "boundary": "The first with slice binds optional simple names."
-    },
-    {
-      "path": "runtime/source-parser.mjs",
-      "site": "if (this.eat(\",\") && (!grouped || !this.at(\")\"))) this.unsupported(\"Multiple with managers require a later stage.\", start);",
-      "owner": "#121",
-      "boundary": "Multiple items require separate ordered lowering."
+      "path": "runtime/operation-runtime.mjs",
+      "site": "if (values.isView(task.value)) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Native memoryview context methods remain under #117.\");",
+      "owner": "#117",
+      "boundary": "Native memoryview entry and release on exit have a separate contract."
     },
     {
       "path": "runtime/class-values.mjs",

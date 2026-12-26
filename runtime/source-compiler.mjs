@@ -150,7 +150,7 @@ class Compiler {
       if (["Assign", "Delete"].includes(value.kind)) value.targets.forEach(target);
       if (value.kind === "Augment") target(value.target);
       if (value.kind === "For") target(value.target);
-      if (value.kind === "With" && value.target) target(value.target);
+      if (value.kind === "With") for (const item of value.items) if (item.target) target(item.target);
       if (value.kind === "Handler" && value.alias) binding(value.alias, value);
       if (value.kind === "Import") for (const alias of value.aliases) binding(alias.bindingName ?? alias.asname ?? (value.specifier === null ? alias.name.split(".")[0] : alias.name), value);
       for (const [key, child] of Object.entries(value)) if (key !== "span") this.children(child, visit);
@@ -328,6 +328,7 @@ class Compiler {
       if (value.kind === "Class" && value !== node) return;
       if (value.kind === "Function") method = true;
       if (method && value.kind === "Assign") value.targets.forEach(target);
+      if (method && value.kind === "With") for (const item of value.items) if (item.target) target(item.target);
       for (const [key, child] of Object.entries(value)) if (key !== "span") visit(child, method);
     };
     visit(node); return [...names].sort(nameOrder);
@@ -622,8 +623,25 @@ class Compiler {
           }
         }
         else if (value.kind === "With") {
-          expr(value.manager);
-          emit(value, "with", value.target?.name ?? null, makeBlock(value.body));
+          if (value.items.length >= FUNCTION_LIMITS.depth) this.fail("With nesting budget exceeded.", value, "COMPILE_BUDGET");
+          const [{manager, target}, ...remaining] = value.items;
+          const body = remaining.length ? [{kind: "With", span: remaining[0].manager.span, items: remaining, body: value.body}] : value.body;
+          const generalTarget = target && target.kind !== "Name";
+          const binding = generalTarget ? this.temporary(scope, target) : target?.name ?? null;
+          const statements = generalTarget ? [{kind: "WithBinding", span: target.span, target, binding}, ...body] : body;
+          expr(manager);
+          emit(value, "with", binding, makeBlock(statements));
+        }
+        else if (value.kind === "WithBinding") {
+          const before = new Set(scope.locals), span = value.span;
+          const binding = {kind: "Name", span, name: value.binding};
+          const assignment = makeBlock([{kind: "Assign", span, targets: [value.target], value: binding}]);
+          // Assignment operands may survive an interrupted setter until its
+          // error is handled. Release compiler-owned cells before exit runs.
+          const names = [value.binding, ...[...scope.locals].filter(name => !before.has(name))];
+          const cleanup = makeBlock(names.map(name => ({kind: "Assign", span, targets: [{kind: "Name", span, name}],
+            value: {kind: "Literal", span, literal: NONE}})));
+          emit(value, "try", assignment, [], null, cleanup);
         }
         else if (value.kind === "Try") {
           const handlers = value.handlers.map(handler => {

@@ -5,7 +5,8 @@
   "reference_version": "3.14.7",
   "implemented_stages": [
     "LA214",
-    "LA215"
+    "LA215",
+    "LA216"
   ],
   "cases": [
     {
@@ -22,33 +23,25 @@
     },
     {
       "id": "partial-entry",
-      "stage": "Future",
-      "owner": "#121",
-      "boundary": "Evaluate each manager in order and unwind only completed entries.",
+      "stage": "LA216",
       "source": "class Manager:\n    def __init__(self, name): self.name = name\n    def __enter__(self):\n        print(\"enter\", self.name)\n        if self.name == \"inner\": raise ValueError(\"setup\")\n        return self.name\n    def __exit__(self, typ, value, trace):\n        print(\"exit\", self.name, typ is ValueError, value.args[0], trace is not None)\n        return True\ndef second(first):\n    print(\"expression\", first)\n    return Manager(\"inner\")\nwith Manager(\"outer\") as first, second(first):\n    print(\"body\")\nprint(\"continued\")\n",
       "stdout": "enter outer\nexpression outer\nenter inner\nexit outer True setup True\ncontinued\n"
     },
     {
       "id": "target-store-failure",
-      "stage": "Future",
-      "owner": "#121",
-      "boundary": "The exit callback covers assignment to the as target, including unpack failure.",
+      "stage": "LA216",
       "source": "class Manager:\n    def __enter__(self): return [7]\n    def __exit__(self, typ, value, trace):\n        print(typ is ValueError, isinstance(value, typ), trace is not None)\n        return True\nwith Manager() as (left, right):\n    print(\"body\")\nprint(\"continued\")\n",
       "stdout": "True True True\ncontinued\n"
     },
     {
       "id": "exception-and-truth-replacement",
-      "stage": "Future",
-      "owner": "#121",
-      "boundary": "Truth conversion runs only during exceptional cleanup and can replace the active failure.",
+      "stage": "LA216",
       "source": "class Result:\n    def __bool__(self):\n        print(\"truth\")\n        raise LookupError(\"replacement\")\nclass Manager:\n    def __init__(self, name): self.name = name\n    def __enter__(self): return self\n    def __exit__(self, typ, value, trace):\n        print(\"exit\", self.name, typ.__name__, value.args[0])\n        return Result() if self.name == \"inner\" else False\ntry:\n    with Manager(\"outer\"), Manager(\"inner\"):\n        raise ValueError(\"original\")\nexcept LookupError as error:\n    print(error.args[0], error.__context__.args[0])\n",
       "stdout": "exit inner ValueError original\ntruth\nexit outer LookupError replacement\nreplacement original\n"
     },
     {
       "id": "suppressed-inner-error",
-      "stage": "Future",
-      "owner": "#121",
-      "boundary": "After inner suppression, outer exit sees a normal completion.",
+      "stage": "LA216",
       "source": "class Manager:\n    def __init__(self, name): self.name = name\n    def __enter__(self): return self\n    def __exit__(self, typ, value, trace):\n        print(self.name, typ is None, value is None, trace is None)\n        return self.name == \"inner\"\nwith Manager(\"outer\"), Manager(\"inner\"):\n    raise ValueError()\nprint(\"continued\")\n",
       "stdout": "inner False False False\nouter True True True\ncontinued\n"
     },
@@ -111,6 +104,38 @@
       "stage": "LA215",
       "source": "class Manager:\n    def __enter__(self): pass\n    def __exit__(self, typ, value, trace):\n        print(typ is value is trace is None)\n        raise LookupError(\"exit\")\ndef work():\n    with Manager(): return [7]\ntry: work()\nexcept LookupError as error:\n    print(error, error.__context__ is None)\n",
       "stdout": "True\nexit True\n"
+    },
+    {
+      "id": "parenthesized-items-and-ordered-targets",
+      "stage": "LA216",
+      "source": "class Manager:\n    def __init__(self, name): self.name = name\n    def __enter__(self):\n        print(\"enter\", self.name)\n        return [7, 8, 9]\n    def __exit__(self, typ, value, trace):\n        print(\"exit\", self.name, typ is None)\nclass Record:\n    def set(self):\n        record = {}\n        with (\n            Manager(\"first\") as (self.first, *self.rest),\n            Manager(\"second\") as record[\"value\"],\n        ):\n            print(self.first, self.rest, record[\"value\"])\nRecord().set()\nprint(Record.__static_attributes__)\n",
+      "stdout": "enter first\nenter second\n7 [8, 9] [7, 8, 9]\nexit second True\nexit first True\n('first', 'rest')\n"
+    },
+    {
+      "id": "failed-target-skips-later-manager",
+      "stage": "LA216",
+      "source": "class Manager:\n    def __init__(self, name): self.name = name\n    def __enter__(self):\n        print(\"enter\", self.name)\n        return [7]\n    def __exit__(self, typ, value, trace):\n        print(\"exit\", self.name, typ.__name__)\n        return self.name == \"first\"\nclass Target:\n    def __setitem__(self, key, value):\n        print(\"assign\", key, value)\n        raise LookupError(\"target\")\ndef late():\n    print(\"unexpected manager\")\n    return Manager(\"late\")\ntarget = Target()\nwith Manager(\"first\"), Manager(\"second\") as target[\"a\"], late():\n    print(\"unexpected body\")\nprint(\"continued\")\n",
+      "stdout": "enter first\nenter second\nassign a [7]\nexit second LookupError\nexit first LookupError\ncontinued\n"
+    },
+    {
+      "id": "managed-return-unwinds-all",
+      "stage": "LA216",
+      "source": "class Manager:\n    def __init__(self, name): self.name = name\n    def __enter__(self): return self\n    def __exit__(self, typ, value, trace):\n        print(self.name, typ is value is trace is None)\ndef action():\n    with Manager(\"outer\"), Manager(\"inner\") as manager:\n        return [manager]\nprint(action()[0].name)\n",
+      "stdout": "inner True\nouter True\ninner\n"
+    },
+    {
+      "id": "memoryview-manager-deferred",
+      "stage": "Future",
+      "source": "with memoryview(b\"x\") as view:\n    print(view[0])\n",
+      "stdout": "120\n",
+      "owner": "#117",
+      "boundary": "Native memoryview enter and release on exit require separate qualification."
+    },
+    {
+      "id": "manager-class-uses-metaclass-descriptors",
+      "stage": "LA216",
+      "source": "class Meta(type):\n    def __enter__(self):\n        print(\"enter\", self.__name__)\n        return self\n    def __exit__(self, typ, value, trace):\n        print(\"exit\", self.__name__, typ is None)\nclass Manager(metaclass=Meta): pass\nwith Manager as entered:\n    print(entered is Manager)\n",
+      "stdout": "enter Manager\nTrue\nexit Manager True\n"
     }
   ]
 }
