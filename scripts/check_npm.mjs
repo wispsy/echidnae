@@ -43,7 +43,8 @@ class Records(dict):
     def __missing__(self, key):
         self[key] = []
         return self[key]
-records = Records(dict([("work", [])]))
+records = Records.fromkeys(["work"], [])
+records = Records(dict(records))
 records["work"].append(7)
 view = records.items()
 copy = records.copy()

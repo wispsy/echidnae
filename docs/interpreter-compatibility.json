@@ -3397,7 +3397,7 @@
     {
       "id": "dict",
       "status": "partial",
-      "scope": "No-argument dict() in classes-source/1; dictionary literals and existing owned operations retain their separate contracts. Practical get/setdefault/pop and live keys/values/items views have exact positional signatures and owned hash/equality. Copy, clear and popitem preserve ordered shallow storage behavior. Dictionary subtype subscription adopts owned __missing__ binding after a native lookup miss. Update accepts native dictionaries, mappings, iterable pairs and keyword arguments and retains partial writes on failure. LA-245 through LA-247 add exact and subtype construction and native reinitialization from dictionaries, mapping protocols, pairs and keywords in classes-source/1.",
+      "scope": "No-argument dict() in classes-source/1; dictionary literals and existing owned operations retain their separate contracts. Practical get/setdefault/pop and live keys/values/items views have exact positional signatures and owned hash/equality. Copy, clear and popitem preserve ordered shallow storage behavior. Dictionary subtype subscription adopts owned __missing__ binding after a native lookup miss. Update accepts native dictionaries, mappings, iterable pairs and keyword arguments and retains partial writes on failure. LA-245 through LA-247 add exact and subtype construction and native reinitialization from dictionaries, mapping protocols, pairs and keywords in classes-source/1. The fromkeys class method adopts ordered iteration, shared value identity, cached native hashes and subtype construction and assignment.",
       "gaps": "Expanded frame-local snapshot construction remains #116. Dictionary subtype view proxies and view set operations retain their separate owners.",
       "reference_version": "3.14.7",
       "targets": [
@@ -3425,7 +3425,9 @@
         "tests/fixtures/interpreter/practical-containers.json:dict-update-mapping-live-key-list",
         "tests/fixtures/interpreter/practical-containers.json:dict-update-pairs-partial-length-error",
         "tests/fixtures/interpreter/practical-containers.json:dict-construction-native-and-keywords",
-        "tests/fixtures/interpreter/practical-containers.json:dict-initialization-partial-write"
+        "tests/fixtures/interpreter/practical-containers.json:dict-initialization-partial-write",
+        "tests/fixtures/interpreter/practical-containers.json:dict-fromkeys-native-cached-hashes",
+        "tests/fixtures/interpreter/practical-containers.json:dict-fromkeys-subtype-callback-order"
       ]
     },
     {
