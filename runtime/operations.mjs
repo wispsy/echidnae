@@ -122,6 +122,9 @@ export function completion(kind, fields = {}) {
     case "dictionary-pop": record = {kind, receiver: fields.receiver, key: fields.key, fallback: fields.fallback, missing: fields.missing, after}; break;
     case "dict-subtype-read":
       record = {kind, receiver: fields.receiver, key: fields.key, depth: fields.depth, after}; depthCheck(record.depth); break;
+    case "dict-fromkeys-created":
+      record = {kind, source: fields.source, item: fields.item, depth: fields.depth, after};
+      depthCheck(record.depth); break;
     case "dict-fromkeys-iter": case "dict-fromkeys-next": case "dict-fromkeys-stored":
       record = {kind, result: fields.result, item: fields.item, iterator: fields.iterator ?? null, depth: fields.depth, after};
       depthCheck(record.depth); break;
@@ -498,6 +501,7 @@ function visit(record) {
     case "list-index": return [record.receiver, record.item, ...completionRoots(record.after)];
     case "dictionary-pop": return [record.receiver, record.key, record.fallback, ...completionRoots(record.after)];
     case "dict-subtype-read": return [record.receiver, record.key, ...completionRoots(record.after)];
+    case "dict-fromkeys-created": return [record.source, record.item, ...completionRoots(record.after)];
     case "dict-fromkeys-iter": case "dict-fromkeys-next": case "dict-fromkeys-stored":
       return [record.result, record.item, record.iterator, ...completionRoots(record.after)];
     case "dict-fromkeys-cached": return [record.result, record.source, record.item, ...completionRoots(record.after)];

@@ -33,7 +33,8 @@
     "LA-244",
     "LA-245",
     "LA-246",
-    "LA-248"
+    "LA-248",
+    "LA-249"
   ],
   "cases": [
     {
@@ -2650,6 +2651,18 @@
       "stage": "LA-248",
       "source": "armed=False\nclass Key:\n def __hash__(self): return 7\n def __eq__(self, other):\n  if armed:\n   print('equal')\n   source[99]=5\n  return self is other\nfirst=Key(); second=Key()\nsource={first:1,second:2}\narmed=True\nresult=dict.fromkeys(source)\nprint(len(result),list(result)[-1])\n",
       "stdout": "equal\n3 99\n"
+    },
+    {
+      "id": "dict-fromkeys-subtype-callback-order",
+      "stage": "LA-249",
+      "source": "class D(dict):\n def __init__(self):\n  print('init')\n  super().__init__(default=1)\n def __setitem__(self,key,value):\n  print('set',key)\n  super().__setitem__(key,value)\nclass Source:\n def __iter__(self):\n  print('iter')\n  yield 'a'\n  yield 'a'\n  yield 'b'\nshared=[]\nresult=D.fromkeys(Source(), shared)\nprint(type(result) is D,list(result),result['a'] is shared,result['b'] is shared)\nraw=dict.__dict__['fromkeys']\nprint(type(raw(D,[])) is D)\n",
+      "stdout": "init\niter\nset a\nset a\nset b\nTrue ['default', 'a', 'b'] True True\ninit\nTrue\n"
+    },
+    {
+      "id": "dict-fromkeys-constructor-return-and-failure",
+      "stage": "LA-249",
+      "source": "class Foreign(dict):\n def __new__(cls):\n  return [0]\nprint(Foreign.fromkeys([0],8))\nclass Failing(dict):\n def __init__(self):\n  print('init')\n  raise ValueError('stop')\ndef keys():\n print('iteration should not start')\n yield 1\ntry: Failing.fromkeys(keys())\nexcept ValueError: print('stopped')\n",
+      "stdout": "[8]\ninit\nstopped\n"
     }
   ]
 }
