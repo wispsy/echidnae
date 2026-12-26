@@ -919,14 +919,18 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       hard("BYTECODE", "BytecodeError", "Invalid mapping pattern extraction operands.");
     state.temporaries.push(receiver, keys);
     if (rest) {
-      if (proxy) {
-        const backing = values.classNamespaceDictionary(receiver);
+      const backing = proxy ? values.classNamespaceDictionary(receiver) : dictionary;
+      // These native keys cannot run Python while the snapshot is copied.
+      const nativeKeys = proxy && !backing.ownedKeys &&
+        backing.entries.every(({key}) => typeof key === "bigint" || typeof key === "boolean" || values.isString(key));
+      if (proxy && !nativeKeys) {
         const snapshot = values.tuple(backing.entries.map(entry => entry.key)); state.temporaries.push(snapshot);
         const result = values.dict([]);
         return mappingNext({receiver: result, mapping: receiver, keys: snapshot, position: 0, version: null, mode: "pattern-rest",
           after: continuation("match-mapping-remove", {keys, result, position: 0})}, site);
       }
-      return matchMappingRemove({keys, result: values.copyDictionary(dictionary), position: 0}, site);
+      const result = proxy ? values.dict(backing.entries.map(({key, value}) => [key, value])) : values.copyDictionary(backing);
+      return matchMappingRemove({keys, result, position: 0}, site);
     }
     const seen = values.dict([]); state.temporaries.push(seen);
     const result = values.list([]); state.temporaries.push(result);

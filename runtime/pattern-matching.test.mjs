@@ -107,3 +107,28 @@ match {"item": Record(), "extra": 7}:
         print(first[0] is second, rest["extra"])
 `, 'descriptor\n', 'descriptor\nTrue 7\n');
 });
+
+test('proxy rest reinsertion retains temporary keys and values when parked and releases them on interruption', async () => {
+  await parkedMatch(`
+calls = 0
+armed = False
+class Key:
+    def __hash__(self):
+        global calls
+        if armed:
+            calls += 1
+            if calls == 2: print("reinsert")
+        return 7
+def make_view():
+    global armed
+    shared = []
+    shared.append(shared)
+    view = {"take": shared, Key(): [shared]}.keys().mapping
+    armed = True
+    return view
+match make_view():
+    case {"take": captured, **rest}:
+        key = next(iter(rest))
+        print(captured is rest[key][0], captured is captured[0], len(rest))
+`, 'reinsert\n', 'reinsert\nTrue True 1\n');
+});
