@@ -238,12 +238,6 @@
   ],
   "source_refusals": [
     {
-      "path": "runtime/operation-runtime.mjs",
-      "site": "if (receiver instanceof ClassNamespaceValue) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Mapping proxy patterns require a separate #121 contract.\");",
-      "owner": "#121",
-      "boundary": "Mapping proxies have a separate lookup and rest-copy contract."
-    },
-    {
       "path": "runtime/source-parser.mjs",
       "site": "if (!this.classes) this.unsupported(\"Structural patterns require classes-source/1.\", start);",
       "owner": "#121",

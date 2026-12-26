@@ -31,6 +31,13 @@ try {
     assert.deepEqual(readFileSync(resolve(temporary, "node_modules/@echidnae/python/lib", name)),
       readFileSync(resolve(root, "runtime", name)), name);
   }
+  const proxySource = `
+backing = {"value": [7], "extra": [8]}
+view = backing.keys().mapping
+match view:
+    case {"value": [value], **rest} if value == 7:
+        print(type(rest) is dict, list(rest), rest["extra"] is backing["extra"])
+`;
   writeFileSync(resolve(temporary, "check.mjs"), `
 import assert from 'node:assert/strict';
 import {runSourceRequest} from '@echidnae/python';
@@ -38,6 +45,13 @@ const result = await runSourceRequest({modules: [{name:'app', package:false, imp
 assert.equal(result.ok, true, JSON.stringify(result.error));
 assert.equal(result.stdout, '[1, 2, 3]\\n');
 assert.equal(result.closed.bytes, 0);
+const proxy = await runSourceRequest({
+  modules: [{name:'app', package:false, imports:[], notice:'Installed package fixture', source:${JSON.stringify(proxySource)}}],
+  compileOptions: {languageProfile: 'classes-source/1'}
+});
+assert.equal(proxy.ok, true, JSON.stringify(proxy.error));
+assert.equal(proxy.stdout, "True ['extra'] True\\n");
+for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(proxy.closed[key], 0, key);
 console.log('Installed @echidnae/python executed new Python source');
 `);
   execFileSync(process.execPath, [resolve(temporary, "check.mjs")], {cwd: temporary, stdio: "inherit"});

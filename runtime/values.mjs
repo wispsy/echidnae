@@ -976,12 +976,13 @@ export class ValueRuntime {
     }
     dict.ownedKeys = true; return null;
   }
-  copyDictionary(dictionary) {
+  copyDictionary(dictionary, {fresh = false} = {}) {
     if (!(dictionary instanceof DictValue)) this.fail("TypeError", "Dictionary copy requires a dict.");
     this.memory?.primitive(dictionary); this.charge(dictionary.entries.length + 1);
     const result = new DictValue();
-    result.entries = dictionary.entries.map(entry => ({...entry}));
-    if (dictionary.entries.length >= Math.floor(dictionary.slots * 2 / 3)) {
+    result.entries = fresh ? dictionary.entries.map(({key, value, hash}) => ({key, value, hash})) :
+      dictionary.entries.map(entry => ({...entry}));
+    if (!fresh && dictionary.entries.length >= Math.floor(dictionary.slots * 2 / 3)) {
       result.capacity = dictionary.capacity; result.slots = dictionary.slots; result.usable = dictionary.usable;
     } else {
       while (Math.floor(result.capacity * 2 / 3) < result.entries.length) result.capacity *= 2;
@@ -989,7 +990,7 @@ export class ValueRuntime {
       result.entries.forEach((entry, position) => { entry.position = position; });
     }
     result.ownedKeys = dictionary.ownedKeys;
-    if (dictionary.namespace) { result.namespace = {serial: result.entries.length}; result.entries.forEach((entry, serial) => { entry.serial = serial; }); }
+    if (!fresh && dictionary.namespace) { result.namespace = {serial: result.entries.length}; result.entries.forEach((entry, serial) => { entry.serial = serial; }); }
     const layout = valueLayout(result);
     return this.make(layout.bytes, layout.children, () => result);
   }

@@ -43,5 +43,32 @@ lookup in order. An AttributeError makes the pattern fail, while another
 exception propagates. Captures remain private until all nested patterns
 succeed, including when descriptor execution parks or is interrupted.
 
-Mapping proxy patterns retain their explicit refusal under #121.
+LA-221 admits live class namespace and dictionary-backed mapping proxies.
+Keyed patterns use the proxy's owned `get` lookup, preserving stored object
+identity and ordinary hash and equality callbacks. Shape failure skips key
+expressions. Captures remain visible after a false guard, and later cases
+read the proxy again.
+
+LA-222 adds `**rest` for the same proxies. Once the nested patterns succeed,
+the interpreter snapshots the live key order, reads and reinserts each
+entry into a fresh plain dictionary, then removes the matched keys. This
+preserves shallow identity and CPython's callback order. Errors during
+copying or removal occur before any captures are published.
+
+LA-223 verifies proxy capture through imported modules, dynamic source and
+suspended guards. It also checks collection, cancellation and teardown
+during proxy rest reinsertion, and runs the public npm entry point from an
+isolated tarball installation.
+
+LA-224 builds the rest dictionary directly from native storage for proxies
+whose integer, boolean or string keys cannot invoke Python during the copy.
+The pinned suite includes a 256-entry proxy within the ordinary conformance
+work budget. LA-225 copies these entries in bulk into compact plain
+dictionary storage. The runtime boundary check exercises the 1,024-entry
+container limit within the maximum work budget.
+
+The adopted proxies wrap class namespaces, native dictionaries or other
+adopted proxies. General user-defined mapping proxy construction is tracked
+under #116.
+
 Core-source/1 retains its explicit match refusal.

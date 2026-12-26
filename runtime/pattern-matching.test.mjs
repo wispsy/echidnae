@@ -5,6 +5,7 @@ import {compileSourceModules} from './source-modules.mjs';
 import {ModuleSession} from './module-session.mjs';
 import {Execution} from './functions.mjs';
 import {verifyFunctions} from './function-bytecode.mjs';
+import {runSourceRequest} from './source-request.mjs';
 
 const profile = {languageProfile: 'classes-source/1'};
 
@@ -106,4 +107,48 @@ match {"item": Record(), "extra": 7}:
     case {"item": Record(first, second), **rest}:
         print(first[0] is second, rest["extra"])
 `, 'descriptor\n', 'descriptor\nTrue 7\n');
+});
+
+test('proxy rest reinsertion retains temporary keys and values when parked and releases them on interruption', async () => {
+  await parkedMatch(`
+calls = 0
+armed = False
+class Key:
+    def __hash__(self):
+        global calls
+        if armed:
+            calls += 1
+            if calls == 2: print("reinsert")
+        return 7
+def make_view():
+    global armed
+    shared = []
+    shared.append(shared)
+    view = {"take": shared, Key(): [shared]}.keys().mapping
+    armed = True
+    return view
+match make_view():
+    case {"take": captured, **rest}:
+        key = next(iter(rest))
+        print(captured is rest[key][0], captured is captured[0], len(rest))
+`, 'reinsert\n', 'reinsert\nTrue True 1\n');
+});
+
+test('native proxy rest has room for the full dictionary container limit', async () => {
+  const source = `
+backing = {}
+for index in range(1024):
+    backing[index] = index
+match backing.keys().mapping:
+    case {0: first, **rest}:
+        print(first, type(rest) is dict, len(rest), next(iter(rest)), rest[1023], len(backing))
+`;
+  const result = await runSourceRequest({
+    modules: [{name: 'app', package: false, imports: [], source, notice: 'Synthetic match fixture'}],
+    compileOptions: profile,
+    options: {maxSteps: 100000, maxWork: 100000000},
+  });
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, '0 True 1023 1 1023 1024\n');
+  for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(result.closed[key], 0, key);
 });
