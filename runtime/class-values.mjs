@@ -1,6 +1,6 @@
 import {isVerifiedFunctionCode} from "./function-bytecode.mjs";
 import {NATIVE_NAMESPACES, NATIVE_DOC_COPIES, NATIVE_CALLABLE_DOCS, NATIVE_CALLABLE_SIGNATURES} from "./native-namespaces.mjs";
-import {ClassValue, HierarchyTransaction, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupRequest, InstanceValue, BoundMethodValue, SuperValue, FunctionValue, BuiltinValue, ExceptionValue, EXCEPTIONS, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, PropertyValue, MethodWrapperValue, PropertyAccessorValue, GeneratorValue, FrameValue, FrameLocalsValue, ModuleValue, CodeValue, Cell, NotImplementedValue, ProtocolIteratorValue, LazyIteratorValue, AppendValue, ValueMethod} from "./function-objects.mjs";
+import {ClassValue, HierarchyTransaction, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupRequest, InstanceValue, BoundMethodValue, SuperValue, FunctionValue, BuiltinValue, ExceptionValue, EXCEPTIONS, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, PropertyValue, MethodWrapperValue, PropertyAccessorValue, GeneratorValue, FrameValue, FrameLocalsValue, ModuleValue, CodeValue, Cell, NotImplementedValue, ProtocolIteratorValue, LazyIteratorValue, AppendValue, ValueMethod, TracebackValue} from "./function-objects.mjs";
 import {allowsClassSpecial, isSpecialName, METACLASS_PROTOCOLS, NATIVE_PROTOCOL_KEYS} from "./class-policy.mjs";
 import {ValueRuntime, valueLayout, IteratorValue} from "./values.mjs";
 import {isPythonIdentifier} from "./source-identifiers.mjs";
@@ -14,7 +14,7 @@ export const CONTAINER_METHODS = Object.freeze({
 export const CONTAINER_METHOD_NAMES = new Set(Object.values(CONTAINER_METHODS).flat());
 export const CLASS_LIMITS = Object.freeze({bases: 16, mro: 64, attributes: 128, name: 256});
 const NATIVE_TYPES = new Set(["list_reverseiterator", "reversed", "map", "filter", "enumerate", "zip", "type", "bool", "int", "float", "complex", "str", "list", "tuple", "dict", "range", "slice", "set", "frozenset", "bytes", "bytearray", "memoryview",
-  "mappingproxy", "super", "property", "staticmethod", "classmethod", "NoneType", "NotImplementedType", "function", "method", "method-wrapper", "method_descriptor", "wrapper_descriptor", "builtin_function_or_method", "generator", "module", "code", "frame", "FrameLocalsProxy", "cell",
+  "mappingproxy", "super", "property", "staticmethod", "classmethod", "NoneType", "NotImplementedType", "function", "method", "method-wrapper", "method_descriptor", "wrapper_descriptor", "builtin_function_or_method", "generator", "module", "code", "frame", "FrameLocalsProxy", "cell", "traceback",
   "list_iterator", "tuple_iterator", "str_iterator", "str_ascii_iterator", "dict_keyiterator", "range_iterator", "longrange_iterator", "set_iterator", "bytes_iterator", "bytearray_iterator", "memory_iterator", "iterator", "callable_iterator", ...Object.keys(EXCEPTIONS)]);
 for (const name of Object.keys(NATIVE_NAMESPACES)) if (name !== "object") NATIVE_TYPES.add(name);
 const NAMESPACE_DESCRIPTOR_KINDS = new Set(["method_descriptor", "wrapper_descriptor", "classmethod_descriptor", "getset_descriptor", "member_descriptor"]);
@@ -683,6 +683,15 @@ export class ClassRuntime {
   read(receiver, name, native = false, key = null) {
     this.key(name); this.touch(receiver);
     const value = value => ({kind: "value", value});
+    if (receiver instanceof ExceptionValue && name === "__traceback__")
+      return {kind: "call", callable: this.builtin("exception-traceback"), args: [receiver]};
+    if (receiver instanceof TracebackValue) {
+      if (name === "__class__") return value(this.builtin("traceback"));
+      if (name === "tb_lineno") return value(this.values.int(BigInt(receiver.line)));
+      if (name === "tb_next") return value(receiver.next);
+      if (["tb_frame", "tb_lasti"].includes(name)) this.fail("UnsupportedOperationError", "Traceback frame and instruction reflection remain under #124.", "UNSUPPORTED");
+      this.fail("AttributeError", "'traceback' object has no attribute '" + name + "'");
+    }
     if (receiver instanceof ExceptionValue && !receiver.type) {
       const entry = this.nativeProtocolEntry(this.typeOf(receiver), name);
       if (entry.found) return this.bindAttribute(entry.value, receiver, this.typeOf(receiver));
@@ -1100,6 +1109,8 @@ export class ClassRuntime {
       ["__hash__", "__eq__"].some(slot => this.hasSlot(key.type, slot));
   }
   write(receiver, name, value, remove = false, key = null) {
+    if (receiver instanceof TracebackValue && ["tb_next", "tb_frame", "tb_lineno", "tb_lasti"].includes(name))
+      this.fail("UnsupportedOperationError", "Traceback mutation remains under #124.", "UNSUPPORTED");
     if (this.mutationKeyNeedsLookup(receiver, key))
       return {kind: "call", callable: this.builtin("native-key-mutation"), args: [receiver, key, value, remove]};
     if (receiver instanceof ExceptionValue && !receiver.type) {

@@ -26,7 +26,7 @@ const NATIVE_ARITIES = Object.freeze({
 // Fixed phases of the existing machine. Python callbacks enter its ordinary
 // frames; destinations use its block stack and single unwinder.
 export function operationRuntime({state, memory, values, classes, moduleContext, maxDepth,
-  allocate, mutate, python, nameError, addTrace, registryException, hard, charge, enter, bind, block, store, onOutput, setCell, load, loadName, builtinLookup, reflectFrame, generatorFrame, visibleFrame, classNamespace, classFallback, classModule, beginClass, enterClass, classQualification, classFirstline, classEnd, handlerType, raiseException, settle, resumeGenerator, yieldGenerator, delegateResult, injectGenerator, withResult}) {
+  allocate, mutate, python, nameError, addTrace, registryException, hard, charge, enter, bind, block, store, onOutput, setCell, load, loadName, builtinLookup, reflectFrame, generatorFrame, visibleFrame, classNamespace, classFallback, classModule, beginClass, enterClass, classQualification, classFirstline, classEnd, handlerType, raiseException, settle, resumeGenerator, yieldGenerator, delegateResult, injectGenerator, withResult, exceptionTraceback}) {
   const compiler = dynamicCompiler({state, memory, values, classes, allocate, charge, python, hard});
   const sorting = stableSorting({state, values, mutate, charge, python});
   const lazy = lazyIteration({state, values, allocate, mutate, charge, python});
@@ -3639,6 +3639,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             task = valueTask(allocate(FrameLocalsValue, args[0]), site, completion); continue;
           }
           if (callable.name === "generator-frame") { task = valueTask(generatorFrame(args[0]), site, completion); continue; }
+          if (callable.name === "exception-traceback") { task = valueTask(exceptionTraceback(args[0]), site, completion); continue; }
           if (callable.name === "frame-locals") {
             const frame = args[0];
             task = valueTask(frame.raw.inlineFrames?.length ? allocate(FrameLocalsValue, frame) : frame.raw.dynamicNamespace ? classNamespace(frame.raw) : frame.raw.fn.kind === "module" ? values.environmentDictionary(frame.callable.globals) : frame.raw.fn.kind === "class" ? classNamespace(frame.raw) : allocate(FrameLocalsValue, frame), site, completion); continue;

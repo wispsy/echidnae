@@ -250,10 +250,16 @@
       "boundary": "Multiple items require separate ordered lowering."
     },
     {
-      "path": "runtime/functions.mjs",
-      "site": "if (signal.kind === \"raise\") hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Exceptional with cleanup requires its own stage.\");",
-      "owner": "#121",
-      "boundary": "The first with slice adopts ordinary cleanup."
+      "path": "runtime/class-values.mjs",
+      "site": "if ([\"tb_frame\", \"tb_lasti\"].includes(name)) this.fail(\"UnsupportedOperationError\", \"Traceback frame and instruction reflection remain under #124.\", \"UNSUPPORTED\");",
+      "owner": "#124",
+      "boundary": "Only the owned traceback line and next chain are admitted."
+    },
+    {
+      "path": "runtime/class-values.mjs",
+      "site": "this.fail(\"UnsupportedOperationError\", \"Traceback mutation remains under #124.\", \"UNSUPPORTED\");",
+      "owner": "#124",
+      "boundary": "Only the owned traceback line and next chain are admitted."
     },
     {
       "path": "runtime/class-values.mjs",

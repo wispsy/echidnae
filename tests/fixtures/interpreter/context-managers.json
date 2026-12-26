@@ -4,7 +4,8 @@
   "profile": "classes-source/1",
   "reference_version": "3.14.7",
   "implemented_stages": [
-    "LA214"
+    "LA214",
+    "LA215"
   ],
   "cases": [
     {
@@ -59,9 +60,7 @@
     },
     {
       "id": "suspended-generator-close",
-      "stage": "Future",
-      "owner": "#121",
-      "boundary": "A yielded body retains its manager; explicit close unwinds with GeneratorExit.",
+      "stage": "LA215",
       "source": "class Manager:\n    def __enter__(self): return self\n    def __exit__(self, typ, value, trace):\n        print(\"exit\", typ is GeneratorExit, type(value) is typ, trace is not None)\ndef work():\n    with Manager() as manager:\n        yield manager\ng = work()\nprint(type(next(g)) is Manager)\nprint(g.close())\n",
       "stdout": "True\nexit True True True\nNone\n"
     },
@@ -82,6 +81,36 @@
       "stage": "LA214",
       "source": "class Manager:\n    def __enter__(self): return [7]\n    def __exit__(self, typ, value, trace): print(typ is value is trace is None)\ndef work():\n    with (Manager() as result):\n        def get(): return result\n        result.append(8)\n    return get\nprint(work()())\n",
       "stdout": "True\n[7, 8]\n"
+    },
+    {
+      "id": "traceback-identity-and-chain",
+      "stage": "LA215",
+      "source": "class Manager:\n    def __enter__(self): pass\n    def __exit__(self, typ, value, trace):\n        print(type(trace).__name__, typ is ValueError, trace is value.__traceback__)\n        print(trace.tb_lineno, trace.tb_next.tb_lineno, trace.tb_next.tb_next is None)\n        self.trace = trace\ndef fail():\n    raise ValueError(\"bad\")\ndef outer(manager):\n    with manager:\n        fail()\nmanager = Manager()\ntry: outer(manager)\nexcept ValueError as error:\n    print(error.__traceback__.tb_next is manager.trace)\n",
+      "stdout": "traceback True True\n11 8 True\nTrue\n"
+    },
+    {
+      "id": "single-exception-suppressed-by-owned-truth",
+      "stage": "LA215",
+      "source": "class Truth:\n    def __bool__(self):\n        print(\"truth\")\n        return True\nclass Manager:\n    def __enter__(self): return self\n    def __exit__(self, typ, value, trace):\n        print(typ is type(value), value.args[0], trace is not None)\n        return Truth()\nwith Manager():\n    raise ValueError(\"ignored\")\nprint(\"continued\")\n",
+      "stdout": "True ignored True\ntruth\ncontinued\n"
+    },
+    {
+      "id": "single-exit-truth-replaces-exception",
+      "stage": "LA215",
+      "source": "class Truth:\n    def __bool__(self):\n        raise LookupError(\"truth\")\nclass Manager:\n    def __enter__(self): pass\n    def __exit__(self, typ, value, trace): return Truth()\ntry:\n    with Manager(): raise ValueError(\"body\")\nexcept LookupError as error:\n    print(error, error.__context__)\n",
+      "stdout": "truth body\n"
+    },
+    {
+      "id": "pending-exception-restored-after-suppression",
+      "stage": "LA215",
+      "source": "class Manager:\n    def __enter__(self): pass\n    def __exit__(self, typ, value, trace): return True\ntry:\n    try: raise LookupError(\"outer\")\n    except LookupError:\n        with Manager(): raise ValueError(\"inner\")\n        raise\nexcept LookupError as error: print(error)\n",
+      "stdout": "outer\n"
+    },
+    {
+      "id": "exit-raises-on-return",
+      "stage": "LA215",
+      "source": "class Manager:\n    def __enter__(self): pass\n    def __exit__(self, typ, value, trace):\n        print(typ is value is trace is None)\n        raise LookupError(\"exit\")\ndef work():\n    with Manager(): return [7]\ntry: work()\nexcept LookupError as error:\n    print(error, error.__context__ is None)\n",
+      "stdout": "True\nexit True\n"
     }
   ]
 }

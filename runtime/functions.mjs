@@ -1,6 +1,6 @@
 import {ARITHMETIC_SLOTS, NATIVE_PROTOCOL_KEYS, ORDERING_SLOTS} from "./class-policy.mjs";
 import {verifyFunctions} from "./function-bytecode.mjs";
-import {GeneratorValue, FrameValue, FrameLocalsValue, Cell, Environment, environmentCell, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue} from "./function-objects.mjs";
+import {GeneratorValue, FrameValue, FrameLocalsValue, Cell, Environment, environmentCell, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, TracebackValue} from "./function-objects.mjs";
 import {ClassRuntime, CONTAINER_METHODS, CONTAINER_METHOD_NAMES} from "./class-values.mjs";
 import {ValueRuntime, valueLayout, IteratorValue} from "./values.mjs";
 import {MemoryArena} from "./memory.mjs";
@@ -60,12 +60,31 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     try { memory.resize(value, layout.bytes, layout.children); }
     catch (error) { undo(); throw error; }
   };
-  const addTrace = (value, frame, prepend = true) => {
+  const tracebackNode = (site, next) => allocate(TracebackValue, site.location?.span[0] ?? 0, next);
+  const addTrace = (value, frame) => {
     if (value.traceback.length >= 256) hard("BUDGET", "ExecutionLimitError", "Traceback frame budget exceeded.");
+    const previous = value.tracebackView;
+    const view = previous && tracebackNode(frame, previous);
     mutate(value, () => {
-      if (prepend) value.traceback.unshift(frame); else value.traceback.push(frame);
-      return () => { if (prepend) value.traceback.shift(); else value.traceback.pop(); };
+      value.traceback.unshift(frame);
+      if (view) value.tracebackView = view;
+      return () => { value.traceback.shift(); if (view) value.tracebackView = previous; };
     });
+  };
+  const exceptionTraceback = value => {
+    if (value.tracebackView) return value.tracebackView;
+    let view = null;
+    state.temporaries.push(value);
+    for (const site of value.traceback.toReversed()) {
+      charge(1);
+      view = tracebackNode(site, view);
+      state.temporaries.push(view);
+    }
+    if (view) mutate(value, () => {
+      value.tracebackView = view;
+      return () => { delete value.tracebackView; };
+    });
+    return view;
   };
   const exception = (name, message, args = null, codec = null, attribute = null, syntax = false) => {
     if (attribute) {
@@ -542,13 +561,16 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       }
       block(frame, task.body); return null;
     }
+    if (kind === "with-exited" && task.pending.kind === "raise")
+      return unaryTask("truth", value, site, continuation("with-tested"));
+    if (kind === "with-tested" && value) task.pending = {kind: "normal", value: null};
     settle({kind: "normal", value: null});
     return null;
   };
   const {dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, resolveClassBases, prepareClass, importStatement} = operationRuntime({state, memory, values, classes,
     moduleContext, maxDepth, allocate, mutate, python, nameError, addTrace, registryException, hard, charge, enter, bind, block, store, onOutput,
     setCell, load, loadName, builtinLookup, reflectFrame, generatorFrame, visibleFrame, classNamespace, classFallback, classModule, beginClass, enterClass, classQualification, classFirstline, classEnd, handlerType, raiseException, settle: signal => settle(signal), resumeGenerator: (...args) => resumeGenerator(...args), yieldGenerator: value => yieldGenerator(value),
-    delegateResult: (...args) => delegateResult(...args), injectGenerator: value => injectGenerator(value), withResult});
+    delegateResult: (...args) => delegateResult(...args), injectGenerator: value => injectGenerator(value), withResult, exceptionTraceback});
   const leaveGenerator = (frame, status) => {
     const generator = frame.generator, completion = frame.completion;
     state.temporaries.push(generator, ...completionRoots(completion));
@@ -724,12 +746,20 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
         }
         if (task.type === "with") {
           if (task.phase === "body") {
-            if (signal.kind === "raise") hard("UNSUPPORTED", "UnsupportedOperationError", "Exceptional with cleanup requires its own stage.");
             task.phase = "exit"; task.pending = signal;
             state.current = task.site;
-            call(task.exit, [null, null, null], [], [], task.site, continuation("with-exited")); return;
+            let args = [null, null, null];
+            if (signal.kind === "raise") {
+              task.previous = frame.activeException; task.previousOwned = frame.ownsException;
+              frame.activeException = signal.value; frame.ownsException = true;
+              args = [classes.typeOf(signal.value), signal.value, exceptionTraceback(signal.value)];
+            }
+            call(task.exit, args, [], [], task.site, continuation("with-exited")); return;
           }
           frame.tasks.pop();
+          if (Object.hasOwn(task, "previous")) {
+            frame.activeException = task.previous; frame.ownsException = task.previousOwned;
+          }
           if (task.phase === "exit" && signal.kind === "normal") {
             signal = task.pending;
             state.temporaries.push(signal.value);
