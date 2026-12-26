@@ -428,7 +428,17 @@ def smoke(channel=None):
                     refused('class A:\n def fail(self): return 1//0\nA().fail()\n', 'ZeroDivisionError:')
                     assert 'sources/app.py:2' in page.locator('#status').inner_text()
                     assert 'fail at sources/app.py:2' in page.locator('#diagnostic').inner_text()
-                    refused("print('never')\nclass A:\n def __enter__(self,other): return 7\n", 'UnsupportedSyntaxError:')
+                    run("""class Manager:
+ def __enter__(self): return 'value'
+ def __exit__(self, kind, error, traceback):
+  print(kind is ValueError)
+  return True
+with Manager() as value:
+ print(value)
+ raise ValueError('suppressed')
+print('resumed')
+""", 'value\nTrue\nresumed\n')
+                    refused("print('never')\nasync with Manager():\n pass\n", 'UnsupportedSyntaxError:')
                     assert page.locator('#result').inner_text() == ''
                     refused('A()\n', 'NameError:')
                     refused('import browser\n', 'ImportError:')
