@@ -1372,6 +1372,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         compareTask("equal", item, needle, site, continuation("contains-result", completion), completion.depth);
     }
     if (completion?.kind === "dict-union") return unionNext(completion, site);
+    if (completion?.kind === "dict-update-keywords") return updateDictionaryKeywords(completion, site);
     if (completion?.kind === "namespace-build") {
       let task = completion.task;
       const field = completion.field;
@@ -2453,6 +2454,28 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     return dictionaryTask(result, entry.key, site, continuation("dict-union", {...record, serial: entry.position}), depth,
       "set", entry.value, values.dictionaryEntryHash(entry));
   };
+  const updateNativeDictionary = (original, source, site, after, depth) => {
+    const receiver = classes.payload(original), size = source.entries.length;
+    if (receiver === source || !size) return valueTask(null, site, after);
+    if (!receiver.entries.length && size === source.slots && (source.capacity === 8 || size > Math.floor(source.capacity / 3))) {
+      values.cloneDictionaryEntries(receiver, source);
+      return valueTask(null, site, after);
+    }
+    return unionNext({left: original, right: source, result: receiver, serial: -1, size, after, depth}, site);
+  };
+  const updateDictionaryKeywords = (record, site) => {
+    const {receiver, keywords, items, position, after, depth} = record;
+    const dictionary = classes.payload(receiver);
+    for (let index = position; index < keywords.length; index++) {
+      const key = values.string(Array.from(keywords[index], char => char.codePointAt(0)));
+      state.temporaries.push(key);
+      if (values.dictionaryNeedsProtocol(dictionary, key))
+        return dictionaryTask(dictionary, key, site, continuation("dict-update-keywords", {...record, position: index + 1}),
+          depth, "set", items[index]);
+      values.set(dictionary, key, items[index]);
+    }
+    return valueTask(null, site, after);
+  };
   const hierarchyDone = transaction => {
     transaction.active = false;
     const index = state.transactions.indexOf(transaction); if (index >= 0) state.transactions.splice(index, 1);
@@ -3346,6 +3369,15 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               task = valueTask(values.stripText(receiver, chars, receiver === original, nativeName), site, completion); continue;
             }
             if (containerOwner === "dict") {
+              if (nativeName === "update") {
+                if (rest.length > 1) python("TypeError", "dict.update() takes at most one positional argument");
+                const finish = continuation("dict-update-keywords",
+                  {receiver: original, keywords, items: keywordValues, depth, after: completion});
+                if (!rest.length) task = updateDictionaryKeywords(finish, site);
+                else if (values.isDict(rest[0])) task = updateNativeDictionary(original, rest[0], site, finish, depth);
+                else hard("UNSUPPORTED", "UnsupportedOperationError", "Non-native dictionary update sources remain under #116.");
+                continue;
+              }
               if (nativeName === "popitem") {
                 if (keywords.length || rest.length) python("TypeError", "dict.popitem() takes no arguments");
                 task = valueTask(values.popDictionaryItem(receiver), site, completion); continue;

@@ -27,7 +27,8 @@
     "LA-238",
     "LA-239",
     "LA-240",
-    "LA-241"
+    "LA-241",
+    "LA-242"
   ],
   "cases": [
     {
@@ -2449,6 +2450,55 @@
       "stage": "LA-241",
       "source": "class Records(dict):\n def __missing__(self,key):\n  self[key]=[]\n  return self[key]\nrecords=Records()\nexec('records[\"work\"].append(7)')\nview=records.values()\ncopy=records.copy()\nkey,value=records.popitem()\nrecords['extra'].append(8)\nrecords.clear()\nprint(type(copy) is dict,key,copy[key] is value,value[0],len(view))\n",
       "stdout": "True work True 7 0\n"
+    },
+    {
+      "id": "dict-update-native-and-keywords",
+      "stage": "LA-242",
+      "source": "old=[]; added=[]\nd={'keep':1,'shared':old}\nsource={'shared':added,'pos':4}\nprint(d.update(source, pos=7, new=8),list(d),d['shared'] is added,d['pos'],source['pos'])\nprint(d.update(),d.update(other=9),d['other'])\n",
+      "stdout": "None ['keep', 'shared', 'pos', 'new'] True 7 4\nNone None 9\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "dict-update-keeps-original-equal-key",
+      "stage": "LA-242",
+      "source": "d={True:'old'}\nd.update({1:'new',2:'next'})\nprint(next(iter(d)) is True,d[True],list(d))\n",
+      "stdout": "True new [True, 2]\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "dict-update-native-bound-subtype",
+      "stage": "LA-242",
+      "source": "class D(dict):\n def update(self,*args,**kw): return 'override'\nd=D()\nf=dict.update.__get__(d)\nprint(d.update(),f({1:7},extra=8),list(d.items()))\n",
+      "stdout": "override None [(1, 7), ('extra', 8)]\n"
+    },
+    {
+      "id": "dict-update-cached-hashes-and-self",
+      "stage": "LA-242",
+      "source": "armed=False\nclass K:\n def __hash__(self):\n  if armed: raise AssertionError('rehashed')\n  return 7\n def __eq__(self,other):\n  if armed: print('equal')\n  return self is other\na=K(); b=K()\ns={a:7,b:9}\narmed=True\nd={}\nd.update(s)\nprint(list(d.values()))\nd.update(d,tail=10)\nprint(list(d.values()))\n",
+      "stdout": "[7, 9]\n[7, 9, 10]\n"
+    },
+    {
+      "id": "dict-update-owned-source-mutation",
+      "stage": "LA-242",
+      "source": "armed=False\nclass K:\n def __hash__(self): return 7\n def __eq__(self,b):\n  if armed:\n   print('equal')\n   source[99]=100\n  return self is b\na=K(); b=K()\nd={a:1}; source={b:2}\narmed=True\ntry: d.update(source, later=3)\nexcept RuntimeError as error: print(str(error))\nprint(list(d.values()))\n",
+      "stdout": "equal\ndict mutated during update\n[1, 2]\n"
+    },
+    {
+      "id": "dict-update-positional-arity",
+      "stage": "LA-242",
+      "source": "{}.update({}, {})\n",
+      "stdout": "",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ],
+      "error_type": "TypeError"
     }
   ]
 }
