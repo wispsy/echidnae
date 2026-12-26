@@ -34,5 +34,15 @@ reflection, construction and mutation retain their separate scope under #124.
 Parked collection, cancellation, repeated close and hard limits are exercised
 inside the body, exit and exit-result truth conversion. The machine releases
 owned roots without invoking Python exit hooks during hard interruption.
-Pattern matching and asynchronous context managers have separate acceptance
-criteria in #121 and #34.
+
+LA-216 admits multiple items, including parenthesized lists, and general
+assignment targets. Items lower to nested verified cleanup regions. Each
+manager expression runs after the preceding target is assigned. Assignment
+uses the ordinary unpacking, attribute and subscription operations inside the
+cleanup region. Compiler-owned temporary cells used in assignment release
+their values before exit, including when a setter raises.
+
+The reference matrix includes all eight original cases. Native memoryview
+context methods retain their own boundary under #117. Core-source/1 remains
+outside synchronous context-manager admission, with pattern matching under
+#121 and asynchronous context managers under #34.
