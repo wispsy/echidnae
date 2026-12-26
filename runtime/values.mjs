@@ -247,6 +247,62 @@ export class ValueRuntime {
     const matches = this.textMatches(receiver.points, needle.points, Number(start), Number(end > length ? length : end));
     return this.int(BigInt(matches.next().value ?? -1));
   }
+  appendTextRange(result, points, start = 0, end = points.length) {
+    this.limit(result.length + end - start <= VALUE_LIMITS.text, "String length budget exceeded.");
+    this.charge(end - start);
+    for (let cursor = start; cursor < end; cursor++) result.push(points[cursor]);
+  }
+  replaceText(receiver, oldText, newText, count, exact, same) {
+    const points = receiver.points;
+    const unchanged = () => exact ? receiver : this.string(points);
+    if (same || count === 0n) return unchanged();
+    const result = [];
+    let offset = 0, changed = false;
+    for (const match of this.textMatches(points, oldText.points, 0, points.length)) {
+      this.appendTextRange(result, points, offset, match);
+      this.appendTextRange(result, newText.points);
+      offset = match + oldText.points.length;
+      changed = true;
+      if (count > 0n && --count === 0n) break;
+    }
+    if (!changed) return unchanged();
+    this.appendTextRange(result, points, offset);
+    return this.string(result);
+  }
+  *textSplitRanges(points, separator, count) {
+    if (separator !== null) {
+      let start = 0;
+      if (count !== 0n) {
+        for (const match of this.textMatches(points, separator.points, 0, points.length)) {
+          yield [start, match];
+          start = match + separator.points.length;
+          if (count > 0n && --count === 0n) break;
+        }
+      }
+      yield [start, points.length];
+      return;
+    }
+    const skip = (cursor, whitespace) => {
+      while (cursor < points.length) {
+        this.charge(1);
+        if (pythonWhitespace(points[cursor]) !== whitespace) break;
+        cursor++;
+      }
+      return cursor;
+    };
+    let cursor = 0;
+    while (cursor < points.length) {
+      const start = skip(cursor, true);
+      if (start === points.length) return;
+      if (count === 0n) {
+        yield [start, points.length];
+        return;
+      }
+      cursor = skip(start, false);
+      yield [start, cursor];
+      if (count > 0n) count--;
+    }
+  }
   isBinary(value) { return value instanceof BinaryValue; }
   isView(value) { return value instanceof MemoryViewValue; }
   liveView(value) { if (value.released) this.fail("ValueError", "operation forbidden on released memoryview object"); }
