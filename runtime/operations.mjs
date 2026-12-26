@@ -120,6 +120,21 @@ export function completion(kind, fields = {}) {
     case "native-repeat": record = {kind, receiver: fields.receiver, inplace: fields.inplace, after}; break;
     case "list-index": record = {kind, receiver: fields.receiver, name: fields.name, item: fields.item, after}; break;
     case "dictionary-pop": record = {kind, receiver: fields.receiver, key: fields.key, fallback: fields.fallback, missing: fields.missing, after}; break;
+    case "dict-subtype-read":
+      record = {kind, receiver: fields.receiver, key: fields.key, depth: fields.depth, after}; depthCheck(record.depth); break;
+    case "dict-update-keywords":
+      record = {kind, receiver: fields.receiver, keywords: operands(fields.keywords), items: operands(fields.items),
+        position: fields.position ?? 0, depth: fields.depth, after}; depthCheck(record.depth); break;
+    case "dict-update-probe": case "dict-update-pairs":
+      record = {kind, receiver: fields.receiver, source: fields.source, depth: fields.depth, after}; depthCheck(record.depth); break;
+    case "dict-update-pair-iterator":
+      record = {kind, receiver: fields.receiver, depth: fields.depth, after}; depthCheck(record.depth); break;
+    case "dict-update-pair-next": case "dict-update-pair-iter": case "dict-update-pair-values":
+    case "dict-update-pair-stored": case "dict-update-pair-invalid":
+      record = {kind, receiver: fields.receiver, iterator: fields.iterator, position: fields.position, depth: fields.depth, after};
+      depthCheck(record.depth);
+      if (!Number.isSafeInteger(record.position) || record.position < 0) throw new TypeError("Invalid dictionary update position.");
+      break;
     case "sequence-bound": record = {kind, receiver: fields.receiver, key: fields.key, bounds: operands(fields.bounds), position: fields.position, depth: fields.depth, after}; depthCheck(record.depth); break;
     case "text-find-bound": record = {kind, receiver: fields.receiver, key: fields.key, stop: fields.stop, start: fields.start ?? null, depth: fields.depth, after}; depthCheck(record.depth); break;
     case "text-replace-count": record = {kind, receiver: fields.receiver, oldText: fields.oldText, newText: fields.newText, after}; break;
@@ -281,7 +296,7 @@ export function completion(kind, fields = {}) {
         key: fields.key ?? null, item: fields.item ?? null, hash: fields.hash ?? null, position: fields.position ?? 0,
         version: fields.version ?? null, mode: fields.mode ?? "mapping", after};
       if (!Number.isSafeInteger(record.position) || record.position < 0 || record.position > 1024 ||
-          record.hash !== null && typeof record.hash !== "bigint" || !["mapping", "keyword", "display", "pattern-rest"].includes(record.mode) ||
+          record.hash !== null && typeof record.hash !== "bigint" || !["mapping", "keyword", "display", "pattern-rest", "dict-update"].includes(record.mode) ||
           record.version !== null && (!Number.isSafeInteger(record.version) || record.version < 0)) throw new TypeError("Invalid mapping expansion phase.");
       break;
     case "call-star-iter": case "call-star-hinted": case "call-star-next":
@@ -475,6 +490,13 @@ function visit(record) {
     case "native-repeat": return [record.receiver, ...completionRoots(record.after)];
     case "list-index": return [record.receiver, record.item, ...completionRoots(record.after)];
     case "dictionary-pop": return [record.receiver, record.key, record.fallback, ...completionRoots(record.after)];
+    case "dict-subtype-read": return [record.receiver, record.key, ...completionRoots(record.after)];
+    case "dict-update-keywords": return [record.receiver, ...record.items, ...completionRoots(record.after)];
+    case "dict-update-probe": case "dict-update-pairs": return [record.receiver, record.source, ...completionRoots(record.after)];
+    case "dict-update-pair-iterator": return [record.receiver, ...completionRoots(record.after)];
+    case "dict-update-pair-next": case "dict-update-pair-iter": case "dict-update-pair-values":
+    case "dict-update-pair-stored": case "dict-update-pair-invalid":
+      return [record.receiver, record.iterator, ...completionRoots(record.after)];
     case "sequence-bound": return [record.receiver, record.key, ...record.bounds, ...completionRoots(record.after)];
     case "text-find-bound": return [record.receiver, record.key, record.stop, record.start, ...completionRoots(record.after)];
     case "text-replace-count": return [record.receiver, record.oldText, record.newText, ...completionRoots(record.after)];
