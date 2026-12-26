@@ -9,7 +9,8 @@
     "LA219",
     "LA220",
     "LA221",
-    "LA222"
+    "LA222",
+    "LA223"
   ],
   "cases": [
     {
@@ -331,6 +332,29 @@
       "stage": "LA222",
       "source": "armed = False\nclass First:\n    def __hash__(self):\n        global armed\n        if armed:\n            del backing[\"later\"]\n            armed = False\n        return 7\nfirst = First()\nbacking = {first: 1, \"later\": 2}\nrest = \"original\"\narmed = True\ntry:\n    match backing.keys().mapping:\n        case {**rest}: print(\"unexpected\")\nexcept KeyError as error:\n    print(error.args, rest, len(backing))\n",
       "stdout": "('later',) original 1\n"
+    },
+    {
+      "id": "proxy-rest-across-registry-and-dynamic-source",
+      "source": "from records import view, replace\nprogram = compile(\"match view:\\n    case {'value': [first], **rest} if replace(): pass\\n    case {'value': [second], **later}: print(first, second, rest['extra'], later['extra'])\\n\", \"<record match>\", \"exec\")\nscope = {\"view\": view, \"replace\": replace}\nexec(program, scope)\nprint(list(scope[\"rest\"]), list(scope[\"later\"]), scope[\"rest\"] is scope[\"later\"])\n",
+      "imports": [
+        "records"
+      ],
+      "modules": [
+        {
+          "name": "records",
+          "imports": [],
+          "package": false,
+          "source": "backing = {\"value\": [7], \"extra\": \"before\"}\nview = backing.keys().mapping\ndef replace():\n    backing[\"value\"] = [9]\n    backing[\"extra\"] = \"after\"\n    backing[\"added\"] = 10\n    return False\n"
+        }
+      ],
+      "stage": "LA223",
+      "stdout": "7 9 before after\n['extra'] ['extra', 'added'] False\n"
+    },
+    {
+      "id": "proxy-rest-binding-snapshot-survives-suspended-guard",
+      "source": "def choose(view):\n    match view:\n        case {\"value\": first, **rest} if (yield (first, rest[\"extra\"])):\n            print(\"unexpected\")\n        case {\"value\": second, **later}:\n            print(first, second, rest[\"extra\"], later[\"extra\"], list(rest), list(later))\n            yield later\nbacking = {\"value\": 1, \"extra\": 2}\ngenerator = choose(backing.keys().mapping)\nprint(next(generator))\nbacking[\"value\"] = 3\nbacking[\"extra\"] = 4\nbacking[\"added\"] = 5\nprint(generator.send(False))\ngenerator.close()\n",
+      "stage": "LA223",
+      "stdout": "(1, 2)\n1 3 2 4 ['extra'] ['extra', 'added']\n{'extra': 4, 'added': 5}\n"
     }
   ]
 }

@@ -55,4 +55,13 @@ entry into a fresh plain dictionary, then removes the matched keys. This
 preserves shallow identity and CPython's callback order. Errors during
 copying or removal occur before any captures are published.
 
+LA-223 verifies proxy capture through imported modules, dynamic source and
+suspended guards. It also checks collection, cancellation and teardown
+during proxy rest reinsertion, and runs the public npm entry point from an
+isolated tarball installation.
+
+The adopted proxies wrap class namespaces, native dictionaries or other
+adopted proxies. General user-defined mapping proxy construction is tracked
+under #116.
+
 Core-source/1 retains its explicit match refusal.
