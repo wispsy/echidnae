@@ -961,10 +961,58 @@ class Parser {
     }
     return value;
   }
+  patternReference() {
+    let value = this.atom();
+    while (this.eat(".")) {
+      const attr = this.name();
+      value = this.node("Attribute", value, {value, name: attr.value}, attr);
+    }
+    return value;
+  }
+  mappingPattern(start) {
+    const entries = [];
+    let rest = null;
+    while (!this.at("}")) {
+      if (this.eat("**")) {
+        rest = this.patternCapture(false);
+        this.eat(",");
+        break;
+      }
+      let key;
+      if (this.kind("name") && this.peek(1).value === ".") key = this.patternReference();
+      else if (["None", "True", "False", "-"].some(value => this.at(value)) || this.kind("number") || this.kind("string"))
+        key = this.patternLiteral();
+      else this.fail("Mapping pattern keys require a literal or dotted value.");
+      this.expect(":");
+      entries.push({key, value: this.pattern()});
+      if (!this.eat(",")) break;
+    }
+    this.expect("}");
+    return this.node("MatchMapping", start, {entries, rest});
+  }
+  classPattern(start, classRef) {
+    this.expect("(");
+    const positional = [], keywords = [], names = new Set();
+    while (!this.at(")")) {
+      if (this.kind("name") && this.peek(1).value === "=") {
+        const name = this.take();
+        if (names.has(name.value)) this.fail("Attribute name repeated in class pattern.", name);
+        names.add(name.value);
+        this.expect("=");
+        keywords.push({name: name.value, value: this.pattern()});
+      } else {
+        if (keywords.length) this.fail("Positional patterns follow keyword patterns.");
+        positional.push(this.pattern());
+      }
+      if (!this.eat(",")) break;
+    }
+    this.expect(")");
+    return this.node("MatchClass", start, {classRef, positional, keywords});
+  }
   closedPattern() {
     const start = this.peek();
     if (this.eat("[")) return this.sequencePattern(start, this.at("]") ? [] : [this.patternItem()], "]");
-    if (this.at("{")) this.unsupported("Mapping patterns require a later stage.");
+    if (this.eat("{")) return this.mappingPattern(start);
     if (this.eat("(")) {
       if (this.at(")")) return this.sequencePattern(start, [], ")");
       const value = this.patternItem();
@@ -974,12 +1022,8 @@ class Parser {
     }
     if (this.kind("name")) {
       if (![".", "("].includes(this.peek(1).value)) return this.patternCapture();
-      let value = this.atom();
-      while (this.eat(".")) {
-        const attr = this.name();
-        value = this.node("Attribute", value, {value, name: attr.value}, attr);
-      }
-      if (this.at("(")) this.unsupported("Class patterns require a later stage.");
+      const value = this.patternReference();
+      if (this.at("(")) return this.classPattern(start, value);
       return this.node("MatchValue", start, {value, identity: false});
     }
     const identity = ["None", "True", "False"].some(value => this.at(value));
@@ -993,6 +1037,8 @@ class Parser {
     if (pattern.kind === "MatchValue") return {names: new Set(), irrefutable: false};
     if (pattern.kind === "MatchStar") return this.patternBindings(pattern.target);
     if (pattern.kind === "MatchSequence") return this.compositeBindings(pattern.items);
+    if (pattern.kind === "MatchMapping") return this.compositeBindings([...pattern.entries.map(entry => entry.value), ...(pattern.rest ? [pattern.rest] : [])]);
+    if (pattern.kind === "MatchClass") return this.compositeBindings([...pattern.positional, ...pattern.keywords.map(entry => entry.value)]);
     if (pattern.kind === "MatchAs") {
       const info = this.patternBindings(pattern.pattern), name = pattern.target.name;
       if (info.names.has(name)) this.fail("Multiple assignments to the same name in a pattern.", pattern.target);

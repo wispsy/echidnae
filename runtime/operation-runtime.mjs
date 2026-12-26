@@ -15,6 +15,7 @@ export class Raised { constructor(value) { this.value = value; } }
 
 const NATIVE_COMPARISONS = Object.freeze({__eq__: "equal", __ne__: "not-equal",
   ...Object.fromEntries(Object.entries(ORDERING_SLOTS).map(([op, slots]) => [slots[0], op]))});
+const MATCH_SELF_TYPES = new Set(["bool", "bytearray", "bytes", "dict", "float", "frozenset", "int", "list", "set", "str", "tuple"]);
 const NATIVE_ARITIES = Object.freeze({
   ...Object.fromEntries(["__eq__", "__ne__", "__lt__", "__le__", "__gt__", "__ge__", "__getattribute__", "__delattr__", "__getitem__", "__delitem__", "__contains__", "__delete__"].map(key => [key, [1, 1]])),
   ...Object.fromEntries(["__hash__", "__len__", "__bool__", "__iter__", "__next__", "__neg__", "__pos__", "__invert__", "__int__", "__float__", "__complex__", "__index__", "__abs__", "__bytes__", "__repr__", "__str__"].map(key => [key, [0, 0]])),
@@ -897,6 +898,66 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return mode === "unpack" ? expandUnpack(receiver, 0, 0, site) : valueTask(receiver, site);
     return unaryTask("len", receiver, site, continuation("match-sequence-length", {receiver, count, star, mode}));
   };
+  const matchMappingShape = (receiver, count, site) => {
+    if (receiver instanceof ClassNamespaceValue) hard("UNSUPPORTED", "UnsupportedOperationError", "Mapping proxy patterns require a separate #121 contract.");
+    if (!values.isDict(classes.payload(receiver))) return valueTask(false, site);
+    return count ? unaryTask("len", receiver, site, continuation("match-mapping-length", {count})) : valueTask(true, site);
+  };
+  const matchMappingNext = (record, site) => {
+    if (record.position === record.keys.items.length) return valueTask(values.tuple(record.result.items), site);
+    return dictionaryTask(record.seen, record.keys.items[record.position], site,
+      continuation("match-mapping-lookup", {...record, phase: "seen"}), 0, "contains");
+  };
+  const matchMappingRemove = (record, site) => {
+    if (record.position === record.keys.items.length) return valueTask(record.result, site);
+    return dictionaryTask(record.result, record.keys.items[record.position], site,
+      continuation("match-mapping-remove", {...record, position: record.position + 1}), 0, "delete");
+  };
+  const matchMapping = (receiver, keys, rest, site) => {
+    const dictionary = classes.payload(receiver);
+    if (!values.isDict(dictionary) || !values.isSequenceType(keys, "tuple") || keys.items.length > 128)
+      hard("BYTECODE", "BytecodeError", "Invalid mapping pattern extraction operands.");
+    state.temporaries.push(receiver, keys);
+    if (rest) return matchMappingRemove({keys, result: values.copyDictionary(dictionary), position: 0}, site);
+    const seen = values.dict([]); state.temporaries.push(seen);
+    const result = values.list([]); state.temporaries.push(result);
+    const record = {receiver, keys, seen, result, position: 0};
+    if (classes.isInstance(receiver) && keys.items.length) {
+      const sentinel = classes.instance(classes.builtin("object"));
+      return attributeTask(receiver, "get", site, continuation("match-mapping-lookup", {...record, sentinel, phase: "getter"}));
+    }
+    return matchMappingNext(record, site);
+  };
+  const matchClassAttribute = (record, site) => {
+    const {receiver, type, positional, keywords, names, result, position, seen} = record;
+    if (position === positional + keywords.length) return valueTask(values.tuple(result.items), site);
+    let name;
+    if (position < positional) {
+      const item = names.items[position];
+      if (!values.isString(item)) python("TypeError", "__match_args__ elements must be strings");
+      name = values.text(item);
+    } else name = keywords[position - positional];
+    if (seen.includes(name)) python("TypeError", type.name + "() got multiple sub-patterns for attribute '" + name + "'");
+    return attributeTask(receiver, name, site,
+      continuation("match-class", {...record, phase: "attribute", position: position + 1, seen: [...seen, name]}));
+  };
+  const matchClassArguments = (record, names, missing, site) => {
+    const {receiver, type, positional} = record;
+    if (!missing && !values.isSequenceType(names, "tuple"))
+      python("TypeError", type.name + ".__match_args__ must be a tuple");
+    const self = missing && positional > 0 && classes.mro(type).some(base => base instanceof BuiltinValue && MATCH_SELF_TYPES.has(base.name));
+    const count = missing ? Number(self) : names.items.length;
+    if (positional > count)
+      python("TypeError", type.name + "() accepts " + count + " positional sub-patterns (" + positional + " given)");
+    state.temporaries.push(names);
+    const result = values.list(self ? [receiver] : []);
+    return matchClassAttribute({...record, names, result, position: Number(self)}, site);
+  };
+  const matchClass = (receiver, type, positional, keywords, site) => {
+    state.temporaries.push(receiver, type);
+    if (!classes.isType(type)) python("TypeError", "Called match pattern must be a type");
+    return instanceTask(receiver, type, site, continuation("match-class", {receiver, type, positional, keywords, phase: "check"}));
+  };
   const unpackFinish = (record, site) => {
     const items = record.result.items;
     if (items.length < record.before + (record.tail ?? 0)) return unaryTask("unpack-short", record.result, site, record.after);
@@ -1022,6 +1083,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const binding = bindingRecovery(value, completion, site);
     if (binding) return binding;
     for (let current = completion; current; current = current.after) {
+      if (current.kind === "match-class" && isException(value, "AttributeError")) {
+        if (current.phase === "positional")
+          return valueTask(null, site, continuation("match-class", {...current, phase: "missing-positional"}));
+        if (current.phase === "attribute") return valueTask(null, site);
+      }
       if (current.kind === "generator-throw-normalize")
         return valueTask(value, site, continuation("generator-throw-resume", current));
       if (["native-mutation-hash", "native-mutation-lookup"].includes(current.kind))
@@ -1366,6 +1432,39 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (star === null ? value !== BigInt(count) : value < BigInt(count - 1)) return valueTask(null, site);
       if (mode !== "unpack") return valueTask(receiver, site);
       return expandUnpack(receiver, star ?? count, star === null ? null : count - star - 1, site);
+    }
+    if (completion?.kind === "match-mapping-length") return valueTask(value >= BigInt(completion.count), site);
+    if (completion?.kind === "match-mapping-lookup") {
+      const {receiver, keys, seen, result, position, phase, getter, sentinel} = completion, key = keys.items[position];
+      if (phase === "getter") return matchMappingNext({...completion, getter: value}, site);
+      if (phase === "seen") {
+        if (value) python("ValueError", "Mapping pattern checks a duplicate key.");
+        return dictionaryTask(seen, key, site, continuation("match-mapping-lookup", {...completion, phase: "remember"}), 0, "set");
+      }
+      if (phase === "remember") {
+        const found = continuation("match-mapping-lookup", {...completion, phase: "value"});
+        return sentinel ? callTask(getter, [key, sentinel], [], [], site, found) :
+          dictionaryTask(classes.payload(receiver), key, site, found, 0, "probe");
+      }
+      if (sentinel ? value === sentinel : !value.items[0]) return valueTask(null, site);
+      const item = sentinel ? value : value.items[1];
+      state.temporaries.push(item);
+      values.append(result, item);
+      return matchMappingNext({...completion, position: position + 1}, site);
+    }
+    if (completion?.kind === "match-mapping-remove") return matchMappingRemove(completion, site);
+    if (completion?.kind === "match-class") {
+      if (completion.phase === "check") {
+        if (!value) return valueTask(null, site);
+        return completion.positional ?
+          attributeTask(completion.type, "__match_args__", site, continuation("match-class", {...completion, phase: "positional"})) :
+          matchClassArguments(completion, null, true, site);
+      }
+      if (completion.phase === "positional") return matchClassArguments(completion, value, false, site);
+      if (completion.phase === "missing-positional") return matchClassArguments(completion, null, true, site);
+      state.temporaries.push(value);
+      values.append(completion.result, value);
+      return matchClassAttribute(completion, site);
     }
     if (completion?.kind.startsWith("with-")) return withResult(completion.kind, value, site);
     if (completion?.kind === "resume-control") { settle({kind: completion.signal, value: completion.value}); return null; }
@@ -4284,5 +4383,5 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   };
   const call = (callable, args, keywords, keywordValues, site, completion = null) =>
     dispatch(callTask(callable, args, keywords, keywordValues, site, completion));
-  return Object.freeze({dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, matchSequence, resolveClassBases, prepareClass, importStatement: importer.statement});
+  return Object.freeze({dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, matchSequence, matchMappingShape, matchMapping, matchClass, resolveClassBases, prepareClass, importStatement: importer.statement});
 }

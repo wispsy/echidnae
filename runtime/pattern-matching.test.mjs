@@ -25,21 +25,19 @@ test('sequence extraction verifies its width, star index and extraction mode', (
   }
 });
 
-test('owned subject and bindings survive collection during a guard and release on interruption', async () => {
-  const source = `
-class Decision:
-    def __init__(self, value): self.value = value
-    def __bool__(self):
-        print("guard")
-        return self.value[0] == 7
-def make():
-    value = [7]
-    value.append(value)
-    return value
-match make():
-    case captured if Decision(captured):
-        print(captured[1] is captured)
-`;
+test('mapping and class extraction reject invalid bytecode operands', () => {
+  for (const [source, opcode, index, value, message] of [
+    ['match item:\n case {"key": value}: pass\n', 'match-mapping-shape', 1, 129, /mapping pattern key count/],
+    ['match item:\n case int(value): pass\n', 'match-class', 1, 129, /class pattern operand count/],
+    ['match item:\n case int(field=value): pass\n', 'match-class', 2, ['field', 'field'], /unique identifier array/],
+  ]) {
+    const code = structuredClone(compileSource(source, profile).program);
+    code.functions[0].blocks.flatMap(block => block.instructions).find(([op]) => op === opcode)[index] = value;
+    assert.throws(() => verifyFunctions(code), message);
+  }
+});
+
+async function parkedMatch(source, paused, finished) {
   const {registry} = await compileSourceModules([
     {name: 'app', package: false, imports: [], source, notice: 'Synthetic match fixture'},
   ], profile);
@@ -54,7 +52,7 @@ match make():
           execution.advance();
           if (execution.state === 'paused') execution.park();
           session.memory.collect([], {cleanup: true});
-          if (output === 'guard\n') {
+          if (output === paused) {
             if (mode === 'cancel') {
               cancelled = true;
               assert.throws(() => execution.advance(), {code: 'CANCELLED'});
@@ -63,7 +61,7 @@ match make():
             if (mode === 'close') break;
           }
         }
-        assert.equal(output, mode === 'finish' ? 'guard\nTrue\n' : 'guard\n');
+        assert.equal(output, mode === 'finish' ? finished : paused);
       } finally {
         execution.close();
         execution.close();
@@ -73,4 +71,39 @@ match make():
       for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(session.stats()[key], 0, key);
     }
   } finally { registry.close(); }
+}
+
+test('owned subject and bindings survive collection during a guard and release on interruption', async () => {
+  await parkedMatch(`
+class Decision:
+    def __init__(self, value): self.value = value
+    def __bool__(self):
+        print("guard")
+        return self.value[0] == 7
+def make():
+    value = [7]
+    value.append(value)
+    return value
+match make():
+    case captured if Decision(captured):
+        print(captured[1] is captured)
+`, 'guard\n', 'guard\nTrue\n');
+});
+
+test('nested mapping and class extraction retain partial results through a parked descriptor', async () => {
+  await parkedMatch(`
+class Record:
+    __match_args__ = ("first", "second")
+    @property
+    def first(self):
+        value = [self]
+        return value
+    @property
+    def second(self):
+        print("descriptor")
+        return self
+match {"item": Record(), "extra": 7}:
+    case {"item": Record(first, second), **rest}:
+        print(first[0] is second, rest["extra"])
+`, 'descriptor\n', 'descriptor\nTrue 7\n');
 });
