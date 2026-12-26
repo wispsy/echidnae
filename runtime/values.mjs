@@ -1116,6 +1116,43 @@ export class ValueRuntime {
     const layout = valueLayout(result);
     return this.make(layout.bytes, layout.children, () => result);
   }
+  clearDictionary(dictionary) {
+    this.charge(dictionary.entries.length + 1);
+    this.resize(dictionary, 96 + (dictionary.namespace ? 16 : 0), []);
+    if (dictionary.entries.length) dictionary.version++;
+    dictionary.entries = [];
+    dictionary.capacity = 8;
+    dictionary.slots = 0;
+    dictionary.usable = 5;
+  }
+  cloneDictionaryEntries(destination, source) {
+    this.charge(source.entries.length + 1);
+    const namespace = destination.namespace;
+    const start = namespace?.serial ?? 0;
+    const entries = source.entries.map(({key, value, hash, position}, index) =>
+      ({key, value, hash, position, ...(namespace ? {serial: start + index} : {})}));
+    const bytes = 96 + (namespace ? 16 : 0) +
+      entries.reduce((sum, entry) => sum + (namespace ? 56 : 48) + 2 * entry.hash.length, 0);
+    this.resize(destination, bytes, entries.flatMap(entry => [entry.key, entry.value]));
+    destination.entries = entries;
+    destination.capacity = source.capacity;
+    destination.slots = source.slots;
+    destination.usable = source.usable;
+    destination.ownedKeys ||= source.ownedKeys;
+    destination.version++;
+    if (namespace) namespace.serial += entries.length;
+  }
+  popDictionaryItem(dictionary) {
+    const position = dictionary.entries.length - 1;
+    if (position < 0) this.fail("KeyError", "popitem(): dictionary is empty");
+    const entry = dictionary.entries[position], result = this.tuple([entry.key, entry.value]);
+    const leave = this.memory?.enter(() => [dictionary, result]);
+    try {
+      this.commitDictionary(dictionary, entry.key, null, null, position, true);
+      dictionary.slots = entry.position;
+      return result;
+    } finally { leave?.(); }
+  }
   environmentDictionary(environment) {
     if (environment.dictionary !== null) return environment.dictionaryIdentity ?? environment.dictionary;
     const roots = [environment], leave = this.memory?.enter(() => roots);
