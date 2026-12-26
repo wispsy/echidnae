@@ -166,6 +166,11 @@ export class LazyIteratorValue extends ProtocolIteratorValue {
   }
 }
 export class NotImplementedValue {}
+export class TracebackValue {
+  constructor(line, next) {
+    this.line = line; this.next = next; Object.freeze(this);
+  }
+}
 // Internal canonical scalar identity record; never a source-visible value.
 export class IntegerIdentityRecord {
   constructor(integer, identity) { this.integer = integer; this.identity = identity; Object.freeze(this); }

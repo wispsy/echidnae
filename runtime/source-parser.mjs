@@ -158,7 +158,10 @@ class Parser {
     this.fail(action === "augment" ? "Invalid augmented assignment target." : "Invalid assignment/deletion target.", value, "SYNTAX", undefined, syntax);
   }
   target(value, deletion = false, nested = false, action = "assign") {
-    if (value.kind === "Name") return;
+    if (value.kind === "Name") {
+      if (action === "with" && value.name === "__debug__") this.fail("Cannot assign to __debug__.", value);
+      return;
+    }
     if (["Tuple", "List"].includes(value.kind)) {
       if (!deletion && value.items.filter(item => item.kind === "Starred").length > 1)
         this.controlError ??= {kind: "target", token: value, node: value, message: "multiple starred expressions in assignment"};
@@ -168,7 +171,7 @@ class Parser {
       if (deletion) this.invalidTarget(value, "delete", nested);
       if (!nested) this.controlError ??= {kind: "target", token: value, node: value,
         message: "starred assignment target must be in a list or tuple"};
-      this.target(value.value, false, false, "nested"); return;
+      this.target(value.value, false, false, action === "with" ? action : "nested"); return;
     }
     if (this.classes && value.kind === "Attribute") return;
     if (value.kind === "Subscript" && (this.classes || value.index.kind !== "Slice")) return;
@@ -218,17 +221,18 @@ class Parser {
       syntax.offset = syntax.end_offset = 0;
       this.fail("invalid syntax", this.peek(), "SYNTAX", undefined, syntax);
     }
-    if (mode === "single" && ["Class", "Function"].includes(body[0]?.kind) &&
+    if (mode === "single" && ["Class", "Function", "With"].includes(body[0]?.kind) &&
         !this.tokens.some(token => token.kind === "indent")) {
       const last = this.tokens.filter(token => !["newline", "eof"].includes(token.kind)).at(-1);
       if (!this.lexed.source.slice(last.end).includes("\n"))
-        this.fail("Interactive definitions require a terminating newline.");
+        this.fail(body[0].kind === "With" ? "Interactive with statements require a terminating newline." :
+          "Interactive definitions require a terminating newline.");
     }
     if (mode === "single" && !this.lexed.source.endsWith("\n") &&
         (this.handlerErrors.length || this.keywordErrors.length &&
-          ["If", "While", "For", "Try", "Class", "Function"].includes(body[0]?.kind) && !this.tokens.some(token => token.kind === "indent")))
+          ["If", "While", "For", "Try", "With", "Class", "Function"].includes(body[0]?.kind) && !this.tokens.some(token => token.kind === "indent")))
       this.fail("Interactive compound input requires a terminating newline.");
-    if (mode === "single" && this.controlError && !this.lexed.source.endsWith("\n") && ["If", "While", "For", "Try", "Class", "Function"].includes(body[0]?.kind)) {
+    if (mode === "single" && this.controlError && !this.lexed.source.endsWith("\n") && ["If", "While", "For", "Try", "With", "Class", "Function"].includes(body[0]?.kind)) {
       const last = this.tokens.filter(token => !["newline", "eof", "indent", "dedent"].includes(token.kind)).at(-1);
       const lines = this.lexed.source.split("\n");
       this.controlError.qualified = last.span[2] === lines.length && /^[ \t\f]+\S/.test(lines.at(-1)) && /^[ \t]*$/.test(this.lexed.source.slice(last.end));
@@ -897,16 +901,18 @@ class Parser {
     }
   }
   withStatement() {
-    const start = this.expect("with"), grouped = this.groupedWithItems();
+    const start = this.expect("with"), grouped = this.groupedWithItems(), items = [];
     if (grouped) this.take();
-    const manager = this.expression();
-    const target = this.eat("as") ? this.expression() : null;
-    if (target && target.kind !== "Name") this.unsupported("General with targets require a later stage.", target);
-    if (target?.name === "__debug__") this.fail("Cannot assign to __debug__.", target);
-    if (this.eat(",") && (!grouped || !this.at(")"))) this.unsupported("Multiple with managers require a later stage.", start);
+    do {
+      if (this.at("yield")) this.fail("Expected a with-item expression.");
+      const manager = this.expression();
+      const target = this.eat("as") ? this.starredExpression(false, true) : null;
+      if (target) this.target(target, false, false, "with");
+      items.push({manager, target});
+    } while (this.eat(",") && !(grouped && this.at(")")));
     if (grouped) this.expect(")");
     const body = this.suite(start);
-    return this.node("With", start, {manager, target, body}, body.at(-1));
+    return this.node("With", start, {items, body}, body.at(-1));
   }
   attempt() {
     const start = this.expect("try"), body = this.suite(start), handlers = [];

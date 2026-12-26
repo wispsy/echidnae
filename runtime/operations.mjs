@@ -395,7 +395,7 @@ export function completion(kind, fields = {}) {
       if (!["if", "while", "jump"].includes(fields.control)) throw new TypeError("Invalid condition destination.");
       record = {kind, control: fields.control, body: fields.body, otherwise: fields.otherwise, target: fields.target}; break;
     case "name-stored": record = {kind}; break;
-    case "with-exit-bound": case "with-enter-bound": case "with-entered": case "with-exited": record = {kind}; break;
+    case "with-exit-bound": case "with-enter-bound": case "with-entered": case "with-exited": case "with-tested": record = {kind}; break;
     case "discard": record = {kind}; break;
     default: throw new TypeError("Unknown operation completion: " + kind);
   }
@@ -432,7 +432,7 @@ function visit(record) {
     case "module-entry": case "module-hook": return [record.receiver, record.key, ...completionRoots(record.after)];
     case "module-mutate": return [record.receiver, record.key, ...completionRoots(record.after)];
     case "class": case "condition": case "name-stored": case "discard": case "for-iter": case "for-next": case "for-exhausted": return [];
-    case "with-exit-bound": case "with-enter-bound": case "with-entered": case "with-exited": return [];
+    case "with-exit-bound": case "with-enter-bound": case "with-entered": case "with-exited": case "with-tested": return [];
     case "init": return [record.instance, ...completionRoots(record.after)];
     case "hierarchy-result": case "hierarchy-iter": case "hierarchy-sequence": return [record.transaction, record.type, ...record.before, ...record.pending, ...completionRoots(record.after)];
     case "native-doc-result":
@@ -676,7 +676,7 @@ export function controlRoots(task) {
   switch (task.type) {
     case "block": return task.stack;
     case "delegate": return [task.iterator, task.closing ?? null];
-    case "with": return [task.receiver, task.exit, task.pending?.value ?? null];
+    case "with": return [task.receiver, task.exit, task.pending?.value ?? null, task.previous ?? null];
     case "while": case "for": case "try": return [task.iterator ?? null, task.pending?.value ?? null, task.caught ?? null, task.previous ?? null];
     default: throw new TypeError("Unknown control root owner.");
   }

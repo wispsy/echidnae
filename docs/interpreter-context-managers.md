@@ -19,11 +19,30 @@ The verified `with` instruction consumes one manager and enters a statement
 block in the same loop context. Owned descriptor binding captures exit before
 enter, then installs the cleanup region before binding the name. Fallthrough,
 return and loop control all invoke the captured exit with three `None` values.
-Exceptional cleanup, wider forms and core-source admission are separate
-boundaries.
+LA-215 adds exceptional cleanup. Exit receives the actual exception type and
+instance and the owned traceback chain. Its result undergoes normal Python
+truth conversion while the original exception is active. A truthy result
+suppresses it, and failure in exit or truth conversion replaces it with the
+original as context. Explicit generator close takes the same path with
+`GeneratorExit`.
 
-Generator suspension and close need explicit tests for collection in the body
-and during exit. Cancellation, limits and session teardown use the existing
-hard interruption path, releasing roots without calling Python exit hooks.
-Pattern matching and asynchronous context managers have separate acceptance
-criteria in #121 and #34.
+The traceback argument is identical to `value.__traceback__` during cleanup.
+Its read-only `tb_lineno` and `tb_next` fields expose the source chain without
+retaining Python frames through the traceback object. Frame and instruction
+reflection, construction and mutation retain their separate scope under #124.
+
+Parked collection, cancellation, repeated close and hard limits are exercised
+inside the body, exit and exit-result truth conversion. The machine releases
+owned roots without invoking Python exit hooks during hard interruption.
+
+LA-216 admits multiple items, including parenthesized lists, and general
+assignment targets. Items lower to nested verified cleanup regions. Each
+manager expression runs after the preceding target is assigned. Assignment
+uses the ordinary unpacking, attribute and subscription operations inside the
+cleanup region. Compiler-owned temporary cells used in assignment release
+their values before exit, including when a setter raises.
+
+The reference matrix includes all eight original cases. Native memoryview
+context methods retain their own boundary under #117. Core-source/1 remains
+outside synchronous context-manager admission, with pattern matching under
+#121 and asynchronous context managers under #34.
