@@ -611,12 +611,6 @@
     },
     {
       "path": "runtime/operation-runtime.mjs",
-      "site": "if (args.length || keywords.length) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Populated dictionary constructors require their separate sequence stage.\");",
-      "owner": "#116",
-      "boundary": "Populated/general dictionary constructor signatures."
-    },
-    {
-      "path": "runtime/operation-runtime.mjs",
       "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Construction of reflected implementation types requires a separate stage.\");",
       "owner": "boundary:execution-interface",
       "boundary": "Internal synchronous/legacy helpers cannot drive owned callbacks; current source uses the owned execution machine."

@@ -30,7 +30,8 @@
     "LA-241",
     "LA-242",
     "LA-243",
-    "LA-244"
+    "LA-244",
+    "LA-245"
   ],
   "cases": [
     {
@@ -2605,6 +2606,18 @@
       "stage": "LA-244",
       "source": "class D(dict):\n def __missing__(self,key): return 'missing'\n def __setitem__(self,key,value): raise AssertionError('native update')\nd=D(); d.update([('a',7)],b=8); d.update({'c':9},a=6)\nprint(d.popitem(),d.copy(),d['c'])\n",
       "stdout": "('c', 9) {'a': 6, 'b': 8} missing\n"
+    },
+    {
+      "id": "dict-construction-native-and-keywords",
+      "stage": "LA-245",
+      "source": "value=[]\nsource={True:value,'second':2}\ncopy=dict(source,second=8,last=value)\nprint(copy is source, list(copy), copy[1] is value, copy['last'] is value, source['second'])\nprint(dict(zip('aba',[1,2,3]), b=4), dict(word=7))\ntry: dict([],[])\nexcept TypeError as error: print(error)\ntry: dict([('first',1),('second',)])\nexcept ValueError as error: print(error)\n",
+      "stdout": "False [True, 'second', 'last'] True True 2\n{'a': 3, 'b': 4} {'word': 7}\ndict expected at most 1 argument, got 2\ndictionary update sequence element #1 has length 1; 2 is required\n"
+    },
+    {
+      "id": "dict-construction-owned-mapping",
+      "stage": "LA-245",
+      "source": "class Mapping:\n def __getattribute__(self,name):\n  if name=='keys': print('probe')\n  return object.__getattribute__(self,name)\n def keys(self):\n  print('keys')\n  return ['left','right']\n def __getitem__(self,key):\n  print('item',key)\n  return key\nprint(dict(Mapping(),right=9))\n",
+      "stdout": "probe\nprobe\nkeys\nitem left\nitem right\n{'left': 'left', 'right': 9}\n"
     }
   ]
 }

@@ -2507,6 +2507,14 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     }
     return valueTask(null, site, after);
   };
+  const populateDictionary = (receiver, args, keywords, items, site, after, depth) => {
+    const finish = continuation("dict-update-keywords", {receiver, keywords, items, depth, after});
+    if (!args.length) return updateDictionaryKeywords(finish, site);
+    const [source] = args;
+    if (values.isDict(source)) return updateNativeDictionary(receiver, source, site, finish, depth);
+    return attributeTask(source, "keys", site,
+      continuation("dict-update-probe", {receiver, source, depth, after: finish}), depth);
+  };
   const nextDictionaryUpdatePair = (record, site) =>
     unaryTask("next", record.iterator, site, continuation("dict-update-pair-next", record), record.depth);
   const storeDictionaryUpdatePair = (items, record, site) => {
@@ -3416,12 +3424,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (containerOwner === "dict") {
               if (nativeName === "update") {
                 if (rest.length > 1) python("TypeError", "dict.update() takes at most one positional argument");
-                const finish = continuation("dict-update-keywords",
-                  {receiver: original, keywords, items: keywordValues, depth, after: completion});
-                if (!rest.length) task = updateDictionaryKeywords(finish, site);
-                else if (values.isDict(rest[0])) task = updateNativeDictionary(original, rest[0], site, finish, depth);
-                else task = attributeTask(rest[0], "keys", site,
-                  continuation("dict-update-probe", {receiver: original, source: rest[0], depth, after: finish}), depth);
+                task = populateDictionary(original, rest, keywords, keywordValues, site, completion, depth);
                 continue;
               }
               if (nativeName === "popitem") {
@@ -3862,8 +3865,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               task = frameSnapshot(args[0], site, completion); continue;
             }
 
-            if (args.length || keywords.length) hard("UNSUPPORTED", "UnsupportedOperationError", "Populated dictionary constructors require their separate sequence stage.");
-            task = valueTask(values.dict([]), site, completion); continue;
+            if (args.length > 1) python("TypeError", "dict expected at most 1 argument, got " + args.length);
+            const instance = values.dict([]);
+            state.temporaries.push(instance);
+            task = populateDictionary(instance, args, keywords, keywordValues, site, continuation("init", {instance, after: completion}), depth);
+            continue;
           }
           if (callable.name === "type.__call__") {
             if (!args.length || !classes.isType(args[0])) python("TypeError", "type.__call__ requires a type");
