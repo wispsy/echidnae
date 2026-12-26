@@ -269,6 +269,40 @@ export class ValueRuntime {
     this.appendTextRange(result, points, offset);
     return this.string(result);
   }
+  *textSplitRanges(points, separator, count) {
+    if (separator !== null) {
+      let start = 0;
+      if (count !== 0n) {
+        for (const match of this.textMatches(points, separator.points, 0, points.length)) {
+          yield [start, match];
+          start = match + separator.points.length;
+          if (count > 0n && --count === 0n) break;
+        }
+      }
+      yield [start, points.length];
+      return;
+    }
+    const skip = (cursor, whitespace) => {
+      while (cursor < points.length) {
+        this.charge(1);
+        if (pythonWhitespace(points[cursor]) !== whitespace) break;
+        cursor++;
+      }
+      return cursor;
+    };
+    let cursor = 0;
+    while (cursor < points.length) {
+      const start = skip(cursor, true);
+      if (start === points.length) return;
+      if (count === 0n) {
+        yield [start, points.length];
+        return;
+      }
+      cursor = skip(start, false);
+      yield [start, cursor];
+      if (count > 0n) count--;
+    }
+  }
   isBinary(value) { return value instanceof BinaryValue; }
   isView(value) { return value instanceof MemoryViewValue; }
   liveView(value) { if (value.released) this.fail("ValueError", "operation forbidden on released memoryview object"); }

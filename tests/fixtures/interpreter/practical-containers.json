@@ -18,7 +18,8 @@
     "LA-228",
     "LA-229",
     "LA-230",
-    "LA-231"
+    "LA-231",
+    "LA-232"
   ],
   "cases": [
     {
@@ -2045,6 +2046,70 @@
       "stage": "LA-231",
       "source": "class Start:\n def __index__(self):\n  print('start')\n  raise ValueError('bad')\nclass End:\n def __index__(self): raise AssertionError('must not run')\ntry: 'x'.find('x', Start(), End())\nexcept ValueError: print('propagated')\n",
       "stdout": "start\npropagated\n"
+    },
+    {
+      "id": "text-split-python-whitespace",
+      "stage": "LA-232",
+      "source": "s='\\x1c a\\u202f\\u2007b\\u3000 c  '\nprint(s.split(),s.split(maxsplit=1),s.split(None,0))\nprint(''.split(), '  '.split(), '\\ufeffx\\ufeff'.split())\n",
+      "stdout": "['a', 'b', 'c'] ['a', 'b\\u3000 c  '] ['a\\u202f\\u2007b\\u3000 c  ']\n[] [] ['\\ufeffx\\ufeff']\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-split-explicit-and-nonoverlap",
+      "stage": "LA-232",
+      "source": "print('\ud83d\ude00a\ud83d\ude00\ud83d\ude00b\ud83d\ude00'.split(sep='\ud83d\ude00',maxsplit=3), 'aaaaa'.split('aa'), ''.split(','))\n",
+      "stdout": "['', 'a', '', 'b\ud83d\ude00'] ['', '', 'a'] ['']\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-split-identity",
+      "stage": "LA-232",
+      "source": "s='a'+str(42)\nprint(s.split()[0] is s,s.split(maxsplit=0)[0] is s,s.split(':',0)[0] is s,s.split(':')[0] is s)\n",
+      "stdout": "True False True True\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-split-subtype",
+      "stage": "LA-232",
+      "source": "class S(str): pass\ns=S('alpha')\nprint(str.split(s,S(':')),type(s.split()[0]) is str,s.split()[0] is s)\n",
+      "stdout": "['alpha'] True False\n"
+    },
+    {
+      "id": "text-split-index-order",
+      "stage": "LA-232",
+      "source": "class I:\n def __index__(self):\n  print('index')\n  return 1\nprint('a--b--c'.split('--',I()))\nfor sep in [7,'']:\n try: 'x'.split(sep,I())\n except (TypeError,ValueError) as error: print(type(error).__name__)\n",
+      "stdout": "index\n['a', 'b--c']\nindex\nTypeError\nindex\nValueError\n"
+    },
+    {
+      "id": "text-split-duplicate",
+      "stage": "LA-232",
+      "source": "'x'.split(',',sep=',')\n",
+      "stdout": "",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ],
+      "error_type": "TypeError"
+    },
+    {
+      "id": "text-split-overflow",
+      "stage": "LA-232",
+      "source": "'x'.split(maxsplit=10**100)\n",
+      "stdout": "",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ],
+      "error_type": "OverflowError"
     }
   ]
 }

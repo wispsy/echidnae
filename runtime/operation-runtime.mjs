@@ -1686,6 +1686,21 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         textCount(value), receiver === text, oldText === newText);
       return valueTask(result, site, after);
     }
+    if (completion?.kind === "text-split-count") {
+      const {receiver, after} = completion, text = classes.payload(receiver);
+      const count = textCount(value), separator = classes.payload(completion.separator);
+      if (separator !== null && !values.isString(separator)) python("TypeError", "split separator must be str or None");
+      if (separator?.points.length === 0) python("ValueError", "empty separator");
+      const preserve = text === receiver && (separator !== null || count !== 0n);
+      const parts = [];
+      for (const [start, end] of values.textSplitRanges(text.points, separator, count)) {
+        if (parts.length >= VALUE_LIMITS.items) hard("BUDGET", "ExecutionLimitError", "Container length budget exceeded.");
+        const part = preserve && start === 0 && end === text.points.length ? text : values.string(text.points.slice(start, end));
+        parts.push(part);
+        state.temporaries.push(part);
+      }
+      return valueTask(values.list(parts), site, after);
+    }
     if (completion?.kind === "sequence-scan-equal") return unaryTask("truth", value, site, continuation("sequence-scan-truth", completion), completion.depth);
     if (completion?.kind === "sequence-scan-truth") {
       if (value && completion.name === "index") return valueTask(values.int(BigInt(completion.position)), site, completion.after);
@@ -3265,6 +3280,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
                 if (!values.isString(classes.payload(newText))) python("TypeError", "replace() argument 2 must be str");
                 task = textIndex(bound.has("count") ? bound.get("count") : -1n, site,
                   continuation("text-replace-count", {receiver: original, oldText, newText, after: completion}), depth);
+                continue;
+              }
+              if (nativeName === "split") {
+                const bound = bindNamed(["sep", "maxsplit"], rest, keywords, keywordValues);
+                task = textIndex(bound.has("maxsplit") ? bound.get("maxsplit") : -1n, site,
+                  continuation("text-split-count", {receiver: original, separator: bound.get("sep") ?? null, after: completion}), depth);
                 continue;
               }
               if (keywords.length || rest.length > 1) python("TypeError", nativeName + "() takes at most one positional argument");
