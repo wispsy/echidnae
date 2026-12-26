@@ -118,6 +118,22 @@ print(list(make().copy().values()))
   await callbackLifetime(source, 'entered\n[[1], [2]]\n');
 });
 
+test('dictionary update owns the partial dictionary across parked pair iteration', async () => {
+  const source = `
+def pair():
+ print("entered")
+ yield "second"
+ yield [8]
+def rows():
+ yield ("first",[7])
+ yield pair()
+result={}
+result.update(rows(),last=9)
+print(list(result.items()))
+`;
+  await callbackLifetime(source, "entered\n[('first', [7]), ('second', [8]), ('last', 9)]\n");
+});
+
 test('search bounds and replacement counts own their operands through parked callbacks', async () => {
   const setup = 'class I:\n def __index__(self):\n  print("entered")\n  return 1\n';
   await callbackLifetime(setup + 'def text(): return "😀ab"+str(7)\nprint(text().find("ab",I(),3))\n', 'entered\n1\n');
