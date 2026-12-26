@@ -3397,8 +3397,8 @@
     {
       "id": "dict",
       "status": "partial",
-      "scope": "No-argument dict() in classes-source/1; dictionary literals and existing owned operations retain their separate contracts. Practical get/setdefault/pop and live keys/values/items views have exact positional signatures and owned hash/equality. Copy, clear and popitem preserve ordered shallow storage behavior. Dictionary subtype subscription adopts owned __missing__ binding after a native lookup miss.",
-      "gaps": "Populated construction/update, additional methods, subtype view mapping proxies and set-like view operations remain #116/#117. General exception argument introspection remains #124.",
+      "scope": "No-argument dict() in classes-source/1; dictionary literals and existing owned operations retain their separate contracts. Practical get/setdefault/pop and live keys/values/items views have exact positional signatures and owned hash/equality. Copy, clear and popitem preserve ordered shallow storage behavior. Dictionary subtype subscription adopts owned __missing__ binding after a native lookup miss. Update accepts native dictionaries, mappings, iterable pairs and keyword arguments and retains partial writes on failure.",
+      "gaps": "Populated construction, additional methods, subtype view mapping proxies and set-like view operations remain #116/#117. General exception argument introspection remains #124.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -3420,7 +3420,10 @@
         "tests/fixtures/interpreter/practical-containers.json:subtype-view-iterator-reverse",
         "tests/fixtures/interpreter/practical-containers.json:dict-storage-composed",
         "tests/fixtures/interpreter/practical-containers.json:dict-missing-native-and-super",
-        "tests/fixtures/interpreter/practical-containers.json:dict-missing-storage-pipeline"
+        "tests/fixtures/interpreter/practical-containers.json:dict-missing-storage-pipeline",
+        "tests/fixtures/interpreter/practical-containers.json:dict-update-native-and-keywords",
+        "tests/fixtures/interpreter/practical-containers.json:dict-update-mapping-live-key-list",
+        "tests/fixtures/interpreter/practical-containers.json:dict-update-pairs-partial-length-error"
       ]
     },
     {

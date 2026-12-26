@@ -1123,6 +1123,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     for (let current = completion; current; current = current.after) {
       if (current.kind === "dict-update-probe" && isException(value, "AttributeError"))
         return valueTask(null, site, continuation("dict-update-pairs", current));
+      if (current.kind === "dict-update-pair-iter" && isException(value, "TypeError"))
+        return valueTask(null, site, continuation("dict-update-pair-invalid", current));
       if (current.kind === "text-join-iter" && isException(value, "TypeError"))
         return valueTask(null, site, continuation("text-join-invalid", {after: current.after}));
       if (current.kind === "match-class" && isException(value, "AttributeError")) {
@@ -1244,6 +1246,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (["unpack-next", "unpack-rest-next"].includes(current.kind)) return unpackFinish(current, site);
       if (current.kind === "call-star-next") return valueTask(current.receiver, site, current.after);
       if (current.kind === "consume-next") return consumeFinish(current.name, current.result, site, current.after);
+      if (current.kind === "dict-update-pair-next") return valueTask(null, site, current.after);
       if (current.kind === "selection-next") return selectionFinish(current, site);
       if (current.kind === "sum-next") return valueTask(sumMaterialize(current), site, current.after);
     }
@@ -1376,7 +1379,20 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (completion?.kind === "dict-union") return unionNext(completion, site);
     if (completion?.kind === "dict-update-keywords") return updateDictionaryKeywords(completion, site);
     if (completion?.kind === "dict-update-pairs")
-      hard("UNSUPPORTED", "UnsupportedOperationError", "Dictionary update from iterable pairs remains under #116.");
+      return unaryTask("iter", completion.source, site, continuation("dict-update-pair-iterator", completion), completion.depth);
+    if (completion?.kind === "dict-update-pair-iterator")
+      return nextDictionaryUpdatePair({...completion, iterator: value, position: 0}, site);
+    if (completion?.kind === "dict-update-pair-next") {
+      if (values.isSequenceType(value, "list") || values.isSequenceType(value, "tuple"))
+        return storeDictionaryUpdatePair(value.items, completion, site);
+      return unaryTask("iter", value, site, continuation("dict-update-pair-iter", completion), completion.depth);
+    }
+    if (completion?.kind === "dict-update-pair-invalid")
+      python("TypeError", "object is not iterable");
+    if (completion?.kind === "dict-update-pair-iter")
+      return consumeTask("list", value, site, continuation("dict-update-pair-values", completion), completion.depth);
+    if (completion?.kind === "dict-update-pair-values") return storeDictionaryUpdatePair(value.items, completion, site);
+    if (completion?.kind === "dict-update-pair-stored") return nextDictionaryUpdatePair(completion, site);
     if (completion?.kind === "dict-update-probe") {
       const {receiver, source, depth, after} = completion, payload = classes.payload(source);
       if (values.isDict(payload) && nativeDictionaryIteration(source))
@@ -2490,6 +2506,20 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       values.set(dictionary, key, items[index]);
     }
     return valueTask(null, site, after);
+  };
+  const nextDictionaryUpdatePair = (record, site) =>
+    unaryTask("next", record.iterator, site, continuation("dict-update-pair-next", record), record.depth);
+  const storeDictionaryUpdatePair = (items, record, site) => {
+    const {receiver, position, depth} = record;
+    if (items.length !== 2)
+      python("ValueError", "dictionary update sequence element #" + position + " has length " + items.length + "; 2 is required");
+    const [key, value] = items, dictionary = classes.payload(receiver);
+    const next = {...record, position: position + 1};
+    if (values.dictionaryNeedsProtocol(dictionary, key))
+      return dictionaryTask(dictionary, key, site, continuation("dict-update-pair-stored", next), depth, "set", value);
+    state.temporaries.push(key, value);
+    values.set(dictionary, key, value);
+    return nextDictionaryUpdatePair(next, site);
   };
   const hierarchyDone = transaction => {
     transaction.active = false;
