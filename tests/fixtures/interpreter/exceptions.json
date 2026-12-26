@@ -66,7 +66,8 @@
     "LA62",
     "LA62C",
     "LA64",
-    "LA211"
+    "LA211",
+    "LA215"
   ],
   "cases": [
     {
@@ -927,12 +928,10 @@
       "boundary": "Exception groups and except* require a separate splitting/merging reference contract"
     },
     {
-      "id": "exception-traceback-object-deferred",
-      "stage": "Future",
+      "id": "exception-traceback-unraised",
+      "stage": "LA215",
       "source": "e=ValueError()\nprint(e.__traceback__ is None)\n",
-      "stdout": "True\n",
-      "owner": "#124",
-      "boundary": "Source traceback objects and mutation retain their metadata/ownership gate"
+      "stdout": "True\n"
     },
     {
       "id": "exception-structured-constructor-deferred",

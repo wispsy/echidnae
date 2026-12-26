@@ -1,5 +1,5 @@
 // Independent Python values. Native Number is used only inside explicit floats.
-import {GeneratorValue, FrameValue, FrameLocalsValue, generatorRoots, Cell, Environment, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, ClassValue, HierarchyTransaction, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, IntegerIdentityRecord} from "./function-objects.mjs";
+import {GeneratorValue, FrameValue, FrameLocalsValue, generatorRoots, Cell, Environment, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, ClassValue, HierarchyTransaction, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, IntegerIdentityRecord, TracebackValue} from "./function-objects.mjs";
 import {isPrintable} from "./string-printability.mjs";
 import {divideIntegers, powerIntegers, powerReals, modularPower, roundInteger, roundReal, reprReal, parseInteger, parseReal, parseComplex, complexArithmetic, complexPower} from "./numeric.mjs";
 export const VALUE_LIMITS = Object.freeze({digits: 4096, text: 65536, items: 1024, depth: 32});
@@ -402,6 +402,7 @@ export class ValueRuntime {
     if (value instanceof ListValue) return "list";
     if (value instanceof TupleValue) return "tuple";
     if (value instanceof FrameLocalsValue) return "FrameLocalsProxy";
+    if (value instanceof TracebackValue) return "traceback";
     if (value instanceof ClassNamespaceValue) return "mappingproxy";
     if (value instanceof DictionaryViewValue) return ['dict_keys', 'dict_values', 'dict_items'][value.kind];
     if (value instanceof DictValue) return "dict";
@@ -647,7 +648,7 @@ export class ValueRuntime {
     if (value instanceof SetValue) return value.storage.entries.length !== 0;
     if (value instanceof ClassNamespaceValue) return this.classNamespaceDictionary(value).entries.length !== 0;
     if (value instanceof DictionaryViewValue) return value.dictionary.entries.length !== 0;
-    if (value instanceof GeneratorValue || value instanceof IteratorValue || value instanceof ProtocolIteratorValue || value instanceof SliceValue) return true;
+    if (value instanceof GeneratorValue || value instanceof IteratorValue || value instanceof ProtocolIteratorValue || value instanceof SliceValue || value instanceof TracebackValue) return true;
     if (value instanceof FunctionValue || value instanceof BuiltinValue || value instanceof ExceptionValue || value instanceof ModuleValue ||
         value instanceof ClassValue || value instanceof InstanceValue || value instanceof BoundMethodValue || value instanceof SuperValue || value instanceof PropertyValue || value instanceof MethodWrapperValue || value instanceof PropertyAccessorValue || value instanceof FrameValue || value instanceof FrameLocalsValue || value instanceof Cell || value instanceof CodeValue) return true;
     this.fail("TypeError", "Truthiness is outside the adopted values.");
@@ -1626,18 +1627,19 @@ export function valueLayout(value) {
   if (value instanceof ValueMethod) return {bytes: 64 + 2 * value.name.length, children: [value.receiver]};
   if (value instanceof BuiltinValue) return {bytes: (value.namespaceKeys ? 8 + 8 * value.namespaceKeys.length : 0) + 48 + 2 * value.name.length + (value.nativeOwner ? 8 : 0) + (value.namespaceDictionary ? 8 : 0) + (value.qualifiedName === undefined ? 0 : 8),
     children: [...(value.namespaceKeys || []), ...(value.nativeOwner ? [value.nativeOwner] : []), ...(value.namespaceDictionary ? [value.namespaceDictionary] : []), ...(value.qualifiedName === undefined ? [] : [value.qualifiedName])]};
+  if (value instanceof TracebackValue) return {bytes: 48, children: value.next === null ? [] : [value.next]};
   if (value instanceof ExceptionValue) {
     const entries = value.attributes instanceof Map ? [...value.attributes] : null;
     return {bytes: 96 + Math.max(0, value.args.length - 1) * 8 + (value.argsTuple === undefined ? 0 : 8) +
       (value.type ? 8 : 0) + (value.attributes === null ? 0 : entries ? 32 + entries.reduce((sum, [key]) => sum + 32 + 2 * key.length, 0) : 8) +
       (value.slotValues ? 8 + 8 * value.type.storage.count : 0) +
       (value.cause === undefined ? 0 : 8) + (Object.hasOwn(value, "stopValue") ? 8 : 0) + 2 * (value.name.length + value.message.length) +
-      (value.nativeFields ? 32 + 8 * value.nativeFields.size : 0) +
+      (value.tracebackView ? 8 : 0) + (value.nativeFields ? 32 + 8 * value.nativeFields.size : 0) +
       (value.nativeFieldBoundaries ? 32 + 8 * value.nativeFieldBoundaries.size : 0) +
       value.traceback.reduce((sum, frame) => sum + 64 + 2 * (frame.function.length + (frame.location?.filename.length || 0)), 0),
       children: [...value.args, ...(value.argsTuple === undefined ? [] : [value.argsTuple]), ...(value.context ? [value.context] : []),
         ...(value.cause == null ? [] : [value.cause]), ...(Object.hasOwn(value, "stopValue") ? [value.stopValue] : []),
-        ...(value.nativeFields?.values() || []),
+        ...(value.tracebackView ? [value.tracebackView] : []), ...(value.nativeFields?.values() || []),
         ...(value.type ? [value.type] : []), ...(value.attributes === null ? [] : entries ? entries.map(([, item]) => item) : [value.attributes]),
         ...(value.slotValues?.values() || [])]};
   }

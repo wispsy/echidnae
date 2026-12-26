@@ -238,6 +238,24 @@
   ],
   "source_refusals": [
     {
+      "path": "runtime/operation-runtime.mjs",
+      "site": "if (values.isView(task.value)) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Native memoryview context methods remain under #117.\");",
+      "owner": "#117",
+      "boundary": "Native memoryview entry and release on exit have a separate contract."
+    },
+    {
+      "path": "runtime/class-values.mjs",
+      "site": "if ([\"tb_frame\", \"tb_lasti\"].includes(name)) this.fail(\"UnsupportedOperationError\", \"Traceback frame and instruction reflection remain under #124.\", \"UNSUPPORTED\");",
+      "owner": "#124",
+      "boundary": "Only the owned traceback line and next chain are admitted."
+    },
+    {
+      "path": "runtime/class-values.mjs",
+      "site": "this.fail(\"UnsupportedOperationError\", \"Traceback mutation remains under #124.\", \"UNSUPPORTED\");",
+      "owner": "#124",
+      "boundary": "Only the owned traceback line and next chain are admitted."
+    },
+    {
       "path": "runtime/class-values.mjs",
       "site": "if (receiver.owner !== undefined) this.fail(\"UnsupportedOperationError\", \"Dictionary subclass view mappings require the #116 proxy contract\", \"UNSUPPORTED\");",
       "owner": "#116",
