@@ -23,7 +23,8 @@
     "LA-233",
     "LA-234",
     "LA-236",
-    "LA-237"
+    "LA-237",
+    "LA-238"
   ],
   "cases": [
     {
@@ -2312,6 +2313,73 @@
         "core-source/1"
       ],
       "error_type": "TypeError"
+    },
+    {
+      "id": "dict-popitem-lifo-and-holes",
+      "stage": "LA-238",
+      "source": "d={'a':1,'b':2,'c':3}\nd['a']=7\ndel d['b']\nd['d']=4\nview=d.items()\nprint(d.popitem(),list(view),d.popitem(),d.popitem(),len(view))\n",
+      "stdout": "('d', 4) [('a', 7), ('c', 3)] ('c', 3) ('a', 7) 0\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "dict-popitem-empty-key-error",
+      "stage": "LA-238",
+      "source": "try: {}.popitem()\nexcept KeyError as error: print(error.args[0])\n",
+      "stdout": "popitem(): dictionary is empty\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "dict-popitem-live-iterator",
+      "stage": "LA-238",
+      "source": "d={1:7,2:8}\ni=iter(d.keys())\nprint(next(i),d.popitem())\ntry: next(i)\nexcept RuntimeError as error: print(str(error))\n",
+      "stdout": "1 (2, 8)\ndictionary changed size during iteration\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "dict-popitem-same-size-reinsertion",
+      "stage": "LA-238",
+      "source": "d={1:7,2:8}\ni=iter(d.keys())\nprint(next(i)); d.popitem(); d[3]=9\nprint(next(i))\ntry: next(i)\nexcept StopIteration: print('empty')\n",
+      "stdout": "1\n3\nempty\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "dict-popitem-cached-key-and-value",
+      "stage": "LA-238",
+      "source": "armed=False\nclass K:\n def __hash__(self):\n  if armed: raise AssertionError('hash callback')\n  return 7\nclass D(dict): pass\nk=K(); v=[]\nd=D(); d[k]=v\narmed=True\nf=d.popitem\nkey,value=f()\nprint(key is k,value is v,len(d))\n",
+      "stdout": "True True 0\n"
+    },
+    {
+      "id": "dict-popitem-keyword",
+      "stage": "LA-238",
+      "source": "{}.popitem(x=1)\n",
+      "stdout": "",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ],
+      "error_type": "TypeError"
+    },
+    {
+      "id": "dict-storage-composed",
+      "stage": "LA-238",
+      "source": "d={'a':[],'b':[]}\nv=d.values()\nc=d.copy()\nk,value=d.popitem()\nd.clear()\nprint(k,c[k] is value,len(v),list(c))\n",
+      "stdout": "b True 0 ['a', 'b']\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
     }
   ]
 }

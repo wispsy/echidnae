@@ -1125,6 +1125,17 @@ export class ValueRuntime {
     dictionary.slots = 0;
     dictionary.usable = 5;
   }
+  popDictionaryItem(dictionary) {
+    const position = dictionary.entries.length - 1;
+    if (position < 0) this.fail("KeyError", "popitem(): dictionary is empty");
+    const entry = dictionary.entries[position], result = this.tuple([entry.key, entry.value]);
+    const leave = this.memory?.enter(() => [dictionary, result]);
+    try {
+      this.commitDictionary(dictionary, entry.key, null, null, position, true);
+      dictionary.slots = entry.position;
+      return result;
+    } finally { leave?.(); }
+  }
   environmentDictionary(environment) {
     if (environment.dictionary !== null) return environment.dictionaryIdentity ?? environment.dictionary;
     const roots = [environment], leave = this.memory?.enter(() => roots);
