@@ -24,7 +24,13 @@
     "LA-234",
     "LA-236",
     "LA-237",
-    "LA-238"
+    "LA-238",
+    "LA-239",
+    "LA-240",
+    "LA-241",
+    "LA-242",
+    "LA-243",
+    "LA-244"
   ],
   "cases": [
     {
@@ -1322,12 +1328,10 @@
       "stdout": "9 1 True\n"
     },
     {
-      "id": "dict-missing-hook-boundary",
-      "stage": "MissingHook",
+      "id": "dict-missing-does-not-route-convenience-methods",
+      "stage": "LA-239",
       "source": "class D(dict):\n def __missing__(self,key): return 9\nd=D()\nprint(d.get(1) is None,d.setdefault(1,7),d.pop(1))\n",
-      "stdout": "True 7 7\n",
-      "owner": "#116",
-      "boundary": "Defining __missing__ requires its own dictionary item-fallback contract."
+      "stdout": "True 7 7\n"
     },
     {
       "id": "dict-keys-ordered",
@@ -2380,6 +2384,227 @@
         "classes-source/1",
         "core-source/1"
       ]
+    },
+    {
+      "id": "dict-missing-native-and-super",
+      "stage": "LA-239",
+      "source": "class D(dict):\n def __missing__(self,key):\n  print('missing',key)\n  return key+7\nclass E(D):\n def __getitem__(self,key): return super().__getitem__(key)\nd=E(); d[4]=9\nprint(d[4],d[3],dict.__getitem__(d,2),len(d))\n",
+      "stdout": "missing 3\nmissing 2\n9 10 9 1\n"
+    },
+    {
+      "id": "dict-missing-ignores-instance-shadow",
+      "stage": "LA-239",
+      "source": "class D(dict):\n def __missing__(self,key): return 'type'\nd=D(); d.__missing__=lambda key:'instance'\nprint(d[1],d.__missing__(1))\n",
+      "stdout": "type instance\n"
+    },
+    {
+      "id": "dict-missing-exact-key-identity",
+      "stage": "LA-239",
+      "source": "class K:\n def __hash__(self): return 7\nclass D(dict):\n def __missing__(self,key): return key\nk=K(); d=D()\nprint(d[k] is k,len(d))\n",
+      "stdout": "True 0\n"
+    },
+    {
+      "id": "dict-missing-fetches-current-hook-after-hash",
+      "stage": "LA-239",
+      "source": "class D(dict): pass\nclass K:\n def __hash__(self):\n  D.__missing__=lambda self,k:k\n  return 7\nk=K(); d=D()\nprint(dict.__getitem__(d,k) is k,len(d))\n",
+      "stdout": "True 0\n"
+    },
+    {
+      "id": "dict-missing-ordinary-key-error-identity",
+      "stage": "LA-239",
+      "source": "class K:\n def __hash__(self): return 7\nclass D(dict): pass\nk=K(); d=D()\ntry: d[k]\nexcept KeyError as error: print(error.args[0] is k)\n",
+      "stdout": "True\n"
+    },
+    {
+      "id": "dict-missing-failed-hash-bypasses-hook",
+      "stage": "LA-239",
+      "source": "class K:\n def __hash__(self): raise ValueError('hash failure')\nclass D(dict):\n def __missing__(self,key): raise AssertionError('must not run')\nD()[K()]\n",
+      "stdout": "",
+      "error_type": "ValueError"
+    },
+    {
+      "id": "dict-missing-descriptor-binding",
+      "stage": "LA-240",
+      "source": "class Hook:\n def __get__(self,obj,owner):\n  print(owner is D,obj is d)\n  return lambda key: key+8\nclass D(dict):\n __missing__=Hook()\nd=D()\nprint(d[7])\n",
+      "stdout": "True True\n15\n"
+    },
+    {
+      "id": "dict-missing-descriptor-failure",
+      "stage": "LA-240",
+      "source": "class Hook:\n def __get__(self,obj,owner): raise AttributeError('from hook binding')\nclass D(dict):\n __missing__=Hook()\ntry: D()[1]\nexcept AttributeError as error: print(str(error))\n",
+      "stdout": "from hook binding\n"
+    },
+    {
+      "id": "dict-missing-noncallable",
+      "stage": "LA-240",
+      "source": "class D(dict):\n __missing__=None\nD()[1]\n",
+      "stdout": "",
+      "error_type": "TypeError"
+    },
+    {
+      "id": "dict-missing-bounded-reentry",
+      "stage": "LA-240",
+      "source": "class D(dict):\n def __missing__(self,key):\n  print('miss',key)\n  return self[key+1]\nd=D(); d[4]=9\nprint(d[1],list(d))\n",
+      "stdout": "miss 1\nmiss 2\nmiss 3\n9 [4]\n"
+    },
+    {
+      "id": "dict-missing-storage-pipeline",
+      "stage": "LA-241",
+      "source": "class Records(dict):\n def __missing__(self,key):\n  self[key]=[]\n  return self[key]\nrecords=Records()\nexec('records[\"work\"].append(7)')\nview=records.values()\ncopy=records.copy()\nkey,value=records.popitem()\nrecords['extra'].append(8)\nrecords.clear()\nprint(type(copy) is dict,key,copy[key] is value,value[0],len(view))\n",
+      "stdout": "True work True 7 0\n"
+    },
+    {
+      "id": "dict-update-native-and-keywords",
+      "stage": "LA-242",
+      "source": "old=[]; added=[]\nd={'keep':1,'shared':old}\nsource={'shared':added,'pos':4}\nprint(d.update(source, pos=7, new=8),list(d),d['shared'] is added,d['pos'],source['pos'])\nprint(d.update(),d.update(other=9),d['other'])\n",
+      "stdout": "None ['keep', 'shared', 'pos', 'new'] True 7 4\nNone None 9\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "dict-update-keeps-original-equal-key",
+      "stage": "LA-242",
+      "source": "d={True:'old'}\nd.update({1:'new',2:'next'})\nprint(next(iter(d)) is True,d[True],list(d))\n",
+      "stdout": "True new [True, 2]\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "dict-update-native-bound-subtype",
+      "stage": "LA-242",
+      "source": "class D(dict):\n def update(self,*args,**kw): return 'override'\nd=D()\nf=dict.update.__get__(d)\nprint(d.update(),f({1:7},extra=8),list(d.items()))\n",
+      "stdout": "override None [(1, 7), ('extra', 8)]\n"
+    },
+    {
+      "id": "dict-update-cached-hashes-and-self",
+      "stage": "LA-242",
+      "source": "armed=False\nclass K:\n def __hash__(self):\n  if armed: raise AssertionError('rehashed')\n  return 7\n def __eq__(self,other):\n  if armed: print('equal')\n  return self is other\na=K(); b=K()\ns={a:7,b:9}\narmed=True\nd={}\nd.update(s)\nprint(list(d.values()))\nd.update(d,tail=10)\nprint(list(d.values()))\n",
+      "stdout": "[7, 9]\n[7, 9, 10]\n"
+    },
+    {
+      "id": "dict-update-owned-source-mutation",
+      "stage": "LA-242",
+      "source": "armed=False\nclass K:\n def __hash__(self): return 7\n def __eq__(self,b):\n  if armed:\n   print('equal')\n   source[99]=100\n  return self is b\na=K(); b=K()\nd={a:1}; source={b:2}\narmed=True\ntry: d.update(source, later=3)\nexcept RuntimeError as error: print(str(error))\nprint(list(d.values()))\n",
+      "stdout": "equal\ndict mutated during update\n[1, 2]\n"
+    },
+    {
+      "id": "dict-update-positional-arity",
+      "stage": "LA-242",
+      "source": "{}.update({}, {})\n",
+      "stdout": "",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ],
+      "error_type": "TypeError"
+    },
+    {
+      "id": "dict-update-mapping-probe-order",
+      "stage": "LA-243",
+      "source": "class Mapping:\n def __getattribute__(self,name):\n  if name=='keys': print('probe')\n  return object.__getattribute__(self,name)\n def keys(self):\n  print('keys')\n  return ['a','b']\n def __getitem__(self,key):\n  print('read',key)\n  return key+'!'\nd={}; d.update(Mapping(),b='keyword')\nprint(d)\n",
+      "stdout": "probe\nprobe\nkeys\nread a\nread b\n{'a': 'a!', 'b': 'keyword'}\n"
+    },
+    {
+      "id": "dict-update-mapping-live-key-list",
+      "stage": "LA-243",
+      "source": "class Mapping:\n def __init__(self): self.order=['a','b']\n def keys(self): return self.order\n def __getitem__(self,key):\n  if key=='a': self.order.append('c')\n  return key\nd={}; d.update(Mapping()); print(list(d))\n",
+      "stdout": "['a', 'b', 'c']\n"
+    },
+    {
+      "id": "dict-update-mapping-materialization-and-partial-failure",
+      "stage": "LA-243",
+      "source": "class Mapping:\n def keys(self):\n  print('key a'); yield 'a'\n  print('key b'); yield 'b'\n def __getitem__(self,key):\n  print('read',key)\n  if key=='b': raise ValueError('stop')\n  return 7\nd={}\ntry: d.update(Mapping(), later=9)\nexcept ValueError: print('stopped')\nprint(d)\n",
+      "stdout": "key a\nkey b\nread a\nread b\nstopped\n{'a': 7}\n"
+    },
+    {
+      "id": "dict-update-subtype-native-and-override",
+      "stage": "LA-243",
+      "source": "class Native(dict):\n @property\n def keys(self):\n  print('probe native')\n  return None\nclass Mapping(dict):\n def __iter__(self): raise AssertionError('must not iterate source')\n def keys(self):\n  print('mapping keys')\n  return ['virtual']\n def __getitem__(self,key): return 9\nn=Native(); n['native']=7\nm=Mapping(); m['stored']=8\nd={}; d.update(n); d.update(m)\nprint(d)\n",
+      "stdout": "probe native\nmapping keys\n{'native': 7, 'virtual': 9}\n"
+    },
+    {
+      "id": "dict-update-mapping-proxy-source",
+      "stage": "LA-243",
+      "source": "backing={'live':7}\nsource=backing.keys().mapping\nbacking['other']=9\nd={}; d.update(source); print(d)\n",
+      "stdout": "{'live': 7, 'other': 9}\n"
+    },
+    {
+      "id": "dict-update-probe-error-stops-before-keywords",
+      "stage": "LA-243",
+      "source": "class M:\n @property\n def keys(self): raise ValueError('keys probe')\nd={}\ntry: d.update(M(),later=9)\nexcept ValueError as e: print(str(e),d)\n",
+      "stdout": "keys probe {}\n"
+    },
+    {
+      "id": "dict-update-native-pairs-and-keywords",
+      "stage": "LA-244",
+      "source": "d={'old':7}; result=d.update([('a',1),['b',2], '\ud83d\ude00x'], a=9)\nprint(result,list(d),list(d.values()))\n",
+      "stdout": "None ['old', 'a', 'b', '\ud83d\ude00'] [7, 9, 2, 'x']\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "dict-update-pairs-partial-length-error",
+      "stage": "LA-244",
+      "source": "d={}\ntry: d.update([('first',7),('bad',),('last',8)],keyword=9)\nexcept ValueError as error: print(str(error))\nprint(d)\n",
+      "stdout": "dictionary update sequence element #1 has length 1; 2 is required\n{'first': 7}\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "dict-update-pairs-partial-type-error",
+      "stage": "LA-244",
+      "source": "d={}\ntry: d.update([('first',7),4,('last',8)],keyword=9)\nexcept TypeError as error: print(str(error))\nprint(d)\n",
+      "stdout": "object is not iterable\n{'first': 7}\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "dict-update-owned-pair-materialization",
+      "stage": "LA-244",
+      "source": "class Iterator:\n def __init__(self): self.n=0\n def __iter__(self):\n  print('iterator')\n  return self\n def __length_hint__(self):\n  print('hint')\n  return 2\n def __next__(self):\n  self.n+=1\n  if self.n==1: return 'key'\n  if self.n==2: return 7\n  raise StopIteration\nclass Pair:\n def __iter__(self):\n  print('pair')\n  return Iterator()\n def __len__(self): raise AssertionError('wrong hint owner')\ndef rows():\n print('row')\n yield Pair()\n yield (8,9)\nd={}; d.update(rows()); print(d)\n",
+      "stdout": "row\npair\niterator\nhint\n{'key': 7, 8: 9}\n"
+    },
+    {
+      "id": "dict-update-pair-body-type-error",
+      "stage": "LA-244",
+      "source": "def pair():\n yield 'x'\n raise TypeError('pair body')\nd={}\ntry: d.update([(1,2),pair()],later=5)\nexcept TypeError as e: print(str(e),d)\n",
+      "stdout": "pair body {1: 2}\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "dict-update-missing-keys-uses-pairs",
+      "stage": "LA-244",
+      "source": "class Source:\n @property\n def keys(self): raise AttributeError('pairs')\n def __iter__(self):\n  print('pairs')\n  return iter([('x',7)])\nd={}; d.update(Source(),y=8); print(d)\n",
+      "stdout": "pairs\n{'x': 7, 'y': 8}\n"
+    },
+    {
+      "id": "dict-update-positional-not-iterable",
+      "stage": "LA-244",
+      "source": "try: {}.update(None)\nexcept TypeError: print('invalid source')\n",
+      "stdout": "invalid source\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "dict-update-composes-with-missing",
+      "stage": "LA-244",
+      "source": "class D(dict):\n def __missing__(self,key): return 'missing'\n def __setitem__(self,key,value): raise AssertionError('native update')\nd=D(); d.update([('a',7)],b=8); d.update({'c':9},a=6)\nprint(d.popitem(),d.copy(),d['c'])\n",
+      "stdout": "('c', 9) {'a': 6, 'b': 8} missing\n"
     }
   ]
 }

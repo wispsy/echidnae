@@ -4,8 +4,8 @@ Track A [#600](https://github.com/wispsy/echidnae/issues/600) adopts
 focused language slices under [#116](https://github.com/wispsy/echidnae/issues/116).
 The independent source corpus uses CPython 3.14.7, with separate observations
 for classes-source/1 and explicitly shared core-source/1 cases. Bytecode versions
-4 and 5 retain their existing meanings. Defining `__missing__` remains an
-explicit #116 source boundary; these methods bypass admitted item overrides.
+4 and 5 retain their existing meanings. Native dictionary convenience methods
+use their own lookup contracts. Subtype subscription has a separate missing-key hook.
 
 | Stage | Exact API | Status and boundary |
 | --- | --- | --- |
@@ -20,13 +20,15 @@ explicit #116 source boundary; these methods bypass admitted item overrides.
 | LA-229–LA-231 | `str.find(sub[, start[, end]], /)`, `str.replace(old, new, /, count=-1)` | Search uses Python code-point indices and optional slice bounds. Replacement uses non-overlapping matches, including boundaries between code points when the old text is empty. Bounds and count use owned index conversion in classes-source/1. Replacement obeys the shared text length limit. |
 | LA-232–LA-234 | `str.split(sep=None, maxsplit=-1)`, `str.join(iterable, /)` | Split uses Python whitespace or a literal code-point separator, with owned maxsplit conversion in classes-source/1. Join collects adopted iterables before checking item types and preserves an exact string used as its sole item. Iterator callbacks and hints retain their order. The shared container and text quotas apply. |
 | LA-236–LA-238 | `dict.copy()`, `dict.clear()`, `dict.popitem()` | Copies are shallow base dictionaries. Dense native copies preserve stored hashes without callbacks. Sparse owned copies reinsert with stored hashes, and subtypes with a custom iterator use their mapping methods. Clear keeps the dictionary and its live views. Popitem removes and returns the most recently inserted surviving entry with its stored identities. |
+| LA-239–LA-241 | `dict.__getitem__(key, /)` and subtype `__missing__` | An unsuccessful native subtype subscription dispatches to the current type's descriptor with the original key. It ignores instance attributes and retains owned hash, equality and hook failures. Convenience methods and exact dictionaries keep their ordinary lookup behavior. |
+| LA-242–LA-244 | `dict.update([other], /, **kwargs)` | Native dictionaries use stored hashes. Other mappings use their `keys` and item protocol. Iterable sources materialize each pair before writing it. Positional entries precede keywords, failures retain the accepted prefix, and original equal keys keep their identity and position. |
 
 LA-193–LA-195 separately adopt [min/max and sum](interpreter-aggregations.md),
 including owned key/comparison/addition callbacks and composed offline reports.
 LA-196–LA-201 add [lazy map/filter/enumerate/zip](interpreter-traversals.md)
 with owned callbacks, strict traversal and composed reports.
 LA-202–LA-210 adopt [reversed, construction/expansion hints and stable sorted](interpreter-ordering-traversals.md).
-Populated dictionary construction/update, remaining text methods and in-place list sorting
+Populated dictionary construction, remaining text methods and in-place list sorting
 retain their issue owners and explicit refusals.
 
 `practical-containers.json` records exact source observations. The shared test
@@ -46,7 +48,7 @@ python scripts/object_integration_browser_smoke.py --containers
 ```
 
 The earlier extension-hint refusal is now adopted as LA-206. The differential
-matrix retains explicit refusals for `__missing__` definitions, dictionary-subclass view proxies and view set
+matrix retains explicit refusals for dictionary-subclass view proxies and view set
 operations. Positive cases and negative boundaries are counted separately.
 Ordinary exception argument/chaining and generic subclass semantics are specified
 in the [exception contract](interpreter-exceptions.md). No library, package,

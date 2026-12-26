@@ -845,7 +845,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (record.version !== null && record.mapping.version !== record.version)
       hard("UNSUPPORTED", "UnsupportedOperationError", "Structural source dictionary mutation during keyword expansion requires its restart stage.");
   };
-  const copiesMappingEntries = mode => mode === "display" || mode === "pattern-rest";
+  const copiesMappingEntries = mode => mode === "display" || mode === "pattern-rest" || mode === "dict-update";
   const mappingStorage = record => copiesMappingEntries(record.mode) ? record.receiver : record.receiver.keywordMap;
   const mappingNext = (record, site) => {
     checkMapping(record);
@@ -1121,6 +1121,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const binding = bindingRecovery(value, completion, site);
     if (binding) return binding;
     for (let current = completion; current; current = current.after) {
+      if (current.kind === "dict-update-probe" && isException(value, "AttributeError"))
+        return valueTask(null, site, continuation("dict-update-pairs", current));
+      if (current.kind === "dict-update-pair-iter" && isException(value, "TypeError"))
+        return valueTask(null, site, continuation("dict-update-pair-invalid", current));
       if (current.kind === "text-join-iter" && isException(value, "TypeError"))
         return valueTask(null, site, continuation("text-join-invalid", {after: current.after}));
       if (current.kind === "match-class" && isException(value, "AttributeError")) {
@@ -1242,6 +1246,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (["unpack-next", "unpack-rest-next"].includes(current.kind)) return unpackFinish(current, site);
       if (current.kind === "call-star-next") return valueTask(current.receiver, site, current.after);
       if (current.kind === "consume-next") return consumeFinish(current.name, current.result, site, current.after);
+      if (current.kind === "dict-update-pair-next") return valueTask(null, site, current.after);
       if (current.kind === "selection-next") return selectionFinish(current, site);
       if (current.kind === "sum-next") return valueTask(sumMaterialize(current), site, current.after);
     }
@@ -1372,6 +1377,29 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         compareTask("equal", item, needle, site, continuation("contains-result", completion), completion.depth);
     }
     if (completion?.kind === "dict-union") return unionNext(completion, site);
+    if (completion?.kind === "dict-update-keywords") return updateDictionaryKeywords(completion, site);
+    if (completion?.kind === "dict-update-pairs")
+      return unaryTask("iter", completion.source, site, continuation("dict-update-pair-iterator", completion), completion.depth);
+    if (completion?.kind === "dict-update-pair-iterator")
+      return nextDictionaryUpdatePair({...completion, iterator: value, position: 0}, site);
+    if (completion?.kind === "dict-update-pair-next") {
+      if (values.isSequenceType(value, "list") || values.isSequenceType(value, "tuple"))
+        return storeDictionaryUpdatePair(value.items, completion, site);
+      return unaryTask("iter", value, site, continuation("dict-update-pair-iter", completion), completion.depth);
+    }
+    if (completion?.kind === "dict-update-pair-invalid")
+      python("TypeError", "object is not iterable");
+    if (completion?.kind === "dict-update-pair-iter")
+      return consumeTask("list", value, site, continuation("dict-update-pair-values", completion), completion.depth);
+    if (completion?.kind === "dict-update-pair-values") return storeDictionaryUpdatePair(value.items, completion, site);
+    if (completion?.kind === "dict-update-pair-stored") return nextDictionaryUpdatePair(completion, site);
+    if (completion?.kind === "dict-update-probe") {
+      const {receiver, source, depth, after} = completion, payload = classes.payload(source);
+      if (values.isDict(payload) && nativeDictionaryIteration(source))
+        return updateNativeDictionary(receiver, payload, site, after, depth);
+      return attributeTask(source, "keys", site,
+        continuation("call-map-lookup", {receiver: classes.payload(receiver), mapping: source, mode: "dict-update", after}), depth);
+    }
     if (completion?.kind === "namespace-build") {
       let task = completion.task;
       const field = completion.field;
@@ -1682,6 +1710,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (!found && completion.missing) python("KeyError", "Dictionary key not found", [completion.key]);
       return valueTask(found ? item : completion.fallback, site, completion.after);
     }
+    if (completion?.kind === "dict-subtype-read") {
+      const [found, item] = values.comparisonSequence(value);
+      const {receiver, key, after, depth} = completion;
+      return found ? valueTask(item, site, after) : dictionaryMissing(receiver, key, site, after, depth);
+    }
     if (completion?.kind === "sequence-bound") {
       const {receiver, key, position, depth, after} = completion, maximum = (1n << 63n) - 1n;
       const bounds = completion.bounds.map((bound, index) => index === position ? value < -maximum - 1n ? -maximum - 1n : value > maximum ? maximum : value : bound);
@@ -1881,7 +1914,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     }
     if (completion?.kind === "call-duplicate-result") python("TypeError", "Call received multiple values for keyword argument '" + values.text(value) + "'");
     if (completion?.kind === "call-map-lookup") return callTask(value, [], [], [], site, continuation("call-map-keys", completion));
-    if (completion?.kind === "call-map-keys") return consumeTask("list", value, site, continuation("call-map-sequence", completion));
+    if (completion?.kind === "call-map-keys") {
+      if (completion.mode === "dict-update" && values.isList(value))
+        return mappingNext({...completion, keys: value, position: 0}, site);
+      return consumeTask("list", value, site, continuation("call-map-sequence", completion));
+    }
     if (completion?.kind === "call-map-sequence") return mappingNext({...completion, keys: value, position: 0}, site);
     if (completion?.kind === "call-map-hash") {
       checkMapping(completion);
@@ -2429,6 +2466,16 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const entry = classes.lookup(receiver.type, "__iter__").value;
     return entry instanceof BuiltinValue && entry.name === "dict.__iter__";
   };
+  const dictionaryMissing = (receiver, key, site, after, depth) => {
+    const type = receiver.type, hook = classes.lookup(type, "__missing__");
+    if (!hook.found) python("KeyError", "Dictionary key not found", [key]);
+    if (++depth > maxDepth) python("RecursionError", "maximum dictionary missing-key dispatch depth exceeded");
+    const plan = classes.bindAttribute(hook.value, receiver, type);
+    const finish = continuation("relay", {receiver, after});
+    return plan.kind === "value" ? callTask(plan.value, [key], [], [], site, finish, depth) :
+      callTask(plan.callable, plan.args, [], [], site,
+        continuation("invoke", {args: [key], keywords: [], keywordValues: [], after: finish, depth}), depth);
+  };
   const unionNext = (record, site) => {
     const {left, right, result, size, depth, after} = record;
     state.temporaries.push(left, right, result);
@@ -2437,6 +2484,42 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (!entry) return valueTask(result, site, after);
     return dictionaryTask(result, entry.key, site, continuation("dict-union", {...record, serial: entry.position}), depth,
       "set", entry.value, values.dictionaryEntryHash(entry));
+  };
+  const updateNativeDictionary = (original, source, site, after, depth) => {
+    const receiver = classes.payload(original), size = source.entries.length;
+    if (receiver === source || !size) return valueTask(null, site, after);
+    if (!receiver.entries.length && size === source.slots && (source.capacity === 8 || size > Math.floor(source.capacity / 3))) {
+      values.cloneDictionaryEntries(receiver, source);
+      return valueTask(null, site, after);
+    }
+    return unionNext({left: original, right: source, result: receiver, serial: -1, size, after, depth}, site);
+  };
+  const updateDictionaryKeywords = (record, site) => {
+    const {receiver, keywords, items, position, after, depth} = record;
+    const dictionary = classes.payload(receiver);
+    for (let index = position; index < keywords.length; index++) {
+      const key = values.string(Array.from(keywords[index], char => char.codePointAt(0)));
+      state.temporaries.push(key);
+      if (values.dictionaryNeedsProtocol(dictionary, key))
+        return dictionaryTask(dictionary, key, site, continuation("dict-update-keywords", {...record, position: index + 1}),
+          depth, "set", items[index]);
+      values.set(dictionary, key, items[index]);
+    }
+    return valueTask(null, site, after);
+  };
+  const nextDictionaryUpdatePair = (record, site) =>
+    unaryTask("next", record.iterator, site, continuation("dict-update-pair-next", record), record.depth);
+  const storeDictionaryUpdatePair = (items, record, site) => {
+    const {receiver, position, depth} = record;
+    if (items.length !== 2)
+      python("ValueError", "dictionary update sequence element #" + position + " has length " + items.length + "; 2 is required");
+    const [key, value] = items, dictionary = classes.payload(receiver);
+    const next = {...record, position: position + 1};
+    if (values.dictionaryNeedsProtocol(dictionary, key))
+      return dictionaryTask(dictionary, key, site, continuation("dict-update-pair-stored", next), depth, "set", value);
+    state.temporaries.push(key, value);
+    values.set(dictionary, key, value);
+    return nextDictionaryUpdatePair(next, site);
   };
   const hierarchyDone = transaction => {
     transaction.active = false;
@@ -3331,6 +3414,16 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               task = valueTask(values.stripText(receiver, chars, receiver === original, nativeName), site, completion); continue;
             }
             if (containerOwner === "dict") {
+              if (nativeName === "update") {
+                if (rest.length > 1) python("TypeError", "dict.update() takes at most one positional argument");
+                const finish = continuation("dict-update-keywords",
+                  {receiver: original, keywords, items: keywordValues, depth, after: completion});
+                if (!rest.length) task = updateDictionaryKeywords(finish, site);
+                else if (values.isDict(rest[0])) task = updateNativeDictionary(original, rest[0], site, finish, depth);
+                else task = attributeTask(rest[0], "keys", site,
+                  continuation("dict-update-probe", {receiver: original, source: rest[0], depth, after: finish}), depth);
+                continue;
+              }
               if (nativeName === "popitem") {
                 if (keywords.length || rest.length) python("TypeError", "dict.popitem() takes no arguments");
                 task = valueTask(values.popDictionaryItem(receiver), site, completion); continue;
@@ -3668,7 +3761,18 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             }
             if (nativeName === "__getitem__") {
               if (keywords.length || rest.length !== 1) python("TypeError", "__getitem__ takes one argument");
-              task = itemTask(receiver, rest[0], site, finish, depth); continue;
+              const key = rest[0];
+              if (nativeOwner === "dict" && original instanceof InstanceValue) {
+                if (values.dictionaryNeedsProtocol(receiver, key)) {
+                  task = dictionaryTask(receiver, key, site, continuation("dict-subtype-read", {receiver: original, key, after: completion, depth}),
+                    depth, "probe");
+                } else {
+                  const index = values.find(receiver, key);
+                  task = index >= 0 ? valueTask(receiver.entries[index].value, site, finish) :
+                    dictionaryMissing(original, key, site, finish, depth);
+                }
+              } else task = itemTask(receiver, key, site, finish, depth);
+              continue;
             }
             if (nativeName === "__contains__") {
               if (keywords.length || rest.length !== 1) python("TypeError", "__contains__ takes one argument");
