@@ -45,6 +45,15 @@ const result = await runSourceRequest({modules: [{name:'app', package:false, imp
 assert.equal(result.ok, true, JSON.stringify(result.error));
 assert.equal(result.stdout, '[1, 2, 3]\\n');
 assert.equal(result.closed.bytes, 0);
+const text = await runSourceRequest({modules: [{
+  name: 'app', package: false, imports: [], notice: 'Installed text pipeline fixture',
+  source: 'line="!😀:old,old!!".lstrip("!").rstrip("!").strip()\\n'
+    + 'start=line.find(":")\\n'
+    + 'print(start, " / ".join(line[start+1:].replace("old","new",count=1).split(",")))\\n'
+}]});
+assert.equal(text.ok, true, JSON.stringify(text.error));
+assert.equal(text.stdout, '1 new / old\\n');
+for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(text.closed[key], 0, key);
 const proxy = await runSourceRequest({
   modules: [{name:'app', package:false, imports:[], notice:'Installed package fixture', source:${JSON.stringify(proxySource)}}],
   compileOptions: {languageProfile: 'classes-source/1'}
