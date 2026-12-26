@@ -96,6 +96,24 @@ test('text matching stays bounded on repetitive input and replacement respects t
   closed(result.closed);
 });
 
+test('join owns already collected text while the iterator is parked, cancelled or closed', async () => {
+  const source = 'def words():\n yield "first"+str(7)\n print("entered")\n yield "last"\nprint((":"+str(8)).join(words()))\n';
+  await callbackLifetime(source, 'entered\nfirst7:8last\n');
+});
+
+test('split and join obey the shared container and string quotas', async () => {
+  for (const [source, message] of [
+    ['line="x,"*1023+"last"\nprint(len(line.split(",")))\n(line+",x").split(",")\n', /Container length budget/],
+    ['part="x"*32768\nprint(len("".join([part,part])))\n"x".join([part,part])\n', /String length budget/],
+  ]) {
+    const result = await runSourceRequest({modules: [unit(source)], options: {maxWork: 2000000}});
+    assert.match(result.stdout, /^(1024|65536)\n$/);
+    assert.equal(result.error?.code, 'BUDGET', JSON.stringify(result.error));
+    assert.match(result.error.message, message);
+    closed(result.closed);
+  }
+});
+
 for (const [name, tail, expected] of [
   ['insert', 'a.insert(I(),a)\nprint(a[0] is a)\n', 'entered\nTrue\n'],
   ['pop', 'b=a.pop(I())\ndel a\nb.append(7)\nprint(b[0])\n', 'entered\n7\n'],
