@@ -1498,7 +1498,17 @@
         "context-manager",
         "pattern-match"
       ],
-      "evidence": []
+      "evidence": [],
+      "boundary_evidence": [
+        "tests/fixtures/interpreter/context-managers.json:special-lookup-and-exit-capture",
+        "tests/fixtures/interpreter/context-managers.json:exit-lookup-failure-before-enter",
+        "tests/fixtures/interpreter/context-managers.json:partial-entry",
+        "tests/fixtures/interpreter/context-managers.json:target-store-failure",
+        "tests/fixtures/interpreter/context-managers.json:exception-and-truth-replacement",
+        "tests/fixtures/interpreter/context-managers.json:suppressed-inner-error",
+        "tests/fixtures/interpreter/context-managers.json:nonlocal-control",
+        "tests/fixtures/interpreter/context-managers.json:suspended-generator-close"
+      ]
     },
     {
       "id": "annotations-generics",
