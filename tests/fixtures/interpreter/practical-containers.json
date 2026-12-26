@@ -26,7 +26,8 @@
     "LA-237",
     "LA-238",
     "LA-239",
-    "LA-240"
+    "LA-240",
+    "LA-241"
   ],
   "cases": [
     {
@@ -2442,6 +2443,12 @@
       "stage": "LA-240",
       "source": "class D(dict):\n def __missing__(self,key):\n  print('miss',key)\n  return self[key+1]\nd=D(); d[4]=9\nprint(d[1],list(d))\n",
       "stdout": "miss 1\nmiss 2\nmiss 3\n9 [4]\n"
+    },
+    {
+      "id": "dict-missing-storage-pipeline",
+      "stage": "LA-241",
+      "source": "class Records(dict):\n def __missing__(self,key):\n  self[key]=[]\n  return self[key]\nrecords=Records()\nexec('records[\"work\"].append(7)')\nview=records.values()\ncopy=records.copy()\nkey,value=records.popitem()\nrecords['extra'].append(8)\nrecords.clear()\nprint(type(copy) is dict,key,copy[key] is value,value[0],len(view))\n",
+      "stdout": "True work True 7 0\n"
     }
   ]
 }

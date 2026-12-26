@@ -38,6 +38,20 @@ match view:
     case {"value": [value], **rest} if value == 7:
         print(type(rest) is dict, list(rest), rest["extra"] is backing["extra"])
 `;
+  const dictionarySource = `
+class Records(dict):
+    def __missing__(self, key):
+        self[key] = []
+        return self[key]
+records = Records()
+records["work"].append(7)
+view = records.items()
+copy = records.copy()
+key, value = records.popitem()
+records["extra"].append(8)
+records.clear()
+print(type(copy) is dict, key, copy[key] is value, value[0], len(view))
+`;
   writeFileSync(resolve(temporary, "check.mjs"), `
 import assert from 'node:assert/strict';
 import {runSourceRequest} from '@echidnae/python';
@@ -61,6 +75,13 @@ const proxy = await runSourceRequest({
 assert.equal(proxy.ok, true, JSON.stringify(proxy.error));
 assert.equal(proxy.stdout, "True ['extra'] True\\n");
 for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(proxy.closed[key], 0, key);
+const dictionary = await runSourceRequest({
+  modules: [{name:'app', package:false, imports:[], notice:'Installed dictionary fixture', source:${JSON.stringify(dictionarySource)}}],
+  compileOptions: {languageProfile: 'classes-source/1'}
+});
+assert.equal(dictionary.ok, true, JSON.stringify(dictionary.error));
+assert.equal(dictionary.stdout, 'True work True 7 0\\n');
+for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(dictionary.closed[key], 0, key);
 console.log('Installed @echidnae/python executed new Python source');
 `);
   execFileSync(process.execPath, [resolve(temporary, "check.mjs")], {cwd: temporary, stdio: "inherit"});
