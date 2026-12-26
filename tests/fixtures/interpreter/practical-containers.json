@@ -25,7 +25,8 @@
     "LA-236",
     "LA-237",
     "LA-238",
-    "LA-239"
+    "LA-239",
+    "LA-240"
   ],
   "cases": [
     {
@@ -2416,6 +2417,31 @@
       "source": "class K:\n def __hash__(self): raise ValueError('hash failure')\nclass D(dict):\n def __missing__(self,key): raise AssertionError('must not run')\nD()[K()]\n",
       "stdout": "",
       "error_type": "ValueError"
+    },
+    {
+      "id": "dict-missing-descriptor-binding",
+      "stage": "LA-240",
+      "source": "class Hook:\n def __get__(self,obj,owner):\n  print(owner is D,obj is d)\n  return lambda key: key+8\nclass D(dict):\n __missing__=Hook()\nd=D()\nprint(d[7])\n",
+      "stdout": "True True\n15\n"
+    },
+    {
+      "id": "dict-missing-descriptor-failure",
+      "stage": "LA-240",
+      "source": "class Hook:\n def __get__(self,obj,owner): raise AttributeError('from hook binding')\nclass D(dict):\n __missing__=Hook()\ntry: D()[1]\nexcept AttributeError as error: print(str(error))\n",
+      "stdout": "from hook binding\n"
+    },
+    {
+      "id": "dict-missing-noncallable",
+      "stage": "LA-240",
+      "source": "class D(dict):\n __missing__=None\nD()[1]\n",
+      "stdout": "",
+      "error_type": "TypeError"
+    },
+    {
+      "id": "dict-missing-bounded-reentry",
+      "stage": "LA-240",
+      "source": "class D(dict):\n def __missing__(self,key):\n  print('miss',key)\n  return self[key+1]\nd=D(); d[4]=9\nprint(d[1],list(d))\n",
+      "stdout": "miss 1\nmiss 2\nmiss 3\n9 [4]\n"
     }
   ]
 }
