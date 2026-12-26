@@ -19,7 +19,8 @@
     "LA-229",
     "LA-230",
     "LA-231",
-    "LA-232"
+    "LA-232",
+    "LA-233"
   ],
   "cases": [
     {
@@ -2110,6 +2111,85 @@
         "core-source/1"
       ],
       "error_type": "OverflowError"
+    },
+    {
+      "id": "text-join-native-iterables",
+      "stage": "LA-233",
+      "source": "print('\ud83d\ude00'.join(['a','b','']),':'.join(('a','b')),','.join('a\ud83d\ude00b'),','.join({'a':1,'b':2}))\n",
+      "stdout": "a\ud83d\ude00b\ud83d\ude00 a:b a,\ud83d\ude00,b a,b\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-join-empty-and-identity",
+      "stage": "LA-233",
+      "source": "s='word'+str(4)\nprint(repr('x'.join([])),','.join([s]) is s,','.join((s,)) is s)\n",
+      "stdout": "'' True True\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-join-str-subtypes",
+      "stage": "LA-233",
+      "source": "class S(str): pass\ns=S('text')\nprint(type(str.join(S(':'),[s])) is str,':'.join([s]) is s,':'.join([s,'b']))\n",
+      "stdout": "True False text:b\n"
+    },
+    {
+      "id": "text-join-owned-iteration-order",
+      "stage": "LA-233",
+      "source": "class I:\n def __iter__(self):\n  print('iterator')\n  return self\n def __length_hint__(self):\n  print('hint')\n  return 2\n def __next__(self):\n  self.n+=1\n  print('next',self.n)\n  if self.n>2: raise StopIteration\n  return str(self.n)\nclass Source(list):\n def __iter__(self):\n  print('source')\n  i=I()\n  i.n=0\n  return i\n def __len__(self): raise AssertionError('do not hint on the source')\nprint(':'.join(Source(['ignored'])))\n",
+      "stdout": "source\niterator\nhint\nnext 1\nnext 2\nnext 3\n1:2\n"
+    },
+    {
+      "id": "text-join-materializes-before-validation",
+      "stage": "LA-233",
+      "source": "def source():\n print('invalid')\n yield 4\n print('valid')\n yield 'last'\ntry: ''.join(source())\nexcept TypeError as e: print(str(e))\n",
+      "stdout": "invalid\nvalid\nsequence item 0: expected str instance, int found\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-join-initial-iter-type-error",
+      "stage": "LA-233",
+      "source": "class Broken:\n def __iter__(self): raise TypeError('custom error')\ntry: ''.join(Broken())\nexcept TypeError as e: print(str(e))\n",
+      "stdout": "can only join an iterable\n"
+    },
+    {
+      "id": "text-join-iterator-failure-precedes-item-error",
+      "stage": "LA-233",
+      "source": "def source():\n yield 4\n raise ValueError('late failure')\ntry: ''.join(source())\nexcept ValueError as e: print(str(e))\n",
+      "stdout": "late failure\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-join-invalid-iterable",
+      "stage": "LA-233",
+      "source": "try: ''.join(7)\nexcept TypeError as e: print(str(e))\n",
+      "stdout": "can only join an iterable\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-join-positional-only",
+      "stage": "LA-233",
+      "source": "''.join(iterable=['a'])\n",
+      "stdout": "",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ],
+      "error_type": "TypeError"
     }
   ]
 }
