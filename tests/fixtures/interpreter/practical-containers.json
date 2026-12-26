@@ -20,7 +20,8 @@
     "LA-230",
     "LA-231",
     "LA-232",
-    "LA-233"
+    "LA-233",
+    "LA-234"
   ],
   "cases": [
     {
@@ -2190,6 +2191,26 @@
         "core-source/1"
       ],
       "error_type": "TypeError"
+    },
+    {
+      "id": "text-pipeline-owned-generator",
+      "stage": "LA-234",
+      "source": "def fields(line):\n text=line.strip().replace('old','new',1)\n offset=text.find(':')\n for part in text[offset+1:].split(sep=',',maxsplit=2):\n  yield part.strip()\nprint(' / '.join(fields('\\u0085\ud83d\ude00: old, value , tail  ')))\n",
+      "stdout": "new / value / tail\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-pipeline-escaped-delimiters",
+      "stage": "LA-234",
+      "source": "label='!!!\ud83d\ude00::left::right::!!!'.lstrip('!').rstrip('!')\nprint(label.find('::'),'/'.join(label.split('::',2)))\n",
+      "stdout": "1 \ud83d\ude00/left/right::\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
     }
   ]
 }

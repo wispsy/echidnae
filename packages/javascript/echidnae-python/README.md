@@ -61,6 +61,8 @@ extensions and arbitrary browser APIs are not implied. See the
 [language scope](https://github.com/wispsy/echidnae/blob/main/docs/interpreter-source.md),
 [compatibility inventory](https://github.com/wispsy/echidnae/blob/main/docs/interpreter-compatibility.md)
 and [testing guide](https://github.com/wispsy/echidnae/blob/main/docs/testing.md).
+The [practical container and text API contract](https://github.com/wispsy/echidnae/blob/main/docs/interpreter-practical-containers.md)
+lists the adopted signatures, including trimming, searching, replacement, splitting and joining.
 
 The npm source is assembled from the monorepo's reviewed `runtime/` closure.
 The tarball includes the original MIT, CPython and Unicode notices in
