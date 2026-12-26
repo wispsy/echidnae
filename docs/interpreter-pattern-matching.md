@@ -36,5 +36,12 @@ captures untouched, and duplicate keys fail at compilation for equal literals
 or during lookup for equal dotted values. Successful rest capture creates
 an ordered shallow dictionary copy after the other patterns match.
 
-Class patterns and mapping proxy patterns retain separate admission under #121.
+LA-220 adopts class patterns. The owned instance check precedes attribute
+extraction. Positional attributes come from `__match_args__` or the native
+self-match rule. Positional and keyword attributes use ordinary descriptor
+lookup in order. An AttributeError makes the pattern fail, while another
+exception propagates. Captures remain private until all nested patterns
+succeed, including when descriptor execution parks or is interrupted.
+
+Mapping proxy patterns retain their explicit refusal under #121.
 Core-source/1 retains its explicit match refusal.

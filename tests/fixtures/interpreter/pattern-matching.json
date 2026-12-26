@@ -6,7 +6,8 @@
   "implemented_stages": [
     "LA217",
     "LA218",
-    "LA219"
+    "LA219",
+    "LA220"
   ],
   "cases": [
     {
@@ -91,12 +92,10 @@
       "stdout": "8\n"
     },
     {
-      "id": "class-pattern-deferred",
-      "stage": "Future",
+      "id": "class-self-pattern",
+      "stage": "LA220",
       "source": "match 8:\n    case int(result): print(result)\n",
-      "stdout": "8\n",
-      "owner": "#121",
-      "boundary": "Class patterns retain their own type and attribute contract."
+      "stdout": "8\n"
     },
     {
       "id": "sequence-admission-and-star-captures",
@@ -186,6 +185,68 @@
       "stdout": "7\n",
       "owner": "#121",
       "boundary": "Mapping proxies retain a separate lookup and rest-copy contract."
+    },
+    {
+      "id": "class-positional-keyword-and-guard",
+      "stage": "LA220",
+      "source": "class Record:\n    __match_args__ = (\"count\", \"data\")\n    def __init__(self):\n        self.count = 2\n        self.data = {\"parts\": [7, 8]}\nclass Derived(Record): pass\nmatch Derived():\n    case Record(2, data={\"parts\": [head, *tail]}) as record if tail == [8]:\n        print(head, tail, type(record).__name__)\n    case _: print(\"unexpected\")\n",
+      "stdout": "7 [8] Derived\n"
+    },
+    {
+      "id": "native-class-self-and-override",
+      "stage": "LA220",
+      "source": "class Native(int): pass\nmatch Native(7):\n    case Native(value): print(value, type(value) is Native)\nclass Explicit(int):\n    __match_args__ = (\"other\",)\n    @property\n    def other(self): return 9\nmatch Explicit(7):\n    case Explicit(value): print(value, type(value) is int)\n",
+      "stdout": "7 True\n9 True\n"
+    },
+    {
+      "id": "class-reads-attributes-before-nested-patterns",
+      "stage": "LA220",
+      "source": "class Record:\n    @property\n    def field(self):\n        print(\"first\")\n        return 7\n    @property\n    def trailing(self):\n        print(\"second\")\n        return [8]\nold = \"retained\"\nmatch Record():\n    case Record(field=1, trailing=[old]): print(\"unexpected\")\n    case _: print(old)\n",
+      "stdout": "first\nsecond\nretained\n"
+    },
+    {
+      "id": "class-metadata-uses-owned-metaclass-getter",
+      "stage": "LA220",
+      "source": "class Meta(type):\n    @property\n    def __match_args__(self):\n        print(\"lookup\")\n        return (\"payload\",)\nclass Item(metaclass=Meta):\n    payload = 17\nmatch \"wrong receiver\":\n    case Item(value): print(\"unexpected\")\n    case _: print(\"type miss\")\nmatch Item():\n    case Item(payload=value): print(\"keyword\", value)\nmatch Item():\n    case Item(value): print(\"positional\", value)\n",
+      "stdout": "type miss\nkeyword 17\nlookup\npositional 17\n"
+    },
+    {
+      "id": "class-match-honors-owned-instance-check",
+      "stage": "LA220",
+      "source": "class Decision:\n    def __bool__(self):\n        print(\"truth\")\n        return True\nclass Meta(type):\n    def __instancecheck__(self, other):\n        print(\"check\")\n        return Decision()\nclass Target(metaclass=Meta): pass\nclass Source:\n    data = 7\nmatch Source():\n    case Target(data=captured): print(captured)\n",
+      "stdout": "check\ntruth\n7\n"
+    },
+    {
+      "id": "class-missing-attribute-falls-through",
+      "stage": "LA220",
+      "source": "class Missing(AttributeError): pass\nclass Item:\n    @property\n    def field(self):\n        print(\"missing\")\n        raise Missing(\"field\")\n    @property\n    def broken(self):\n        raise LookupError(\"broken\")\nmatch Item():\n    case Item(field=captured): print(\"unexpected\")\n    case _: print(\"fallback\")\ntry:\n    match Item():\n        case Item(broken=captured): print(\"unexpected\")\nexcept LookupError as error:\n    print(error)\n",
+      "stdout": "missing\nfallback\nbroken\n"
+    },
+    {
+      "id": "class-match-args-missing-versus-invalid",
+      "stage": "LA220",
+      "source": "class MissingMeta(type):\n    @property\n    def __match_args__(self):\n        raise AttributeError(\"missing\")\nclass Missing(metaclass=MissingMeta): pass\nclass Invalid:\n    __match_args__ = None\nfor kind in (Missing, Invalid):\n    try:\n        match kind():\n            case kind(value): print(\"unexpected\")\n    except TypeError:\n        print(kind.__name__)\n",
+      "stdout": "Missing\nInvalid\n"
+    },
+    {
+      "id": "class-duplicate-positional-and-keyword-attribute",
+      "stage": "LA220",
+      "source": "class Value:\n    __match_args__ = (\"member\",)\n    @property\n    def member(self):\n        print(\"read once\")\n        return 7\ntry:\n    match Value():\n        case Value(first, member=second): print(\"unexpected\")\nexcept TypeError:\n    print(\"duplicate\")\n",
+      "stdout": "read once\nduplicate\n"
+    },
+    {
+      "id": "class-requires-an-actual-type",
+      "stage": "LA220",
+      "source": "target = 7\nmatch 7:\n    case target(): pass\n",
+      "stdout": "",
+      "error_type": "TypeError"
+    },
+    {
+      "id": "class-pattern-keyword-attribute-repeated",
+      "stage": "LA220",
+      "source": "match 7:\n    case int(name=a, name=b): pass\n",
+      "stdout": "",
+      "error_type": "SyntaxError"
     }
   ]
 }

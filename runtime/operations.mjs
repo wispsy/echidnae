@@ -402,6 +402,10 @@ export function completion(kind, fields = {}) {
       record = {kind, receiver: fields.receiver, keys: fields.keys, seen: fields.seen, result: fields.result,
         position: fields.position, phase: fields.phase, getter: fields.getter ?? null, sentinel: fields.sentinel ?? null}; break;
     case "match-mapping-remove": record = {kind, keys: fields.keys, result: fields.result, position: fields.position}; break;
+    case "match-class":
+      record = {kind, receiver: fields.receiver, type: fields.type, positional: fields.positional,
+        keywords: fields.keywords, phase: fields.phase, position: fields.position ?? 0, names: fields.names ?? null,
+        result: fields.result ?? null, seen: fields.seen ?? []}; break;
     case "discard": record = {kind}; break;
     default: throw new TypeError("Unknown operation completion: " + kind);
   }
@@ -443,6 +447,7 @@ function visit(record) {
     case "match-mapping-length": return [];
     case "match-mapping-lookup": return [record.receiver, record.keys, record.seen, record.result, record.getter, record.sentinel];
     case "match-mapping-remove": return [record.keys, record.result];
+    case "match-class": return [record.receiver, record.type, record.names, record.result];
     case "init": return [record.instance, ...completionRoots(record.after)];
     case "hierarchy-result": case "hierarchy-iter": case "hierarchy-sequence": return [record.transaction, record.type, ...record.before, ...record.pending, ...completionRoots(record.after)];
     case "native-doc-result":

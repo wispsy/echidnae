@@ -603,6 +603,15 @@ class Compiler {
             emit(rest, "match-mapping-rest"); emit(rest, "store", remainder);
             matchPattern(rest, remainder, captures, misses, scratch);
           }
+        } else if (pattern.kind === "MatchClass") {
+          const {positional, keywords} = pattern;
+          if (positional.length + keywords.length > 128)
+            this.fail("Class pattern exceeds the attribute budget.", pattern, "COMPILE_BUDGET");
+          const parts = matchCell(pattern, scratch);
+          emit(pattern, "load", subject); expr(pattern.classRef);
+          emit(pattern, "match-class", positional.length, keywords.map(entry => entry.name));
+          requireMatch(pattern, parts, misses);
+          matchParts([...positional, ...keywords.map(entry => entry.value)], parts, captures, misses, scratch);
         } else {
           const joined = [];
           for (const choice of pattern.alternatives.slice(0, -1)) {
