@@ -599,12 +599,6 @@
     },
     {
       "path": "runtime/operation-runtime.mjs",
-      "site": "if (rest.length || keywords.length) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Populated dictionary constructors remain #116\");",
-      "owner": "#116",
-      "boundary": "Populated/general dictionary constructor signatures."
-    },
-    {
-      "path": "runtime/operation-runtime.mjs",
       "site": "if (args.length !== 1 || keywords.length) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Expanded dict construction remains #116\");",
       "owner": "#116",
       "boundary": "Populated/general dictionary constructor signatures."

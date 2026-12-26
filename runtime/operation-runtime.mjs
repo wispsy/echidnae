@@ -3705,6 +3705,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             const codec = classes.payload(bound.get("encoding")), errors = classes.payload(bound.get("errors"));
             task = valueTask(encoding ? values.encodeText(receiver, codec, errors, false, args[0]) : values.decodeBinary(receiver, codec, errors), site, completion); continue;
           }
+          if (nativeOwner === "dict" && nativeName === "__init__") {
+            const [receiver, ...rest] = args;
+            if (rest.length > 1) python("TypeError", "dict expected at most 1 argument, got " + rest.length);
+            task = populateDictionary(receiver, rest, keywords, keywordValues, site, completion, depth); continue;
+          }
           if ((NATIVE_SUBCLASS_BASES.includes(nativeOwner) || ["bool", "range", "slice", "memoryview", "NoneType", "NotImplementedType"].includes(nativeOwner)) && callable.name.includes(".") &&
               (nativeName === "__new__" || args[0] instanceof InstanceValue && args[0].nativePayload !== undefined || NATIVE_PROTOCOL_KEYS.includes(nativeName) || nativeOwner === "list" && nativeName === "append")) {
             if (nativeName === "__new__") {
@@ -3714,11 +3719,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             }
             const original = args[0], receiver = classes.payload(original), rest = args.slice(1), operands = rest.map(item => classes.payload(item));
             const finish = continuation("relay", {receiver: original, after: completion});
-            if (nativeName === "__init__" && ["list", "dict", "set", "bytearray"].includes(nativeOwner)) {
-              if (nativeOwner === "dict") {
-                if (rest.length || keywords.length) hard("UNSUPPORTED", "UnsupportedOperationError", "Populated dictionary constructors remain #116");
-                task = valueTask(null, site, finish); continue;
-              }
+            if (nativeName === "__init__" && ["list", "set", "bytearray"].includes(nativeOwner)) {
               if (nativeOwner === "bytearray" && rest.length && (rest.length > 1 || keywords.length || typeof classes.payload(rest[0]) === "bigint" || values.isBinary(classes.payload(rest[0])))) {
                 task = callTask(classes.builtin("bytearray"), rest, keywords, keywordValues, site,
                   continuation("native-bytes-init", {receiver: original, after: completion}), depth); continue;

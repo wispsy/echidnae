@@ -31,7 +31,8 @@
     "LA-242",
     "LA-243",
     "LA-244",
-    "LA-245"
+    "LA-245",
+    "LA-246"
   ],
   "cases": [
     {
@@ -2618,6 +2619,18 @@
       "stage": "LA-245",
       "source": "class Mapping:\n def __getattribute__(self,name):\n  if name=='keys': print('probe')\n  return object.__getattribute__(self,name)\n def keys(self):\n  print('keys')\n  return ['left','right']\n def __getitem__(self,key):\n  print('item',key)\n  return key\nprint(dict(Mapping(),right=9))\n",
       "stdout": "probe\nprobe\nkeys\nitem left\nitem right\n{'left': 'left', 'right': 9}\n"
+    },
+    {
+      "id": "dict-initialization-retains-identity",
+      "stage": "LA-246",
+      "source": "class D(dict):\n def __setitem__(self,key,value): raise AssertionError('native init must not dispatch item writes')\nd=D([('a',1)], b=2)\nview=d.items()\nprint(type(d) is D, list(view))\nprint(d.__init__([('a',3),('c',4)], b=5), list(view))\nprint(dict.__init__(d,d, extra=6), list(view))\nprint(dict.__init__(d), list(view))\nn=dict.__new__(D, [('unused',8)], also=9)\nprint(type(n) is D, list(n))\nbase={'old':1}\nprint(dict.__init__(base,[('new',2)], self=3),base)\n",
+      "stdout": "True [('a', 1), ('b', 2)]\nNone [('a', 3), ('b', 5), ('c', 4)]\nNone [('a', 3), ('b', 5), ('c', 4), ('extra', 6)]\nNone [('a', 3), ('b', 5), ('c', 4), ('extra', 6)]\nTrue []\nNone {'old': 1, 'new': 2, 'self': 3}\n"
+    },
+    {
+      "id": "dict-initialization-partial-write",
+      "stage": "LA-246",
+      "source": "class D(dict):\n def __init__(self, **kw):\n  super().__init__(start=1, **kw)\nd=D(extra=2)\nview=d.keys()\ndef pairs():\n yield ['first',3]\n print(list(view))\n yield ['invalid']\ntry: dict.__init__(d,pairs(), last=4)\nexcept ValueError as error: print(error)\ntry: d.__init__([('late',5)])\nexcept TypeError: print('custom keyword-only')\nprint(list(d.items()))\n",
+      "stdout": "['start', 'extra', 'first']\ndictionary update sequence element #1 has length 1; 2 is required\ncustom keyword-only\n[('start', 1), ('extra', 2), ('first', 3)]\n"
     }
   ]
 }
