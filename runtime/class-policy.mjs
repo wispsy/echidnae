@@ -27,6 +27,7 @@ export const CLASS_SPECIAL_POLICY = Object.freeze(Object.fromEntries([
   ["__text_signature__", ordinarySlot],
   ...["__cause__", "__context__", "__suppress_context__", "__notes__"].map(name => [name, ordinarySlot]),
   ["__reversed__", Object.freeze({...ordinarySlot, implicit: true})],
+  ["__enter__", ordinarySlot], ["__exit__", ordinarySlot],
   ["__bases__", ordinarySlot], ["__base__", Object.freeze({attribute: true, mutate: true})],
   ["__objclass__", Object.freeze({attribute: true, mutate: true})]
 ]));
@@ -34,7 +35,7 @@ export const isSpecialName = name => typeof name === "string" && name.startsWith
 // Names queried by type construction, including the explicitly deferred layouts.
 export const CLASS_PROTOCOL_NAMES = Object.freeze([
   "__slots__", "__new__", "__init_subclass__", "__class_getitem__",
-  ...Object.keys(CLASS_SPECIAL_POLICY).filter(name => !["__slots__", "__new__", "__init_subclass__"].includes(name)),
+  ...Object.keys(CLASS_SPECIAL_POLICY).filter(name => !["__slots__", "__new__", "__init_subclass__", "__enter__", "__exit__"].includes(name)),
   "mro", "__prepare__"
 ]);
 export function allowsClassSpecial(name, context) {
@@ -44,6 +45,7 @@ export function allowsClassSpecial(name, context) {
 
 // The finite O83 slot inventory shares the ordinary instance dispatch paths.
 export const METACLASS_PROTOCOLS = Object.freeze([
+  "__enter__", "__exit__",
   "__call__", "__len__", "__bool__", "__repr__", "__str__", "__index__", "__bytes__",
   "__getitem__", "__setitem__", "__delitem__", "__iter__", "__next__", "__contains__",
   "__eq__", "__ne__", "__hash__", "__lt__", "__le__", "__gt__", "__ge__",

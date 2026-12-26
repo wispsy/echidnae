@@ -460,16 +460,14 @@
     {
       "id": "context-manager",
       "source": "class A:\n def __enter__(self): return 7\n def __exit__(self,a,b,c): return False\nwith A() as value: print(value)\n",
-      "classification": "deferred",
+      "classification": "supported",
       "reference": {
         "stdout": "7\n",
         "error_type": null
       },
       "engine": {
-        "stdout": "",
-        "error_type": null,
-        "code": "UNSUPPORTED",
-        "phase": "parse"
+        "stdout": "7\n",
+        "error_type": null
       }
     },
     {

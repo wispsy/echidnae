@@ -3,21 +3,19 @@
   "suite": "interpreter-context-managers/1",
   "profile": "classes-source/1",
   "reference_version": "3.14.7",
-  "implemented_stages": [],
+  "implemented_stages": [
+    "LA214"
+  ],
   "cases": [
     {
       "id": "special-lookup-and-exit-capture",
-      "stage": "Future",
-      "owner": "#121",
-      "boundary": "Look up special methods on the type and capture exit before entry.",
+      "stage": "LA214",
       "source": "class Descriptor:\n    def __init__(self, name): self.name = name\n    def __get__(self, obj, owner):\n        print(\"lookup\", self.name, obj is manager, owner is Manager)\n        return self.enter if self.name == \"enter\" else self.exit\n    def enter(self):\n        Manager.__exit__ = lambda self, *args: print(\"replacement\")\n        return 7\n    def exit(self, typ, value, trace):\n        print(\"exit\", typ is value is trace is None)\nclass Manager:\n    __enter__ = Descriptor(\"enter\")\n    __exit__ = Descriptor(\"exit\")\n    def __getattribute__(self, name):\n        raise AssertionError(name)\nmanager = Manager()\nwith manager as value:\n    print(\"body\", value)\n",
       "stdout": "lookup exit True True\nlookup enter True True\nbody 7\nexit True\n"
     },
     {
       "id": "exit-lookup-failure-before-enter",
-      "stage": "Future",
-      "owner": "#121",
-      "boundary": "Resolve exit before calling enter; failed lookup registers no cleanup.",
+      "stage": "LA214",
       "source": "class Missing:\n    def __get__(self, obj, owner):\n        print(\"lookup exit\")\n        raise ValueError(\"lookup\")\nclass Manager:\n    def __enter__(self): print(\"entered\")\n    __exit__ = Missing()\ntry:\n    with Manager():\n        print(\"body\")\nexcept ValueError as error:\n    print(error)\n",
       "stdout": "lookup exit\nlookup\n"
     },
@@ -55,9 +53,7 @@
     },
     {
       "id": "nonlocal-control",
-      "stage": "Future",
-      "owner": "#121",
-      "boundary": "Return, break and continue unwind with None arguments and ignore exit truth.",
+      "stage": "LA214",
       "source": "class Result:\n    def __bool__(self): raise AssertionError(\"unexpected truth\")\nclass Manager:\n    def __enter__(self): return self\n    def __exit__(self, typ, value, trace):\n        print(\"exit\", typ is value is trace is None)\n        return Result()\ndef work():\n    with Manager():\n        return 7\nprint(work())\nfor i in range(3):\n    with Manager():\n        if i == 0: continue\n        break\nprint(i)\n",
       "stdout": "exit True\n7\nexit True\nexit True\n1\n"
     },
@@ -68,6 +64,24 @@
       "boundary": "A yielded body retains its manager; explicit close unwinds with GeneratorExit.",
       "source": "class Manager:\n    def __enter__(self): return self\n    def __exit__(self, typ, value, trace):\n        print(\"exit\", typ is GeneratorExit, type(value) is typ, trace is not None)\ndef work():\n    with Manager() as manager:\n        yield manager\ng = work()\nprint(type(next(g)) is Manager)\nprint(g.close())\n",
       "stdout": "True\nexit True True True\nNone\n"
+    },
+    {
+      "id": "single-manager-entry-failure",
+      "stage": "LA214",
+      "source": "class EnterFails:\n    def __enter__(self): raise LookupError(\"enter\")\n    def __exit__(self, *args): print(\"unexpected exit\")\ntry:\n    with EnterFails():\n        print(\"unexpected body\")\nexcept LookupError as error: print(error)\n",
+      "stdout": "enter\n"
+    },
+    {
+      "id": "missing-context-methods",
+      "stage": "LA214",
+      "source": "class OnlyExit:\n    def __exit__(self, *args): print(\"unexpected exit\")\nfor manager in (None, OnlyExit()):\n    try:\n        with manager: pass\n    except TypeError as error: print(error)\n",
+      "stdout": "'NoneType' object does not support the context manager protocol (missed __exit__ method)\n'OnlyExit' object does not support the context manager protocol (missed __enter__ method)\n"
+    },
+    {
+      "id": "single-manager-local-and-closure",
+      "stage": "LA214",
+      "source": "class Manager:\n    def __enter__(self): return [7]\n    def __exit__(self, typ, value, trace): print(typ is value is trace is None)\ndef work():\n    with (Manager() as result):\n        def get(): return result\n        result.append(8)\n    return get\nprint(work()())\n",
+      "stdout": "True\n[7, 8]\n"
     }
   ]
 }

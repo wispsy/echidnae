@@ -2,8 +2,8 @@
 
 The [CPython 3.14.7 corpus](../tests/fixtures/interpreter/context-managers.json)
 is the reference for synchronous `with` under [#121](https://github.com/wispsy/echidnae/issues/121).
-It records eight observations and checks the current source refusal in Node
-and Chromium. The observations are prerequisites for admitting the syntax.
+The corpus distinguishes admitted behavior from explicit source refusals in
+Node and Chromium.
 
 | Transition | Reference behavior |
 | --- | --- |
@@ -14,13 +14,13 @@ and Chromium. The observations are prerequisites for admitting the syntax.
 | Leave exceptionally | Exit receives the active type, instance and traceback. Truth conversion can suppress the exception or raise a replacement with the original as context. Outer managers see normal completion after suppression. |
 | Suspend | A yield retains the active manager. Explicit generator close delivers `GeneratorExit` to exit at the suspension site. |
 
-The first runtime slice can admit a single manager with an optional name
-target, using the existing owned special-method binding and call
-continuations. Keep the captured exit callable, bound result, pending control
-transfer and active exception rooted across callback frames and parked
-execution. The installed cleanup region begins after enter returns, before
-target assignment. Qualify fallthrough, exceptional exit, truth conversion,
-return and loop control before adding multi-item lowering or general targets.
+LA-214 admits a single manager with an optional name target in classes-source/1.
+The verified `with` instruction consumes one manager and enters a statement
+block in the same loop context. Owned descriptor binding captures exit before
+enter, then installs the cleanup region before binding the name. Fallthrough,
+return and loop control all invoke the captured exit with three `None` values.
+Exceptional cleanup, wider forms and core-source admission are separate
+boundaries.
 
 Generator suspension and close need explicit tests for collection in the body
 and during exit. Cancellation, limits and session teardown use the existing

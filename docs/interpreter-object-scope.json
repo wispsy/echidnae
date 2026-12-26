@@ -238,6 +238,24 @@
   ],
   "source_refusals": [
     {
+      "path": "runtime/source-parser.mjs",
+      "site": "if (target && target.kind !== \"Name\") this.unsupported(\"General with targets require a later stage.\", target);",
+      "owner": "#121",
+      "boundary": "The first with slice binds optional simple names."
+    },
+    {
+      "path": "runtime/source-parser.mjs",
+      "site": "if (this.eat(\",\") && (!grouped || !this.at(\")\"))) this.unsupported(\"Multiple with managers require a later stage.\", start);",
+      "owner": "#121",
+      "boundary": "Multiple items require separate ordered lowering."
+    },
+    {
+      "path": "runtime/functions.mjs",
+      "site": "if (signal.kind === \"raise\") hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Exceptional with cleanup requires its own stage.\");",
+      "owner": "#121",
+      "boundary": "The first with slice adopts ordinary cleanup."
+    },
+    {
       "path": "runtime/class-values.mjs",
       "site": "if (receiver.owner !== undefined) this.fail(\"UnsupportedOperationError\", \"Dictionary subclass view mappings require the #116 proxy contract\", \"UNSUPPORTED\");",
       "owner": "#116",

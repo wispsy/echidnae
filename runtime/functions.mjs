@@ -526,10 +526,29 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       generator.bindings.clear(); return value;
     } finally { leave(); }
   };
+  const withResult = (kind, value, site) => {
+    const frame = state.frames.at(-1), task = frame.tasks.at(-1);
+    if (kind === "with-exit-bound") {
+      task.exit = value;
+      return unaryTask("with-enter", task.receiver, site, continuation("with-enter-bound"));
+    }
+    if (kind === "with-enter-bound") return callTask(value, [], [], [], site, continuation("with-entered"));
+    if (kind === "with-entered") {
+      task.phase = "body";
+      task.receiver = null;
+      if (task.target !== null) {
+        const writing = store(frame, task.target, value, true, continuation("store-body", {body: task.body}));
+        if (writing) return writing;
+      }
+      block(frame, task.body); return null;
+    }
+    settle({kind: "normal", value: null});
+    return null;
+  };
   const {dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, resolveClassBases, prepareClass, importStatement} = operationRuntime({state, memory, values, classes,
     moduleContext, maxDepth, allocate, mutate, python, nameError, addTrace, registryException, hard, charge, enter, bind, block, store, onOutput,
     setCell, load, loadName, builtinLookup, reflectFrame, generatorFrame, visibleFrame, classNamespace, classFallback, classModule, beginClass, enterClass, classQualification, classFirstline, classEnd, handlerType, raiseException, settle: signal => settle(signal), resumeGenerator: (...args) => resumeGenerator(...args), yieldGenerator: value => yieldGenerator(value),
-    delegateResult: (...args) => delegateResult(...args), injectGenerator: value => injectGenerator(value)});
+    delegateResult: (...args) => delegateResult(...args), injectGenerator: value => injectGenerator(value), withResult});
   const leaveGenerator = (frame, status) => {
     const generator = frame.generator, completion = frame.completion;
     state.temporaries.push(generator, ...completionRoots(completion));
@@ -702,6 +721,20 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
           }
           const writing = store(frame, task.target, item, true, continuation("store-body", {body: task.body}));
           if (writing) dispatch(writing); else block(frame, task.body); return;
+        }
+        if (task.type === "with") {
+          if (task.phase === "body") {
+            if (signal.kind === "raise") hard("UNSUPPORTED", "UnsupportedOperationError", "Exceptional with cleanup requires its own stage.");
+            task.phase = "exit"; task.pending = signal;
+            state.current = task.site;
+            call(task.exit, [null, null, null], [], [], task.site, continuation("with-exited")); return;
+          }
+          frame.tasks.pop();
+          if (task.phase === "exit" && signal.kind === "normal") {
+            signal = task.pending;
+            state.temporaries.push(signal.value);
+          }
+          continue;
         }
         if (task.type === "try") {
           const [, body, handlers, otherwise, final] = task.instruction;
@@ -1087,6 +1120,11 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
         continuation("condition", {control: "if", body: arg, otherwise: extra})));
       else if (op === "while") { frame.tasks.push({type: "while", phase: "test", test: arg, body: extra, otherwise: fourth, site: summary(frame, cursor)}); block(frame, arg); }
       else if (["for", "for-iterator"].includes(op)) { frame.tasks.push({type: "for", acquired: op === "for-iterator", phase: "iterable", target: arg, body: fourth, otherwise: fifth, iterator: null, site: summary(frame, cursor)}); block(frame, extra); }
+      else if (op === "with") {
+        const receiver = stack.pop(), site = state.current;
+        frame.tasks.push({type: "with", phase: "acquire", receiver, target: arg, body: extra, site, exit: null, pending: null});
+        dispatch(unaryTask("with-exit", receiver, site, continuation("with-exit-bound")));
+      }
       else if (op === "try") {
         frame.tasks.push({type: "try", phase: "body", instruction: cursor.block.instructions[cursor.pc - 1], previous: frame.activeException, previousOwned: frame.ownsException === true,
           caught: null, pending: null, alias: null, site: state.current.location}); block(frame, arg);

@@ -257,11 +257,12 @@ class Parser {
       if (this.at("if")) return [this.branch()];
       if (this.at("while") || this.at("for")) return [this.loop()];
       if (this.at("try")) return [this.attempt()];
+      if (this.at("with") && this.classes) return [this.withStatement()];
       if (["class", "async", "with", "@"].some(value => this.at(value))) this.unsupported(this.classes ?
         "Async and context managers require later stages." : "Classes, async, context managers and decorators are not adopted.");
       return this.simpleLine();
     });
-    if (result.some(node => ["If", "While", "For", "Try", "Class", "Function"].includes(node.kind))) this.completedCompound = true;
+    if (result.some(node => ["If", "While", "For", "Try", "With", "Class", "Function"].includes(node.kind))) this.completedCompound = true;
     return result;
   }
   suite(header) {
@@ -876,6 +877,36 @@ class Parser {
     try { body = this.suite(start); } finally { this.loopDepth--; }
     const otherwise = this.eat("else") ? this.suite(this.previous) : [];
     return this.node(kind, start, {test, target, iterable, body, otherwise}, otherwise.at(-1) || body.at(-1));
+  }
+  groupedWithItems() {
+    if (!this.at("(")) return false;
+    let depth = 0, separated = false;
+    for (let offset = 0; ; offset++) {
+      this.charge();
+      const token = this.peek(offset);
+      if (token.kind === "eof") return false;
+      if (token.kind === "op") {
+        if (["(", "[", "{"].includes(token.value)) depth++;
+        if ([")", "]", "}"].includes(token.value) && --depth === 0)
+          return separated && this.peek(offset + 1).value === ":";
+      }
+      if (depth === 1 && ["op", "keyword"].includes(token.kind)) {
+        if (token.value === "for") return false;
+        if (token.value === "," || token.value === "as") separated = true;
+      }
+    }
+  }
+  withStatement() {
+    const start = this.expect("with"), grouped = this.groupedWithItems();
+    if (grouped) this.take();
+    const manager = this.expression();
+    const target = this.eat("as") ? this.expression() : null;
+    if (target && target.kind !== "Name") this.unsupported("General with targets require a later stage.", target);
+    if (target?.name === "__debug__") this.fail("Cannot assign to __debug__.", target);
+    if (this.eat(",") && (!grouped || !this.at(")"))) this.unsupported("Multiple with managers require a later stage.", start);
+    if (grouped) this.expect(")");
+    const body = this.suite(start);
+    return this.node("With", start, {manager, target, body}, body.at(-1));
   }
   attempt() {
     const start = this.expect("try"), body = this.suite(start), handlers = [];

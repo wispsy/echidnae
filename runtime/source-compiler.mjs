@@ -150,6 +150,7 @@ class Compiler {
       if (["Assign", "Delete"].includes(value.kind)) value.targets.forEach(target);
       if (value.kind === "Augment") target(value.target);
       if (value.kind === "For") target(value.target);
+      if (value.kind === "With" && value.target) target(value.target);
       if (value.kind === "Handler" && value.alias) binding(value.alias, value);
       if (value.kind === "Import") for (const alias of value.aliases) binding(alias.bindingName ?? alias.asname ?? (value.specifier === null ? alias.name.split(".")[0] : alias.name), value);
       for (const [key, child] of Object.entries(value)) if (key !== "span") this.children(child, visit);
@@ -620,6 +621,10 @@ class Compiler {
             emit(value, value.acquired ? "for-iterator" : "for", item, makeBlock([value.iterable], true), makeBlock([assignItem, clearItem, ...value.body]), makeBlock(value.otherwise));
           }
         }
+        else if (value.kind === "With") {
+          expr(value.manager);
+          emit(value, "with", value.target?.name ?? null, makeBlock(value.body));
+        }
         else if (value.kind === "Try") {
           const handlers = value.handlers.map(handler => {
             return [handler.expression === null ? [] : makeBlock([handler.expression], true), handler.alias, makeBlock(handler.body), handler.span];
@@ -664,6 +669,9 @@ class Compiler {
           else if (op === "while") { visitBlock(arg); visitBlock(extra); visitBlock(other); }
           else if (["for", "for-iterator"].includes(op)) {
             visitBlock(extra); remember(arg); visitBlock(other); visitBlock(final);
+          } else if (op === "with") {
+            if (arg !== null) remember(arg);
+            visitBlock(extra);
           } else if (op === "try") {
             visitBlock(arg); visitBlock(other);
             for (const [types, alias, body] of extra) { if (Array.isArray(types)) types.forEach(remember); else visitBlock(types); if (alias) remember(alias); visitBlock(body); }
@@ -711,6 +719,9 @@ class Compiler {
           else if (op === "while") { visitBlock(owner, arg); visitBlock(owner, extra); visitBlock(owner, other); }
           else if (["for", "for-iterator"].includes(op)) {
             visitBlock(owner, extra); remember(arg); visitBlock(owner, other); visitBlock(owner, final);
+          } else if (op === "with") {
+            if (arg !== null) remember(arg);
+            visitBlock(owner, extra);
           } else if (op === "try") {
             visitBlock(owner, arg); visitBlock(owner, other);
             for (const [types, alias, body] of extra) { if (Array.isArray(types)) types.forEach(remember); else visitBlock(owner, types); if (alias) remember(alias); visitBlock(owner, body); }
