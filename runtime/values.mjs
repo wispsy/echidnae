@@ -189,7 +189,7 @@ export class ValueRuntime {
     return value.points.map(point => String.fromCodePoint(point)).join("");
   }
   isString(value) { this.charge(1); return value instanceof StringValue; }
-  stripText(receiver, chars, exact) {
+  stripText(receiver, chars, exact, side) {
     const points = receiver.points;
     let matches = pythonWhitespace;
     if (chars !== null) {
@@ -198,17 +198,110 @@ export class ValueRuntime {
       matches = point => characters.has(point);
     }
     let start = 0, end = points.length;
-    while (start < end) {
+    while (side !== "rstrip" && start < end) {
       this.charge(1);
       if (!matches(points[start])) break;
       start++;
     }
-    while (end > start) {
+    while (side !== "lstrip" && end > start) {
       this.charge(1);
       if (!matches(points[end - 1])) break;
       end--;
     }
     return exact && start === 0 && end === points.length ? receiver : this.string(points.slice(start, end));
+  }
+  *textMatches(points, needle, start, end) {
+    if (needle.length > end - start) return;
+    if (!needle.length) {
+      for (let cursor = start; cursor <= end; cursor++) {
+        this.charge(1);
+        yield cursor;
+      }
+      return;
+    }
+    // Prefix lengths keep searches linear even for repetitive inputs.
+    const prefix = new Uint32Array(needle.length);
+    const advance = (matched, point) => {
+      this.charge(1);
+      while (matched && needle[matched] !== point) {
+        this.charge(1);
+        matched = prefix[matched - 1];
+      }
+      return needle[matched] === point ? matched + 1 : matched;
+    };
+    for (let i = 1; i < needle.length; i++) prefix[i] = advance(prefix[i - 1], needle[i]);
+    let matched = 0;
+    for (let cursor = start; cursor < end; cursor++) {
+      matched = advance(matched, points[cursor]);
+      if (matched === needle.length) {
+        yield cursor + 1 - matched;
+        matched = 0;
+      }
+    }
+  }
+  findText(receiver, needle, lower, upper) {
+    const length = BigInt(receiver.points.length);
+    const relative = index => index < -length ? 0n : index < 0n ? index + length : index;
+    const start = relative(lower), end = relative(upper ?? length);
+    if (start > length || start > end) return this.int(-1n);
+    const matches = this.textMatches(receiver.points, needle.points, Number(start), Number(end > length ? length : end));
+    return this.int(BigInt(matches.next().value ?? -1));
+  }
+  appendTextRange(result, points, start = 0, end = points.length) {
+    this.limit(result.length + end - start <= VALUE_LIMITS.text, "String length budget exceeded.");
+    this.charge(end - start);
+    for (let cursor = start; cursor < end; cursor++) result.push(points[cursor]);
+  }
+  replaceText(receiver, oldText, newText, count, exact, same) {
+    const points = receiver.points;
+    const unchanged = () => exact ? receiver : this.string(points);
+    if (same || count === 0n) return unchanged();
+    const result = [];
+    let offset = 0, changed = false;
+    for (const match of this.textMatches(points, oldText.points, 0, points.length)) {
+      this.appendTextRange(result, points, offset, match);
+      this.appendTextRange(result, newText.points);
+      offset = match + oldText.points.length;
+      changed = true;
+      if (count > 0n && --count === 0n) break;
+    }
+    if (!changed) return unchanged();
+    this.appendTextRange(result, points, offset);
+    return this.string(result);
+  }
+  *textSplitRanges(points, separator, count) {
+    if (separator !== null) {
+      let start = 0;
+      if (count !== 0n) {
+        for (const match of this.textMatches(points, separator.points, 0, points.length)) {
+          yield [start, match];
+          start = match + separator.points.length;
+          if (count > 0n && --count === 0n) break;
+        }
+      }
+      yield [start, points.length];
+      return;
+    }
+    const skip = (cursor, whitespace) => {
+      while (cursor < points.length) {
+        this.charge(1);
+        if (pythonWhitespace(points[cursor]) !== whitespace) break;
+        cursor++;
+      }
+      return cursor;
+    };
+    let cursor = 0;
+    while (cursor < points.length) {
+      const start = skip(cursor, true);
+      if (start === points.length) return;
+      if (count === 0n) {
+        yield [start, points.length];
+        return;
+      }
+      cursor = skip(start, false);
+      yield [start, cursor];
+      if (count > 0n) count--;
+    }
   }
   isBinary(value) { return value instanceof BinaryValue; }
   isView(value) { return value instanceof MemoryViewValue; }
