@@ -176,7 +176,7 @@ export function completion(kind, fields = {}) {
     case "function-capture":
     case "native-not-equal":
     case "native-method-hash":
-    case "relay": case "subclass-result": case "vars-result": case "property-name": record = {kind, receiver: fields.receiver, after}; break;
+    case "proxy-repr": case "relay": case "subclass-result": case "vars-result": case "property-name": record = {kind, receiver: fields.receiver, after}; break;
     case "native-method-compare":
       record = {kind, receiver: fields.receiver, other: fields.other, invert: fields.invert === true, truth: fields.truth === true, depth: fields.depth, after};
       depthCheck(record.depth); break;
@@ -538,7 +538,7 @@ function visit(record) {
     case "function-capture":
     case "native-not-equal":
     case "native-method-hash":
-    case "relay": case "subclass-result": case "protocol-result": case "optional-truth": case "format-result": case "index-result": case "item-result": return [record.receiver, ...completionRoots(record.after)];
+    case "proxy-repr": case "relay": case "subclass-result": case "protocol-result": case "optional-truth": case "format-result": case "index-result": case "item-result": return [record.receiver, ...completionRoots(record.after)];
     case "native-method-compare": return [record.receiver, record.other, ...completionRoots(record.after)];
     case "property-diagnostic": return [record.receiver, record.target, record.name, record.qualification, record.renderedName, ...completionRoots(record.after)];
     case "abstract-lookup": case "abstract-truth":

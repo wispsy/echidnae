@@ -1188,7 +1188,7 @@ export class ValueRuntime {
   classNamespaceEntry(receiver, key) {
     this.charge(1); this.memory?.primitive(receiver);
     const name = this.text(key), owner = receiver.owner;
-    if (owner instanceof ClassNamespaceValue || owner instanceof DictValue || owner.namespaceDictionary) {
+    if (owner instanceof ClassNamespaceValue || owner instanceof DictValue || owner instanceof InstanceValue || owner.namespaceDictionary) {
       const dictionary = this.classNamespaceDictionary(receiver), position = this.find(dictionary, key);
       return {found: position >= 0, value: position >= 0 ? dictionary.entries[position].value : null};
     }
