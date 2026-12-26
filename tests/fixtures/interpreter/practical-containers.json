@@ -17,7 +17,8 @@
     "LA-227",
     "LA-228",
     "LA-229",
-    "LA-230"
+    "LA-230",
+    "LA-231"
   ],
   "cases": [
     {
@@ -2028,6 +2029,22 @@
         "core-source/1"
       ],
       "error_type": "TypeError"
+    },
+    {
+      "id": "text-search-and-replace-record",
+      "stage": "LA-231",
+      "source": "record='\\u2007\ud83d\ude00\ud83d\ude00 route=old route=old  '\nclean=record.strip()\nstart=clean.find('route=')\nprint(start,clean[start:].replace('old','new',count=1),clean.find('missing'))\n",
+      "stdout": "3 route=new route=old -1\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-find-bound-failure-stops-conversion",
+      "stage": "LA-231",
+      "source": "class Start:\n def __index__(self):\n  print('start')\n  raise ValueError('bad')\nclass End:\n def __index__(self): raise AssertionError('must not run')\ntry: 'x'.find('x', Start(), End())\nexcept ValueError: print('propagated')\n",
+      "stdout": "start\npropagated\n"
     }
   ]
 }

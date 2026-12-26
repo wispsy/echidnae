@@ -81,6 +81,21 @@ async function callbackLifetime(source, expected) {
   } } finally { registry.close(); }
 }
 
+test('search bounds and replacement counts own their operands through parked callbacks', async () => {
+  const setup = 'class I:\n def __index__(self):\n  print("entered")\n  return 1\n';
+  await callbackLifetime(setup + 'def text(): return "😀ab"+str(7)\nprint(text().find("ab",I(),3))\n', 'entered\n1\n');
+  await callbackLifetime(setup + 'def text(): return "😀ab"+str(7)\nprint(text().replace("a","z"+str(8),count=I()))\n', 'entered\n😀z8b7\n');
+});
+
+test('text matching stays bounded on repetitive input and replacement respects the string limit', async () => {
+  const source = 's="a"*32768+"b"\nprint(s.find("a"*4096+"b"))\ns.replace("a","abc")\n';
+  const result = await runSourceRequest({modules: [unit(source)], options: {maxWork: 1000000}});
+  assert.equal(result.stdout, '28672\n');
+  assert.equal(result.error?.code, 'BUDGET', JSON.stringify(result.error));
+  assert.match(result.error.message, /String length budget/);
+  closed(result.closed);
+});
+
 for (const [name, tail, expected] of [
   ['insert', 'a.insert(I(),a)\nprint(a[0] is a)\n', 'entered\nTrue\n'],
   ['pop', 'b=a.pop(I())\ndel a\nb.append(7)\nprint(b[0])\n', 'entered\n7\n'],
