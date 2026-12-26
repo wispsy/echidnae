@@ -22,7 +22,8 @@
     "LA-232",
     "LA-233",
     "LA-234",
-    "LA-236"
+    "LA-236",
+    "LA-237"
   ],
   "cases": [
     {
@@ -2258,6 +2259,59 @@
       "stage": "LA-236",
       "source": "class Native(dict):\n def keys(self): raise AssertionError('native copy')\nclass Mapping(dict):\n def __iter__(self): raise AssertionError('must use keys')\n def keys(self):\n  print('keys')\n  return ['virtual']\n def __getitem__(self,key):\n  print('get',key)\n  return 8\na=Native(); a[1]=7\nb=Mapping(); b[1]=7\nprint(type(a.copy()) is dict,dict.copy(a),dict.copy(b))\n",
       "stdout": "keys\nget virtual\nTrue {1: 7} {'virtual': 8}\n"
+    },
+    {
+      "id": "dict-clear-live-aliases",
+      "stage": "LA-237",
+      "source": "d={'first':1,'second':2}\na=d\nview=d.items()\nprint(a.clear() is None,len(d),len(view))\nd['new']=7\nprint(list(view),a is d)\n",
+      "stdout": "True 0 0\n[('new', 7)] True\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "dict-clear-iterator-size",
+      "stage": "LA-237",
+      "source": "d={1:2,3:4}\nit=iter(d)\nd.clear()\nfor _ in range(2):\n try: next(it)\n except RuntimeError as e: print(str(e))\n",
+      "stdout": "dictionary changed size during iteration\ndictionary changed size during iteration\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "dict-clear-empty-iterator",
+      "stage": "LA-237",
+      "source": "d={}\nit=iter(d)\nprint(d.clear() is None)\ntry: next(it)\nexcept StopIteration: print('empty')\n",
+      "stdout": "True\nempty\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "dict-clear-subtype-native",
+      "stage": "LA-237",
+      "source": "class D(dict):\n def clear(self): return 'override'\nd=D()\nd[1]=9\nd.name='retained'\nf=dict.clear.__get__(d)\nprint(d.clear(),f(),len(d),d.name)\n",
+      "stdout": "override None 0 retained\n"
+    },
+    {
+      "id": "dict-clear-no-hash",
+      "stage": "LA-237",
+      "source": "class K:\n def __hash__(self):\n  print('hash')\n  return 7\nd={K():[]}\nprint('clear',d.clear(),len(d))\n",
+      "stdout": "hash\nclear None 0\n"
+    },
+    {
+      "id": "dict-clear-positional-arity",
+      "stage": "LA-237",
+      "source": "{}.clear(1)\n",
+      "stdout": "",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ],
+      "error_type": "TypeError"
     }
   ]
 }

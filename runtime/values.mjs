@@ -1116,6 +1116,15 @@ export class ValueRuntime {
     const layout = valueLayout(result);
     return this.make(layout.bytes, layout.children, () => result);
   }
+  clearDictionary(dictionary) {
+    this.charge(dictionary.entries.length + 1);
+    this.resize(dictionary, 96 + (dictionary.namespace ? 16 : 0), []);
+    if (dictionary.entries.length) dictionary.version++;
+    dictionary.entries = [];
+    dictionary.capacity = 8;
+    dictionary.slots = 0;
+    dictionary.usable = 5;
+  }
   environmentDictionary(environment) {
     if (environment.dictionary !== null) return environment.dictionaryIdentity ?? environment.dictionary;
     const roots = [environment], leave = this.memory?.enter(() => roots);

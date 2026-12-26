@@ -3331,6 +3331,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               task = valueTask(values.stripText(receiver, chars, receiver === original, nativeName), site, completion); continue;
             }
             if (containerOwner === "dict") {
+              if (nativeName === "clear") {
+                if (keywords.length || rest.length) python("TypeError", "dict.clear() takes no arguments");
+                values.clearDictionary(receiver);
+                task = valueTask(null, site, completion); continue;
+              }
               if (nativeName === "copy") {
                 if (keywords.length || rest.length) python("TypeError", "dict.copy() takes no arguments");
                 if (!nativeDictionaryIteration(original)) {
