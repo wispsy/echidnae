@@ -9,6 +9,14 @@ import {Execution} from './functions.mjs';
 const corpus = JSON.parse(readFileSync(new URL('../tests/fixtures/interpreter/practical-containers.json', import.meta.url)));
 const unit = source => ({name: 'app', source, imports: [], package: false, notice: 'Synthetic practical container fixture'});
 const closed = stats => { for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(stats[key], 0, key); };
+
+test('large string trimming charges the shared work budget and tears down on interruption', async () => {
+  const source = 'line=" "*16384+"field"\nprint("ready")\nwhile True: line.strip()\n';
+  const result = await runSourceRequest({modules: [unit(source)], options: {maxWork: 200000}});
+  assert.equal(result.stdout, 'ready\n');
+  assert.equal(result.error?.type, 'ExecutionLimitError', JSON.stringify(result.error));
+  closed(result.closed);
+});
 for (const item of corpus.cases.filter(item => corpus.implemented_stages.includes(item.stage))) {
   for (const languageProfile of item.profiles ?? [corpus.profile]) test(languageProfile + ': ' + item.id, async () => {
     const modules = [{...unit(item.source), imports: item.imports ?? []},

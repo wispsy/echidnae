@@ -14,7 +14,8 @@
     "LA-6A",
     "LA206",
     "LA-226",
-    "LA-227"
+    "LA-227",
+    "LA-228"
   ],
   "cases": [
     {
@@ -1892,6 +1893,22 @@
         "core-source/1"
       ],
       "error_type": "TypeError"
+    },
+    {
+      "id": "strip-compose-lines",
+      "stage": "LA-228",
+      "source": "lines=['\\x85  label  ', '###name##', 'tail\ud83d\ude00\ud83d\ude00']\ntrim=lines[0].strip\nprint(trim(),lines[1].lstrip('#').rstrip('#'),lines[2].rstrip('\ud83d\ude00'))\n",
+      "stdout": "label name tail\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "strip-native-override-selection",
+      "stage": "LA-228",
+      "source": "class S(str):\n def strip(self): return 'override'\ns=S(' actual ')\nmethod=str.strip.__get__(s)\nprint(s.strip(),method(),type(method()) is str)\n",
+      "stdout": "override actual True\n"
     }
   ]
 }
