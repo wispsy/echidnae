@@ -4,6 +4,14 @@ import {isPrintable} from "./string-printability.mjs";
 import {divideIntegers, powerIntegers, powerReals, modularPower, roundInteger, roundReal, reprReal, parseInteger, parseReal, parseComplex, complexArithmetic, complexPower} from "./numeric.mjs";
 export const VALUE_LIMITS = Object.freeze({digits: 4096, text: 65536, items: 1024, depth: 32});
 
+// CPython's whitespace includes the C0 information separators and U+0085.
+function pythonWhitespace(point) {
+  return (point >= 0x09 && point <= 0x0d) || (point >= 0x1c && point <= 0x20) ||
+    point === 0x85 || point === 0xa0 || point === 0x1680 ||
+    (point >= 0x2000 && point <= 0x200a) || point === 0x2028 || point === 0x2029 ||
+    point === 0x202f || point === 0x205f || point === 0x3000;
+}
+
 class FloatValue {
   constructor(bits) {
     const buffer = new ArrayBuffer(8), view = new DataView(buffer);
@@ -181,6 +189,27 @@ export class ValueRuntime {
     return value.points.map(point => String.fromCodePoint(point)).join("");
   }
   isString(value) { this.charge(1); return value instanceof StringValue; }
+  stripText(receiver, chars, exact) {
+    const points = receiver.points;
+    let matches = pythonWhitespace;
+    if (chars !== null) {
+      this.charge(chars.points.length);
+      const characters = new Set(chars.points);
+      matches = point => characters.has(point);
+    }
+    let start = 0, end = points.length;
+    while (start < end) {
+      this.charge(1);
+      if (!matches(points[start])) break;
+      start++;
+    }
+    while (end > start) {
+      this.charge(1);
+      if (!matches(points[end - 1])) break;
+      end--;
+    }
+    return exact && start === 0 && end === points.length ? receiver : this.string(points.slice(start, end));
+  }
   isBinary(value) { return value instanceof BinaryValue; }
   isView(value) { return value instanceof MemoryViewValue; }
   liveView(value) { if (value.released) this.fail("ValueError", "operation forbidden on released memoryview object"); }

@@ -12,7 +12,8 @@
     "LA-6",
     "LA-7",
     "LA-6A",
-    "LA206"
+    "LA206",
+    "LA-226"
   ],
   "cases": [
     {
@@ -1770,6 +1771,77 @@
       "id": "subtype-view-iterator-native-reverse",
       "stage": "LA-6A",
       "source": "class D(dict): pass\nd=D()\nd.saved=[7]\nd[1]=9\ni=type(d.keys()).__reversed__(d.keys())\ndel d\nprint(list(i)==[1])\n",
+      "stdout": "True\n"
+    },
+    {
+      "id": "strip-python-whitespace",
+      "stage": "LA-226",
+      "source": "print(repr(\"\\x1c\\x85\\u2007payload\\u202f\\u3000\".strip()),repr(\"\\ufeffx\\ufeff\".strip()))\n",
+      "stdout": "'payload' '\\ufeffx\\ufeff'\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "strip-code-point-set",
+      "stage": "LA-226",
+      "source": "print(\"\ud83d\ude00abc\ud83d\ude00xyz\ud83d\ude00\".strip(\"\ud83d\ude00xyz\"), repr(\"aaaa\".strip(\"a\")), repr(\" a \".strip(\"\")))\n",
+      "stdout": "abc '' ' a '\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "strip-detached-exact-identity",
+      "stage": "LA-226",
+      "source": "s=\"two\"+\" words\"\nf=s.strip\nprint(f(None) is s)\n",
+      "stdout": "True\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "strip-subtype",
+      "stage": "LA-226",
+      "source": "class S(str): pass\ns=S(\"word\")\nr=s.strip(S(\"!?\"))\nprint(type(r) is str,r,r is s)\n",
+      "stdout": "True word False\n"
+    },
+    {
+      "id": "strip-arg-type",
+      "stage": "LA-226",
+      "source": "\"x\".strip(4)\n",
+      "stdout": "",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ],
+      "error_type": "TypeError"
+    },
+    {
+      "id": "strip-positional-only",
+      "stage": "LA-226",
+      "source": "\"x\".strip(chars=\"x\")\n",
+      "stdout": "",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ],
+      "error_type": "TypeError"
+    },
+    {
+      "id": "strip-receiver-type",
+      "stage": "LA-226",
+      "source": "str.strip(7)\n",
+      "stdout": "",
+      "error_type": "TypeError"
+    },
+    {
+      "id": "strip-unbound",
+      "stage": "LA-226",
+      "source": "s=\"two words\"\nprint(str.strip(s,\"!?\") is s)\n",
       "stdout": "True\n"
     }
   ]

@@ -3226,6 +3226,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           if (CONTAINER_METHODS[containerOwner]?.includes(nativeName)) {
             const original = callable instanceof ValueMethod ? callable.receiver : args[0];
             const receiver = classes.payload(original), rest = callable instanceof ValueMethod ? args : args.slice(1);
+            if (containerOwner === "str") {
+              if (keywords.length || rest.length > 1) python("TypeError", "strip() takes at most one positional argument");
+              const chars = classes.payload(rest.length ? rest[0] : null);
+              if (chars !== null && !values.isString(chars)) python("TypeError", "strip arg must be None or str");
+              task = valueTask(values.stripText(receiver, chars, receiver === original), site, completion); continue;
+            }
             if (containerOwner === "dict") {
               if (["keys", "values", "items"].includes(nativeName)) {
                 if (keywords.length || rest.length) python("TypeError", nativeName + "() takes no arguments");
