@@ -473,16 +473,14 @@
     {
       "id": "pattern-match",
       "source": "match [1,2]:\n case [a,b]: print(a+b)\n",
-      "classification": "deferred",
+      "classification": "supported",
       "reference": {
         "stdout": "3\n",
         "error_type": null
       },
       "engine": {
-        "stdout": "",
-        "error_type": null,
-        "code": "UNSUPPORTED",
-        "phase": "parse"
+        "stdout": "3\n",
+        "error_type": null
       }
     },
     {

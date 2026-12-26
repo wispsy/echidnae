@@ -3,6 +3,7 @@ import {SourceError, SOURCE_LIMITS, syntaxDiagnostic} from "./source-tokens.mjs"
 import {verifyFunctions, FUNCTION_LIMITS} from "./function-bytecode.mjs";
 import {allowsClassSpecial} from "./class-policy.mjs";
 import {isPythonIdentifier} from "./source-identifiers.mjs";
+import {ValueRuntime} from "./values.mjs";
 
 const MODULE_NAME = /^[A-Za-z_][A-Za-z_0-9]*(\.[A-Za-z_][A-Za-z_0-9]*)*$/;
 const NONE = Object.freeze({type: "none"});
@@ -77,6 +78,8 @@ class Compiler {
       if (["Name", "Attribute", "NamedExpression"].includes(value.kind)) result.name = name(value.name, owner, value);
       if (value.kind === "Attribute") result.staticAttributeName = value.name;
       if (value.kind === "Handler" && value.alias) result.alias = name(value.alias, owner, value);
+      if (value.kind === "MatchCapture" && value.name !== null) result.name = name(value.name, owner, value);
+      if (["MatchCase", "MatchOr"].includes(value.kind)) result.names = value.names.map(key => name(key, owner, value));
       if (value.kind === "Declaration") result.names = value.names.map(key => name(key, owner, value));
       return result;
     };
@@ -152,6 +155,7 @@ class Compiler {
       if (value.kind === "For") target(value.target);
       if (value.kind === "With") for (const item of value.items) if (item.target) target(item.target);
       if (value.kind === "Handler" && value.alias) binding(value.alias, value);
+      if (value.kind === "MatchCapture" && value.name !== null) binding(value.name, value);
       if (value.kind === "Import") for (const alias of value.aliases) binding(alias.bindingName ?? alias.asname ?? (value.specifier === null ? alias.name.split(".")[0] : alias.name), value);
       for (const [key, child] of Object.entries(value)) if (key !== "span") this.children(child, visit);
     };
@@ -308,6 +312,20 @@ class Compiler {
       value.kind === "Unary" && ["positive", "negative"].includes(value.operator) && value.value.kind === "Literal" &&
       ["int", "float", "complex"].includes(value.value.literal.type);
     return Object.values(node.params).flat().some(param => param.value !== null && !literal(param.value));
+  }
+  validateMappingPattern(entries, pattern) {
+    if (entries.length > 128) this.fail("Mapping pattern exceeds the key budget.", pattern, "COMPILE_BUDGET");
+    const values = new ValueRuntime({numeric: true, charge: () => this.charge(pattern)});
+    const literal = node => node.kind === "Binary" ? values.binary(node.operator, literal(node.left), literal(node.right)) :
+      values.decode(this.literal(node));
+    const previous = [];
+    for (const {key} of entries) {
+      if (key.kind === "Attribute") continue;
+      const value = literal(key);
+      if (previous.some(before => values.equal(before, value)))
+        this.fail("Mapping pattern checks a duplicate key.", key, "SYNTAX", "bind");
+      previous.push(value);
+    }
   }
   temporary(scope, node) {
     const name = "@source:" + this.tempSerial++;
@@ -512,6 +530,101 @@ class Compiler {
         }
         expr(target.value); expr(target.index); emit(target, "load", item); emit(target, "setitem"); emit(target, "pop"); emit(target, "delete", item);
       };
+      const clearMatchCells = (names, site) => {
+        for (const name of names) { pushNone(site); emit(site, "store", name); }
+      };
+      const matchCell = (site, scratch) => {
+        const cell = this.temporary(scope, site); scratch.push(cell); return cell;
+      };
+      const requireMatch = (site, cell, misses) => {
+        emit(site, "store", cell); emit(site, "load", cell); pushNone(site);
+        emit(site, "is"); emit(site, "not"); misses.push(emit(site, "jump-if-false", 0));
+      };
+      const wildcard = pattern => pattern.kind === "MatchCapture" && pattern.name === null;
+      const matchParts = (children, parts, captures, misses, scratch, discardedStar = -1) => {
+        children.forEach((item, index) => {
+          if (wildcard(item)) return;
+          const child = matchCell(item, scratch), suffix = discardedStar >= 0 && index > discardedStar;
+          emit(item, "load", parts);
+          if (suffix) { emit(item, "dup"); emit(item, "len"); }
+          emit(item, "const", this.constant({type: "int", value: String(suffix ? children.length - index : index)}, item));
+          if (suffix) emit(item, "subtract");
+          emit(item, "getitem"); emit(item, "store", child);
+          matchPattern(item, child, captures, misses, scratch);
+        });
+      };
+      const matchPattern = (pattern, subject, captures, misses, scratch) => {
+        this.charge(pattern);
+        if (pattern.kind === "MatchCapture") {
+          if (pattern.name !== null) {
+            emit(pattern, "load", subject);
+            emit(pattern, "store", captures.get(pattern.name));
+          }
+        } else if (pattern.kind === "MatchValue") {
+          emit(pattern, "load", subject);
+          expr(pattern.value);
+          emit(pattern, pattern.identity ? "is" : "equal");
+          misses.push(emit(pattern, "jump-if-false", 0));
+        } else if (pattern.kind === "MatchAs") {
+          matchPattern(pattern.pattern, subject, captures, misses, scratch);
+          matchPattern(pattern.target, subject, captures, misses, scratch);
+        } else if (pattern.kind === "MatchSequence") {
+          const {items} = pattern;
+          if (items.length > 128) this.fail("Sequence pattern exceeds the item budget.", pattern, "COMPILE_BUDGET");
+          const star = items.findIndex(item => item.kind === "MatchStar");
+          const children = items.map(item => item.kind === "MatchStar" ? item.target : item);
+          const mode = children.every(wildcard) ? "shape" : star >= 0 && wildcard(children[star]) ? "indexed" : "unpack";
+          const parts = matchCell(pattern, scratch);
+          emit(pattern, "load", subject);
+          emit(pattern, "match-sequence", items.length, star < 0 ? null : star, mode);
+          requireMatch(pattern, parts, misses);
+          if (mode !== "shape") matchParts(children, parts, captures, misses, scratch, mode === "indexed" ? star : -1);
+        } else if (pattern.kind === "MatchMapping") {
+          const {entries, rest} = pattern;
+          this.validateMappingPattern(entries, pattern);
+          emit(pattern, "load", subject);
+          emit(pattern, "match-mapping-shape", entries.length);
+          misses.push(emit(pattern, "jump-if-false", 0));
+          const keys = entries.length || rest ? matchCell(pattern, scratch) : null;
+          if (keys !== null) {
+            for (const entry of entries) expr(entry.key);
+            emit(pattern, "build-tuple", entries.length); emit(pattern, "store", keys);
+          }
+          if (entries.length) {
+            const parts = matchCell(pattern, scratch);
+            emit(pattern, "load", subject); emit(pattern, "load", keys);
+            emit(pattern, "match-mapping-keys");
+            requireMatch(pattern, parts, misses);
+            matchParts(entries.map(entry => entry.value), parts, captures, misses, scratch);
+          }
+          if (rest) {
+            const remainder = matchCell(rest, scratch);
+            emit(rest, "load", subject); emit(rest, "load", keys);
+            emit(rest, "match-mapping-rest"); emit(rest, "store", remainder);
+            matchPattern(rest, remainder, captures, misses, scratch);
+          }
+        } else if (pattern.kind === "MatchClass") {
+          const {positional, keywords} = pattern;
+          if (positional.length + keywords.length > 128)
+            this.fail("Class pattern exceeds the attribute budget.", pattern, "COMPILE_BUDGET");
+          const parts = matchCell(pattern, scratch);
+          emit(pattern, "load", subject); expr(pattern.classRef);
+          emit(pattern, "match-class", positional.length, keywords.map(entry => entry.name));
+          requireMatch(pattern, parts, misses);
+          matchParts([...positional, ...keywords.map(entry => entry.value)], parts, captures, misses, scratch);
+        } else {
+          const joined = [];
+          for (const choice of pattern.alternatives.slice(0, -1)) {
+            const retry = [], firstCell = scratch.length;
+            matchPattern(choice, subject, captures, retry, scratch);
+            joined.push(emit(choice, "jump", 0));
+            for (const jump of retry) instructions[jump][1] = instructions.length;
+            clearMatchCells([...pattern.names.map(name => captures.get(name)), ...scratch.slice(firstCell)], choice);
+          }
+          matchPattern(pattern.alternatives.at(-1), subject, captures, misses, scratch);
+          for (const jump of joined) instructions[jump][1] = instructions.length;
+        }
+      };
       const statement = value => {
         this.charge(value);
         if (value.kind === "Pass" || value.kind === "Declaration") return;
@@ -612,6 +725,39 @@ class Compiler {
         }
         else if (value.kind === "Break" || value.kind === "Continue") emit(value, value.kind.toLowerCase());
         else if (value.kind === "If") { expr(value.test); emit(value, "if", makeBlock(value.body), makeBlock(value.otherwise)); }
+        else if (value.kind === "Match") {
+          const before = new Set(scope.locals), span = value.span;
+          const dispatch = makeBlock([{...value, kind: "MatchDispatch"}]);
+          const cleanup = makeBlock([...scope.locals].filter(name => !before.has(name)).map(name =>
+            ({kind: "Assign", span, targets: [{kind: "Name", span, name}], value: {kind: "Literal", span, literal: NONE}})));
+          emit(value, "try", dispatch, [], null, cleanup);
+        }
+        else if (value.kind === "MatchDispatch") {
+          const subject = this.temporary(scope, value.subject), empty = makeBlock([]), done = [];
+          expr(value.subject); emit(value.subject, "store", subject);
+          for (const clause of value.cases) {
+            const captures = new Map(clause.names.map(name => [name, this.temporary(scope, clause)]));
+            const misses = [], scratch = [];
+            matchPattern(clause.pattern, subject, captures, misses, scratch);
+            for (const [name, cell] of captures) {
+              emit(clause.pattern, "load", cell);
+              emit(clause.pattern, "store", name);
+            }
+            const temporary = [...captures.values(), ...scratch];
+            clearMatchCells(temporary, clause.pattern);
+            if (clause.guard) {
+              expr(clause.guard);
+              misses.push(emit(clause.guard, "jump-if-false", 0));
+            }
+            clearMatchCells([subject], clause);
+            emit(clause, "const", this.constant({type: "bool", value: true}, clause));
+            emit(clause, "if", makeBlock(clause.body), empty);
+            done.push(emit(clause, "jump", 0));
+            for (const jump of misses) instructions[jump][1] = instructions.length;
+            clearMatchCells(temporary, clause.pattern);
+          }
+          for (const jump of done) instructions[jump][1] = instructions.length;
+        }
         else if (value.kind === "While") emit(value, "while", makeBlock([value.test], true), makeBlock(value.body), makeBlock(value.otherwise));
         else if (value.kind === "For") {
           if (value.target.kind === "Name") emit(value, value.acquired ? "for-iterator" : "for", value.target.name, makeBlock([value.iterable], true), makeBlock(value.body), makeBlock(value.otherwise));

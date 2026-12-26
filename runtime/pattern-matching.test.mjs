@@ -1,0 +1,109 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {compileSource} from './source-compiler.mjs';
+import {compileSourceModules} from './source-modules.mjs';
+import {ModuleSession} from './module-session.mjs';
+import {Execution} from './functions.mjs';
+import {verifyFunctions} from './function-bytecode.mjs';
+
+const profile = {languageProfile: 'classes-source/1'};
+
+test('match is a soft keyword and source admission is explicit', () => {
+  assert.doesNotThrow(() => compileSource('match=7\ncase=match\n'));
+  assert.throws(() => compileSource('match 7:\n case _: pass\n'), {code: 'UNSUPPORTED'});
+  assert.throws(() => compileSource('match 7:\n case _ as _: pass\n', profile), {code: 'SYNTAX'});
+});
+
+test('sequence extraction verifies its width, star index and extraction mode', () => {
+  const source = 'match item:\n case [head, *rest]: pass\n';
+  for (const [index, value] of [[1, 129], [2, 2], [3, 'unknown']]) {
+    const code = structuredClone(compileSource(source, profile).program);
+    const sequence = code.functions[0].blocks.flatMap(block => block.instructions)
+      .find(([op]) => op === 'match-sequence');
+    sequence[index] = value;
+    assert.throws(() => verifyFunctions(code), /Invalid sequence pattern operands/);
+  }
+});
+
+test('mapping and class extraction reject invalid bytecode operands', () => {
+  for (const [source, opcode, index, value, message] of [
+    ['match item:\n case {"key": value}: pass\n', 'match-mapping-shape', 1, 129, /mapping pattern key count/],
+    ['match item:\n case int(value): pass\n', 'match-class', 1, 129, /class pattern operand count/],
+    ['match item:\n case int(field=value): pass\n', 'match-class', 2, ['field', 'field'], /unique identifier array/],
+  ]) {
+    const code = structuredClone(compileSource(source, profile).program);
+    code.functions[0].blocks.flatMap(block => block.instructions).find(([op]) => op === opcode)[index] = value;
+    assert.throws(() => verifyFunctions(code), message);
+  }
+});
+
+async function parkedMatch(source, paused, finished) {
+  const {registry} = await compileSourceModules([
+    {name: 'app', package: false, imports: [], source, notice: 'Synthetic match fixture'},
+  ], profile);
+  try {
+    for (const mode of ['finish', 'cancel', 'close']) {
+      const session = new ModuleSession(registry);
+      let output = '', cancelled = false;
+      session.context.begin({shouldCancel: () => cancelled}, text => { output += text; });
+      const execution = Execution.modules(session.context);
+      try {
+        while (execution.state !== 'completed') {
+          execution.advance();
+          if (execution.state === 'paused') execution.park();
+          session.memory.collect([], {cleanup: true});
+          if (output === paused) {
+            if (mode === 'cancel') {
+              cancelled = true;
+              assert.throws(() => execution.advance(), {code: 'CANCELLED'});
+              break;
+            }
+            if (mode === 'close') break;
+          }
+        }
+        assert.equal(output, mode === 'finish' ? finished : paused);
+      } finally {
+        execution.close();
+        execution.close();
+        session.context.finish();
+        session.close();
+      }
+      for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(session.stats()[key], 0, key);
+    }
+  } finally { registry.close(); }
+}
+
+test('owned subject and bindings survive collection during a guard and release on interruption', async () => {
+  await parkedMatch(`
+class Decision:
+    def __init__(self, value): self.value = value
+    def __bool__(self):
+        print("guard")
+        return self.value[0] == 7
+def make():
+    value = [7]
+    value.append(value)
+    return value
+match make():
+    case captured if Decision(captured):
+        print(captured[1] is captured)
+`, 'guard\n', 'guard\nTrue\n');
+});
+
+test('nested mapping and class extraction retain partial results through a parked descriptor', async () => {
+  await parkedMatch(`
+class Record:
+    __match_args__ = ("first", "second")
+    @property
+    def first(self):
+        value = [self]
+        return value
+    @property
+    def second(self):
+        print("descriptor")
+        return self
+match {"item": Record(), "extra": 7}:
+    case {"item": Record(first, second), **rest}:
+        print(first[0] is second, rest["extra"])
+`, 'descriptor\n', 'descriptor\nTrue 7\n');
+});
