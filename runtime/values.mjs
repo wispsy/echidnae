@@ -189,7 +189,7 @@ export class ValueRuntime {
     return value.points.map(point => String.fromCodePoint(point)).join("");
   }
   isString(value) { this.charge(1); return value instanceof StringValue; }
-  stripText(receiver, chars, exact) {
+  stripText(receiver, chars, exact, side) {
     const points = receiver.points;
     let matches = pythonWhitespace;
     if (chars !== null) {
@@ -198,12 +198,12 @@ export class ValueRuntime {
       matches = point => characters.has(point);
     }
     let start = 0, end = points.length;
-    while (start < end) {
+    while (side !== "rstrip" && start < end) {
       this.charge(1);
       if (!matches(points[start])) break;
       start++;
     }
-    while (end > start) {
+    while (side !== "lstrip" && end > start) {
       this.charge(1);
       if (!matches(points[end - 1])) break;
       end--;

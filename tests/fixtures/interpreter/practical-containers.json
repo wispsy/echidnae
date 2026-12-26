@@ -13,7 +13,8 @@
     "LA-7",
     "LA-6A",
     "LA206",
-    "LA-226"
+    "LA-226",
+    "LA-227"
   ],
   "cases": [
     {
@@ -1843,6 +1844,54 @@
       "stage": "LA-226",
       "source": "s=\"two words\"\nprint(str.strip(s,\"!?\") is s)\n",
       "stdout": "True\n"
+    },
+    {
+      "id": "strip-one-side-whitespace",
+      "stage": "LA-227",
+      "source": "s='\\u0085 x \\u2029'\nprint(repr(s.lstrip()),repr(s.rstrip()))\n",
+      "stdout": "'x \\u2029' '\\x85 x'\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "strip-one-side-sequence",
+      "stage": "LA-227",
+      "source": "s='\ud83d\ude00aa\ud83d\ude00'\nprint(s.lstrip('\ud83d\ude00'),s.rstrip('\ud83d\ude00'),s.lstrip('a') is s,s.rstrip('a') is s)\n",
+      "stdout": "aa\ud83d\ude00 \ud83d\ude00aa True True\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "strip-one-side-subtype",
+      "stage": "LA-227",
+      "source": "class S(str): pass\ns=S(' x ')\nprint(type(str.lstrip(s)) is str,repr(str.rstrip(s)))\n",
+      "stdout": "True ' x'\n"
+    },
+    {
+      "id": "strip-one-side-keyword",
+      "stage": "LA-227",
+      "source": "'x'.lstrip(chars='x')\n",
+      "stdout": "",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ],
+      "error_type": "TypeError"
+    },
+    {
+      "id": "strip-one-side-extra",
+      "stage": "LA-227",
+      "source": "'x'.rstrip('x','y')\n",
+      "stdout": "",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ],
+      "error_type": "TypeError"
     }
   ]
 }
