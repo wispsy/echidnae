@@ -15,7 +15,8 @@
     "LA206",
     "LA-226",
     "LA-227",
-    "LA-228"
+    "LA-228",
+    "LA-229"
   ],
   "cases": [
     {
@@ -1909,6 +1910,59 @@
       "stage": "LA-228",
       "source": "class S(str):\n def strip(self): return 'override'\ns=S(' actual ')\nmethod=str.strip.__get__(s)\nprint(s.strip(),method(),type(method()) is str)\n",
       "stdout": "override actual True\n"
+    },
+    {
+      "id": "text-find-code-points",
+      "stage": "LA-229",
+      "source": "s='\ud83d\ude00a\ud83d\ude00ab\ud83d\ude00'\nprint(s.find('a\ud83d\ude00'),s.find('ab',-4),s.find('\ud83d\ude00',2,4),s.find('ab',None,-3))\n",
+      "stdout": "1 3 2 -1\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-find-surrogates",
+      "stage": "LA-229",
+      "source": "print('\ud83d\ude00'.find('\\ud83d'), 'x\\ud83d\ud83d\ude00'.find('\\ud83d'), 'x\\ud83d\ud83d\ude00'.find('\ud83d\ude00'))\n",
+      "stdout": "-1 1 2\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-find-empty-and-extreme-bounds",
+      "stage": "LA-229",
+      "source": "s='abc'\nprint(s.find('',3),s.find('',4),s.find('',2,1),s.find('',-10**90,10**90),s.find('',10**90),s.find('b',0,-10**90))\n",
+      "stdout": "3 -1 -1 0 -1 -1\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-find-owned-index-order",
+      "stage": "LA-229",
+      "source": "class Index:\n def __init__(self,n): self.n=n\n def __index__(self):\n  print('index',self.n)\n  return self.n\nprint('\ud83d\ude00ab'.find('b',Index(1),Index(3)))\ntry:\n 'abc'.find(2,Index(0),Index(3))\nexcept TypeError: print('needle first')\n",
+      "stdout": "index 1\nindex 3\n2\nneedle first\n"
+    },
+    {
+      "id": "text-find-int-and-str-subtypes",
+      "stage": "LA-229",
+      "source": "class Bound(int):\n def __index__(self): raise AssertionError('no callback')\nclass S(str): pass\nprint(str.find(S('\ud83d\ude00aba'),S('a'),Bound(2)))\n",
+      "stdout": "3\n"
+    },
+    {
+      "id": "text-find-positional-only",
+      "stage": "LA-229",
+      "source": "'x'.find('x',start=0)\n",
+      "stdout": "",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ],
+      "error_type": "TypeError"
     }
   ]
 }

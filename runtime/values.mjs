@@ -210,6 +210,43 @@ export class ValueRuntime {
     }
     return exact && start === 0 && end === points.length ? receiver : this.string(points.slice(start, end));
   }
+  *textMatches(points, needle, start, end) {
+    if (needle.length > end - start) return;
+    if (!needle.length) {
+      for (let cursor = start; cursor <= end; cursor++) {
+        this.charge(1);
+        yield cursor;
+      }
+      return;
+    }
+    // Prefix lengths keep searches linear even for repetitive inputs.
+    const prefix = new Uint32Array(needle.length);
+    const advance = (matched, point) => {
+      this.charge(1);
+      while (matched && needle[matched] !== point) {
+        this.charge(1);
+        matched = prefix[matched - 1];
+      }
+      return needle[matched] === point ? matched + 1 : matched;
+    };
+    for (let i = 1; i < needle.length; i++) prefix[i] = advance(prefix[i - 1], needle[i]);
+    let matched = 0;
+    for (let cursor = start; cursor < end; cursor++) {
+      matched = advance(matched, points[cursor]);
+      if (matched === needle.length) {
+        yield cursor + 1 - matched;
+        matched = 0;
+      }
+    }
+  }
+  findText(receiver, needle, lower, upper) {
+    const length = BigInt(receiver.points.length);
+    const relative = index => index < -length ? 0n : index < 0n ? index + length : index;
+    const start = relative(lower), end = relative(upper ?? length);
+    if (start > length || start > end) return this.int(-1n);
+    const matches = this.textMatches(receiver.points, needle.points, Number(start), Number(end > length ? length : end));
+    return this.int(BigInt(matches.next().value ?? -1));
+  }
   isBinary(value) { return value instanceof BinaryValue; }
   isView(value) { return value instanceof MemoryViewValue; }
   liveView(value) { if (value.released) this.fail("ValueError", "operation forbidden on released memoryview object"); }

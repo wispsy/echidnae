@@ -381,6 +381,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     }
     return bound;
   };
+  const textIndex = (operand, site, after, depth) => {
+    const raw = classes.payload(operand);
+    if (typeof raw === "bigint") return valueTask(raw, site, after);
+    return unaryTask("index", operand, site, after, depth);
+  };
   const bindNumeric = (name, args, keywords, keywordValues) => {
     if (name === "range") {
       if (args.length < 1 || args.length > 3 || keywords.length) python("TypeError", "range() requires one to three positional arguments");
@@ -1663,6 +1668,13 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       const length = BigInt(classes.payload(receiver).items.length);
       const [start, stop] = bounds.map(bound => bound < 0n ? bound + length < 0n ? 0n : bound + length : bound);
       return sequenceScan({receiver, key, name: "index", position: Number(start), stop, count: 0, candidate: null, depth, after}, site);
+    }
+    if (completion?.kind === "text-find-bound") {
+      const {receiver, key, start, stop, depth, after} = completion;
+      if (start === null && stop !== null)
+        return textIndex(stop, site, continuation("text-find-bound", {...completion, start: value}), depth);
+      const index = values.findText(classes.payload(receiver), key, start ?? value, start === null ? null : value);
+      return valueTask(index, site, after);
     }
     if (completion?.kind === "sequence-scan-equal") return unaryTask("truth", value, site, continuation("sequence-scan-truth", completion), completion.depth);
     if (completion?.kind === "sequence-scan-truth") {
@@ -3227,6 +3239,14 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             const original = callable instanceof ValueMethod ? callable.receiver : args[0];
             const receiver = classes.payload(original), rest = callable instanceof ValueMethod ? args : args.slice(1);
             if (containerOwner === "str") {
+              if (nativeName === "find") {
+                if (keywords.length || rest.length < 1 || rest.length > 3) python("TypeError", "Invalid find() arguments");
+                const key = classes.payload(rest[0]);
+                if (!values.isString(key)) python("TypeError", "find() argument 1 must be str");
+                task = textIndex(rest[1] ?? 0n, site,
+                  continuation("text-find-bound", {receiver: original, key, stop: rest[2] ?? null, depth, after: completion}), depth);
+                continue;
+              }
               if (keywords.length || rest.length > 1) python("TypeError", nativeName + "() takes at most one positional argument");
               const chars = classes.payload(rest.length ? rest[0] : null);
               if (chars !== null && !values.isString(chars)) python("TypeError", nativeName + " arg must be None or str");
