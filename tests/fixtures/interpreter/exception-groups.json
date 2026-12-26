@@ -1,0 +1,90 @@
+{
+  "schema_version": 1,
+  "suite": "interpreter-exception-groups/1",
+  "profile": "classes-source/1",
+  "reference_version": "3.14.7",
+  "implemented_stages": [],
+  "cases": [
+    {
+      "id": "group-constructor-shape",
+      "stage": "GroupAPI",
+      "owner": "#124",
+      "boundary": "The native group stores an immutable child tuple and selects a compatible base type.",
+      "source": "leaf = ValueError(\"leaf\")\noriginal = [leaf]\ngroup = BaseExceptionGroup(\"group\", original)\noriginal.clear()\nprint(type(group).__name__, group.message, group.exceptions[0] is leaf, type(group.exceptions).__name__)\nprint(type(BaseExceptionGroup(\"mixed\", [leaf, KeyboardInterrupt()])).__name__)\nfor children in ([], [7], [KeyboardInterrupt()]):\n    try: ExceptionGroup(\"bad\", children)\n    except Exception as error: print(type(error).__name__)\n",
+      "stdout": "ExceptionGroup group True tuple\nBaseExceptionGroup\nValueError\nValueError\nTypeError\n"
+    },
+    {
+      "id": "recursive-split-metadata",
+      "stage": "GroupAPI",
+      "owner": "#124",
+      "boundary": "Split retains nested shape, leaf identity and copied group metadata.",
+      "source": "leaf = ValueError(\"leaf\")\nother = TypeError(\"other\")\ncause = LookupError(\"cause\")\noriginal = ExceptionGroup(\"outer\", [ExceptionGroup(\"inner\", [leaf, other]), KeyError(\"key\")])\noriginal.add_note(\"note\")\ntry: raise original from cause\nexcept ExceptionGroup as group:\n    match, rest = group.split(ValueError)\n    print(match.message, match.exceptions[0].message, match.exceptions[0].exceptions[0] is leaf)\n    print(rest.message, rest.exceptions[0].exceptions[0] is other, type(rest.exceptions[1]).__name__)\n    print(match.__traceback__ is group.__traceback__, match.__cause__ is cause, match.__notes__)\n    print(group.subgroup(OSError) is None)\n",
+      "stdout": "outer inner True\nouter True KeyError\nTrue True ['note']\nTrue\n"
+    },
+    {
+      "id": "split-derive-order",
+      "stage": "GroupAPI",
+      "owner": "#124",
+      "boundary": "Owned predicate and derive callbacks run in recursive partition order.",
+      "source": "class Group(ExceptionGroup):\n    def derive(self, children):\n        print(\"derive\", self.message, len(children))\n        return Group(self.message, children)\ngroup = Group(\"outer\", [Group(\"inner\", [ValueError(), TypeError()]), KeyError()])\ndef select(error):\n    print(\"test\", type(error).__name__)\n    return isinstance(error, ValueError)\nmatch, rest = group.split(select)\nprint(type(match).__name__, type(rest.exceptions[0]).__name__)\n",
+      "stdout": "test Group\ntest Group\ntest ValueError\ntest TypeError\nderive inner 1\nderive inner 1\ntest KeyError\nderive outer 1\nderive outer 2\nGroup Group\n"
+    },
+    {
+      "id": "nongroup-wrap-and-propagate",
+      "stage": "ExceptStar",
+      "owner": "#124",
+      "boundary": "Matching a single exception wraps it transiently; an unmatched single exception keeps its identity.",
+      "source": "original = ValueError(\"original\")\ntry: raise original\nexcept* ValueError as matched:\n    print(type(matched).__name__, matched.message == \"\", matched.exceptions[0] is original)\ntry:\n    try: raise original\n    except* TypeError: print(\"unexpected\")\nexcept ValueError as remaining:\n    print(remaining is original)\n",
+      "stdout": "ExceptionGroup True True\nTrue\n"
+    },
+    {
+      "id": "clause-order-and-finally",
+      "stage": "ExceptStar",
+      "owner": "#124",
+      "boundary": "Clauses test only the remainder and finally runs once after partition processing.",
+      "source": "def select(tag, cls):\n    print(\"select\", tag)\n    return cls\ntry:\n    raise ExceptionGroup(\"group\", [ValueError(\"v\"), TypeError(\"t\")])\nexcept* select(\"first\", ValueError) as matched:\n    print(\"first\", matched.exceptions[0].args[0])\nexcept* select(\"second\", (ValueError, TypeError)) as matched:\n    print(\"second\", len(matched.exceptions), matched.exceptions[0].args[0])\nfinally:\n    print(\"finally\")\n",
+      "stdout": "select first\nfirst v\nselect second\nsecond 1 t\nfinally\n"
+    },
+    {
+      "id": "bare-reraise-restores-shape",
+      "stage": "ExceptStar",
+      "owner": "#124",
+      "boundary": "A bare reraise merges with unhandled leaves in the original tree order.",
+      "source": "value, bad, key = ValueError(\"v\"), TypeError(\"t\"), KeyError(\"k\")\noriginal = ExceptionGroup(\"outer\", [ExceptionGroup(\"inner\", [value, bad]), key])\ntry:\n    try: raise original\n    except* ValueError: raise\n    except* TypeError: pass\nexcept ExceptionGroup as merged:\n    print(merged.message, merged.exceptions[0].message)\n    print(merged.exceptions[0].exceptions[0] is value, merged.exceptions[1] is key)\n",
+      "stdout": "outer inner\nTrue True\n"
+    },
+    {
+      "id": "new-error-and-remainder",
+      "stage": "ExceptStar",
+      "owner": "#124",
+      "boundary": "A newly raised exception retains its matched context and is kept apart from the unhandled subgroup.",
+      "source": "leftover = KeyError(\"remain\")\nreplacement = RuntimeError(\"new\")\ntry:\n    try: raise ExceptionGroup(\"original\", [ValueError(\"handled\"), leftover])\n    except* ValueError: raise replacement\nexcept ExceptionGroup as merged:\n    new, rest = merged.exceptions\n    print(merged.message == \"\", new is replacement)\n    print(new.__context__.message, new.__context__.exceptions[0].args[0])\n    print(rest.message, rest.exceptions[0] is leftover)\n",
+      "stdout": "True True\noriginal handled\noriginal True\n"
+    },
+    {
+      "id": "later-clauses-skip-new-errors",
+      "stage": "ExceptStar",
+      "owner": "#124",
+      "boundary": "Exceptions raised by one handler are held for merge instead of fed to later clauses.",
+      "source": "try:\n    try: raise ExceptionGroup(\"group\", [ValueError(), TypeError()])\n    except* ValueError: raise TypeError(\"new\")\n    except* TypeError as matched: print(\"matched\", len(matched.exceptions), matched.exceptions[0].args)\nexcept TypeError as replacement:\n    print(\"escaped\", replacement.args[0])\n",
+      "stdout": "matched 1 ()\nescaped new\n"
+    },
+    {
+      "id": "generator-suspended-handler",
+      "stage": "ExceptStar",
+      "owner": "#124",
+      "boundary": "A yielded handler preserves its subgroup and pending merge through explicit resume.",
+      "source": "def work():\n    try:\n        try: raise ExceptionGroup(\"group\", [ValueError(\"handled\"), KeyError(\"rest\")])\n        except* ValueError as matched:\n            yield matched\n            print(\"resumed\", matched.exceptions[0].args[0])\n    finally:\n        print(\"finally\")\ngenerator = work()\nprint(next(generator).message)\ntry: next(generator)\nexcept ExceptionGroup as remaining:\n    print(remaining.message, remaining.exceptions[0].args[0])\n",
+      "stdout": "group\nresumed handled\nfinally\ngroup rest\n"
+    },
+    {
+      "id": "except-star-rejects-group-matcher",
+      "stage": "ExceptStar",
+      "owner": "#124",
+      "boundary": "Using an exception group type as a matcher fails before the handler body.",
+      "source": "try:\n    raise ExceptionGroup(\"group\", [ValueError()])\nexcept* ExceptionGroup:\n    print(\"unexpected\")\n",
+      "stdout": "",
+      "error_type": "TypeError"
+    }
+  ]
+}
