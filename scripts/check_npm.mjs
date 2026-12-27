@@ -79,8 +79,11 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
   const frameCase = frameCorpus.cases.find(item => item.id === "frame-mapping-composed-installed-report");
   assert.ok(frameCase, "Installed frame-local mapping fixture is missing");
   const patternCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/pattern-matching.json"), "utf8"));
-  const patternCase = patternCorpus.cases.find(item => item.id === "mapping-pattern-composed-installed-report");
-  assert.ok(patternCase, "Installed mapping pattern fixture is missing");
+  const patternCases = ["mapping-pattern-composed-installed-report", "pattern-eligibility-composed-installed-report"].map(id => {
+    const item = patternCorpus.cases.find(candidate => candidate.id === id);
+    assert.ok(item, "Installed pattern fixture is missing: " + id);
+    return item;
+  });
   const containersCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/practical-containers.json"), "utf8"));
   const nativeViewCase = containersCorpus.cases.find(item => item.id === "dict-view-large-live-native");
   assert.ok(nativeViewCase, "Installed native view fixture is missing");
@@ -133,7 +136,7 @@ for (const languageProfile of ['core-source/1', 'classes-source/1']) {
   assert.equal(nativeViews.stdout, ${JSON.stringify(nativeViewCase.stdout)});
   for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(nativeViews.closed[key], 0, key);
 }
-for (const {id, source, stdout} of ${JSON.stringify([frameCase, patternCase])}) {
+for (const {id, source, stdout} of ${JSON.stringify([frameCase, ...patternCases])}) {
   const mapping = await runSourceRequest({
     modules: [{name:'app', package:false, imports:[], notice:'Installed mapping fixture', source}],
     compileOptions: {languageProfile: 'classes-source/1'}
