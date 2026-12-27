@@ -211,6 +211,41 @@ def copy_size():
   closed(session.stats());
 });
 
+test('large native keys-view pairs use the default work budget for comparisons and algebra', async () => {
+  const source = `
+a={True: 1}
+b={1: 1}
+for key in range(2, 256): a[key]=key
+for key in range(128, 383): b[key]=key
+a["left"]=0
+b["right"]=0
+left=a.keys()
+right=b.keys()
+def compare():
+ print(left == right, left <= right, left.isdisjoint(right))
+def unite(): print(len(left | right))
+def intersect(): print(len(left & right))
+def subtract(): print(len(left - right))
+def symmetric(): print(len(left ^ right))
+def mutate():
+ b["latest"]=0
+ print(len(left | right), right >= b.keys())
+`;
+  const {registry} = await compileSourceModules([unit(source)], {languageProfile: corpus.profile});
+  const session = new ModuleSession(registry);
+  try {
+    session.run({maxWork: 30000000});
+    let output = '';
+    for (const name of ['compare', 'unite', 'intersect', 'subtract', 'symmetric', 'mutate']) {
+      const event = session.enqueue(session.register(name), [], {}, text => { output += text; });
+      while (session.pending) session.pump();
+      await event.result;
+    }
+    assert.equal(output, 'False False False\n384\n129\n127\n255\n385 True\n');
+  } finally { session.close(); registry.close(); }
+  closed(session.stats());
+});
+
 test('dictionary missing-key descriptors retain an unnamed owner through parking and teardown', async () => {
   const source = `
 class Hook:

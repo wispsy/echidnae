@@ -2493,13 +2493,21 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     return task;
   };
   const isSetView = value => value instanceof DictionaryViewValue && value.kind !== 1;
+  const exactKeysView = value => value instanceof DictionaryViewValue && value.kind === 0 &&
+    !(value.owner instanceof InstanceValue);
   const setLikeSize = value => {
     if (isSetView(value)) return value.dictionary.entries.length;
     const payload = classes.payload(value);
     return values.isSet(payload) ? payload.storage.entries.length : null;
   };
-  const viewScan = (receiver, source, expectedMember, exhausted, site, after, depth) =>
-    unaryTask("iter", source, site, continuation("view-scan-iter", {receiver, source, expectedMember, exhausted, after, depth}), depth);
+  const viewScan = (receiver, source, expectedMember, exhausted, site, after, depth) => {
+    if (exactKeysView(receiver) && exactKeysView(source)) {
+      state.temporaries.push(receiver, source);
+      const answer = values.scanExactViews(receiver.dictionary, source.dictionary, expectedMember, exhausted);
+      if (answer !== null) return valueTask(answer, site, after);
+    }
+    return unaryTask("iter", source, site, continuation("view-scan-iter", {receiver, source, expectedMember, exhausted, after, depth}), depth);
+  };
   const viewComparison = (operation, receiver, other, site, after, depth) => {
     const size = setLikeSize(other);
     if (size === null) return null;
@@ -2528,8 +2536,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   const updateViewSet = (result, source, operation, initial, site, after, depth) => {
     const payload = classes.payload(source);
     if (initial && values.isSet(payload)) return valueTask(values.copySet(payload, false), site, after);
-    const nativeKeys = initial && source instanceof DictionaryViewValue && source.kind === 0 &&
-      !(source.owner instanceof InstanceValue) ? source.dictionary : null;
+    const nativeKeys = initial && exactKeysView(source) ? source.dictionary : null;
     if (nativeKeys !== null) {
       const copied = values.copyNativeViewKeys(nativeKeys);
       if (copied !== null) return valueTask(copied, site, after);
@@ -2577,6 +2584,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       {...record, position: entry.position + 1, key: entry.key, item: entry.value, hash}), depth, "probe", null, hash);
   };
   const viewSetBinary = (operation, left, right, site, after, depth) => {
+    if (exactKeysView(left) && exactKeysView(right)) {
+      state.temporaries.push(left, right);
+      const result = values.combineExactViews(left.dictionary, right.dictionary, operation);
+      if (result !== null) return valueTask(result, site, after);
+    }
     if (operation === "bit-xor" && left instanceof DictionaryViewValue && left.kind === 2 &&
         right instanceof DictionaryViewValue && right.kind === 2) {
       const storage = values.copyDictionary(left.dictionary); state.temporaries.push(storage);
@@ -2587,6 +2599,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       continuation("view-set-ready", {source: right, operation: update, after, depth}), depth);
   };
   const viewIntersection = (view, other, site, after, depth) => {
+    if (exactKeysView(view) && exactKeysView(other)) {
+      state.temporaries.push(view, other);
+      const combined = values.combineExactViews(view.dictionary, other.dictionary, "bit-and");
+      if (combined !== null) return valueTask(combined, site, after);
+    }
     const size = view.dictionary.entries.length;
     const setIntersection = values.isSet(other) && !other.frozen && size <= other.storage.entries.length;
     const swap = isSetView(other) && size < other.dictionary.entries.length || setIntersection;
