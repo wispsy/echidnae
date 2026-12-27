@@ -36,7 +36,8 @@
     "LA-248",
     "LA-249",
     "LA-251",
-    "LA-252"
+    "LA-252",
+    "LA-253"
   ],
   "cases": [
     {
@@ -2687,6 +2688,12 @@
       "stage": "LA-252",
       "source": "class D(dict):\n def __eq__(self,other): print('equal', list(other)); return True\n def __or__(self,other): print('union', list(other)); return ['right']\n def __ror__(self,other): print('reflected', list(other)); return ['left']\np=dict.items(D(a=1)).mapping\nq={'b':2}.items().mapping\nprint(p==q, p|q, {'x':3}|p)\nprint(type(p).__eq__(p,q),type(p).__or__(p,q))\nplain=type(p)(p)\nprint(plain==q, plain|q)\n",
       "stdout": "equal ['b']\nunion ['b']\nreflected ['x']\nTrue ['right'] ['left']\nequal ['b']\nunion ['b']\nTrue ['right']\nequal ['b']\nunion ['b']\nTrue ['right']\n"
+    },
+    {
+      "id": "dict-subclass-view-proxy-composed-construction",
+      "stage": "LA-253",
+      "source": "class D(dict):\n def __missing__(self,key): return ['fallback',key]\n def get(self,key,default):\n  if key=='noisy': raise ValueError(key)\n  return dict.get(self,key,default)\nowner=D.fromkeys(['first','second'],[7])\np=dict.values(owner).mapping\ndict.__init__(owner,[('tail',8)],last=9)\nprint(list(dict(p)),p['first'] is p['second'],p['missing'])\ntry: p.get('noisy')\nexcept ValueError as error: print(error, len(p))\ntry: p|={'extra':9}\nexcept TypeError: print('read-only',list(owner))\n",
+      "stdout": "['first', 'second', 'tail', 'last'] True ['fallback', 'missing']\nnoisy 4\nread-only ['first', 'second', 'tail', 'last']\n"
     }
   ]
 }
