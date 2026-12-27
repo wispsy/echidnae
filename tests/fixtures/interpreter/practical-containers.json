@@ -45,7 +45,8 @@
     "LA-259",
     "LA-260",
     "LA-261",
-    "LA-262"
+    "LA-262",
+    "LA-263"
   ],
   "cases": [
     {
@@ -2972,6 +2973,24 @@
       "stage": "LA-262",
       "source": "class Key:\n def __hash__(self): print(\"hash\"); return 9\nclass D(dict): pass\nkey=Key()\nd=D()\nd[key]=1\nprint(next(iter(d.keys()^[])) is key)\n",
       "stdout": "hash\nhash\nTrue\n"
+    },
+    {
+      "id": "dict-view-owned-set-subtype-length",
+      "stage": "LA-263",
+      "source": "class Bag(set):\n def __len__(self): print(\"len\"); return 1\n def __contains__(self, key): print(\"contains\",key); return key==1\n def __iter__(self): print(\"iter\"); yield 1\nbag=Bag([9])\nv={1:2}.keys()\nprint(v==bag, bag<=v, v>bag)\n",
+      "stdout": "len\ncontains 1\nlen\niter\nlen\nTrue True False\n"
+    },
+    {
+      "id": "dict-view-set-subtype-algebra-fallback",
+      "stage": "LA-263",
+      "source": "class Bag(set): pass\nbag=Bag([8,1])\nv={1:2,3:4}.keys()\nprint(sorted(bag|v), sorted(bag&v), sorted(bag-v), sorted(bag^v))\noriginal=bag\nbag|=v\nprint(sorted(bag), sorted(original))\n",
+      "stdout": "[1, 3, 8] [1] [8] [3, 8]\n[1, 3, 8] [1, 8]\n"
+    },
+    {
+      "id": "dict-view-owned-exact-set-intersection",
+      "stage": "LA-263",
+      "source": "class Key:\n def __init__(self,name): self.name=name\n def __hash__(self): print(\"hash\",self.name); return 7\n def __eq__(self,other): print(\"equal\",self.name,other.name); return True\na=Key(\"a\")\nb=Key(\"b\")\nv={a:1}.keys()\ns={b}\nf=frozenset(s)\nprint(next(iter(v&s)) is a)\nprint(next(iter(f&v)) is b)\n",
+      "stdout": "hash a\nhash b\nhash a\nequal b a\nTrue\nhash b\nequal a b\nhash b\nTrue\n"
     }
   ]
 }
