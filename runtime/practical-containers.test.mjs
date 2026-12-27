@@ -81,6 +81,26 @@ async function callbackLifetime(source, expected) {
   } } finally { registry.close(); }
 }
 
+test('list.remove retains a detached receiver and truth result across collection', async () => {
+  const source = `
+class Truth:
+ def __init__(self, owner): self.owner=owner
+ def __bool__(self):
+  print("entered")
+  print(self.owner[0].owner is self.owner)
+  return True
+class Item:
+ def __init__(self, owner): self.owner=owner
+ def __eq__(self, other): return Truth(self.owner)
+def make():
+ result=[]
+ result.append(Item(result))
+ return result.remove
+print(make()(7))
+`;
+  await callbackLifetime(source, 'entered\nTrue\nNone\n');
+});
+
 test('dictionary missing-key descriptors retain an unnamed owner through parking and teardown', async () => {
   const source = `
 class Hook:

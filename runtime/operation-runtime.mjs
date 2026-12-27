@@ -359,6 +359,14 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     items.sort((left, right) => values.less(left, right) ? -1 : values.less(right, left) ? 1 : 0);
     return values.list(items);
   };
+  const sequenceScanMatch = (record, site) => {
+    const {receiver: original, name, position, after} = record;
+    if (name === "index") return valueTask(values.int(BigInt(position)), site, after);
+    const receiver = classes.payload(original);
+    // Equality and truth callbacks can replace or remove the matched slot.
+    if (position < receiver.items.length) values.remove(receiver, BigInt(position));
+    return valueTask(null, site, after);
+  };
   const sequenceScan = (record, site) => {
     const receiver = classes.payload(record.receiver);
     while (record.position < receiver.items.length && BigInt(record.position) < record.stop) {
@@ -366,10 +374,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       const candidate = receiver.items[record.position];
       if (candidate !== record.key) return compareTask("equal", candidate, record.key, site,
         continuation("sequence-scan-equal", {...record, candidate}), record.depth);
-      if (record.name === "index") return valueTask(values.int(BigInt(record.position)), site, record.after);
+      if (record.name !== "count") return sequenceScanMatch(record, site);
       record = {...record, position: record.position + 1, count: record.count + 1};
     }
     if (record.name === "index") python("ValueError", "Sequence index value not found");
+    if (record.name === "remove") python("ValueError", "list.remove(x): x not in list");
     return valueTask(values.int(BigInt(record.count)), site, record.after);
   };
   const bindNamed = (labels, args, keywords, keywordValues) => {
@@ -1784,7 +1793,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (completion?.kind === "text-join-values") return joinText(completion.receiver, value.items, site, completion.after);
     if (completion?.kind === "sequence-scan-equal") return unaryTask("truth", value, site, continuation("sequence-scan-truth", completion), completion.depth);
     if (completion?.kind === "sequence-scan-truth") {
-      if (value && completion.name === "index") return valueTask(values.int(BigInt(completion.position)), site, completion.after);
+      if (value && completion.name !== "count") return sequenceScanMatch(completion, site);
       return sequenceScan({...completion, position: completion.position + 1, count: completion.count + (value ? 1 : 0)}, site);
     }
     if (completion?.kind === "native-bytes-init") {
@@ -3542,10 +3551,13 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               task = consumeTask("list", source, site,
                 continuation("item-result", {receiver: original, after: completion}), depth, receiver); continue;
             }
-            if (["count", "index"].includes(nativeName)) {
-              if (keywords.length || rest.length < 1 || rest.length > (nativeName === "index" ? 3 : 1))
+            if (["count", "index", "remove"].includes(nativeName)) {
+              if (nativeName === "remove") {
+                if (keywords.length) python("TypeError", "list.remove() takes no keyword arguments");
+                if (rest.length !== 1) python("TypeError", "list.remove() takes exactly one argument (" + rest.length + " given)");
+              } else if (keywords.length || rest.length < 1 || rest.length > (nativeName === "index" ? 3 : 1))
                 python("TypeError", "Invalid " + nativeName + " arguments");
-              task = nativeName === "count" ? sequenceScan({receiver: original, key: rest[0], name: nativeName,
+              task = nativeName !== "index" ? sequenceScan({receiver: original, key: rest[0], name: nativeName,
                 position: 0, stop: (1n << 63n) - 1n, count: 0, candidate: null, depth, after: completion}, site) :
                 unaryTask("index", rest.length > 1 ? rest[1] : 0n, site,
                   continuation("sequence-bound", {receiver: original, key: rest[0], bounds: [0n, rest.length > 2 ? rest[2] : (1n << 63n) - 1n], position: 0, depth, after: completion}), depth);

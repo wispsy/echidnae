@@ -37,7 +37,8 @@
     "LA-249",
     "LA-251",
     "LA-252",
-    "LA-253"
+    "LA-253",
+    "LA-254"
   ],
   "cases": [
     {
@@ -2694,6 +2695,58 @@
       "stage": "LA-253",
       "source": "class D(dict):\n def __missing__(self,key): return ['fallback',key]\n def get(self,key,default):\n  if key=='noisy': raise ValueError(key)\n  return dict.get(self,key,default)\nowner=D.fromkeys(['first','second'],[7])\np=dict.values(owner).mapping\ndict.__init__(owner,[('tail',8)],last=9)\nprint(list(dict(p)),p['first'] is p['second'],p['missing'])\ntry: p.get('noisy')\nexcept ValueError as error: print(error, len(p))\ntry: p|={'extra':9}\nexcept TypeError: print('read-only',list(owner))\n",
       "stdout": "['first', 'second', 'tail', 'last'] True ['fallback', 'missing']\nnoisy 4\nread-only ['first', 'second', 'tail', 'last']\n"
+    },
+    {
+      "id": "list-remove-first-and-live-iterator",
+      "stage": "LA-254",
+      "source": "a=[1,2,1,4]\nshared=a\ni=iter(a)\nprint(next(i))\nprint(a.remove(1) is None, a is shared, shared, next(i))\nprint(a.remove(1) is None, a)\n",
+      "stdout": "1\nTrue True [2, 1, 4] 1\nTrue [2, 4]\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "list-remove-identity-fast-path",
+      "stage": "LA-254",
+      "source": "class Key:\n def __eq__(self,other):\n  raise AssertionError(\"identity must win\")\nk=Key()\na=[k,k]\nprint(a.remove(k) is None,len(a),a[0] is k)\n",
+      "stdout": "True 1 True\n"
+    },
+    {
+      "id": "list-remove-errors",
+      "stage": "LA-254",
+      "source": "a=[]\nfor args in ((),(1,2)):\n try: a.remove(*args)\n except TypeError as e: print(e)\ntry: a.remove(value=1)\nexcept TypeError as e: print(e)\ntry: list.remove(a,1)\nexcept ValueError as e: print(e)\n",
+      "stdout": "list.remove() takes exactly one argument (0 given)\nlist.remove() takes exactly one argument (2 given)\nlist.remove() takes no keyword arguments\nlist.remove(x): x not in list\n"
+    },
+    {
+      "id": "list-remove-native-subclass-and-rebinding",
+      "stage": "LA-254",
+      "source": "class Items(list):\n def __eq__(self,other): raise AssertionError(\"receiver comparison\")\n def __delitem__(self,index): raise AssertionError(\"subtype deletion\")\na=Items([1,2,1])\nprint(list.remove(a,1),list(a))\nbound=list.remove.__get__(a,Items)\nprint(bound(1),list(a))\n",
+      "stdout": "None [2, 1]\nNone [2]\n"
+    },
+    {
+      "id": "list-remove-compares-and-deletes-current-slot",
+      "stage": "LA-254",
+      "source": "class Truth:\n def __bool__(self):\n  print(\"truth\")\n  a[1]=\"replacement\"\n  return True\nclass Item:\n def __eq__(self,other):\n  print(\"equal\",other)\n  return Truth()\na=[0,Item(),\"tail\"]\nprint(a.remove(\"needle\"),a)\n",
+      "stdout": "equal needle\ntruth\nNone [0, 'tail']\n"
+    },
+    {
+      "id": "list-remove-match-can-clear-receiver",
+      "stage": "LA-254",
+      "source": "class Item:\n def __eq__(self,other):\n  a.clear()\n  return True\na=[0,Item(),2]\nprint(a.remove(42),a)\n",
+      "stdout": "None []\n"
+    },
+    {
+      "id": "list-remove-continues-over-live-items",
+      "stage": "LA-254",
+      "source": "class Item:\n def __eq__(self,other):\n  a[1]=other\n  return False\na=[Item(),\"before\",3]\nprint(a.remove(\"needle\"),len(a),a[2-1])\n",
+      "stdout": "None 2 3\n"
+    },
+    {
+      "id": "list-remove-propagates-comparison-error",
+      "stage": "LA-254",
+      "source": "class Item:\n def __eq__(self,other):\n  a.append(\"side effect\")\n  raise RuntimeError(\"compare\")\na=[Item()]\ntry: a.remove(1)\nexcept RuntimeError as e: print(e,len(a),a[1])\n",
+      "stdout": "compare 2 side effect\n"
     }
   ]
 }
