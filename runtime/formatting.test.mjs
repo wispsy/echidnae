@@ -218,3 +218,39 @@ test('string format width is bounded before allocation and large precision clamp
   assert.equal(oom.error.code, 'OOM');
   closed(oom);
 });
+
+test('format owns an original spec across descriptor binding, parked execution and interruption', async () => {
+  const source = `class Request(str): pass
+class Record:
+ @property
+ def __format__(self):
+  print("bind")
+  return self.render
+ def render(self, request):
+  print("call", type(request) is Request)
+  return format(request, "·^5s")
+print(format(Record(), Request("é😀")))
+`;
+  const {registry} = await compileSourceModules([unit(source)], profile);
+  try {
+    for (const stopAt of [null, 'bind\n', 'bind\ncall True\n']) {
+      const session = new ModuleSession(registry);
+      let cancelled = false, output = '';
+      session.context.begin({shouldCancel: () => cancelled}, text => { output += text; });
+      const execution = Execution.modules(session.context);
+      try {
+        while (execution.state !== 'completed') {
+          execution.advance();
+          if (execution.state === 'paused') session.memory.collect([], {cleanup: true});
+          if (stopAt && output === stopAt) {
+            cancelled = true;
+            assert.throws(() => execution.advance(), {code: 'CANCELLED'});
+            break;
+          }
+        }
+        assert.equal(output, stopAt ?? 'bind\ncall True\n·é😀··\n');
+      } finally { execution.close(); session.context.finish(); session.close(); }
+      closed({closed: session.stats()});
+    }
+  } finally { registry.close(); }
+});
