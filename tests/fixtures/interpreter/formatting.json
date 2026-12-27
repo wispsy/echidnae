@@ -16,7 +16,8 @@
     "LA319",
     "LA320",
     "LA321",
-    "LA322"
+    "LA322",
+    "LA323"
   ],
   "cases": [
     {
@@ -1803,7 +1804,7 @@
     },
     {
       "id": "format-integer-c-boundary",
-      "stage": "R2",
+      "stage": "LA323",
       "source": "print(repr(format(65,\"c\")))\n",
       "stdout": "'A'\n",
       "profiles": [
@@ -1876,6 +1877,22 @@
         "core-source/1",
         "classes-source/1"
       ]
+    },
+    {
+      "id": "format-character-code-points",
+      "stage": "LA323",
+      "source": "for number in [0, True, 65, 55296, 128512, 1114111]:\n    for spec in [\"c\", \"05c\", \"\ud83d\ude00^4c\", \"\u00b7<4c\", \"\u00b7=4c\", \"\u00b7>\u0664c\"]:\n        print(ascii(format(number,spec)))\n",
+      "stdout": "'\\x00'\n'0000\\x00'\n'\\U0001f600\\x00\\U0001f600\\U0001f600'\n'\\x00\\xb7\\xb7\\xb7'\n'\\xb7\\xb7\\xb7\\x00'\n'\\xb7\\xb7\\xb7\\x00'\n'\\x01'\n'0000\\x01'\n'\\U0001f600\\x01\\U0001f600\\U0001f600'\n'\\x01\\xb7\\xb7\\xb7'\n'\\xb7\\xb7\\xb7\\x01'\n'\\xb7\\xb7\\xb7\\x01'\n'A'\n'0000A'\n'\\U0001f600A\\U0001f600\\U0001f600'\n'A\\xb7\\xb7\\xb7'\n'\\xb7\\xb7\\xb7A'\n'\\xb7\\xb7\\xb7A'\n'\\ud800'\n'0000\\ud800'\n'\\U0001f600\\ud800\\U0001f600\\U0001f600'\n'\\ud800\\xb7\\xb7\\xb7'\n'\\xb7\\xb7\\xb7\\ud800'\n'\\xb7\\xb7\\xb7\\ud800'\n'\\U0001f600'\n'0000\\U0001f600'\n'\\U0001f600\\U0001f600\\U0001f600\\U0001f600'\n'\\U0001f600\\xb7\\xb7\\xb7'\n'\\xb7\\xb7\\xb7\\U0001f600'\n'\\xb7\\xb7\\xb7\\U0001f600'\n'\\U0010ffff'\n'0000\\U0010ffff'\n'\\U0001f600\\U0010ffff\\U0001f600\\U0001f600'\n'\\U0010ffff\\xb7\\xb7\\xb7'\n'\\xb7\\xb7\\xb7\\U0010ffff'\n'\\xb7\\xb7\\xb7\\U0010ffff'\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-character-descriptors",
+      "stage": "LA323",
+      "source": "class Code(int):\n    def __index__(self): return 90\n    def __int__(self): return 91\nclass Override(Code):\n    def __format__(self,spec): return \"owned:\"+spec\nvalue=Override(65)\nprint(format(Code(65),\"c\"),format(value,\"c\"),int.__format__(value,\"c\"))\nprint(ascii(bool.__format__(True,\"c\")))\n",
+      "stdout": "A owned:c A\n'\\x01'\n"
     }
   ]
 }

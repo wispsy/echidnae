@@ -248,5 +248,19 @@ a separator can take the output past the requested minimum width. The hard
 result. Integer precision and negative zero coercion raise `ValueError` for
 the adopted presentations.
 
-Character and locale-aware presentations, float-backed integer presentations,
+Locale-aware presentations, float-backed integer presentations,
 and nonempty float and complex format specifications remain under #127.
+
+## Integer character presentation
+
+The `c` presentation converts integer and boolean payloads into a single
+Unicode code point in either source profile. The original payload supplies the
+ordinal, including for inherited `int.__format__`. The accepted range is
+U+0000 through U+10FFFF, including surrogate code points. Width, fill and
+alignment count code points. The usual 65,536-code-point text limit applies.
+
+Signs, alternate form, grouping, explicit precision and negative zero
+coercion raise `ValueError`. Out-of-range integers raise `OverflowError`.
+The native-long diagnostic uses the interpreter's signed 64-bit boundary.
+
+[Pinned CPython formatter](https://github.com/python/cpython/blob/v3.14.7/Python/formatter_unicode.c)

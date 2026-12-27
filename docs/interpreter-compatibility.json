@@ -4447,7 +4447,7 @@
     {
       "id": "format",
       "status": "partial",
-      "scope": "Positional format(value, format_spec=\"\", /), adopted empty native displays, bounded string specifications and d/b/o/x/X integer formatting in both source profiles. Owned type-level __format__ runs in classes-source/1.",
+      "scope": "Positional format(value, format_spec=\"\", /), adopted empty native displays, bounded string specifications and d/b/o/x/X/c integer formatting in both source profiles. Owned type-level __format__ runs in classes-source/1.",
       "gaps": "Other numeric presentations, expanded native display, str.format and f/t-string syntax stay under #127.",
       "reference_version": "3.14.7",
       "targets": [
@@ -4466,7 +4466,8 @@
         "tests/fixtures/interpreter/formatting.json:format-string-precision-and-padding",
         "tests/fixtures/interpreter/formatting.json:format-composed-installed-report",
         "tests/fixtures/interpreter/formatting.json:format-integer-grouping-and-zero-width",
-        "tests/fixtures/interpreter/formatting.json:format-integer-composed-installed-report"
+        "tests/fixtures/interpreter/formatting.json:format-integer-composed-installed-report",
+        "tests/fixtures/interpreter/formatting.json:format-character-code-points"
       ]
     },
     {

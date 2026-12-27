@@ -589,14 +589,27 @@ export class ValueRuntime {
   formatInteger(value, spec, typeName) {
     const {code, alignment, fill, zeroFill, sign, coerceZero, alternate, width, grouping, precision} = this.parseFormatSpec(spec, typeName, 100);
     const radix = {b: 2, o: 8, d: 10, x: 16, X: 16}[code];
-    if (radix === undefined) {
-      if ("cneEfFgG%".includes(code)) this.fail("UnsupportedOperationError", "This integer presentation is outside the adopted profile.", "UNSUPPORTED");
+    if (radix === undefined && code !== "c") {
+      if ("neEfFgG%".includes(code)) this.fail("UnsupportedOperationError", "This integer presentation is outside the adopted profile.", "UNSUPPORTED");
       this.fail("ValueError", "Unknown format code '" + formatCode(code.codePointAt(0)) + "' for object of type '" + typeName + "'");
     }
     if (precision !== null) this.fail("ValueError", "Precision not allowed in integer format specifier");
     if (coerceZero) this.fail("ValueError", "Negative zero coercion (z) not allowed in integer format specifier");
-    this.limit(width <= BigInt(VALUE_LIMITS.text), "Integer format width budget exceeded.");
     const integer = BigInt(value), negative = integer < 0n;
+    if (code === "c") {
+      if (sign !== null) this.fail("ValueError", "Sign not allowed with integer format specifier 'c'");
+      if (alternate) this.fail("ValueError", "Alternate form (#) not allowed with integer format specifier 'c'");
+      if (integer < -(1n << 63n) || integer >= 1n << 63n) this.fail("OverflowError", "Python int too large to convert to C long");
+      if (negative || integer > 0x10ffffn) this.fail("OverflowError", "%c arg not in range(0x110000)");
+      this.limit(width <= BigInt(VALUE_LIMITS.text), "Integer format width budget exceeded.");
+      const size = Math.max(1, Number(width)), padding = size - 1;
+      this.charge(size);
+      const points = new Array(size).fill(fill ?? 32);
+      const position = alignment === "left" ? 0 : alignment === "center" ? Math.floor(padding / 2) : padding;
+      points[position] = Number(integer);
+      return this.string(points);
+    }
+    this.limit(width <= BigInt(VALUE_LIMITS.text), "Integer format width budget exceeded.");
     this.charge(valueLayout(integer).work);
     let digits = (negative ? -integer : integer).toString(radix);
     if (code === "X") digits = digits.toUpperCase();
