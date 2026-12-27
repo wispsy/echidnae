@@ -67,10 +67,6 @@ work budget. LA-225 copies these entries in bulk into compact plain
 dictionary storage. The runtime boundary check exercises the 1,024-entry
 container limit within the maximum work budget.
 
-The adopted proxies wrap class namespaces, native dictionaries or other
-adopted proxies. General user-defined mapping proxy construction is tracked
-under #116.
-
 LA-287–LA-289 admit optimized frame locals as live mappings. Keyed patterns
 read the live locals and extra keys through the owned lookup. Rest captures
 copy the ordered keys and read their values after the nested patterns succeed.
@@ -92,5 +88,31 @@ representation callback propagates. Other keys retain the generic ValueError
 while broader representation remains under #127. The installed npm and
 offline wheel checks compose frame locals, subtype rest and duplicate keys.
 
-Other mapping eligibility remains under #121.
+LA-296–LA-298 extend `mappingproxy` construction to the adopted owned
+instances with an actual indexed lookup slot, dictionary subtypes, frame
+locals, strings, bytes, bytearrays, ranges and memoryviews. The proxy is a
+read-only, live mapping even when its backing object does not match a mapping
+pattern directly. Keyed matches call the backing `get`. Rest extraction
+uses its `keys()` and item lookup. Shape-only matching can succeed when these
+methods are absent. Lists and tuples, including their subtypes, cannot back
+a mapping proxy.
+
+LA-299–LA-301 qualify the distinction between actual sequence layout and
+an advertised `__class__`. Shape-only stars preserve a released view's
+sequence identity. Length checks and extraction honor the released-buffer
+error. When the iterator disagrees with the reported length, extraction
+raises ValueError with the expected and observed counts where CPython
+reports them. Discarded-star indexing reads the current suffix length.
+
+LA-302–LA-304 qualify actual class targets and positional metadata. An
+owned instance check runs before reading `__match_args__`. Keyword-only
+patterns skip the metadata lookup. Positional patterns require an exact
+tuple and validate the exact string type of each requested attribute name.
+Native self matching applies when positional metadata is absent and the
+native type supports it. The installed checks compose the three pattern
+kinds.
+
+Standard-library ABC inheritance and virtual registration as pattern
+eligibility sources remain under #121 and depend on the library API
+selection in #126.
 Core-source/1 retains its explicit match refusal.
