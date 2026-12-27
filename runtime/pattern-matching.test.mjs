@@ -182,3 +182,24 @@ match make_proxy():
         print(rest["shared"] is marker, rest[key][0] is marker[0])
 `, 'frame hash\n', 'frame hash\nTrue True\n');
 });
+
+test('dictionary subtype rest retains the key list and partial result through a parked item lookup', async () => {
+  await parkedMatch(`
+class Subject(dict):
+    def __iter__(self):
+        return dict.__iter__(self)
+    def keys(self):
+        return ["main", "before", "after"]
+    def __getitem__(self, key):
+        if key == "after":
+            print("rest item")
+        return dict.__getitem__(self, key)
+def make_subject():
+    shared = []
+    shared.append(shared)
+    return Subject({"main": shared, "before": [shared], "after": shared})
+match make_subject():
+    case {"main": captured, **rest}:
+        print(list(rest), rest["before"][0] is captured, rest["after"][0] is captured)
+`, 'rest item\n', "rest item\n['before', 'after'] True True\n");
+});
