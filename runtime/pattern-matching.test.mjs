@@ -152,3 +152,33 @@ match backing.keys().mapping:
   assert.equal(result.stdout, '0 True 1023 1 1023 1024\n');
   for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(result.closed[key], 0, key);
 });
+
+test('frame-local pattern rest retains its frame and partial copy through a parked key hash', async () => {
+  await parkedMatch(`
+class Key:
+    armed = False
+    announced = False
+    def __hash__(self):
+        if self.armed and not self.announced:
+            self.announced = True
+            print("frame hash")
+        return 23
+def record(shared):
+    marker = shared
+    yield marker
+def make_proxy():
+    shared = []
+    shared.append(shared)
+    g = record(shared)
+    next(g)
+    proxy = g.gi_frame.f_locals
+    key = Key()
+    proxy[key] = [shared]
+    key.armed = True
+    return proxy
+match make_proxy():
+    case {"marker": marker, **rest}:
+        key = list(rest)[1]
+        print(rest["shared"] is marker, rest[key][0] is marker[0])
+`, 'frame hash\n', 'frame hash\nTrue True\n');
+});

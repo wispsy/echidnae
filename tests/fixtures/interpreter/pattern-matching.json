@@ -13,7 +13,8 @@
     "LA223",
     "LA224",
     "LA287",
-    "LA288"
+    "LA288",
+    "LA289"
   ],
   "cases": [
     {
@@ -382,6 +383,12 @@
       "stage": "LA288",
       "source": "class Keys:\n    @property\n    def key(self):\n        print(\"key\")\n        return \"record\"\ndef generator(record):\n    yield record\nprobe = Keys()\ng = generator(3)\np = g.gi_frame.f_locals\nmatch p:\n    case {probe.key: first, \"padding\": second}: print(\"unexpected\")\n    case {probe.key: found, **rest}: print(found, rest)\n",
       "stdout": "key\n3 {}\n"
+    },
+    {
+      "id": "frame-mapping-rest-interrupted-before-captures",
+      "stage": "LA289",
+      "source": "def record(value):\n    yield value\np = record(7).gi_frame.f_locals\nclass Key:\n    armed = False\n    def __hash__(self):\n        if self.armed:\n            print(\"rest hash\")\n            raise LookupError(\"rest lookup\")\n        return 23\nkey = Key()\np[key] = 8\nkey.armed = True\nvalue = \"unset\"\nrest = \"unset\"\ntry:\n    match p:\n        case {\"value\": value, **rest}: print(\"unexpected\")\nexcept LookupError as error:\n    print(str(error), value, rest, list(p)[-1] is key)\n",
+      "stdout": "rest hash\nrest lookup unset unset True\n"
     }
   ]
 }
