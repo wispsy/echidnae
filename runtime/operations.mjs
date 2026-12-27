@@ -319,6 +319,9 @@ export function completion(kind, fields = {}) {
     case "contains-result": case "search-iter": case "search-next":
     case "search-equal": case "search-truth":
       record = {kind, receiver: fields.receiver, key: fields.key, after, depth: fields.depth}; depthCheck(record.depth); break;
+    case "view-compare-size":
+      record = {kind, receiver: fields.receiver, other: fields.other, operation: fields.operation, count: fields.count, after, depth: fields.depth};
+      depthCheck(record.depth); break;
     case "view-scan-iter": case "view-scan-next": case "view-scan-member":
       record = {kind, receiver: fields.receiver, source: fields.source, iterator: fields.iterator ?? null,
         expectedMember: fields.expectedMember, exhausted: fields.exhausted, after, depth: fields.depth};
@@ -605,6 +608,7 @@ function visit(record) {
     case "hint-length": case "hint-bound": case "hint-call": case "hint-value": case "hint-indexed": return [record.receiver, ...completionRoots(record.after)];
     case "consume-iter": case "consume-hinted": case "consume-next": case "consume-truth": case "consume-stored": case "consume-byte": return [record.receiver, record.result, ...completionRoots(record.after)];
     case "contains-result": case "search-iter": case "search-next": case "search-equal": case "search-truth": return [record.receiver, record.key, ...completionRoots(record.after)];
+    case "view-compare-size": return [record.receiver, record.other, ...completionRoots(record.after)];
     case "view-scan-iter": case "view-scan-next": case "view-scan-member": return [record.receiver, record.source, record.iterator, ...completionRoots(record.after)];
     case "view-set-ready": return [record.source, ...completionRoots(record.after)];
     case "view-set-cached": case "view-set-toggle": case "view-items-xor-probe": case "view-items-xor-equal":

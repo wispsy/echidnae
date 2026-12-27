@@ -2230,7 +2230,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return value ? dictionaryTask(completion.result.storage, completion.item, site,
         continuation("view-intersection-store", {...completion, item: null, hash: null}), completion.depth, "set", null, completion.hash) :
         viewIntersectionNext(completion, site);
-    if (completion?.kind === "view-intersection-store") return viewIntersectionNext(completion, site);
+    if (completion?.kind === "view-intersection-store")
+      return completion.setIntersection && completion.result.storage.entries.length === completion.receiver.storage.entries.length ?
+        valueTask(completion.result, site, completion.after) : viewIntersectionNext(completion, site);
+    if (completion?.kind === "view-compare-size")
+      return compareViewSizes(completion, Number(value), site);
     if (completion?.kind === "view-scan-iter") return viewScanNext({...completion, iterator: value}, site);
     if (completion?.kind === "view-scan-next")
       return containsTask(completion.receiver, value, site, continuation("view-scan-member", completion), completion.depth);
@@ -2485,7 +2489,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   const viewComparison = (operation, receiver, other, site, after, depth) => {
     const size = setLikeSize(other);
     if (size === null) return null;
-    const count = receiver.dictionary.entries.length;
+    const record = {receiver, other, operation, count: receiver.dictionary.entries.length, after, depth};
+    if (userProtocol(other) && classes.hasSlot(classes.checkingType(other), "__len__"))
+      return unaryTask("len", other, site, continuation("view-compare-size", record), depth);
+    return compareViewSizes(record, size, site);
+  };
+  const compareViewSizes = ({receiver, other, operation, count, after, depth}, size, site) => {
     if (operation === "equal" || operation === "not-equal") {
       const inverted = operation === "not-equal";
       if (count !== size) return valueTask(inverted, site, after);
@@ -2566,8 +2575,6 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     return unaryTask("iter", source, site, continuation("view-intersection-iter", {receiver, source, result, setIntersection, after, depth}), depth);
   };
   const viewIntersectionNext = (record, site) => {
-    if (record.setIntersection && record.result.storage.entries.length === record.receiver.storage.entries.length)
-      return valueTask(record.result, site, record.after);
     const task = unaryTask("next", record.iterator, site, continuation("view-intersection-next", {...record, item: null}), record.depth);
     state.temporaries = operationRoots(task);
     return task;
@@ -2960,7 +2967,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             }
           }
 
-          if (operation === "bit-or" && (left instanceof ClassNamespaceValue || right instanceof ClassNamespaceValue)) {
+          if (operation === "bit-or" && !isSetView(left) && (left instanceof ClassNamespaceValue || right instanceof ClassNamespaceValue)) {
             if (inplace && left instanceof ClassNamespaceValue) python("TypeError", "mappingproxy does not support in-place union");
             if (left instanceof ClassNamespaceValue || !userProtocol(left) || task.position > 0) {
               const a = proxyOperand(left), b = proxyOperand(right);
@@ -3981,6 +3988,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             }
             const original = args[0], receiver = classes.payload(original), rest = args.slice(1), operands = rest.map(item => classes.payload(item));
             const finish = continuation("relay", {receiver: original, after: completion});
+            if (values.isSet(receiver) && isSetView(rest[0]) &&
+                /^__(?:r|i)?(?:and|or|sub|xor)__$/.test(nativeName)) {
+              task = valueTask(moduleContext.builtin("NotImplemented", () => allocate(NotImplementedValue)), site, finish); continue;
+            }
             if (nativeName === "__init__" && ["list", "set", "bytearray"].includes(nativeOwner)) {
               if (nativeOwner === "bytearray" && rest.length && (rest.length > 1 || keywords.length || typeof classes.payload(rest[0]) === "bigint" || values.isBinary(classes.payload(rest[0])))) {
                 task = callTask(classes.builtin("bytearray"), rest, keywords, keywordValues, site,
