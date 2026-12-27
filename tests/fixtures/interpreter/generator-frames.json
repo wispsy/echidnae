@@ -7,7 +7,8 @@
     "O74",
     "LA275",
     "LA276",
-    "LA277"
+    "LA277",
+    "LA278"
   ],
   "cases": [
     {
@@ -399,6 +400,24 @@
       "stage": "LA277",
       "source": "def produce(x): yield x\np=produce(7).gi_frame.f_locals\nclass Key:\n armed=False\n def __hash__(self):\n  if self.armed and \"tail\" in p: del p[\"tail\"]\n  return 23\nk=Key()\np[k]=5\nk.armed=True\nfor make in (lambda:dict(p),lambda:dict(p,new=1)):\n p[\"tail\"]=8\n try: make()\n except KeyError: print(\"missing snapshot key\",\"tail\" in p)\ntarget={\"keep\":1}\np[\"tail\"]=8\ntry: target.update(p,new=1)\nexcept KeyError: print(list(target)[0],target[\"x\"],list(target)[2] is k,\"new\" in target)\n",
       "stdout": "missing snapshot key False\nmissing snapshot key False\nkeep 7 True False\n"
+    },
+    {
+      "id": "frame-mapping-dictionary-display-overrides-and-identity",
+      "stage": "LA278",
+      "source": "def produce(x): yield x\np=produce([7]).gi_frame.f_locals\np[5]=[8]\np[\"name\"]=[9]\nd={\"first\":1,\"x\":0,**p,**{\"name\":10,\"later\":11},\"last\":12}\nprint(list(d),d[\"x\"] is p[\"x\"],d[5] is p[5],d[\"name\"],d[\"last\"])\nprint({**p,**dict(p,x=13)}[\"x\"],p[\"x\"])\n",
+      "stdout": "['first', 'x', 5, 'name', 'later', 'last'] True True 10 12\n13 [7]\n"
+    },
+    {
+      "id": "frame-mapping-display-snapshots-keys-and-reads-live-values",
+      "stage": "LA278",
+      "source": "def produce(x): yield x\np=produce(1).gi_frame.f_locals\nclass Key:\n armed=False\n def __hash__(self):\n  if self.armed:\n   print(\"hash\")\n   p[\"tail\"]=7\n   p[\"late\"]=8\n  return 23\nk=Key()\np[k]=4\np[\"tail\"]=3\nk.armed=True\nd={**p}\nprint(d[\"tail\"],p[\"tail\"],\"late\" in d,\"late\" in p,list(d)[1] is k)\n",
+      "stdout": "hash\nhash\nhash\n7 7 False True True\n"
+    },
+    {
+      "id": "frame-mapping-display-source-key-error",
+      "stage": "LA278",
+      "source": "def produce(x): yield x\np=produce(7).gi_frame.f_locals\nclass Key:\n armed=False\n def __hash__(self):\n  if self.armed and \"tail\" in p: del p[\"tail\"]\n  return 23\nk=Key()\np[k]=5\nk.armed=True\np[\"tail\"]=8\ntry: result={**p,\"last\":9}\nexcept KeyError: print(\"missing key\",\"tail\" in p)\n",
+      "stdout": "missing key False\n"
     }
   ]
 }

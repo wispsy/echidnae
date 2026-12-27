@@ -894,6 +894,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       const keys = values.tuple(mapping.entries.map(entry => entry.key)); state.temporaries.push(keys);
       return mappingNext({receiver, mapping, keys, position: 0, version: mapping.version, mode, after: null}, site);
     }
+    if (mapping instanceof FrameLocalsValue) {
+      const keys = frameKeyList(mapping); state.temporaries.push(keys);
+      return mappingNext({receiver, mapping, keys, position: 0, version: null, mode, after: null}, site);
+    }
     if (!userProtocol(mapping)) python("TypeError", "Argument after ** must be a mapping");
     let plan;
     try { plan = classes.read(mapping, "keys"); }
@@ -1069,10 +1073,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   const frameEntries = receiver => [
     ...classes.frameKeys(receiver.frame).entries.filter(entry => entry.value.bound).map(entry => [entry.key, entry.value.value]),
     ...(receiver.frame.extras?.entries ?? []).map(entry => [entry.key, entry.value])];
+  const frameKeyList = receiver => values.list(frameEntries(receiver).map(([key]) => key));
   const frameSnapshotNext = (record, site) => record.position === record.keys.items.length ? valueTask(record.result, site, record.after) :
     frameLookup(record.receiver, record.keys.items[record.position], "read", null, null, false, site, continuation("frame-copy-value", record));
   const frameSnapshot = (receiver, site, after) => {
-    const keys = values.list(frameEntries(receiver).map(([key]) => key)); state.temporaries.push(receiver, keys);
+    const keys = frameKeyList(receiver); state.temporaries.push(receiver, keys);
     const result = values.dict([]); state.temporaries.push(result);
     return frameSnapshotNext({receiver, result, keys, position: 0, after}, site);
   };
