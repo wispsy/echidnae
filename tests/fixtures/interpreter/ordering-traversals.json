@@ -15,7 +15,8 @@
     "LA210",
     "LA267",
     "LA268",
-    "LA269"
+    "LA269",
+    "LA270"
   ],
   "cases": [
     {
@@ -1663,6 +1664,37 @@
       "stage": "LA269",
       "source": "a=[3,1]\ni=iter(a)\ndef key(x):\n print(next(i,\"done\"),len(a))\n return x\na.sort(key=key)\nprint(next(i,\"done\"),a)\n",
       "stdout": "done 0\ndone 0\ndone [1, 3]\n"
+    },
+    {
+      "id": "list-sort-reverse-error-before-detach",
+      "stage": "LA270",
+      "source": "a=[3,1]\nclass Reverse:\n def __bool__(self):\n  a.append(2)\n  raise ValueError(\"reverse\")\ndef key(x):\n print(\"unexpected key\")\n return x\ntry: a.sort(key=key,reverse=Reverse())\nexcept ValueError as e: print(str(e),a)\n",
+      "stdout": "reverse [3, 1, 2]\n"
+    },
+    {
+      "id": "list-sort-key-error-precedes-mutation-error",
+      "stage": "LA270",
+      "source": "a=[3,1,2]\noriginal=StopIteration(\"key\")\ndef key(x):\n print(x,list(a))\n if x==1:\n  a.append(8)\n  raise original\n return x\ntry: a.sort(key=key,reverse=True)\nexcept StopIteration as e: print(e is original,str(e),a)\na.sort()\nprint(a)\n",
+      "stdout": "3 []\n1 []\nTrue key [3, 1, 2]\n[1, 2, 3]\n"
+    },
+    {
+      "id": "list-sort-comparison-failure-restores-descending-storage",
+      "stage": "LA270",
+      "source": "class V:\n def __init__(self,n): self.n=n\n def __lt__(self,other):\n  print(self.n,other.n,len(a))\n  a.append(7)\n  raise LookupError(\"comparison\")\na=[V(3),V(1)]\nfirst=a[0]\ntry: a.sort(reverse=True)\nexcept LookupError as e: print(str(e),a[0] is first,[x.n for x in a])\n",
+      "stdout": "3 1 0\ncomparison True [3, 1]\n"
+    },
+    {
+      "id": "list-sort-bad-rich-truth-restores-owner",
+      "stage": "LA270",
+      "source": "class BadTruth:\n def __bool__(self): return 3\nclass V:\n def __lt__(self,other): return BadTruth()\na=[V(),V()]\nfirst=a[0]\ntry: a.sort()\nexcept TypeError: print(a[0] is first,len(a))\n",
+      "stdout": "True 2\n"
+    },
+    {
+      "id": "list-sort-original-dynamic-frame",
+      "stage": "LA270",
+      "source": "code=compile('def key(value):\\n raise ValueError(\"original list.sort key\")\\n',\"ordering-original.py\",\"exec\")\nexec(code)\na=[3,1]\na.sort(key=key)\n",
+      "error_type": "ValueError",
+      "stdout": ""
     }
   ]
 }

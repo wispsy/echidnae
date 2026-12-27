@@ -30,14 +30,16 @@ use their own lookup contracts. Subtype subscription has a separate missing-key 
 | LA-256–LA-258 | `dict_keys` and `dict_items` rich comparisons | Compare against native sets, frozensets and set-like dictionary views. Cardinality determines when to check inclusion. Native descriptors return NotImplemented for other operands. Live item comparison supports unhashable values when neither side needs to hash the whole item. |
 | LA-259–LA-261 | `&`, `\|` and `-` on `dict_keys` and `dict_items` | Produce fresh mutable sets from native views and adopted iterables. Intersection streams membership, union retains the first equal element, and difference streams removal from a private copy of the left operand. |
 | LA-262–LA-264 | `^` on `dict_keys` and `dict_items` | Iterable operands contribute distinct elements. Two items views cancel equal pairs before hashing the surviving pairs, so equal unhashable values can cancel. Composed source and installed-package tests cover comparisons, algebra and live mutation in both profiles. |
+| LA-266–LA-274 | `list.sort(*, key=None, reverse=False)` | Stable in-place ordering returns None. Reverse truth precedes detachment and key calls follow input order. Callback writes to the list are discarded when the items are restored. Growth raises ValueError after a successful sort. |
 
 LA-193–LA-195 separately adopt [min/max and sum](interpreter-aggregations.md),
 including owned key/comparison/addition callbacks and composed offline reports.
 LA-196–LA-201 add [lazy map/filter/enumerate/zip](interpreter-traversals.md)
 with owned callbacks, strict traversal and composed reports.
 LA-202–LA-210 adopt [reversed, construction/expansion hints and stable sorted](interpreter-ordering-traversals.md).
-Remaining text methods and in-place list sorting
-retain their issue owners and explicit refusals.
+The ordering contract also covers in-place list sorting. Remaining text methods,
+expanded frame-local construction and larger native view workloads retain their
+issue owners.
 
 `practical-containers.json` records exact source observations. The shared test
 manifest runs the admitted profiles in Node and Chromium through draining,
