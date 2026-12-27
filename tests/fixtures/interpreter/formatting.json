@@ -17,7 +17,8 @@
     "LA320",
     "LA321",
     "LA322",
-    "LA323"
+    "LA323",
+    "LA324"
   ],
   "cases": [
     {
@@ -1893,6 +1894,16 @@
       "stage": "LA323",
       "source": "class Code(int):\n    def __index__(self): return 90\n    def __int__(self): return 91\nclass Override(Code):\n    def __format__(self,spec): return \"owned:\"+spec\nvalue=Override(65)\nprint(format(Code(65),\"c\"),format(value,\"c\"),int.__format__(value,\"c\"))\nprint(ascii(bool.__format__(True,\"c\")))\n",
       "stdout": "A owned:c A\n'\\x01'\n"
+    },
+    {
+      "id": "format-character-error-priority",
+      "stage": "LA324",
+      "source": "for number,spec in [(65,\"+c\"),(65,\"-c\"),(65,\" c\"),(65,\"#c\"),(65,\"zc\"),(65,\"z.0c\"),(65,\"_,c\"),(65,\"_c\"),(-1,\"c\"),(1114112,\"c\"),(10**80,\"c\"),(65536,\".1c\"),(-1,\"+#c\"),(65,\".,c\")]:\n    try: print(ascii(format(number,spec)))\n    except ValueError as error: print(\"ValueError\",str(error))\n    except OverflowError as error: print(\"OverflowError\",str(error))\n",
+      "stdout": "ValueError Sign not allowed with integer format specifier 'c'\nValueError Sign not allowed with integer format specifier 'c'\nValueError Sign not allowed with integer format specifier 'c'\nValueError Alternate form (#) not allowed with integer format specifier 'c'\nValueError Negative zero coercion (z) not allowed in integer format specifier\nValueError Precision not allowed in integer format specifier\nValueError Cannot specify both ',' and '_'.\nValueError Cannot specify '_' with 'c'.\nOverflowError %c arg not in range(0x110000)\nOverflowError %c arg not in range(0x110000)\nOverflowError Python int too large to convert to C long\nValueError Precision not allowed in integer format specifier\nValueError Sign not allowed with integer format specifier 'c'\n'A'\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
     }
   ]
 }

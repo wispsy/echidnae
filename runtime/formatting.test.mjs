@@ -266,3 +266,17 @@ test('integer formatting bounds requested width and grouped output before alloca
   assert.equal(oom.error.code, 'OOM');
   closed(oom);
 });
+
+test('integer character formatting bounds code-point width and releases a failed allocation', async () => {
+  const exact = await run('print(len(format(128512, "🦉^65536c")))\n');
+  assert.equal(exact.error, undefined, JSON.stringify(exact.error));
+  assert.equal(exact.stdout, '65536\n');
+  closed(exact);
+  const limited = await run('format(128512, "🦉^65537c")\n');
+  assert.equal(limited.error.code, 'BUDGET');
+  assert.match(limited.error.message, /Integer format width/);
+  closed(limited);
+  const oom = await run('format(65, "50000c")\n', {}, {maxBytes: 90000});
+  assert.equal(oom.error.code, 'OOM');
+  closed(oom);
+});

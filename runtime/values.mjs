@@ -556,8 +556,8 @@ export class ValueRuntime {
     if (points[position] === 46) {
       position++;
       precision = readCount();
-      if (precision === null) invalid("Format specifier missing precision");
       fractionGrouping = readGrouping();
+      if (precision === null && fractionGrouping === null) invalid("Format specifier missing precision");
     }
     if (points.length - position > 1) invalid("Invalid format specifier '" + this.text(spec) + "' for object of type '" + typeName + "'");
     const presentation = points[position] ?? defaultPresentation;
@@ -599,7 +599,7 @@ export class ValueRuntime {
     if (code === "c") {
       if (sign !== null) this.fail("ValueError", "Sign not allowed with integer format specifier 'c'");
       if (alternate) this.fail("ValueError", "Alternate form (#) not allowed with integer format specifier 'c'");
-      if (integer < -(1n << 63n) || integer >= 1n << 63n) this.fail("OverflowError", "Python int too large to convert to C long");
+      if (integer < -(1n << 63n) || integer >= (1n << 63n)) this.fail("OverflowError", "Python int too large to convert to C long");
       if (negative || integer > 0x10ffffn) this.fail("OverflowError", "%c arg not in range(0x110000)");
       this.limit(width <= BigInt(VALUE_LIMITS.text), "Integer format width budget exceeded.");
       const size = Math.max(1, Number(width)), padding = size - 1;
