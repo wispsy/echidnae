@@ -4445,9 +4445,9 @@
     },
     {
       "id": "format",
-      "status": "deferred",
-      "scope": "Not installed; resolving this builtin name raises Python NameError.",
-      "gaps": "No implementation/API support credit from the negative availability probe.",
+      "status": "partial",
+      "scope": "Positional format(value, format_spec=\"\", /) with supported empty native displays and owned type-level __format__.",
+      "gaps": "Nonempty native format specifications and remaining native display types stay under #127.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -4459,7 +4459,10 @@
       "probes": [
         "builtin-format"
       ],
-      "evidence": []
+      "evidence": [
+        "tests/fixtures/interpreter/formatting.json:format-empty-primitives-and-containers",
+        "tests/fixtures/interpreter/formatting.json:format-descriptor-and-owned-identity"
+      ]
     },
     {
       "id": "frozenset",

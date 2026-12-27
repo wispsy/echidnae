@@ -982,16 +982,13 @@
     {
       "id": "builtin-format",
       "source": "print(callable(format))\n",
-      "classification": "deferred",
+      "classification": "supported",
       "reference": {
         "stdout": "True\n",
         "error_type": null
       },
       "engine": {
-        "stdout": "",
-        "error_type": "NameError",
-        "code": "PYTHON",
-        "phase": "execute"
+        "stdout": "True\n"
       }
     },
     {

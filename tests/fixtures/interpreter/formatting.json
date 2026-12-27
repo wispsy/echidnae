@@ -10,7 +10,8 @@
     "LA192",
     "LA314",
     "LA315",
-    "LA316"
+    "LA316",
+    "LA317"
   ],
   "cases": [
     {
@@ -435,7 +436,7 @@
     },
     {
       "id": "future-format-protocol",
-      "stage": "R2",
+      "stage": "LA317",
       "source": "class A:\n def __format__(self,spec): return \"value\"\nprint(format(A()))\n",
       "stdout": "value\n"
     },
@@ -1647,6 +1648,68 @@
       "stage": "LA316",
       "source": "class Reading:\n    def __init__(self,name,value):\n        self.name=name\n        self.value=value\n    def __repr__(self):\n        return \"Reading\"+repr((self.name,self.value))\nentries=[Reading(\"caf\u00e9\",21.5),Reading(\"\ud83c\udf21\",1e-5)]\nreport={\"station\":\"\u00cele\",\"entries\":entries}\nhistory=[report]\nhistory.append(history)\nprint(ascii(history))\n",
       "stdout": "[{'station': '\\xcele', 'entries': [Reading('caf\\xe9', 21.5), Reading('\\U0001f321', 1e-05)]}, [...]]\n"
+    },
+    {
+      "id": "format-empty-primitives-and-containers",
+      "stage": "LA317",
+      "source": "render=format\ntext=\"station\"\nprint(render(text) is text, render(None), render(True), render(-42), render(1.5), render(b\"a\"))\nprint(render([1, \"\u00e9\"]), render({\"reading\": (1.5,)}))\n",
+      "stdout": "True None True -42 1.5 b'a'\n[1, '\u00e9'] {'reading': (1.5,)}\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-signature-validation",
+      "stage": "LA317",
+      "source": "def check(call):\n    try: call()\n    except TypeError as error: print(str(error))\ncheck(lambda: format())\ncheck(lambda: format(1, \"\", 2))\ncheck(lambda: format(value=1))\ncheck(lambda: format(\"a\", None))\ncheck(lambda: format([], \"x\"))\n",
+      "stdout": "format expected at least 1 argument, got 0\nformat expected at most 2 arguments, got 3\nformat() takes no keyword arguments\nformat() argument 2 must be str, not None\nunsupported format string passed to list.__format__\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-descriptor-and-owned-identity",
+      "stage": "LA317",
+      "source": "class Text(str): pass\nclass Record:\n    @property\n    def __format__(self):\n        print(\"binding\")\n        return self.render\n    def render(self, spec):\n        print(\"call\", spec is request)\n        return result\nrequest=Text(\"special\")\nresult=Text(\"value\")\nrecord=Record()\nrecord.__format__=lambda spec: \"instance\"\nprint(format(record,request) is result)\ntry: format(record,42)\nexcept TypeError: print(\"invalid spec before binding\")\nRecord.__format__=lambda self,spec: \"new\"\nprint(format(record))\n",
+      "stdout": "",
+      "error_type": "AttributeError"
+    },
+    {
+      "id": "format-actual-metaclass-and-object-fallback",
+      "stage": "LA317",
+      "source": "class Meta(type):\n    def __format__(cls, spec): return cls.__name__ + spec\nclass Target(metaclass=Meta): pass\nclass Report:\n    def __str__(self): return \"record\"\nrecord=Report()\nprint(format(Target,\"!\"),format(record),object.__format__(record,\"\"))\ntry: format(record,\"!\")\nexcept TypeError as error: print(str(error))\n",
+      "stdout": "Target! record record\nunsupported format string passed to Report.__format__\n"
+    },
+    {
+      "id": "format-numeric-subtype-empty-spec",
+      "stage": "LA317",
+      "source": "class Count(int):\n    def __str__(self): return \"count:\"+str(int(self))\nprint(format(Count(7)),int.__format__(Count(8),\"\"))\n",
+      "stdout": "count:7 count:8\n"
+    },
+    {
+      "id": "format-invalid-callback-result",
+      "stage": "LA317",
+      "source": "class Bad:\n    def __format__(self,spec): return 7\ntry: format(Bad(),\"\")\nexcept TypeError as error: print(str(error))\nprint(Bad().__format__(\"\"))\n",
+      "stdout": "__format__ must return a str, not int\n7\n"
+    },
+    {
+      "id": "format-binding-attribute-error",
+      "stage": "LA317",
+      "source": "class Bad:\n    @property\n    def __format__(self): raise AttributeError(\"binding\")\n    def __str__(self): return \"unused\"\nformat(Bad(),\"\")\n",
+      "stdout": "",
+      "error_type": "AttributeError"
+    },
+    {
+      "id": "format-native-numeric-specification-boundary",
+      "stage": "R2",
+      "source": "print(format(42,\"04d\"))\n",
+      "stdout": "0042\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
     }
   ]
 }
