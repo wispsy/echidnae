@@ -164,6 +164,45 @@ export function fixedRealDigits(value, precision, charge) {
   };
 }
 
+function decimalExponent(value, numerator, denominator, charge) {
+  let exponent = Math.floor(Math.log10(value));
+  const comparePower = power => power >= 0 ? numerator - denominator * 10n ** BigInt(power) :
+    numerator * 10n ** BigInt(-power) - denominator;
+  charge(2200);
+  while (comparePower(exponent) < 0n) exponent--;
+  while (comparePower(exponent + 1) >= 0n) exponent++;
+  return exponent;
+}
+
+function significantRealDigits(value, precision, charge) {
+  if (value === 0) return {digits: "0", exponent: 0};
+  const {numerator, denominator} = floatRatio(value);
+  let exponent = decimalExponent(value, numerator, denominator, charge);
+  // Beyond this many significant digits the exact binary64 expansion has ended.
+  const count = Math.min(precision, 1075);
+  let digits = roundDecimal(numerator, denominator, count - 1 - exponent, charge).toString();
+  if (digits.length > count) {
+    exponent++;
+    digits = digits.slice(0, -1);
+  }
+  return {digits, exponent};
+}
+
+function exponentText(marker, exponent) {
+  return marker + (exponent < 0 ? "-" : "+") + String(Math.abs(exponent)).padStart(2, "0");
+}
+
+export function scientificRealDigits(value, precision, marker, charge) {
+  const {digits, exponent} = significantRealDigits(value, precision + 1, charge);
+  charge(precision);
+  return {
+    digits: digits[0],
+    fraction: digits.slice(1).padEnd(precision, "0"),
+    suffix: exponentText(marker, exponent),
+    zero: value === 0
+  };
+}
+
 // Shortest decimal round trip, choosing the closest decimal and even ties.
 // Exact ratios avoid inheriting the host's display thresholds or digit choice.
 export function reprReal(value, charge = () => {}) {
@@ -172,12 +211,7 @@ export function reprReal(value, charge = () => {}) {
   if (!Number.isFinite(value)) return sign + "inf";
   if (value === 0) return sign + "0.0";
   const absolute = Math.abs(value), {numerator, denominator} = floatRatio(absolute);
-  let exponent = Math.floor(Math.log10(absolute));
-  const comparePower = power => power >= 0 ? numerator - denominator * 10n ** BigInt(power) :
-    numerator * 10n ** BigInt(-power) - denominator;
-  charge(2200);
-  while (comparePower(exponent) < 0n) exponent--;
-  while (comparePower(exponent + 1) >= 0n) exponent++;
+  const exponent = decimalExponent(absolute, numerator, denominator, charge);
   for (let precision = 1; precision <= 17; precision++) {
     let scale = exponent - precision + 1;
     charge(1075 + 4 * Math.abs(scale) + 4 * precision);
@@ -200,8 +234,7 @@ export function reprReal(value, charge = () => {}) {
     while (coefficient % 10n === 0n) { coefficient /= 10n; scale++; }
     const digits = coefficient.toString(), scientific = digits.length + scale - 1;
     if (scientific < -4 || scientific >= 16) return sign + digits[0] +
-      (digits.length > 1 ? "." + digits.slice(1) : "") + "e" + (scientific < 0 ? "-" : "+") +
-      String(Math.abs(scientific)).padStart(2, "0");
+      (digits.length > 1 ? "." + digits.slice(1) : "") + exponentText("e", scientific);
     const point = digits.length + scale;
     return sign + (point <= 0 ? "0." + "0".repeat(-point) + digits :
       point >= digits.length ? digits + "0".repeat(point - digits.length) + ".0" :

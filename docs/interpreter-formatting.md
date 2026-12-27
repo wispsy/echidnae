@@ -286,3 +286,12 @@ admit `f`, `F` and `%`. Native integer conversion rounds the payload to binary64
 `OverflowError` when it cannot produce a finite value. Integer subtypes
 can supply `__float__` through the existing owned numeric protocol. Spec
 parsing precedes the callback and rendering follows its result.
+
+## Native scientific specifications
+
+The `e` and `E` presentations round to the requested number of fractional
+digits before rendering one leading digit and a signed decimal exponent. A
+rounding carry adjusts the exponent. Exponents have at least two digits.
+The default precision is six. Signs, alternate form, fractional grouping
+and bounded field layout follow the fixed-point rules. Integer subtypes
+use the same owned float conversion as for `f` and `%`.
