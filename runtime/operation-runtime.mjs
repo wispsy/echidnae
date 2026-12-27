@@ -4151,11 +4151,6 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             task = subclassTask(args[1], args[0], site, completion, depth, 0, true); continue;
           }
           if (callable.name === "dict") {
-            if (args[0] instanceof FrameLocalsValue) {
-              if (args.length !== 1 || keywords.length) hard("UNSUPPORTED", "UnsupportedOperationError", "Expanded dict construction remains #116");
-              task = frameSnapshot(args[0], site, completion); continue;
-            }
-
             if (args.length > 1) python("TypeError", "dict expected at most 1 argument, got " + args.length);
             const instance = values.dict([]);
             state.temporaries.push(instance);

@@ -4,7 +4,8 @@
   "profile": "classes-source/1",
   "reference_version": "3.14.7",
   "implemented_stages": [
-    "O74"
+    "O74",
+    "LA275"
   ],
   "cases": [
     {
@@ -336,6 +337,24 @@
       "source": "def f():yield 7\ng=f()\nprint(hasattr(g,\"absent\"),hasattr(g.gi_frame,\"absent\"),hasattr(g.gi_frame,\"__dict__\"))\nvars(g.gi_frame)\n",
       "stdout": "False False False\n",
       "error_type": "TypeError"
+    },
+    {
+      "id": "frame-mapping-constructor-keywords-and-copy",
+      "stage": "LA275",
+      "source": "def produce(arg):\n yield arg\ng=produce([7])\np=g.gi_frame.f_locals\np[5]=[8]\np[\"tail\"]=[9]\nbase=dict(p)\nresult=dict(p,arg=[4],extra=[6])\nprint(list(result),result)\nprint(base[\"arg\"] is p[\"arg\"],result[5] is p[5],result[\"tail\"] is p[\"tail\"])\np[\"arg\"]=[2]\nprint(base[\"arg\"],result[\"arg\"],p[\"arg\"],g.gi_suspended)\n",
+      "stdout": "['arg', 5, 'tail', 'extra'] {'arg': [4], 5: [8], 'tail': [9], 'extra': [6]}\nTrue True True\n[7] [4] [2] False\n"
+    },
+    {
+      "id": "frame-mapping-constructor-arity-before-key-protocol",
+      "stage": "LA275",
+      "source": "def produce(x):\n yield x\np=produce(7).gi_frame.f_locals\nclass Key:\n def __hash__(self):\n  print(\"hash\")\n  return 23\nkey=Key()\np[key]=8\ntry:\n dict(p, {}, x=9)\nexcept TypeError as error:\n print(str(error))\nprint(p[\"x\"])\n",
+      "stdout": "hash\nhash\ndict expected at most 1 argument, got 2\n7\n"
+    },
+    {
+      "id": "frame-mapping-constructor-reads-source-before-keywords",
+      "stage": "LA275",
+      "source": "def produce(x):\n yield x\np=produce(7).gi_frame.f_locals\nclass Key:\n armed=False\n def __hash__(self):\n  if self.armed:\n   print(\"mapping hash\")\n   p[\"x\"]=81\n  return 23\nk=Key()\np[k]=5\nk.armed=True\nd=dict(p,x=99)\nprint(d[\"x\"],p[\"x\"],list(d)[1] is k)\n",
+      "stdout": "mapping hash\nmapping hash\nmapping hash\n99 81 True\n"
     }
   ]
 }
