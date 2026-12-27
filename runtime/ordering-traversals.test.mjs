@@ -18,6 +18,12 @@ for (const item of corpus.cases.filter(item => corpus.implemented_stages.include
       compileOptions: profile, options: {maxWork: 20000000}});
     assert.equal(result.error?.type, item.error_type, JSON.stringify(result.error));
     assert.equal(result.stdout, item.stdout ?? '');
+    if (item.id === 'list-sort-original-dynamic-frame') {
+      const frame = result.error.traceback.at(-1);
+      assert.equal(frame.function, 'key');
+      assert.equal(frame.location.filename, 'ordering-original.py');
+      assert.equal(frame.location.span[0], 2);
+    }
     closed(result);
   });
 }

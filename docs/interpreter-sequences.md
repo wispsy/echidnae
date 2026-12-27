@@ -40,11 +40,11 @@ Existing composed execution resource observations remain unchanged.
 Later finite deliveries add [min/max/sum](interpreter-aggregations.md) and
 [map/filter/enumerate/zip](interpreter-traversals.md), including owned callbacks
 and Python 3.14 strict-length checks. The [practical-container contract](interpreter-practical-containers.md)
-also adopts owned iterable list extension and selected methods. Dictionary
-construction/update, in-place list sorting, broader text/container methods,
-binary construction hints and structural dictionary mutation during equality
-retain separate gates. [Reversed, hints and sorted](interpreter-ordering-traversals.md)
-now have their own finite delivery. These slices do not close #116.
+also adopts owned iterable list extension, practical dictionary construction
+and updates, and selected methods. [Reverse traversal, hints and sorting](interpreter-ordering-traversals.md)
+includes bounded in-place list sorting. Broader text/container methods, binary
+construction hints and structural dictionary mutation during equality retain
+separate gates. #116 continues to track the remaining container APIs.
 
 References: [range and sequence types](https://docs.python.org/3.14/builtins/stdtypes.html#ranges),
 [all/any signatures](https://docs.python.org/3.14/builtins/functions.html#all),
