@@ -2976,6 +2976,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               if (values.isDict(right) || right instanceof FrameLocalsValue) { task = frameUpdate({receiver: left, source: right, self: true, after: completion}, site); continue; }
               task = arithmeticTask("bit-or", args, site, completion, depth, 0, null, true); continue;
             }
+            if (inplace && values.isDict(left)) {
+              task = callTask(classes.builtin("dict.__ior__"), [left, right], [], [], site, completion, depth); continue;
+            }
             if (left instanceof FrameLocalsValue && (values.isDict(right) || right instanceof FrameLocalsValue) || right instanceof FrameLocalsValue && values.isDict(left)) {
               const receiver = left instanceof FrameLocalsValue ? left : right;
               task = frameSnapshot(receiver, site, continuation("frame-result", {action: "task", task, receiver})); continue;
@@ -4035,6 +4038,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             }
             if (["__iadd__", "__imul__", "__isub__", "__iand__", "__ior__", "__ixor__"].includes(nativeName)) {
               if (keywords.length || rest.length !== 1) python("TypeError", nativeName + " takes one argument");
+              if (nativeOwner === "dict" && nativeName === "__ior__" && rest[0] instanceof FrameLocalsValue) {
+                task = populateDictionary(original, rest, [], [], site, continuation("init", {instance: original, after: completion}), depth);
+                continue;
+              }
               const op = {__iadd__: "add", __imul__: "multiply", __isub__: "subtract", __iand__: "bit-and", __ior__: "bit-or", __ixor__: "bit-xor"}[nativeName];
               if (op === "multiply" && userProtocol(operands[0])) { task = unaryTask("index", operands[0], site, continuation("native-repeat", {receiver: original, inplace: true, after: completion}), depth); continue; }
               const result = values.inplace(op, receiver, operands[0]);
