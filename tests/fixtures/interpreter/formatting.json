@@ -9,7 +9,8 @@
     "LA191",
     "LA192",
     "LA314",
-    "LA315"
+    "LA315",
+    "LA316"
   ],
   "cases": [
     {
@@ -1640,6 +1641,12 @@
       "source": "class Render:\n    def __repr__(self):\n        raise AttributeError(\"body\")\nascii(Render())\n",
       "stdout": "",
       "error_type": "AttributeError"
+    },
+    {
+      "id": "ascii-composed-installed-report",
+      "stage": "LA316",
+      "source": "class Reading:\n    def __init__(self,name,value):\n        self.name=name\n        self.value=value\n    def __repr__(self):\n        return \"Reading\"+repr((self.name,self.value))\nentries=[Reading(\"caf\u00e9\",21.5),Reading(\"\ud83c\udf21\",1e-5)]\nreport={\"station\":\"\u00cele\",\"entries\":entries}\nhistory=[report]\nhistory.append(history)\nprint(ascii(history))\n",
+      "stdout": "[{'station': '\\xcele', 'entries': [Reading('caf\\xe9', 21.5), Reading('\\U0001f321', 1e-05)]}, [...]]\n"
     }
   ]
 }
