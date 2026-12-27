@@ -7,7 +7,8 @@
     "R1",
     "LA190",
     "LA191",
-    "LA192"
+    "LA192",
+    "LA314"
   ],
   "cases": [
     {
@@ -1582,6 +1583,36 @@
         }
       ],
       "stdout": "{'report': [1.5]}\n"
+    },
+    {
+      "id": "ascii-code-point-widths",
+      "stage": "LA314",
+      "source": "print(ascii(\"A\u00e9\u00ff\u0100\u03a9\ud83d\ude00\\ud800\\n\\x7f\"))\n",
+      "stdout": "'A\\xe9\\xff\\u0100\\u03a9\\U0001f600\\ud800\\n\\x7f'\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "ascii-repr-quoting-and-retained-call",
+      "stage": "LA314",
+      "source": "render=ascii\ns=\"caf\u00e9's \\ path\"\nprint(render(s), render([s, 1.5, b\"\\xff\"]))\n",
+      "stdout": "\"caf\\xe9's \\\\ path\" [\"caf\\xe9's \\\\ path\", 1.5, b'\\xff']\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "ascii-positional-signature",
+      "stage": "LA314",
+      "source": "def check(call):\n    try: call()\n    except TypeError as error: print(str(error))\ncheck(lambda: ascii())\ncheck(lambda: ascii(1,2))\ncheck(lambda: ascii(object=1))\n",
+      "stdout": "ascii() takes exactly one argument (0 given)\nascii() takes exactly one argument (2 given)\nascii() takes no keyword arguments\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
     }
   ]
 }

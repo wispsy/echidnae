@@ -235,7 +235,7 @@ export function completion(kind, fields = {}) {
           record.lower < 0 || record.lower > record.upper || record.upper > record.index)
         throw new TypeError("Invalid directory ordering phase.");
       break;
-    case "exec-return": case "single-display": record = {kind, after}; break;
+    case "ascii-result": case "exec-return": case "single-display": record = {kind, after}; break;
     case "item-result": record = {kind, receiver: fields.receiver, after}; break;
     case "index-result": record = {kind, receiver: fields.receiver, after}; break;
     case "hash-result": record = {kind, receiver: fields.receiver, after}; break;
@@ -557,7 +557,7 @@ function visit(record) {
     case "native-bytes-init": return [record.receiver, ...completionRoots(record.after)];
     case "native-new": return [record.type, ...completionRoots(record.after)];
     case "eval-locals": case "eval-builtins-probe": case "eval-builtins-default": case "eval-builtins-stored": return [record.source, record.globals, record.locals, record.builtins, record.key, record.closure, ...completionRoots(record.after)];
-    case "exec-return": case "single-display": return completionRoots(record.after);
+    case "ascii-result": case "exec-return": case "single-display": return completionRoots(record.after);
     case "import-argument": case "import-package": case "import-spec": case "import-spec-parent": case "import-name": case "import-path":
     case "import-fromlist-path": case "import-loaded": case "import-truth": case "import-iterator": case "import-next": case "import-member": case "import-all-probe": case "import-all": case "import-child-loaded":
     case "import-statement-locals": case "import-statement-call": return [record.name, record.globals, record.locals, record.fromlist, record.module, record.iterator, record.outer, record.item, ...completionRoots(record.after)];
