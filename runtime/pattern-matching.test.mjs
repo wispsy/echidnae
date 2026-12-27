@@ -290,3 +290,21 @@ match Rows():
   assert.equal(result.stdout, 'entered\n');
   for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(result.closed[key], 0, key);
 });
+
+test('class patterns retain the subject through a parked metaclass metadata getter', async () => {
+  await parkedMatch(`
+class Meta(type):
+    @property
+    def __match_args__(self):
+        print("match metadata")
+        return ("value", None)
+class Subject(metaclass=Meta):
+    def __init__(self):
+        self.value = [self]
+def make():
+    return Subject()
+match make():
+    case Subject(value) as subject:
+        print(value[0] is subject)
+`, 'match metadata\n', 'match metadata\nTrue\n');
+});

@@ -25,7 +25,9 @@
     "LA298",
     "LA299",
     "LA300",
-    "LA302"
+    "LA302",
+    "LA303",
+    "LA304"
   ],
   "cases": [
     {
@@ -526,6 +528,24 @@
       "stage": "LA302",
       "source": "class Empty: pass\nclass Number(int): pass\nclass Duplicate:\n    __match_args__ = (\"a'b\", \"a'b\")\n    def __getattr__(self, name):\n        print(\"attribute\", name)\n        return 7\ntry:\n    match Empty():\n        case Empty(value): print(\"unexpected\")\nexcept TypeError as error:\n    print(str(error))\nfor kind, subject in ((Number, Number(7)), (Duplicate, Duplicate())):\n    try:\n        match subject:\n            case kind(first, second): print(\"unexpected\")\n    except TypeError as error:\n        print(str(error))\n",
       "stdout": "Empty() accepts 0 positional sub-patterns (1 given)\nNumber() accepts 1 positional sub-pattern (2 given)\nattribute a'b\nDuplicate() got multiple sub-patterns for attribute \"a'b\"\n"
+    },
+    {
+      "id": "class-pattern-validates-only-requested-positions",
+      "stage": "LA303",
+      "source": "class Meta(type):\n    @property\n    def __match_args__(self):\n        print(\"metadata\")\n        return (\"value\", None)\nclass Subject(metaclass=Meta):\n    @property\n    def value(self):\n        print(\"attribute\")\n        return 7\nsubject = Subject()\nmatch subject:\n    case Subject(value=captured): print(\"keyword\", captured)\nmatch subject:\n    case Subject(captured): print(\"positional\", captured)\ntry:\n    match subject:\n        case Subject(never, invalid): print(\"unexpected\")\nexcept TypeError as error:\n    print(str(error), captured)\n",
+      "stdout": "attribute\nkeyword 7\nmetadata\nattribute\npositional 7\nmetadata\nattribute\n__match_args__ elements must be strings (got NoneType) 7\n"
+    },
+    {
+      "id": "missing-class-positional-metadata-falls-back-to-native-self",
+      "stage": "LA303",
+      "source": "class Missing(AttributeError): pass\nclass Meta(type):\n    @property\n    def __match_args__(self):\n        print(\"missing metadata\")\n        raise Missing()\nclass Number(int, metaclass=Meta): pass\nnumber = Number(7)\nmatch \"not a number\":\n    case Number(value): print(\"unexpected\")\n    case _: print(\"instance miss\")\nmatch number:\n    case Number(value): print(value is number, value)\n",
+      "stdout": "instance miss\nmissing metadata\nTrue 7\n"
+    },
+    {
+      "id": "pattern-eligibility-composed-installed-report",
+      "stage": "LA304",
+      "source": "class Row:\n    __match_args__ = (\"values\",)\n    values = [7, 8]\n    def __len__(self):\n        return 1\n    def __getitem__(self, name):\n        return self\n    def get(self, key, default):\n        return self if key == \"row\" else default\nrow = Row()\nview = type(dict.__dict__)(row)\nmatch row:\n    case {}: print(\"unexpected\")\n    case _: print(\"unwrapped row\")\nmatch view:\n    case {\"row\": Row([first, *rest])}: print(first, rest)\ntry:\n    match view:\n        case {\"row\": Row(first, second)}: print(\"unexpected\")\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "unwrapped row\n7 [8]\nRow() accepts 1 positional sub-pattern (2 given)\n"
     }
   ]
 }
