@@ -301,3 +301,21 @@ test('fixed-point formatting bounds precision and grouped output and releases fa
   assert.equal(oom.error.code, 'OOM');
   closed(oom);
 });
+
+test('significant-digit formatting bounds precision, exponent text and grouped output', async () => {
+  for (const [spec, expected] of [
+    ['.65536g', /Float format precision/],
+    ['.65535e', /Float format result length/],
+    ['#.65535g', /Float format result length/],
+    ['#.50000_g', /Float format result length/],
+  ]) {
+    const result = await run('format(1.0e-100, "' + spec + '")\n');
+    assert.equal(result.error.code, 'BUDGET');
+    assert.match(result.error.message, expected);
+    closed(result);
+  }
+  const exact = await run('print(len(format(1.0, ".65530e")),len(format(1.0, ".65535g")))\n');
+  assert.equal(exact.error, undefined, JSON.stringify(exact.error));
+  assert.equal(exact.stdout, '65536 1\n');
+  closed(exact);
+});
