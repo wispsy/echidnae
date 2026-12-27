@@ -22,7 +22,12 @@
     "LA295",
     "LA296",
     "LA297",
-    "LA298"
+    "LA298",
+    "LA299",
+    "LA300",
+    "LA302",
+    "LA303",
+    "LA304"
   ],
   "cases": [
     {
@@ -481,6 +486,66 @@
       "stage": "LA298",
       "source": "class Record:\n    def __init__(self):\n        self.data = {\"first\": [7], \"tail\": [8]}\n        self.default = None\n    def __len__(self):\n        return len(self.data)\n    def __getitem__(self, key):\n        return self.data[key]\n    def keys(self):\n        yield \"first\"\n        yield \"tail\"\n    def get(self, key, default):\n        if key == \"missing\":\n            print(\"shared default\", self.default is default)\n        self.default = default\n        return self.data.get(key, default)\n    def advance(self):\n        self.data[\"tail\"] = [9]\n        return False\nProxy = type(dict.__dict__)\nbacking = Record()\nview = Proxy(Proxy(backing))\ntry:\n    view[\"first\"] = 0\nexcept TypeError:\n    print(\"read only\")\nmatch view:\n    case {\"first\": found, \"missing\": missing}: print(\"unexpected\")\n    case {\"first\": older, **before} if backing.advance(): print(\"unexpected\")\n    case {\"first\": current, **after}:\n        print(older is current, before[\"tail\"], after[\"tail\"])\n",
       "stdout": "read only\nshared default True\nTrue [8] [9]\n"
+    },
+    {
+      "id": "sequence-pattern-length-and-iterator-disagree",
+      "stage": "LA299",
+      "source": "class Rows(list):\n    def __len__(self):\n        print(\"length\")\n        return 2\n    def __iter__(self):\n        print(\"iterate\")\n        return list.__iter__(self)\nfor subject in (Rows([1]), Rows([1, 2, 3])):\n    original = \"unset\"\n    try:\n        match subject:\n            case [original, last]: print(\"unexpected\")\n            case _: print(\"unexpected miss\")\n    except ValueError as error:\n        print(str(error), original)\n    try:\n        match subject:\n            case [original, *middle, last]: print(original, middle, last)\n    except ValueError as error:\n        print(str(error), original)\n",
+      "stdout": "length\niterate\nnot enough values to unpack (expected 2, got 1) unset\nlength\niterate\nnot enough values to unpack (expected at least 2, got 1) unset\nlength\niterate\ntoo many values to unpack (expected 2) unset\nlength\niterate\n1 [2] 3\n"
+    },
+    {
+      "id": "sequence-unpack-reuses-exact-length-diagnostics",
+      "stage": "LA299",
+      "source": "for values in ((1, 2, 3), [1, 2, 3], iter([1, 2, 3]), (1,)):\n    try:\n        left, right = values\n    except ValueError as error:\n        print(str(error))\n",
+      "stdout": "too many values to unpack (expected 2, got 3)\ntoo many values to unpack (expected 2, got 3)\ntoo many values to unpack (expected 2)\nnot enough values to unpack (expected 2, got 1)\n"
+    },
+    {
+      "id": "sequence-pattern-ignores-advertised-class",
+      "stage": "LA300",
+      "source": "class Spoof:\n    @property\n    def __class__(self):\n        print(\"advertised\")\n        return list\n    def __len__(self):\n        raise AssertionError(\"unexpected length\")\n    def __getitem__(self, key):\n        raise AssertionError(\"unexpected item\")\nsubject = Spoof()\nmatch subject:\n    case [_, _]: print(\"unexpected\")\n    case _: print(\"sequence miss\")\nmatch subject:\n    case list(value): print(value is subject)\nclass Actual(list):\n    @property\n    def __class__(self):\n        raise AssertionError(\"unexpected advertisement\")\nmatch Actual([7]):\n    case [value]: print(value)\n",
+      "stdout": "sequence miss\nadvertised\nTrue\n7\n"
+    },
+    {
+      "id": "discarded-star-observes-current-length",
+      "stage": "LA300",
+      "source": "class Growing(list):\n    def __len__(self):\n        size = list.__len__(self)\n        print(\"length\", size)\n        return size\n    def __getitem__(self, key):\n        print(\"item\", key)\n        if key == 0:\n            self.append(9)\n        return list.__getitem__(self, key)\n    def __iter__(self):\n        raise AssertionError(\"unexpected iteration\")\nmatch Growing([4, 5]):\n    case [first, *_, last]: print(first, last)\n",
+      "stdout": "length 2\nitem 0\nlength 3\nitem 2\n4 9\n"
+    },
+    {
+      "id": "released-buffer-keeps-sequence-shape",
+      "stage": "LA300",
+      "source": "view = memoryview(b\"ab\")\nview.release()\nmatch view:\n    case [*_]: print(\"sequence shape\")\nfor use in (\"length\", \"iteration\"):\n    try:\n        if use == \"length\":\n            match view:\n                case [_, _]: print(\"unexpected\")\n        else:\n            match view:\n                case [*parts]: print(\"unexpected\")\n    except ValueError:\n        print(use)\n",
+      "stdout": "sequence shape\nlength\niteration\n"
+    },
+    {
+      "id": "class-pattern-needs-an-actual-type-and-exact-metadata",
+      "stage": "LA302",
+      "source": "class Advertised:\n    @property\n    def __class__(self):\n        print(\"unexpected type check\")\n        return type\ntarget = Advertised()\ntry:\n    match 7:\n        case target(value): print(\"unexpected\")\nexcept TypeError as error:\n    print(str(error))\nclass Arguments(tuple): pass\nclass Name(str): pass\nclass Subject:\n    field = 7\nfor args in (None, Arguments((\"field\",)), (Name(\"field\"),)):\n    Subject.__match_args__ = args\n    try:\n        match Subject():\n            case Subject(value): print(\"unexpected\")\n    except TypeError as error:\n        print(str(error))\n",
+      "stdout": "called match pattern must be a class\nSubject.__match_args__ must be a tuple (got NoneType)\nSubject.__match_args__ must be a tuple (got Arguments)\n__match_args__ elements must be strings (got Name)\n"
+    },
+    {
+      "id": "class-pattern-positional-arity-and-duplicate-spelling",
+      "stage": "LA302",
+      "source": "class Empty: pass\nclass Number(int): pass\nclass Duplicate:\n    __match_args__ = (\"a'b\", \"a'b\")\n    def __getattr__(self, name):\n        print(\"attribute\", name)\n        return 7\ntry:\n    match Empty():\n        case Empty(value): print(\"unexpected\")\nexcept TypeError as error:\n    print(str(error))\nfor kind, subject in ((Number, Number(7)), (Duplicate, Duplicate())):\n    try:\n        match subject:\n            case kind(first, second): print(\"unexpected\")\n    except TypeError as error:\n        print(str(error))\n",
+      "stdout": "Empty() accepts 0 positional sub-patterns (1 given)\nNumber() accepts 1 positional sub-pattern (2 given)\nattribute a'b\nDuplicate() got multiple sub-patterns for attribute \"a'b\"\n"
+    },
+    {
+      "id": "class-pattern-validates-only-requested-positions",
+      "stage": "LA303",
+      "source": "class Meta(type):\n    @property\n    def __match_args__(self):\n        print(\"metadata\")\n        return (\"value\", None)\nclass Subject(metaclass=Meta):\n    @property\n    def value(self):\n        print(\"attribute\")\n        return 7\nsubject = Subject()\nmatch subject:\n    case Subject(value=captured): print(\"keyword\", captured)\nmatch subject:\n    case Subject(captured): print(\"positional\", captured)\ntry:\n    match subject:\n        case Subject(never, invalid): print(\"unexpected\")\nexcept TypeError as error:\n    print(str(error), captured)\n",
+      "stdout": "attribute\nkeyword 7\nmetadata\nattribute\npositional 7\nmetadata\nattribute\n__match_args__ elements must be strings (got NoneType) 7\n"
+    },
+    {
+      "id": "missing-class-positional-metadata-falls-back-to-native-self",
+      "stage": "LA303",
+      "source": "class Missing(AttributeError): pass\nclass Meta(type):\n    @property\n    def __match_args__(self):\n        print(\"missing metadata\")\n        raise Missing()\nclass Number(int, metaclass=Meta): pass\nnumber = Number(7)\nmatch \"not a number\":\n    case Number(value): print(\"unexpected\")\n    case _: print(\"instance miss\")\nmatch number:\n    case Number(value): print(value is number, value)\n",
+      "stdout": "instance miss\nmissing metadata\nTrue 7\n"
+    },
+    {
+      "id": "pattern-eligibility-composed-installed-report",
+      "stage": "LA304",
+      "source": "class Row:\n    __match_args__ = (\"values\",)\n    values = [7, 8]\n    def __len__(self):\n        return 1\n    def __getitem__(self, name):\n        return self\n    def get(self, key, default):\n        return self if key == \"row\" else default\nrow = Row()\nview = type(dict.__dict__)(row)\nmatch row:\n    case {}: print(\"unexpected\")\n    case _: print(\"unwrapped row\")\nmatch view:\n    case {\"row\": Row([first, *rest])}: print(first, rest)\ntry:\n    match view:\n        case {\"row\": Row(first, second)}: print(\"unexpected\")\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "unwrapped row\n7 [8]\nRow() accepts 1 positional sub-pattern (2 given)\n"
     }
   ]
 }
