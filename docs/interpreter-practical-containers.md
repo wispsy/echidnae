@@ -32,14 +32,20 @@ use their own lookup contracts. Subtype subscription has a separate missing-key 
 | LA-262–LA-264 | `^` on `dict_keys` and `dict_items` | Iterable operands contribute distinct elements. Two items views cancel equal pairs before hashing the surviving pairs, so equal unhashable values can cancel. Composed source and installed-package tests cover comparisons, algebra and live mutation in both profiles. |
 | LA-266–LA-274 | `list.sort(*, key=None, reverse=False)` | Stable in-place ordering returns None. Reverse truth precedes detachment and key calls follow input order. Callback writes to the list are discarded when the items are restored. Growth raises ValueError after a successful sort. |
 | LA-275–LA-283 | Frame-local sources for `dict`, native update and in-place union, dictionary displays and keyword calls | The mapping captures ordered keys and reads live values. Construction applies keywords last. Native update and in-place union preserve partial writes. See the [frame-locals contract](interpreter-generator-frames.md#frame-locals-as-a-construction-source). |
+| LA-284–LA-286 | Large native keys and items views | A native keys view can initialize a result set in one allocation pass. Comparisons, disjointness and algebra between large native views of the same kind use charged, operation-local lookup indexes. Source mutations remain visible on later calls. |
 
 LA-193–LA-195 separately adopt [min/max and sum](interpreter-aggregations.md),
 including owned key/comparison/addition callbacks and composed offline reports.
 LA-196–LA-201 add [lazy map/filter/enumerate/zip](interpreter-traversals.md)
 with owned callbacks, strict traversal and composed reports.
 LA-202–LA-210 adopt [reversed, construction/expansion hints and stable sorted](interpreter-ordering-traversals.md).
-The ordering contract also covers in-place list sorting. Remaining text methods
-and larger native view workloads retain their issue owners.
+The ordering contract also covers in-place list sorting. The acceleration applies
+to exact dictionaries with at least 32 entries per indexed operand, using integer,
+boolean, string and None keys. Items views require values from those same families.
+Hash collisions within an indexed operand, subtype owners and callback-bearing
+operands use the existing owned operations. These paths still share the VM's
+work and memory budgets. The existing container limit accepts a 1,024-element
+result and raises the container budget error at 1,025.
 
 `practical-containers.json` records exact source observations. The shared test
 manifest runs the admitted profiles in Node and Chromium through draining,
