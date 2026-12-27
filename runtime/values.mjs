@@ -1,5 +1,5 @@
 // Independent Python values. Native Number is used only inside explicit floats.
-import {GeneratorValue, FrameValue, FrameLocalsValue, generatorRoots, Cell, Environment, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, ClassValue, HierarchyTransaction, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, IntegerIdentityRecord, TracebackValue} from "./function-objects.mjs";
+import {GeneratorValue, FrameValue, FrameLocalsValue, generatorRoots, Cell, Environment, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, ClassValue, HierarchyTransaction, ListSortStorage, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, IntegerIdentityRecord, TracebackValue} from "./function-objects.mjs";
 import {isPrintable} from "./string-printability.mjs";
 import {divideIntegers, powerIntegers, powerReals, modularPower, roundInteger, roundReal, reprReal, parseInteger, parseReal, parseComplex, complexArithmetic, complexPower} from "./numeric.mjs";
 export const VALUE_LIMITS = Object.freeze({digits: 4096, text: 65536, items: 1024, depth: 32});
@@ -557,6 +557,24 @@ export class ValueRuntime {
     if (!(range instanceof RangeValue)) return;
     const length = value instanceof IteratorValue ? value.exhausted ? 0n : range.length - value.index : range.length;
     if (length > 9223372036854775807n) this.fail("OverflowError", "Python int too large to convert to length hint");
+  }
+  emptyConstructionHint(value) {
+    if (value instanceof IteratorValue) {
+      if (value.exhausted) return true;
+      const source = value.value;
+      if (source instanceof DictValue || source instanceof SetValue)
+        return value.remaining === 0 || value.size !== (source instanceof SetValue ? source.storage : source).entries.length;
+      if (source instanceof RangeValue || source instanceof MemoryViewValue) return value.index >= source.length;
+      return value.index >= elements(source).length;
+    }
+    if (sequence(value)) return elements(value).length === 0;
+    if (value instanceof RangeValue) return value.length === 0n;
+    if (value instanceof DictValue) return value.entries.length === 0;
+    if (value instanceof ClassNamespaceValue) return this.classNamespaceDictionary(value).entries.length === 0;
+    if (value instanceof DictionaryViewValue) return value.dictionary.entries.length === 0;
+    if (value instanceof SetValue) return value.storage.entries.length === 0;
+    if (value instanceof MemoryViewValue) return value.length === 0;
+    return false;
   }
   isDict(value) { return value instanceof DictValue; }
   isSet(value) { return value instanceof SetValue; }
@@ -1288,8 +1306,11 @@ export class ValueRuntime {
     this.limit(value.items.length < VALUE_LIMITS.items, "Container length budget exceeded.");
     this.charge(1);
     this.resize(value, 64 + 8 * (value.items.length + 1), [...value.items, item]);
-    value.items.push(item); return null;
+    value.items.push(item);
+    this.markListGrowth(value);
+    return null;
   }
+  markListGrowth(value) { if (value.sortMutated === false) value.sortMutated = true; }
   remove(value, key) {
     if (value instanceof MemoryViewValue) { this.liveView(value); this.fail("TypeError", "cannot delete memory"); }
     if (value instanceof BinaryValue && value.mutable) this.fail("UnsupportedOperationError", "Bytearray deletion requires a later value stage.", "UNSUPPORTED");
@@ -1344,7 +1365,10 @@ export class ValueRuntime {
       if (!remove) positions.forEach((index, offset) => { items[index] = replacement[offset]; });
     }
     this.limit(items.length <= VALUE_LIMITS.items, "Container length budget exceeded."); this.charge(value.items.length + items.length);
-    this.resize(value, 64 + 8 * items.length, items); value.items = items; return null;
+    const grew = items.length > value.items.length;
+    this.resize(value, 64 + 8 * items.length, items); value.items = items;
+    if (grew) this.markListGrowth(value);
+    return null;
   }
   slice(value, start, stop, step) {
     if (value instanceof MemoryViewValue) this.liveView(value);
@@ -1725,6 +1749,7 @@ export function encodeValue(value) {
 // Logical byte costs and explicit edges for the lifetime/accounting layer.
 // Primitive BigInts are conservatively counted per root/edge; object aliases once.
 export function valueLayout(value) {
+  if (value instanceof ListSortStorage) return {bytes: 96, children: [value.owner, value.working]};
   if (value instanceof IntegerIdentityRecord) return {bytes: 64 + 2 * (value.integer.toString().length + value.identity.toString().length), children: []};
   if (value === null || typeof value === "boolean") return {bytes: 8, children: []};
   if (typeof value === "bigint") {

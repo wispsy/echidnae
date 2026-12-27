@@ -12,7 +12,11 @@
     "LA207",
     "LA208",
     "LA209",
-    "LA210"
+    "LA210",
+    "LA267",
+    "LA268",
+    "LA269",
+    "LA270"
   ],
   "cases": [
     {
@@ -1580,12 +1584,117 @@
       "stdout": "[1]\n"
     },
     {
-      "id": "list-sort-boundary",
-      "stage": "Future",
+      "id": "list-sort-in-place",
+      "stage": "LA267",
       "source": "a=[2,1]\na.sort()\nprint(a)\n",
-      "owner": "#116",
-      "boundary": "In-place list sorting and mutation during sorting remain separately owned.",
-      "stdout": "[1, 2]\n"
+      "stdout": "[1, 2]\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "list-sort-return-none-and-alias",
+      "stage": "LA267",
+      "source": "a=[3,-1,2,0,2]\nalias=a\nprint(a.sort(),a,alias is a)\nprint(a.sort(reverse=True),alias)\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "None [-1, 0, 2, 2, 3] True\nNone [3, 2, 2, 0, -1]\n"
+    },
+    {
+      "id": "list-sort-stable-ties-and-owned-identities",
+      "stage": "LA268",
+      "source": "first=[2,\"first\"]\nlast=[2,\"last\"]\na=[first,[1,\"other\"],last]\nprint(a.sort(key=lambda row:row[0]),a[1] is first,a[2] is last)\nprint(a.sort(key=lambda row:row[0],reverse=True),a[0] is first,a[1] is last)\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "None True True\nNone True True\n"
+    },
+    {
+      "id": "list-sort-subtype-binding-and-shadowing",
+      "stage": "LA268",
+      "source": "class L(list):\n def __iter__(self): raise ValueError(\"wrong iterator\")\n def __lt__(self,other): raise ValueError(\"wrong receiver comparison\")\nclass Shadow(L):\n def sort(self): return \"own\"\na=L([3,1,2])\nb=a.sort\nprint(b(),list.__getitem__(a,slice(None)))\nc=Shadow([2,1])\nprint(c.sort(),list.sort(c,reverse=False),list.__getitem__(c,slice(None)))\nd=[4,2]\nprint(list.__dict__[\"sort\"](d),d)\n",
+      "stdout": "None [1, 2, 3]\nown None [1, 2]\nNone [2, 4]\n"
+    },
+    {
+      "id": "list-sort-signature-errors",
+      "stage": "LA268",
+      "source": "def report(callback):\n try: callback()\n except TypeError as e: print(str(e))\na=[2,1]\nreport(lambda:a.sort(1,unexpected=1))\nreport(lambda:a.sort(unexpected=1,key=None,reverse=False))\nreport(lambda:a.sort(key=None,worse=2))\nreport(lambda:list.sort())\nreport(lambda:list.sort(self=a))\nreport(lambda:list.sort((2,1),unknown=1))\nreport(lambda:a.sort(key=3))\nprint(a,[].sort(key=3))\n",
+      "stdout": "sort() takes no positional arguments\nsort() takes at most 2 keyword arguments (3 given)\nsort() got an unexpected keyword argument 'worse'\nunbound method list.sort() needs an argument\nunbound method list.sort() needs an argument\ndescriptor 'sort' for 'list' objects doesn't apply to a 'tuple' object\n'int' object is not callable\n[2, 1] None\n"
+    },
+    {
+      "id": "list-sort-primitive-families",
+      "stage": "LA268",
+      "source": "numbers=[2**100,True,1.5,-2**100,False]\nwords=[\"z\",\"\u00e9\",\"\ud83d\ude00\",\"a\"]\npairs=[(2,1),(1,2),(1,1)]\nnumbers.sort()\nwords.sort()\npairs.sort()\nprint(numbers,words,pairs)\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "[-1267650600228229401496703205376, False, True, 1.5, 1267650600228229401496703205376] ['a', 'z', '\u00e9', '\ud83d\ude00'] [(1, 1), (1, 2), (2, 1)]\n"
+    },
+    {
+      "id": "list-sort-reverse-truth-before-detach",
+      "stage": "LA269",
+      "source": "a=[2,1]\nclass Reverse:\n def __bool__(self):\n  print(\"reverse\",a)\n  a.append(3)\n  return True\ndef key(value):\n print(\"key\",value,a)\n return value\nprint(a.sort(key=key,reverse=Reverse()),a)\n",
+      "stdout": "reverse [2, 1]\nkey 2 []\nkey 1 []\nkey 3 []\nNone [3, 2, 1]\n"
+    },
+    {
+      "id": "list-sort-alias-mutation-and-empty-noops",
+      "stage": "LA269",
+      "source": "def grow(a):\n a.insert(0,5)\n a.pop()\ndef replace(a):\n a[:]=[5,6]\n a.clear()\ndef noop(a):\n a.reverse()\n a.clear()\n a.extend([])\n a.extend(iter([]))\n del a[:]\n a.sort()\nfor action in (grow,replace,noop):\n a=[3,1]\n alias=a\n def key(x):\n  action(alias)\n  return x\n try: print(a.sort(key=key),a)\n except ValueError as e: print(str(e),alias)\n",
+      "stdout": "list modified during sort [1, 3]\nlist modified during sort [1, 3]\nNone [1, 3]\n"
+    },
+    {
+      "id": "list-sort-empty-iterator-hints",
+      "stage": "LA269",
+      "source": "class Empty:\n def __init__(self,hint): self.hint=hint\n def __iter__(self): return self\n def __next__(self): raise StopIteration\n def __length_hint__(self): return self.hint\ndef nothing():\n if False: yield 1\nfor source in (Empty(0),Empty(7),nothing(),range(0),{}):\n a=[2,1]\n def key(x):\n  a.extend(source)\n  return x\n try: print(a.sort(key=key),a)\n except ValueError as e: print(str(e),a)\n",
+      "stdout": "None [1, 2]\nlist modified during sort [1, 2]\nlist modified during sort [1, 2]\nNone [1, 2]\nNone [1, 2]\n"
+    },
+    {
+      "id": "list-sort-comparison-truth-and-live-iterator",
+      "stage": "LA269",
+      "source": "a=[]\nclass Truth:\n def __bool__(self):\n  print(\"truth\",len(a))\n  return True\nclass Value:\n def __init__(self,n): self.n=n\n def __lt__(self,other):\n  print(self.n,other.n,len(a))\n  return Truth()\na.extend([Value(2),Value(1)])\ni=iter(a)\na.sort()\nprint([v.n for v in i])\n",
+      "stdout": "1 2 0\ntruth 0\n[1, 2]\n"
+    },
+    {
+      "id": "list-sort-no-hint-iterator-exhausted-during-detach",
+      "stage": "LA269",
+      "source": "a=[3,1]\ni=iter(a)\ndef key(x):\n print(next(i,\"done\"),len(a))\n return x\na.sort(key=key)\nprint(next(i,\"done\"),a)\n",
+      "stdout": "done 0\ndone 0\ndone [1, 3]\n"
+    },
+    {
+      "id": "list-sort-reverse-error-before-detach",
+      "stage": "LA270",
+      "source": "a=[3,1]\nclass Reverse:\n def __bool__(self):\n  a.append(2)\n  raise ValueError(\"reverse\")\ndef key(x):\n print(\"unexpected key\")\n return x\ntry: a.sort(key=key,reverse=Reverse())\nexcept ValueError as e: print(str(e),a)\n",
+      "stdout": "reverse [3, 1, 2]\n"
+    },
+    {
+      "id": "list-sort-key-error-precedes-mutation-error",
+      "stage": "LA270",
+      "source": "a=[3,1,2]\noriginal=StopIteration(\"key\")\ndef key(x):\n print(x,list(a))\n if x==1:\n  a.append(8)\n  raise original\n return x\ntry: a.sort(key=key,reverse=True)\nexcept StopIteration as e: print(e is original,str(e),a)\na.sort()\nprint(a)\n",
+      "stdout": "3 []\n1 []\nTrue key [3, 1, 2]\n[1, 2, 3]\n"
+    },
+    {
+      "id": "list-sort-comparison-failure-restores-descending-storage",
+      "stage": "LA270",
+      "source": "class V:\n def __init__(self,n): self.n=n\n def __lt__(self,other):\n  print(self.n,other.n,len(a))\n  a.append(7)\n  raise LookupError(\"comparison\")\na=[V(3),V(1)]\nfirst=a[0]\ntry: a.sort(reverse=True)\nexcept LookupError as e: print(str(e),a[0] is first,[x.n for x in a])\n",
+      "stdout": "3 1 0\ncomparison True [3, 1]\n"
+    },
+    {
+      "id": "list-sort-bad-rich-truth-restores-owner",
+      "stage": "LA270",
+      "source": "class BadTruth:\n def __bool__(self): return 3\nclass V:\n def __lt__(self,other): return BadTruth()\na=[V(),V()]\nfirst=a[0]\ntry: a.sort()\nexcept TypeError: print(a[0] is first,len(a))\n",
+      "stdout": "True 2\n"
+    },
+    {
+      "id": "list-sort-original-dynamic-frame",
+      "stage": "LA270",
+      "source": "code=compile('def key(value):\\n raise ValueError(\"original list.sort key\")\\n',\"ordering-original.py\",\"exec\")\nexec(code)\na=[3,1]\na.sort(key=key)\n",
+      "error_type": "ValueError",
+      "stdout": ""
     }
   ]
 }
