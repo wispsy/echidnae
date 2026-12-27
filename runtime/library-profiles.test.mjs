@@ -4,6 +4,8 @@ import {readFile} from "node:fs/promises";
 import {libraryProfile, hostProfile, verifyLibraries, compileProfileSource} from "./library-profiles.mjs";
 import {compileSelectedSource, registryLibraryProfile} from "./library-selection.mjs";
 import {ModuleSession} from "./module-session.mjs";
+import {ClassValue} from "./function-objects.mjs";
+import {runSourceRequest} from "./source-request.mjs";
 
 const text = async name => (await readFile(new URL(name, import.meta.url), "utf8")).replaceAll("\r\n", "\n");
 const supplied = (id = "operator/1") => Promise.all(libraryProfile(id).modules.map(async ({name, package: package_, imports, source, notice}) =>
@@ -68,4 +70,45 @@ test("pattern ABCs require an intact opt-in classes source selection", async () 
   finally { registry.close(); }
   libraries[0].source = libraries[0].source.replace("abstractmethod", "abstractmethoD");
   await assert.rejects(compileProfileSource("import abc", {profile, libraries, languageProfile}), {code: "LIBRARY_INTEGRITY"});
+});
+
+test("virtual ABC edges leave both sides eligible for logical collection", async () => {
+  const profile = "pattern-abcs/1";
+  const {registry} = await compileProfileSource(`
+from abc import ABC
+class Holder(ABC): pass
+class Kept: pass
+def register():
+    class Temporary: pass
+    class TransientABC(ABC): pass
+    Holder.register(Temporary)
+    TransientABC.register(Kept)
+    print(issubclass(Temporary, Holder), issubclass(Kept, TransientABC))
+register()
+print(issubclass(Kept, Holder))
+`, {profile, libraries: await supplied(profile), languageProfile: "classes-source/1"});
+  const session = new ModuleSession(registry);
+  let stdout = "";
+  try {
+    session.run({maxWork: 10000000}, value => { stdout += value; });
+    assert.equal(stdout, "True True\nFalse\n");
+    const names = session.memory.liveValues(ClassValue).map(value => value.name);
+    assert.ok(names.includes("Holder") && names.includes("Kept"));
+    assert.ok(!names.includes("Temporary") && !names.includes("TransientABC"));
+  } finally { session.close(); registry.close(); }
+  for (const key of ["bytes", "objects", "roots", "frames", "external"]) assert.equal(session.stats()[key], 0, key);
+});
+
+test("an ordinary module named abc has no private profile helpers", async () => {
+  const result = await runSourceRequest({
+    modules: [{
+      name: "app", package: false, imports: ["abc"], source: "import abc", notice: "Test application",
+    }, {
+      name: "abc", package: false, imports: [], source: "_abc_subclass\n", notice: "Test module",
+    }],
+    compileOptions: {languageProfile: "classes-source/1"},
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.error.type, "NameError");
+  assert.equal(result.closed.objects, 0);
 });

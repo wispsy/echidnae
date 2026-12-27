@@ -5,7 +5,8 @@
   "library_profile": "pattern-abcs/1",
   "reference_version": "3.14.7",
   "implemented_stages": [
-    "LA307"
+    "LA307",
+    "LA310"
   ],
   "cases": [
     {
@@ -19,6 +20,18 @@
       "stage": "LA307",
       "source": "from abc import ABC, abstractmethod\nclass Source(ABC):\n    @classmethod\n    @abstractmethod\n    def parse(cls): pass\n    @staticmethod\n    @abstractmethod\n    def clean(): pass\nclass WithResult(Source):\n    def __new__(cls): return 7\ntry:\n    object.__new__(Source)\nexcept TypeError as error:\n    print(str(error))\nprint(WithResult(), Source.__dict__[\"parse\"].__isabstractmethod__)\n",
       "stdout": "Can't instantiate abstract class Source without an implementation for abstract methods 'clean', 'parse'\n7 True\n"
+    },
+    {
+      "id": "virtual-abc-membership-and-cycle-rejection",
+      "stage": "LA310",
+      "source": "from abc import ABC\nclass Parent(ABC): pass\nclass Child(Parent): pass\nclass Ordinary: pass\nclass Derived(Ordinary): pass\nprint(issubclass(Derived, Parent))\nprint(Child.register(Ordinary) is Ordinary, Child.register(Ordinary) is Ordinary)\nprint(issubclass(Derived, Child), issubclass(Derived, Parent), isinstance(Derived(), Parent))\ntry:\n    Parent.register(object)\nexcept RuntimeError as error:\n    print(str(error))\ntry:\n    Parent.register(1)\nexcept TypeError as error:\n    print(str(error))\nclass Advertised:\n    @property\n    def __class__(self): return Derived\nprint(isinstance(Advertised(), Parent))\n",
+      "stdout": "False\nTrue True\nTrue True True\nRefusing to create an inheritance cycle\nCan only register classes\nTrue\n"
+    },
+    {
+      "id": "collection-abc-protocols-and-native-membership",
+      "stage": "LA310",
+      "source": "import collections.abc\nfrom collections import abc\nfrom collections.abc import Mapping, Sequence, KeysView\nprint(collections.abc is abc, isinstance(\"text\", Sequence), isinstance({}, Mapping))\nclass Rows(Sequence):\n    def __len__(self): return 2\n    def __getitem__(self, key): return [4, 5][key]\nclass Records(Mapping):\n    def __init__(self): self.data = {\"first\": 7}\n    def __len__(self): return len(self.data)\n    def __iter__(self): return iter(self.data)\n    def __getitem__(self, key): return self.data[key]\nrows = Rows()\ndata = Records()\nkeys = data.keys()\nprint(list(rows), 5 in rows, 6 in rows)\nprint(isinstance(keys, KeysView), list(keys), data.get(\"first\"), data.get(\"second\", 8))\ndata.data[\"second\"] = 9\nprint(len(keys), \"second\" in keys, list(keys))\n",
+      "stdout": "True True True\n[4, 5] True False\nTrue ['first'] 7 8\n2 True ['first', 'second']\n"
     }
   ]
 }
