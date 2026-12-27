@@ -31,7 +31,13 @@
     "LA-242",
     "LA-243",
     "LA-244",
-    "LA-245"
+    "LA-245",
+    "LA-246",
+    "LA-248",
+    "LA-249",
+    "LA-251",
+    "LA-252",
+    "LA-253"
   ],
   "cases": [
     {
@@ -1673,12 +1679,10 @@
       "stdout": "equal\ntruth\nequal\ntruth\nTrue True\n"
     },
     {
-      "id": "dict-subclass-view-proxy-boundary",
-      "stage": "SubtypeProxy",
+      "id": "dict-subclass-view-proxy",
+      "stage": "LA-251",
       "source": "class D(dict): pass\nd=D()\nd[1]=7\nprint(d.keys().mapping[1])\n",
-      "stdout": "7\n",
-      "owner": "#116",
-      "boundary": "Dictionary-subclass view mappings require an adopted mapping override/owner contract."
+      "stdout": "7\n"
     },
     {
       "id": "dict-view-set-boundary",
@@ -2618,6 +2622,78 @@
       "stage": "LA-245",
       "source": "class Mapping:\n def __getattribute__(self,name):\n  if name=='keys': print('probe')\n  return object.__getattribute__(self,name)\n def keys(self):\n  print('keys')\n  return ['left','right']\n def __getitem__(self,key):\n  print('item',key)\n  return key\nprint(dict(Mapping(),right=9))\n",
       "stdout": "probe\nprobe\nkeys\nitem left\nitem right\n{'left': 'left', 'right': 9}\n"
+    },
+    {
+      "id": "dict-initialization-retains-identity",
+      "stage": "LA-246",
+      "source": "class D(dict):\n def __setitem__(self,key,value): raise AssertionError('native init must not dispatch item writes')\nd=D([('a',1)], b=2)\nview=d.items()\nprint(type(d) is D, list(view))\nprint(d.__init__([('a',3),('c',4)], b=5), list(view))\nprint(dict.__init__(d,d, extra=6), list(view))\nprint(dict.__init__(d), list(view))\nn=dict.__new__(D, [('unused',8)], also=9)\nprint(type(n) is D, list(n))\nbase={'old':1}\nprint(dict.__init__(base,[('new',2)], self=3),base)\n",
+      "stdout": "True [('a', 1), ('b', 2)]\nNone [('a', 3), ('b', 5), ('c', 4)]\nNone [('a', 3), ('b', 5), ('c', 4), ('extra', 6)]\nNone [('a', 3), ('b', 5), ('c', 4), ('extra', 6)]\nTrue []\nNone {'old': 1, 'new': 2, 'self': 3}\n"
+    },
+    {
+      "id": "dict-initialization-partial-write",
+      "stage": "LA-246",
+      "source": "class D(dict):\n def __init__(self, **kw):\n  super().__init__(start=1, **kw)\nd=D(extra=2)\nview=d.keys()\ndef pairs():\n yield ['first',3]\n print(list(view))\n yield ['invalid']\ntry: dict.__init__(d,pairs(), last=4)\nexcept ValueError as error: print(error)\ntry: d.__init__([('late',5)])\nexcept TypeError: print('custom keyword-only')\nprint(list(d.items()))\n",
+      "stdout": "['start', 'extra', 'first']\ndictionary update sequence element #1 has length 1; 2 is required\ncustom keyword-only\n[('start', 1), ('extra', 2), ('first', 3)]\n"
+    },
+    {
+      "id": "dict-fromkeys-signature-and-identity",
+      "stage": "LA-248",
+      "source": "shared=[]\na=dict.fromkeys([True,1,'last'], shared)\nprint(list(a), next(iter(a)) is True,a[1] is shared,a['last'] is shared)\nprint(dict.fromkeys('baab'),{}.fromkeys(range(2)))\nfor call in [lambda: dict.fromkeys(),lambda: dict.fromkeys([],1,2),lambda: dict.fromkeys(iterable=[])]:\n try: call()\n except TypeError as error: print(error)\n",
+      "stdout": "[True, 'last'] True True True\n{'b': None, 'a': None} {0: None, 1: None}\nfromkeys expected at least 1 argument, got 0\nfromkeys expected at most 2 arguments, got 3\ndict.fromkeys() takes no keyword arguments\n"
+    },
+    {
+      "id": "dict-fromkeys-native-cached-hashes",
+      "stage": "LA-248",
+      "source": "armed=False\nclass Key:\n def __hash__(self):\n  if armed: raise AssertionError('rehashed')\n  return 7\n def __eq__(self,other):\n  if armed: print('equal')\n  return self is other\nfirst=Key(); second=Key()\ndictionary={first:1, second:2}\na_set={first}\nfrozen=frozenset(a_set)\narmed=True\ncopied=dict.fromkeys(dictionary, [7])\nprint(next(iter(copied)) is first,list(copied.values()))\nprint(next(iter(dict.fromkeys(a_set))) is first,next(iter(dict.fromkeys(frozen))) is first)\n",
+      "stdout": "equal\nTrue [[7], [7]]\nTrue True\n"
+    },
+    {
+      "id": "dict-fromkeys-native-mutation-during-collision",
+      "stage": "LA-248",
+      "source": "armed=False\nclass Key:\n def __hash__(self): return 7\n def __eq__(self, other):\n  if armed:\n   print('equal')\n   source[99]=5\n  return self is other\nfirst=Key(); second=Key()\nsource={first:1,second:2}\narmed=True\nresult=dict.fromkeys(source)\nprint(len(result),list(result)[-1])\n",
+      "stdout": "equal\n3 99\n"
+    },
+    {
+      "id": "dict-fromkeys-subtype-callback-order",
+      "stage": "LA-249",
+      "source": "class D(dict):\n def __init__(self):\n  print('init')\n  super().__init__(default=1)\n def __setitem__(self,key,value):\n  print('set',key)\n  super().__setitem__(key,value)\nclass Source:\n def __iter__(self):\n  print('iter')\n  yield 'a'\n  yield 'a'\n  yield 'b'\nshared=[]\nresult=D.fromkeys(Source(), shared)\nprint(type(result) is D,list(result),result['a'] is shared,result['b'] is shared)\nraw=dict.__dict__['fromkeys']\nprint(type(raw(D,[])) is D)\n",
+      "stdout": "init\niter\nset a\nset a\nset b\nTrue ['default', 'a', 'b'] True True\ninit\nTrue\n"
+    },
+    {
+      "id": "dict-fromkeys-constructor-return-and-failure",
+      "stage": "LA-249",
+      "source": "class Foreign(dict):\n def __new__(cls):\n  return [0]\nprint(Foreign.fromkeys([0],8))\nclass Failing(dict):\n def __init__(self):\n  print('init')\n  raise ValueError('stop')\ndef keys():\n print('iteration should not start')\n yield 1\ntry: Failing.fromkeys(keys())\nexcept ValueError: print('stopped')\n",
+      "stdout": "[8]\ninit\nstopped\n"
+    },
+    {
+      "id": "dict-subclass-view-proxy-owner",
+      "stage": "LA-251",
+      "source": "class D(dict):\n def __getitem__(self,key):\n  if type(key) is slice: return key.stop\n  if key=='tag': return self.tag\n  return super().__getitem__(key)\n def __iter__(self):\n  print('iter')\n  yield from dict.__iter__(self)\n def __len__(self):\n  print('len')\n  return dict.__len__(self)\n def __missing__(self,key): return key\nd=D(first=[7])\nd.tag=[8]\nview=dict.items(d)\np=view.mapping\nprint(p is view.mapping,p['first'] is d['first'])\nd['second']=9\ndel view\ndel d\nprint(p['tag'],p['missing'],p[0:4],tuple(p))\ntry: p['first']=0\nexcept TypeError: print('read-only')\n",
+      "stdout": "False True\niter\n[8] missing 4 ('first', 'second')\nread-only\n"
+    },
+    {
+      "id": "dict-subclass-view-proxy-forwards-protocols",
+      "stage": "LA-252",
+      "source": "class D(dict):\n def __iter__(self): print('iter'); return iter(['virtual'])\n def __len__(self): print('len'); return 2\n def __bool__(self): raise AssertionError('proxy truth uses len')\n def __contains__(self,key): print('in',key); return key=='virtual'\n def __reversed__(self): print('reverse'); return iter(['backward'])\n def __hash__(self): return 42\n def __repr__(self): return 'proxy target'\n def __str__(self): return 'target text'\nd=D(real=7)\np=d.keys().mapping\nprint(list(p),len(p),bool(p),not p)\nprint('virtual' in p,'real' in p,list(reversed(p)),hash(p))\nprint(p,repr(p),str(p))\nprint(type(p).__len__(p),tuple(p.__iter__()),p.__hash__(),p.__repr__(),p.__str__())\nclass Plain(dict): pass\nprint(list(type(p).__reversed__(p)), list(reversed(dict.values(Plain(a=1,b=2)).mapping)))\n",
+      "stdout": "iter\nlen\nlen\nlen\nlen\n['virtual'] 2 True False\nin virtual\nin real\nreverse\nTrue False ['backward'] 42\ntarget text mappingproxy(proxy target) target text\nlen\niter\n2 ('virtual',) 42 mappingproxy(proxy target) target text\nreverse\n['backward'] ['b', 'a']\n"
+    },
+    {
+      "id": "dict-subclass-view-proxy-delegates-mapping-methods",
+      "stage": "LA-252",
+      "source": "class D(dict):\n def keys(self): print('keys'); return ['target','extra']\n def values(self): print('values'); return [8,9]\n def items(self): print('items'); return [('target',8),('extra',9)]\n def copy(self): print('copy'); return {'copy':8}\n def get(self,key,default): print('get',key,default if default is None or type(default) is list else 'sentinel'); return self[key] if key=='target' else default\n def __getitem__(self,key): print('item',key); return 8 if key=='target' else 9\np=dict.keys(D(storage=0)).mapping\nprint(p.keys(),p.values(),p.items(),p.copy())\nprint(p.get('target'),p.get('missing',[5]),dict(p))\nmatch p:\n case {'target': 8, **rest}: print(rest)\ntry: p.get(key='target')\nexcept TypeError as error: print(error)\n",
+      "stdout": "keys\nvalues\nitems\ncopy\n['target', 'extra'] [8, 9] [('target', 8), ('extra', 9)] {'copy': 8}\nget target None\nitem target\nget missing [5]\nkeys\nitem target\nitem extra\n8 [5] {'target': 8, 'extra': 9}\nget target sentinel\nitem target\nkeys\nitem target\nitem extra\n{'extra': 9}\nmappingproxy.get() takes no keyword arguments\n"
+    },
+    {
+      "id": "dict-subclass-view-proxy-comparison-and-union",
+      "stage": "LA-252",
+      "source": "class D(dict):\n def __eq__(self,other): print('equal', list(other)); return True\n def __or__(self,other): print('union', list(other)); return ['right']\n def __ror__(self,other): print('reflected', list(other)); return ['left']\np=dict.items(D(a=1)).mapping\nq={'b':2}.items().mapping\nprint(p==q, p|q, {'x':3}|p)\nprint(type(p).__eq__(p,q),type(p).__or__(p,q))\nplain=type(p)(p)\nprint(plain==q, plain|q)\n",
+      "stdout": "equal ['b']\nunion ['b']\nreflected ['x']\nTrue ['right'] ['left']\nequal ['b']\nunion ['b']\nTrue ['right']\nequal ['b']\nunion ['b']\nTrue ['right']\n"
+    },
+    {
+      "id": "dict-subclass-view-proxy-composed-construction",
+      "stage": "LA-253",
+      "source": "class D(dict):\n def __missing__(self,key): return ['fallback',key]\n def get(self,key,default):\n  if key=='noisy': raise ValueError(key)\n  return dict.get(self,key,default)\nowner=D.fromkeys(['first','second'],[7])\np=dict.values(owner).mapping\ndict.__init__(owner,[('tail',8)],last=9)\nprint(list(dict(p)),p['first'] is p['second'],p['missing'])\ntry: p.get('noisy')\nexcept ValueError as error: print(error, len(p))\ntry: p|={'extra':9}\nexcept TypeError: print('read-only',list(owner))\n",
+      "stdout": "['first', 'second', 'tail', 'last'] True ['fallback', 'missing']\nnoisy 4\nread-only ['first', 'second', 'tail', 'last']\n"
     }
   ]
 }

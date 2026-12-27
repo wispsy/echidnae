@@ -263,12 +263,6 @@
     },
     {
       "path": "runtime/class-values.mjs",
-      "site": "if (receiver.owner !== undefined) this.fail(\"UnsupportedOperationError\", \"Dictionary subclass view mappings require the #116 proxy contract\", \"UNSUPPORTED\");",
-      "owner": "#116",
-      "boundary": "Dictionary-subclass view mapping proxies require their own mapping override and owner contract; exact-dictionary view mappings are adopted."
-    },
-    {
-      "path": "runtime/class-values.mjs",
       "site": "this.fail(\"UnsupportedOperationError\", \"Further metaclass special protocols require a separate stage\", \"UNSUPPORTED\");",
       "owner": "table:native-apis",
       "boundary": "Adopted finite names execute through owned paths; unadopted names use the native field/API/slot owners."
@@ -596,12 +590,6 @@
       "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Backend function construction is outside the finite verified source-code interface.\");",
       "owner": "boundary:source-interface",
       "boundary": "Finite source code/frame interface excludes raw backend code constructors, native layouts and frame debugging."
-    },
-    {
-      "path": "runtime/operation-runtime.mjs",
-      "site": "if (rest.length || keywords.length) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Populated dictionary constructors remain #116\");",
-      "owner": "#116",
-      "boundary": "Populated/general dictionary constructor signatures."
     },
     {
       "path": "runtime/operation-runtime.mjs",

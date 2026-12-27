@@ -35,7 +35,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   const importer = dynamicImporter({state, moduleContext, values, classes, builtinLookup, python, hard});
   const userProtocol = value => classes.protocolObject(value);
   const sourceDisplay = () => state.frames.at(-1)?.pool.code.version >= 4;
-  const containerDisplay = value => sourceDisplay() && values.representationKind(value) !== null;
+  const containerDisplay = value => sourceDisplay() &&
+    (values.representationKind(value) !== null || subtypeProxyOwner(value) !== null);
   const exceptionDisplay = value => value instanceof ExceptionValue && (value.name === "KeyError" || ["UnicodeTranslateError", "UnicodeEncodeError", "UnicodeDecodeError"].includes(value.name) || value.nativeFields?.has("msg") || value.args.length > 1 ||
     value.args.length === 1 && !(value.args[0] === null || ["bigint", "boolean"].includes(typeof value.args[0]) || value.args[0] instanceof StringValue));
   const genericHash = value => value === null ? values.pythonHash(null) : typeof value === "boolean" || typeof value === "bigint" ? values.objectId(value) : values.identityHash(value);
@@ -593,6 +594,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (receiver instanceof ProtocolIteratorValue && receiver.kind === "indexed")
       return receiver.exhausted ? valueTask(null, site, after) :
         unaryTask("len", receiver.source, site, continuation("hint-indexed", record), depth);
+    if (subtypeProxyOwner(receiver))
+      return unaryTask("len", receiver, site, continuation("hint-length", record), depth);
     if (!userProtocol(receiver)) {
       values.checkConstructionHint(receiver);
       return valueTask(null, site, after);
@@ -944,6 +947,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       hard("BYTECODE", "BytecodeError", "Invalid mapping pattern extraction operands.");
     state.temporaries.push(receiver, keys);
     if (rest) {
+      if (subtypeProxyOwner(receiver)) {
+        const result = values.dict([]);
+        const after = continuation("match-mapping-remove", {keys, result, position: 0});
+        return attributeTask(receiver, "keys", site,
+          continuation("call-map-lookup", {receiver: result, mapping: receiver, mode: "pattern-rest", after}));
+      }
       const backing = proxy ? values.classNamespaceDictionary(receiver) : dictionary;
       // These native keys cannot run Python while the snapshot is copied.
       const nativeKeys = proxy && !backing.ownedKeys &&
@@ -1246,6 +1255,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (["unpack-next", "unpack-rest-next"].includes(current.kind)) return unpackFinish(current, site);
       if (current.kind === "call-star-next") return valueTask(current.receiver, site, current.after);
       if (current.kind === "consume-next") return consumeFinish(current.name, current.result, site, current.after);
+      if (current.kind === "dict-fromkeys-next") return valueTask(current.result, site, current.after);
       if (current.kind === "dict-update-pair-next") return valueTask(null, site, current.after);
       if (current.kind === "selection-next") return selectionFinish(current, site);
       if (current.kind === "sum-next") return valueTask(sumMaterialize(current), site, current.after);
@@ -1368,6 +1378,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     }
     if (completion?.kind === "syntax-message")
       return valueTask(values.binary("add", classes.payload(value), completion.suffix), site, completion.after);
+    if (completion?.kind === "proxy-repr") {
+      const prefix = Array.from("mappingproxy(", char => char.codePointAt(0));
+      const points = classes.payload(value).points;
+      charge(prefix.length + points.length + 1);
+      return valueTask(values.string([...prefix, ...points, 41]), site, completion.after);
+    }
     if (completion?.kind === "proxy-get") return valueTask(value.items[0] ? value.items[1] : completion.fallback, site, completion.after);
     if (completion?.kind === "view-item") {
       const [found, item] = values.comparisonSequence(value);
@@ -1377,6 +1393,14 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         compareTask("equal", item, needle, site, continuation("contains-result", completion), completion.depth);
     }
     if (completion?.kind === "dict-union") return unionNext(completion, site);
+    if (completion?.kind === "dict-fromkeys-created")
+      return populateDictionaryKeys(value, completion.source, completion.item, site, completion.after, completion.depth);
+    if (completion?.kind === "dict-fromkeys-iter")
+      return dictionaryFromKeysNext({...completion, iterator: value}, site);
+    if (completion?.kind === "dict-fromkeys-next")
+      return itemTask(completion.result, value, site, continuation("dict-fromkeys-stored", completion), completion.depth, "set", completion.item);
+    if (completion?.kind === "dict-fromkeys-stored") return dictionaryFromKeysNext(completion, site);
+    if (completion?.kind === "dict-fromkeys-cached") return dictionaryFromKeysCached(completion, site);
     if (completion?.kind === "dict-update-keywords") return updateDictionaryKeywords(completion, site);
     if (completion?.kind === "dict-update-pairs")
       return unaryTask("iter", completion.source, site, continuation("dict-update-pair-iterator", completion), completion.depth);
@@ -2460,6 +2484,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         serial: left.namespace ? entry.position : null}), depth,
       "probe", null, values.dictionaryEntryHash(entry));
   };
+  const subtypeProxyOwner = value =>
+    value instanceof ClassNamespaceValue && values.classNamespaceOwner(value) instanceof InstanceValue ? value.owner : null;
+  const proxyOperand = value => value instanceof ClassNamespaceValue ?
+    subtypeProxyOwner(value) ?? values.classNamespaceDictionary(value) : value;
   const proxyRelay = (left, right, after) => continuation("relay", {receiver: left, after: continuation("relay", {receiver: right, after})});
   const nativeDictionaryIteration = receiver => {
     if (!(receiver instanceof InstanceValue) || !classes.hasSlot(receiver.type, "__iter__")) return true;
@@ -2493,6 +2521,25 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return valueTask(null, site, after);
     }
     return unionNext({left: original, right: source, result: receiver, serial: -1, size, after, depth}, site);
+  };
+  const dictionaryFromKeysNext = (record, site) =>
+    unaryTask("next", record.iterator, site, continuation("dict-fromkeys-next", record), record.depth);
+  const dictionaryFromKeysCached = (record, site) => {
+    const {result, source, item, position, after, depth} = record;
+    state.temporaries.push(result, source, item);
+    const index = values.dictionaryPosition(source, position);
+    if (index < 0) return valueTask(result, site, after);
+    const entry = source.entries[index];
+    return dictionaryTask(result, entry.key, site,
+      continuation("dict-fromkeys-cached", {...record, position: entry.position + 1}),
+      depth, "set", item, values.dictionaryEntryHash(entry));
+  };
+  const populateDictionaryKeys = (result, iterable, item, site, after, depth) => {
+    const record = {result, item, after, depth};
+    const source = values.isDict(iterable) ? iterable : values.isSet(iterable) ? iterable.storage : null;
+    if (values.isDict(result) && source)
+      return dictionaryFromKeysCached({...record, source, position: 0}, site);
+    return unaryTask("iter", iterable, site, continuation("dict-fromkeys-iter", record), depth);
   };
   const updateDictionaryKeywords = (record, site) => {
     const {receiver, keywords, items, position, after, depth} = record;
@@ -2763,8 +2810,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           if (operation === "bit-or" && (left instanceof ClassNamespaceValue || right instanceof ClassNamespaceValue)) {
             if (inplace && left instanceof ClassNamespaceValue) python("TypeError", "mappingproxy does not support in-place union");
             if (left instanceof ClassNamespaceValue || !userProtocol(left) || task.position > 0) {
-              const a = left instanceof ClassNamespaceValue ? values.classNamespaceDictionary(left) : left;
-              const b = right instanceof ClassNamespaceValue ? values.classNamespaceDictionary(right) : right;
+              const a = proxyOperand(left), b = proxyOperand(right);
               task = arithmeticTask("bit-or", [a, b], site, proxyRelay(left, right, completion), depth); continue;
             }
           }
@@ -2942,8 +2988,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           const ordering = Object.hasOwn(ORDERING_SLOTS, operation);
           if (left instanceof ClassNamespaceValue || right instanceof ClassNamespaceValue) {
             if (left instanceof ClassNamespaceValue || !userProtocol(left) || position > 0) {
-              const a = left instanceof ClassNamespaceValue ? values.classNamespaceDictionary(left) : left;
-              const b = right instanceof ClassNamespaceValue ? values.classNamespaceDictionary(right) : right;
+              const a = proxyOperand(left), b = proxyOperand(right);
               if (values.isDict(a)) values.enableNamespace(a);
               if (values.isDict(b)) values.enableNamespace(b);
               task = compareTask(operation, a, b, site, proxyRelay(left, right, completion), depth); continue;
@@ -3013,7 +3058,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             task = unaryTask("iter", receiver, site, continuation("search-iter", {receiver, key, after: completion, depth}), depth); continue;
           }
           if (receiver instanceof ClassNamespaceValue) {
-            task = dictionaryTask(values.classNamespaceDictionary(receiver), key, site, continuation("relay", {receiver, after: completion}), depth, "contains"); continue;
+            const owner = subtypeProxyOwner(receiver), after = continuation("relay", {receiver, after: completion});
+            task = owner ? containsTask(owner, key, site, after, depth) :
+              dictionaryTask(values.classNamespaceDictionary(receiver), key, site, after, depth, "contains");
+            continue;
           }
           if (values.isBinary(receiver) && userProtocol(key)) {
             task = unaryTask("index", key, site, continuation("binary-member", {receiver, after: completion}), depth); continue;
@@ -3055,6 +3103,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           if (receiver instanceof ClassNamespaceValue) {
             if (operation !== "get") python("TypeError", "Class namespace views do not support item mutation");
+            const owner = subtypeProxyOwner(receiver);
+            if (owner) {
+              const key = task.kind === "slice" ? values.sliceKey(...task.parts) : task.key;
+              task = itemTask(owner, key, site, continuation("relay", {receiver, after: completion}), depth);
+              continue;
+            }
             if (task.kind === "slice") hard("UNSUPPORTED", "UnsupportedOperationError", "Slice namespace keys require their own stage.");
             task = dictionaryTask(values.classNamespaceDictionary(receiver), task.key, site, continuation("relay", {receiver, after: completion}), depth); continue;
           }
@@ -3104,6 +3158,18 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           const {operation, value, optionalLength} = task;
           if (operation === "index" && typeof value?.nativePayload === "bigint") { task = valueTask(value.nativePayload, site, continuation("relay", {receiver: value, after: completion})); continue; }
           state.temporaries.push(...operationRoots(task));
+          if (value instanceof ClassNamespaceValue && ["len", "iter", "hash", "truth", "not", "repr", "str"].includes(operation)) {
+            const owner = subtypeProxyOwner(value);
+            if (owner) {
+              if (++depth > maxDepth) python("RecursionError", "maximum mapping proxy dispatch depth exceeded");
+              const fields = {receiver: value, after: completion};
+              if (operation === "truth" || operation === "not")
+                task = unaryTask("len", owner, site, continuation("protocol-result", {...fields, operation, slot: "__len__", depth}), depth);
+              else
+                task = unaryTask(operation, owner, site, continuation(operation === "repr" ? "proxy-repr" : "relay", fields), depth);
+              continue;
+            }
+          }
           if (operation === "vars-missing") python("TypeError", "vars() argument must have a __dict__ attribute");
           if (operation === "property-name-missing") python("AttributeError", "'property' object has no attribute '__name__'");
           if (["hash", "hash-unhashable"].includes(operation)) {
@@ -3590,8 +3656,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             task = nativeOwner === "method" ? unaryTask("hash", args[0].callable, site,
               continuation("native-method-hash", {receiver: args[0], after: completion}), depth) : valueTask(values.pythonHash(args[0]), site, completion); continue;
           }
-          if (nativeName === "__reversed__" && ["list", "range"].includes(nativeOwner)) {
+          if (nativeName === "__reversed__" && ["list", "range", "dict"].includes(nativeOwner)) {
             if (keywords.length || args.length !== 1) python("TypeError", "__reversed__() takes no arguments");
+            if (nativeOwner === "dict") {
+              task = valueTask(values.dictionaryIterator(classes.payload(args[0]), 0, true, args[0]), site, completion); continue;
+            }
             task = nativeReverse(args[0], site, completion); continue;
           }
           if (nativeName === "__length_hint__" && ["reversed", "list_reverseiterator"].includes(nativeOwner)) {
@@ -3705,6 +3774,21 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             const codec = classes.payload(bound.get("encoding")), errors = classes.payload(bound.get("errors"));
             task = valueTask(encoding ? values.encodeText(receiver, codec, errors, false, args[0]) : values.decodeBinary(receiver, codec, errors), site, completion); continue;
           }
+          if (nativeOwner === "dict" && nativeName === "fromkeys") {
+            if (keywords.length) python("TypeError", "dict.fromkeys() takes no keyword arguments");
+            const count = args.length - 1;
+            if (count < 1) python("TypeError", "fromkeys expected at least 1 argument, got " + count);
+            if (count > 2) python("TypeError", "fromkeys expected at most 2 arguments, got " + count);
+            const [type, source, item = null] = args;
+            task = callTask(type, [], [], [], site,
+              continuation("dict-fromkeys-created", {source, item, after: completion, depth}), depth);
+            continue;
+          }
+          if (nativeOwner === "dict" && nativeName === "__init__") {
+            const [receiver, ...rest] = args;
+            if (rest.length > 1) python("TypeError", "dict expected at most 1 argument, got " + rest.length);
+            task = populateDictionary(receiver, rest, keywords, keywordValues, site, completion, depth); continue;
+          }
           if ((NATIVE_SUBCLASS_BASES.includes(nativeOwner) || ["bool", "range", "slice", "memoryview", "NoneType", "NotImplementedType"].includes(nativeOwner)) && callable.name.includes(".") &&
               (nativeName === "__new__" || args[0] instanceof InstanceValue && args[0].nativePayload !== undefined || NATIVE_PROTOCOL_KEYS.includes(nativeName) || nativeOwner === "list" && nativeName === "append")) {
             if (nativeName === "__new__") {
@@ -3714,11 +3798,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             }
             const original = args[0], receiver = classes.payload(original), rest = args.slice(1), operands = rest.map(item => classes.payload(item));
             const finish = continuation("relay", {receiver: original, after: completion});
-            if (nativeName === "__init__" && ["list", "dict", "set", "bytearray"].includes(nativeOwner)) {
-              if (nativeOwner === "dict") {
-                if (rest.length || keywords.length) hard("UNSUPPORTED", "UnsupportedOperationError", "Populated dictionary constructors remain #116");
-                task = valueTask(null, site, finish); continue;
-              }
+            if (nativeName === "__init__" && ["list", "set", "bytearray"].includes(nativeOwner)) {
               if (nativeOwner === "bytearray" && rest.length && (rest.length > 1 || keywords.length || typeof classes.payload(rest[0]) === "bigint" || values.isBinary(classes.payload(rest[0])))) {
                 task = callTask(classes.builtin("bytearray"), rest, keywords, keywordValues, site,
                   continuation("native-bytes-init", {receiver: original, after: completion}), depth); continue;
@@ -4327,7 +4407,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             count("builtin:" + callable.name);
             if (args.length > 1 || keywords.length) python("TypeError", callable.name + "() accepts at most one positional argument");
             const source = args[0];
-            if (args.length && (source instanceof FrameLocalsValue || source instanceof GeneratorValue || userProtocol(source) || source instanceof ProtocolIteratorValue)) {
+            if (args.length && (source instanceof FrameLocalsValue || source instanceof GeneratorValue || userProtocol(source) || source instanceof ProtocolIteratorValue || subtypeProxyOwner(source))) {
               task = consumeTask(callable.name, source, site, completion, depth); continue;
             }
             if (callable.name === "tuple" && values.isSequenceType(source, "tuple")) { task = valueTask(source, site, completion); continue; }
@@ -4439,6 +4519,30 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             const [receiver, other] = args, name = callable.name.slice(callable.name.indexOf(".") + 1);
             const proxy = receiver instanceof ClassNamespaceValue, view = receiver instanceof DictionaryViewValue;
             if (!(proxy || view)) python("TypeError", "Native mapping operation requires a matching receiver");
+            const owner = proxy ? subtypeProxyOwner(receiver) : null;
+            if (owner && ["keys", "values", "items", "copy", "get"].includes(name)) {
+              if (name === "get") {
+                if (keywords.length) python("TypeError", "mappingproxy.get() takes no keyword arguments");
+                if (args.length < 2) python("TypeError", "get expected at least 1 argument, got 0");
+                if (args.length > 3) python("TypeError", "get expected at most 2 arguments, got " + (args.length - 1));
+              } else {
+                if (keywords.length) python("TypeError", "mappingproxy." + name + "() takes no keyword arguments");
+                if (args.length !== 1) python("TypeError", "mappingproxy." + name + "() takes no arguments (" + (args.length - 1) + " given)");
+              }
+              const operands = name === "get" ? [other, args[2] ?? null] : [];
+              const after = continuation("relay", {receiver, after: completion});
+              task = attributeTask(owner, name, site, continuation("invoke", {args: operands, keywords: [], keywordValues: [], after, depth}), depth);
+              continue;
+            }
+            const unary = {__len__: "len", __iter__: "iter", __hash__: "hash", __repr__: "repr", __str__: "str"}[name];
+            if (owner && unary) {
+              if (args.length !== 1 || keywords.length) python("TypeError", "Native mapping operation takes no arguments");
+              task = unaryTask(unary, receiver, site, completion, depth); continue;
+            }
+            if (owner && name === "__reversed__") {
+              if (args.length !== 1 || keywords.length) python("TypeError", "Native mapping operation takes no arguments");
+              task = callTask(classes.builtin("reversed"), [receiver], [], [], site, completion, depth); continue;
+            }
             const dictionary = proxy ? values.classNamespaceDictionary(receiver) : receiver.dictionary;
             if (["get", "__contains__", "__getitem__", "__eq__", "__ne__", "__lt__", "__le__", "__gt__", "__ge__", "__or__", "__ror__", "__ior__"].includes(name)) {
               if (name !== "get" && (args.length !== 2 || keywords.length)) python("TypeError", "Native mapping operation requires one argument");
@@ -4448,10 +4552,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               const comparisons = {__eq__: "equal", __ne__: "not-equal", __lt__: "less", __le__: "less-equal", __gt__: "greater", __ge__: "greater-equal"};
               if (proxy && comparisons[name]) {
                 if (values.isDict(other)) values.enableNamespace(other);
-                task = compareTask(comparisons[name], dictionary, other instanceof ClassNamespaceValue ? values.classNamespaceDictionary(other) : other, site, proxyRelay(receiver, other, completion), depth); continue;
+                task = compareTask(comparisons[name], owner ?? dictionary, proxyOperand(other), site, proxyRelay(receiver, other, completion), depth); continue;
               }
               if (proxy && ["__or__", "__ror__"].includes(name)) {
-                task = arithmeticTask("bit-or", name === "__or__" ? [dictionary, other] : [other, dictionary], site, proxyRelay(receiver, other, completion), depth); continue;
+                const a = owner ?? dictionary, b = proxyOperand(other);
+                task = arithmeticTask("bit-or", name === "__or__" ? [a, b] : [b, a], site, proxyRelay(receiver, other, completion), depth); continue;
               }
             } else if (["keys", "values", "items", "copy", "__len__", "__iter__", "__reversed__", "__hash__"].includes(name)) {
               if (args.length !== 1 || keywords.length) python("TypeError", "Native mapping operation takes no arguments");
@@ -4467,6 +4572,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (keywords.length) python("TypeError", "reversed() takes no keyword arguments");
             if (args.length !== 1) python("TypeError", "reversed expected 1 argument, got " + args.length);
             const receiver = args[0];
+            const owner = subtypeProxyOwner(receiver);
+            if (owner) {
+              task = callTask(callable, [owner], [], [], site, continuation("relay", {receiver, after: completion}), depth);
+              continue;
+            }
             if (userProtocol(receiver)) {
               const plan = classes.special(receiver, "__reversed__");
               if (plan) {

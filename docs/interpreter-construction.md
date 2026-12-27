@@ -38,8 +38,8 @@ Existing class-statement names remain normalized identifiers.
 Type relations use bounded nesting of at most 32 class-info tuples. Reflection
 returns canonical identities for the adopted value families; construction of
 reflected implementation types is separately refused, except the no-argument
-NoneType and NotImplementedType singletons. `dict()` is available without
-arguments in classes-source/1; populated dictionary constructors remain deferred.
+NoneType and NotImplementedType singletons. Classes-source/1 also supports
+[populated dictionary constructors](interpreter-practical-containers.md).
 
 All constructor/type candidates, arguments, keyword values, namespace contents,
 class cells, super receivers and outer destinations are explicit owned edges or
