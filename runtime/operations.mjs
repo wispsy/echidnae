@@ -122,6 +122,9 @@ export function completion(kind, fields = {}) {
     case "dictionary-pop": record = {kind, receiver: fields.receiver, key: fields.key, fallback: fields.fallback, missing: fields.missing, after}; break;
     case "dict-subtype-read":
       record = {kind, receiver: fields.receiver, key: fields.key, depth: fields.depth, after}; depthCheck(record.depth); break;
+    case "dict-fromkeys-created":
+      record = {kind, source: fields.source, item: fields.item, depth: fields.depth, after};
+      depthCheck(record.depth); break;
     case "dict-fromkeys-iter": case "dict-fromkeys-next": case "dict-fromkeys-stored":
       record = {kind, result: fields.result, item: fields.item, iterator: fields.iterator ?? null, depth: fields.depth, after};
       depthCheck(record.depth); break;
@@ -173,7 +176,7 @@ export function completion(kind, fields = {}) {
     case "function-capture":
     case "native-not-equal":
     case "native-method-hash":
-    case "relay": case "subclass-result": case "vars-result": case "property-name": record = {kind, receiver: fields.receiver, after}; break;
+    case "proxy-repr": case "relay": case "subclass-result": case "vars-result": case "property-name": record = {kind, receiver: fields.receiver, after}; break;
     case "native-method-compare":
       record = {kind, receiver: fields.receiver, other: fields.other, invert: fields.invert === true, truth: fields.truth === true, depth: fields.depth, after};
       depthCheck(record.depth); break;
@@ -498,6 +501,7 @@ function visit(record) {
     case "list-index": return [record.receiver, record.item, ...completionRoots(record.after)];
     case "dictionary-pop": return [record.receiver, record.key, record.fallback, ...completionRoots(record.after)];
     case "dict-subtype-read": return [record.receiver, record.key, ...completionRoots(record.after)];
+    case "dict-fromkeys-created": return [record.source, record.item, ...completionRoots(record.after)];
     case "dict-fromkeys-iter": case "dict-fromkeys-next": case "dict-fromkeys-stored":
       return [record.result, record.item, record.iterator, ...completionRoots(record.after)];
     case "dict-fromkeys-cached": return [record.result, record.source, record.item, ...completionRoots(record.after)];
@@ -534,7 +538,7 @@ function visit(record) {
     case "function-capture":
     case "native-not-equal":
     case "native-method-hash":
-    case "relay": case "subclass-result": case "protocol-result": case "optional-truth": case "format-result": case "index-result": case "item-result": return [record.receiver, ...completionRoots(record.after)];
+    case "proxy-repr": case "relay": case "subclass-result": case "protocol-result": case "optional-truth": case "format-result": case "index-result": case "item-result": return [record.receiver, ...completionRoots(record.after)];
     case "native-method-compare": return [record.receiver, record.other, ...completionRoots(record.after)];
     case "property-diagnostic": return [record.receiver, record.target, record.name, record.qualification, record.renderedName, ...completionRoots(record.after)];
     case "abstract-lookup": case "abstract-truth":

@@ -145,6 +145,39 @@ print(dict(rows(),tail=[9]))
   await callbackLifetime(source, "entered\n{'first': [7], 'second': [8], 'tail': [9]}\n");
 });
 
+test('dictionary fromkeys retains an unnamed subtype, iterator and shared value across suspension', async () => {
+  const source = `
+class D(dict):
+ def __setitem__(self,key,value):
+  if key=="second": print("entered")
+  super().__setitem__(key,value)
+def keys():
+ yield "first"
+ yield "second"
+result=D.fromkeys(keys(), [7])
+print(type(result) is D, list(result), result["first"] is result["second"])
+`;
+  await callbackLifetime(source, "entered\nTrue ['first', 'second'] True\n");
+});
+
+test('detached subtype view proxies own the backing graph during delegated callbacks', async () => {
+  const source = `
+class D(dict):
+ def get(self,key,default):
+  print("entered")
+  return self.saved if key=="found" else default
+def make():
+ owner=D()
+ owner.saved=[7]
+ owner.saved.append(owner)
+ return dict.values(owner).mapping.get
+get=make()
+items=get("found")
+print(items[0], items[1].saved is items)
+`;
+  await callbackLifetime(source, "entered\n7 True\n");
+});
+
 test('search bounds and replacement counts own their operands through parked callbacks', async () => {
   const setup = 'class I:\n def __index__(self):\n  print("entered")\n  return 1\n';
   await callbackLifetime(setup + 'def text(): return "😀ab"+str(7)\nprint(text().find("ab",I(),3))\n', 'entered\n1\n');
