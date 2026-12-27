@@ -263,6 +263,9 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     if (frame.namespaceOrder && frame.locals.has(key)) { if (bound) frame.namespaceOrder.add(key); else frame.namespaceOrder.delete(key); }
   };
   const builtinLookup = (frame, name, site, after = null) => {
+    if ((name === "_abc_register" || name === "_abc_subclass") && moduleContext?.libraryProfile === "pattern-abcs/1" &&
+        frame.pool.module?.name === "abc" && frame.pool.module.pool === frame.pool)
+      return {value: nativeBuiltin(name)};
     const namespace = frame.callable.builtins === undefined ? moduleContext?.defaultBuiltins : frame.callable.builtins;
     let dictionary = namespace instanceof Environment ? namespace.dictionary : namespace;
     if (namespace instanceof Environment && namespace !== moduleContext?.defaultBuiltins && dictionary === null) dictionary = values.environmentDictionary(namespace);

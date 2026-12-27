@@ -2,6 +2,7 @@ import {VerifiedRegistry, RegistryError} from "./module-registry.mjs";
 import {MemoryArena, ResourceError} from "./memory.mjs";
 import {Cell, Environment, ModuleValue, environmentCell} from "./function-objects.mjs";
 import {ValueRuntime, valueLayout} from "./values.mjs";
+import {registryLibraryProfile} from "./library-selection.mjs";
 
 const contexts = new WeakSet();
 const failure = (code, name, message) => { throw new ResourceError(code, name, message); };
@@ -13,6 +14,7 @@ export class ModuleContext {
     if (!(registry instanceof VerifiedRegistry) || !(memory instanceof MemoryArena)) throw new TypeError("Verified registry and arena required.");
     registry.entry;
     this.registry = registry; this.memory = memory; this.cache = null; this.builtins = null; this.defaultBuiltins = null; this.closed = false;
+    this.libraryProfile = registryLibraryProfile(registry);
     this.chain = []; this.outputLeases = []; this.activeRun = false;
     let lease = null, external = null;
     const leave = memory.enter(() => [this.cache]);

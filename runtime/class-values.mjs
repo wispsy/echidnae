@@ -2143,6 +2143,35 @@ export class ClassRuntime {
     for (const base of this.mro(type)) { this.charge(1); if (base === parent) return true; }
     return false;
   }
+  abcSubclass(type, parent) {
+    if (!this.isType(type)) this.fail("TypeError", "issubclass() arg 1 must be a class");
+    const pending = [type], seen = new Set();
+    while (pending.length) {
+      for (const base of this.mro(pending.pop())) {
+        this.charge(1);
+        if (base === parent) return true;
+        if (seen.has(base)) continue;
+        seen.add(base);
+        for (const edge of base.abcParents ?? []) {
+          this.charge(1);
+          const target = edge.deref();
+          if (target && !seen.has(target) && this.memory.hasLiveValue(target)) pending.push(target);
+        }
+      }
+    }
+    return false;
+  }
+  registerABC(parent, type) {
+    if (!this.isType(type)) this.fail("TypeError", "Can only register classes");
+    if (this.abcSubclass(type, parent)) return type;
+    if (this.abcSubclass(parent, type)) this.fail("RuntimeError", "Refusing to create an inheritance cycle");
+    const parents = (type.abcParents ?? []).filter(edge => {
+      this.charge(1); return this.memory.hasLiveValue(edge.deref());
+    });
+    this.bounded(parents.length < CLASS_LIMITS.mro, "Virtual class registration budget exceeded");
+    this.functionMetadata(type, "abcParents", [...parents, new WeakRef(parent)]);
+    return type;
+  }
   superProxy(type, receiver = null, advertised = undefined) {
     if (!this.isType(type)) this.fail("TypeError", "super requires an adopted type");
     this.touch(type);

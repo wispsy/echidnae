@@ -3663,6 +3663,13 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           enter(callable, bindings, site, completion); return;
         }
         if (callable instanceof BuiltinValue) {
+          if (callable.name === "_abc_register" || callable.name === "_abc_subclass") {
+            const [parent, type] = args;
+            if (args.length !== 2 || keywords.length || !(parent instanceof ClassValue) || parent.root)
+              python("TypeError", "ABC operations require a class and one argument");
+            task = valueTask(callable.name === "_abc_register" ? classes.registerABC(parent, type) :
+              classes.abcSubclass(type, parent), site, completion); continue;
+          }
           if (["eval", "exec"].includes(callable.name)) { task = evaluator.start(callable.name, args, keywords, keywordValues, site, completion); continue; }
           if (callable.name === "__import__") { task = importer.start(args, keywords, keywordValues, site, completion); continue; }
           if (callable.name === "compile") { task = compiler.start(args, keywords, keywordValues, site, completion); continue; }
