@@ -152,3 +152,76 @@ match backing.keys().mapping:
   assert.equal(result.stdout, '0 True 1023 1 1023 1024\n');
   for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(result.closed[key], 0, key);
 });
+
+test('frame-local pattern rest retains its frame and partial copy through a parked key hash', async () => {
+  await parkedMatch(`
+class Key:
+    armed = False
+    announced = False
+    def __hash__(self):
+        if self.armed and not self.announced:
+            self.announced = True
+            print("frame hash")
+        return 23
+def record(shared):
+    marker = shared
+    yield marker
+def make_proxy():
+    shared = []
+    shared.append(shared)
+    g = record(shared)
+    next(g)
+    proxy = g.gi_frame.f_locals
+    key = Key()
+    proxy[key] = [shared]
+    key.armed = True
+    return proxy
+match make_proxy():
+    case {"marker": marker, **rest}:
+        key = list(rest)[1]
+        print(rest["shared"] is marker, rest[key][0] is marker[0])
+`, 'frame hash\n', 'frame hash\nTrue True\n');
+});
+
+test('dictionary subtype rest retains the key list and partial result through a parked item lookup', async () => {
+  await parkedMatch(`
+class Subject(dict):
+    def __iter__(self):
+        return dict.__iter__(self)
+    def keys(self):
+        return ["main", "before", "after"]
+    def __getitem__(self, key):
+        if key == "after":
+            print("rest item")
+        return dict.__getitem__(self, key)
+def make_subject():
+    shared = []
+    shared.append(shared)
+    return Subject({"main": shared, "before": [shared], "after": shared})
+match make_subject():
+    case {"main": captured, **rest}:
+        print(list(rest), rest["before"][0] is captured, rest["after"][0] is captured)
+`, 'rest item\n', "rest item\n['before', 'after'] True True\n");
+});
+
+test('duplicate-key representation retains the callback receiver and releases it on interruption', async () => {
+  await parkedMatch(`
+class Key:
+    def __init__(self):
+        self.cycle = [self]
+    def __hash__(self):
+        return 23
+    def __repr__(self):
+        print("duplicate repr")
+        return "live key" if self.cycle[0] is self else "lost"
+class Dotted:
+    key = Key()
+value = "unbound"
+try:
+    match {Dotted.key: [7], "extra": [8]}:
+        case {Dotted.key: value, Dotted.key: second}:
+            print("unexpected")
+except ValueError as error:
+    print(str(error), value)
+`, 'duplicate repr\n', 'duplicate repr\nmapping pattern checks duplicate key (live key) unbound\n');
+});
