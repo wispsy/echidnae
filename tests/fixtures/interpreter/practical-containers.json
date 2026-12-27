@@ -40,7 +40,8 @@
     "LA-253",
     "LA-254",
     "LA-255",
-    "LA-256"
+    "LA-256",
+    "LA-257"
   ],
   "cases": [
     {
@@ -2849,6 +2850,28 @@
       "stdout": "1\n",
       "owner": "#116",
       "boundary": "Dictionary view set algebra requires its own finite API contract."
+    },
+    {
+      "id": "dict-view-ordering-cardinality",
+      "stage": "LA-257",
+      "source": "a={1:3}.keys()\nb={1:7,2:8}.keys()\nprint(a<b, a<=b, b>a, b>=a)\nprint(a>b, b<=a, a<a, a>=a)\nprint({1}<b, frozenset([1,2])>=b, {1,3}<=b)\nprint({1:[]}.items()<{1:[],2:[]}.items(), {}.items()<=a)\n",
+      "stdout": "True True True True\nFalse False False True\nTrue True False\nTrue True\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "dict-view-ordering-owned-membership",
+      "stage": "LA-257",
+      "source": "class Key:\n def __hash__(self): print(\"hash\"); return 7\nclass Value:\n def __eq__(self, other): print(\"equal\"); return True\nk=Key()\na={k:Value()}.items()\nb={k:Value(),2:3}.items()\nprint(b<a, a>b, a<a)\nprint(a<b, b>=a)\n",
+      "stdout": "hash\nhash\nFalse False False\nhash\nequal\nhash\nequal\nTrue True\n"
+    },
+    {
+      "id": "dict-view-ordering-native-dispatch",
+      "stage": "LA-257",
+      "source": "class Other:\n def __gt__(self, other): return \"reflected\"\na={1:3}.keys()\nb={1,2}\nprint(a.__lt__(b), a.__ge__(b), a.__gt__(None))\nprint(a<Other())\ntry:\n a<[]\nexcept TypeError as error:\n print(error)\n",
+      "stdout": "True False NotImplemented\nreflected\n'<' not supported between instances of 'dict_keys' and 'list'\n"
     }
   ]
 }

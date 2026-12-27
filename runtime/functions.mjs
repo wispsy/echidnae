@@ -1254,7 +1254,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       }
       else if ((["equal", "not-equal"].includes(op) || Object.hasOwn(ORDERING_SLOTS, op)) &&
           (frame.pool.code.version === 5 && (values.hasUserEquality(stack.at(-2)) || values.hasUserEquality(stack.at(-1))) ||
-           frame.pool.code.version === 4 && ["equal", "not-equal"].includes(op) &&
+           frame.pool.code.version === 4 &&
              [stack.at(-2), stack.at(-1)].some(value => value instanceof DictionaryViewValue && value.kind !== 1))) {
         const right = stack.pop(); dispatch(compareTask(op, stack.pop(), right, summary(frame, cursor)));
       }

@@ -2444,10 +2444,19 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   const viewScan = (receiver, source, expectedMember, exhausted, site, after, depth) =>
     unaryTask("iter", source, site, continuation("view-scan-iter", {receiver, source, expectedMember, exhausted, after, depth}), depth);
   const viewComparison = (operation, receiver, other, site, after, depth) => {
-    const size = setLikeSize(other), inverted = operation === "not-equal";
+    const size = setLikeSize(other);
     if (size === null) return null;
-    if (receiver.dictionary.entries.length !== size) return valueTask(inverted, site, after);
-    return viewScan(other, receiver, true, !inverted, site, after, depth);
+    const count = receiver.dictionary.entries.length;
+    if (operation === "equal" || operation === "not-equal") {
+      const inverted = operation === "not-equal";
+      if (count !== size) return valueTask(inverted, site, after);
+      return viewScan(other, receiver, true, !inverted, site, after, depth);
+    }
+    const subset = operation.startsWith("less"), strict = !operation.endsWith("-equal");
+    const [source, target] = subset ? [receiver, other] : [other, receiver];
+    const [smaller, larger] = subset ? [count, size] : [size, count];
+    if (smaller > larger || strict && smaller === larger) return valueTask(false, site, after);
+    return viewScan(target, source, true, true, site, after, depth);
   };
   const viewScanNext = (record, site) => {
     const task = unaryTask("next", record.iterator, site, continuation("view-scan-next", record), record.depth);
@@ -3029,12 +3038,19 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               task = compareTask(operation, a, b, site, proxyRelay(left, right, completion), depth); continue;
             }
           }
-          if (!ordering && (isSetView(left) || isSetView(right))) {
+          if (isSetView(left) || isSetView(right)) {
             const receiver = isSetView(left) ? left : right, other = receiver === left ? right : left;
             if (!userProtocol(other) || receiver === left || position > 0) {
-              const comparison = viewComparison(operation, receiver, other, site, completion, depth);
+              const slot = ordering && receiver !== left ? NATIVE_COMPARISONS[ORDERING_SLOTS[operation][1]] : operation;
+              const comparison = viewComparison(slot, receiver, other, site, completion, depth);
               if (comparison !== null) { task = comparison; continue; }
-              if (!userProtocol(other)) { task = valueTask(operation === "not-equal", site, completion); continue; }
+              if (!userProtocol(other) && !ordering) { task = valueTask(operation === "not-equal", site, completion); continue; }
+              if (!userProtocol(other) || position >= 2) {
+                if (!ordering) { task = valueTask(operation === "not-equal", site, completion); continue; }
+                const symbol = {less: "<", "less-equal": "<=", greater: ">", "greater-equal": ">="}[operation];
+                python("TypeError", "'" + symbol + "' not supported between instances of '" +
+                  classes.typeOf(left).name + "' and '" + classes.typeOf(right).name + "'");
+              }
             }
           }
           if (!ordering && values.isSet(left) && values.isSet(right)) { left = left.storage; right = right.storage; }
@@ -4566,7 +4582,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             const [receiver, other] = args, name = callable.name.slice(callable.name.indexOf(".") + 1);
             const proxy = receiver instanceof ClassNamespaceValue, view = receiver instanceof DictionaryViewValue;
             if (!(proxy || view)) python("TypeError", "Native mapping operation requires a matching receiver");
-            if (isSetView(receiver) && ["__eq__", "__ne__"].includes(name)) {
+            if (isSetView(receiver) && Object.hasOwn(NATIVE_COMPARISONS, name)) {
               if (keywords.length) python("TypeError", "wrapper " + name + "() takes no keyword arguments");
               if (args.length !== 2) python("TypeError", "expected 1 argument, got " + (args.length - 1));
               task = viewComparison(NATIVE_COMPARISONS[name], receiver, other, site, completion, depth) ??
