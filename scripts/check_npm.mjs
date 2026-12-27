@@ -75,6 +75,9 @@ print(items>expected.items(), sorted(items^expected.items()))
 alias=work
 print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is work, alias)
 `;
+  const frameCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/generator-frames.json"), "utf8"));
+  const frameCase = frameCorpus.cases.find(item => item.id === "frame-mapping-composed-installed-report");
+  assert.ok(frameCase, "Installed frame-local mapping fixture is missing");
   writeFileSync(resolve(temporary, "check.mjs"), `
 import assert from 'node:assert/strict';
 import {runSourceRequest} from '@echidnae/python';
@@ -116,6 +119,13 @@ for (const languageProfile of ['core-source/1', 'classes-source/1']) {
     + "[('done', 4), ('pending', 1)]\\nTrue [('pending', 1)]\\nTrue True ['retry', 'pending']\\n");
   for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(containers.closed[key], 0, key);
 }
+const frameMapping = await runSourceRequest({
+  modules: [{name:'app', package:false, imports:[], notice:'Installed frame-local mapping fixture', source:${JSON.stringify(frameCase.source)}}],
+  compileOptions: {languageProfile: 'classes-source/1'}
+});
+assert.equal(frameMapping.ok, true, JSON.stringify(frameMapping.error));
+assert.equal(frameMapping.stdout, ${JSON.stringify(frameCase.stdout)});
+for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(frameMapping.closed[key], 0, key);
 console.log('Installed @echidnae/python executed new Python source');
 `);
   execFileSync(process.execPath, [resolve(temporary, "check.mjs")], {cwd: temporary, stdio: "inherit"});
