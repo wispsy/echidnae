@@ -71,4 +71,26 @@ The adopted proxies wrap class namespaces, native dictionaries or other
 adopted proxies. General user-defined mapping proxy construction is tracked
 under #116.
 
+LA-287–LA-289 admit optimized frame locals as live mappings. Keyed patterns
+read the live locals and extra keys through the owned lookup. Rest captures
+copy the ordered keys and read their values after the nested patterns succeed.
+The shallow result preserves object identity and stays separate from mutations
+in a later guard. The parked tests interrupt a key hash during rest copying.
+
+LA-290–LA-292 preserve direct rest copying for dictionary subtypes with
+native iteration. With overridden iteration, rest copying calls `keys()`
+and reads each key with the subtype's item protocol. An exact list returned
+by `keys()` stays live during those reads. AttributeError during the copy
+becomes a mapping TypeError, and missing keys during final removal raise
+KeyError before any captures are published.
+
+LA-293–LA-295 qualify duplicate dotted keys. A miss ends extraction before
+subsequent keys are checked. A duplicate raises ValueError with the second
+key's representation for exact booleans, integers, floats, strings, bytes,
+None and admitted explicit `__repr__` methods. An exception from the
+representation callback propagates. Other keys retain the generic ValueError
+while broader representation remains under #127. The installed npm and
+offline wheel checks compose frame locals, subtype rest and duplicate keys.
+
+Other mapping eligibility remains under #121.
 Core-source/1 retains its explicit match refusal.
