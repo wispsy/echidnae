@@ -971,7 +971,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         return mappingNext({receiver: result, mapping: receiver, keys: snapshot, position: 0, version: null, mode: "pattern-rest",
           after: continuation("match-mapping-remove", {keys, result, position: 0})}, site);
       }
-      if (subtypeProxyOwner(receiver)) {
+      if (subtypeProxyOwner(receiver) || !nativeDictionaryIteration(receiver)) {
         const result = values.dict([]);
         const after = continuation("match-mapping-remove", {keys, result, position: 0});
         return attributeTask(receiver, "keys", site,
@@ -2994,7 +2994,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         }
         if (task.kind === "unary" && task.operation === "class-delete-missing") python("NameError", "name is not defined in class namespace");
         if (task.kind === "unary" && task.operation === "match-rest-mapping-required")
-          python("TypeError", "'" + classes.checkingType(task.value).name + "' object is not a mapping");
+          python("TypeError", "'" + classes.typeOf(task.value).name + "' object is not a mapping");
         if (task.kind === "unary" && ["call-keyword-duplicate", "call-mapping-required"].includes(task.operation)) {
           state.temporaries = operationRoots(task);
           python("TypeError", task.operation === "call-keyword-duplicate" ? "Call received multiple values for a keyword argument" : "Argument after ** must be a mapping");

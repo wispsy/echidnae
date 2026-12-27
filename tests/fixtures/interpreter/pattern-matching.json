@@ -14,7 +14,8 @@
     "LA224",
     "LA287",
     "LA288",
-    "LA289"
+    "LA289",
+    "LA290"
   ],
   "cases": [
     {
@@ -389,6 +390,12 @@
       "stage": "LA289",
       "source": "def record(value):\n    yield value\np = record(7).gi_frame.f_locals\nclass Key:\n    armed = False\n    def __hash__(self):\n        if self.armed:\n            print(\"rest hash\")\n            raise LookupError(\"rest lookup\")\n        return 23\nkey = Key()\np[key] = 8\nkey.armed = True\nvalue = \"unset\"\nrest = \"unset\"\ntry:\n    match p:\n        case {\"value\": value, **rest}: print(\"unexpected\")\nexcept LookupError as error:\n    print(str(error), value, rest, list(p)[-1] is key)\n",
       "stdout": "rest hash\nrest lookup unset unset True\n"
+    },
+    {
+      "id": "mapping-rest-subtype-native-and-overridden-iteration",
+      "stage": "LA290",
+      "source": "class Base(dict):\n    def get(self, key, default):\n        print(\"get\", key)\n        return dict.get(self, key, default)\n    def keys(self):\n        print(\"keys\")\n        return [\"extra\", \"main\", \"extra\"]\n    def __getitem__(self, key):\n        print(\"item\", key)\n        return dict.__getitem__(self, key)\nclass Inherited(Base):\n    __iter__ = dict.__iter__\nclass Custom(Base):\n    def __iter__(self):\n        print(\"unexpected iteration\")\n        return dict.__iter__(self)\ndef capture(source):\n    match source:\n        case {\"main\": selected, **rest}:\n            print(type(rest) is dict, list(rest), selected is rest[\"extra\"])\nfor kind in (Base, Inherited, Custom):\n    shared = []\n    capture(kind({\"main\": shared, \"extra\": shared, \"omitted\": 4}))\n",
+      "stdout": "get main\nTrue ['extra', 'omitted'] True\nget main\nTrue ['extra', 'omitted'] True\nget main\nkeys\nitem extra\nitem main\nitem extra\nTrue ['extra'] True\n"
     }
   ]
 }
