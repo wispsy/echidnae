@@ -1005,28 +1005,32 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     let name;
     if (position < positional) {
       const item = names.items[position];
-      if (!values.isString(item)) python("TypeError", "__match_args__ elements must be strings");
+      if (!values.isString(item)) python("TypeError", "__match_args__ elements must be strings (got " + classes.typeOf(item).name + ")");
       name = values.text(item);
     } else name = keywords[position - positional];
-    if (seen.includes(name)) python("TypeError", type.name + "() got multiple sub-patterns for attribute '" + name + "'");
+    if (seen.includes(name)) {
+      const key = position < positional ? names.items[position] : values.string(Array.from(name, char => char.codePointAt(0)));
+      state.temporaries.push(key);
+      python("TypeError", type.name + "() got multiple sub-patterns for attribute " + values.text(values.repr(key)));
+    }
     return attributeTask(receiver, name, site,
       continuation("match-class", {...record, phase: "attribute", position: position + 1, seen: [...seen, name]}));
   };
   const matchClassArguments = (record, names, missing, site) => {
     const {receiver, type, positional} = record;
     if (!missing && !values.isSequenceType(names, "tuple"))
-      python("TypeError", type.name + ".__match_args__ must be a tuple");
+      python("TypeError", type.name + ".__match_args__ must be a tuple (got " + classes.typeOf(names).name + ")");
     const self = missing && positional > 0 && classes.mro(type).some(base => base instanceof BuiltinValue && MATCH_SELF_TYPES.has(base.name));
     const count = missing ? Number(self) : names.items.length;
     if (positional > count)
-      python("TypeError", type.name + "() accepts " + count + " positional sub-patterns (" + positional + " given)");
+      python("TypeError", type.name + "() accepts " + count + " positional sub-pattern" + (count === 1 ? "" : "s") + " (" + positional + " given)");
     state.temporaries.push(names);
     const result = values.list(self ? [receiver] : []);
     return matchClassAttribute({...record, names, result, position: Number(self)}, site);
   };
   const matchClass = (receiver, type, positional, keywords, site) => {
     state.temporaries.push(receiver, type);
-    if (!classes.isType(type)) python("TypeError", "Called match pattern must be a type");
+    if (!classes.isType(type)) python("TypeError", "called match pattern must be a class");
     return instanceTask(receiver, type, site, continuation("match-class", {receiver, type, positional, keywords, phase: "check"}));
   };
   const unpackFinish = (record, site) => {

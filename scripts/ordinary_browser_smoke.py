@@ -36,7 +36,9 @@ def smoke(require_installed=False, aggregations=False, traversals=False, orderin
     if frame_locals:
         example = next(case['source'] for case in corpus['cases'] if case['id'] == 'frame-mapping-composed-installed-report')
         patterns = json.loads((ROOT / 'tests/fixtures/interpreter/pattern-matching.json').read_bytes())
-        pattern_case = next(case for case in patterns['cases'] if case['id'] == 'mapping-pattern-composed-installed-report')
+        pattern_ids = ('mapping-pattern-composed-installed-report', 'pattern-eligibility-composed-installed-report')
+        pattern_cases = [next(case for case in patterns['cases'] if case['id'] == identifier)
+                         for identifier in pattern_ids]
     else:
         example = (ROOT / f'examples/interpreter_{example_name}.py').read_text(encoding='utf-8')
     expected = subprocess.check_output([sys.executable, '-I', '-S', '-c', example], text=True, timeout=10)
@@ -145,8 +147,9 @@ def smoke(require_installed=False, aggregations=False, traversals=False, orderin
                     run(example, expected)
                     checks.append('report-example-after-offline-reload')
                     if frame_locals:
-                        run(pattern_case['source'], pattern_case['stdout'])
-                        checks.append(pattern_case['id'])
+                        for case in pattern_cases:
+                            run(case['source'], case['stdout'])
+                            checks.append(case['id'])
                     for case in corpus['cases']:
                         if case['stage'] not in stages or case.get('modules') or (frame_locals and case['source'] == example):
                             continue
