@@ -319,6 +319,9 @@ export function completion(kind, fields = {}) {
     case "contains-result": case "search-iter": case "search-next":
     case "search-equal": case "search-truth":
       record = {kind, receiver: fields.receiver, key: fields.key, after, depth: fields.depth}; depthCheck(record.depth); break;
+    case "view-compare-size":
+      record = {kind, receiver: fields.receiver, other: fields.other, operation: fields.operation, count: fields.count, after, depth: fields.depth};
+      depthCheck(record.depth); break;
     case "view-scan-iter": case "view-scan-next": case "view-scan-member":
       record = {kind, receiver: fields.receiver, source: fields.source, iterator: fields.iterator ?? null,
         expectedMember: fields.expectedMember, exhausted: fields.exhausted, after, depth: fields.depth};
@@ -326,9 +329,16 @@ export function completion(kind, fields = {}) {
     case "view-set-ready":
       record = {kind, source: fields.source, operation: fields.operation, after, depth: fields.depth};
       depthCheck(record.depth); break;
-    case "view-set-cached":
-      record = {kind, source: fields.source, storage: fields.storage, result: fields.result,
-        position: fields.position, size: fields.size, operation: fields.operation, after, depth: fields.depth};
+    case "view-set-cached": case "view-set-toggle":
+      record = {kind, source: fields.source, storage: fields.storage, result: fields.result, key: fields.key ?? null,
+        hash: fields.hash ?? null, position: fields.position, size: fields.size, operation: fields.operation, after, depth: fields.depth};
+      depthCheck(record.depth); break;
+    case "view-xor-ready":
+      record = {kind, result: fields.result, after, depth: fields.depth};
+      depthCheck(record.depth); break;
+    case "view-items-xor-probe": case "view-items-xor-equal": case "view-items-xor-truth": case "view-items-xor-stored":
+      record = {kind, source: fields.source, storage: fields.storage, result: fields.result, position: fields.position,
+        key: fields.key ?? null, item: fields.item ?? null, hash: fields.hash ?? null, after, depth: fields.depth};
       depthCheck(record.depth); break;
     case "view-set-iter": case "view-set-next": case "view-set-stored":
       record = {kind, source: fields.source, result: fields.result, iterator: fields.iterator ?? null,
@@ -598,9 +608,13 @@ function visit(record) {
     case "hint-length": case "hint-bound": case "hint-call": case "hint-value": case "hint-indexed": return [record.receiver, ...completionRoots(record.after)];
     case "consume-iter": case "consume-hinted": case "consume-next": case "consume-truth": case "consume-stored": case "consume-byte": return [record.receiver, record.result, ...completionRoots(record.after)];
     case "contains-result": case "search-iter": case "search-next": case "search-equal": case "search-truth": return [record.receiver, record.key, ...completionRoots(record.after)];
+    case "view-compare-size": return [record.receiver, record.other, ...completionRoots(record.after)];
     case "view-scan-iter": case "view-scan-next": case "view-scan-member": return [record.receiver, record.source, record.iterator, ...completionRoots(record.after)];
     case "view-set-ready": return [record.source, ...completionRoots(record.after)];
-    case "view-set-cached": return [record.source, record.storage, record.result, ...completionRoots(record.after)];
+    case "view-set-cached": case "view-set-toggle": case "view-items-xor-probe": case "view-items-xor-equal":
+    case "view-items-xor-truth": case "view-items-xor-stored":
+      return [record.source, record.storage, record.result, record.key, record.item ?? null, record.hash, ...completionRoots(record.after)];
+    case "view-xor-ready": return [record.result, ...completionRoots(record.after)];
     case "view-set-iter": case "view-set-next": case "view-set-stored":
       return [record.source, record.result, record.iterator, ...completionRoots(record.after)];
     case "view-intersection-iter": case "view-intersection-next": case "view-intersection-hash": case "view-intersection-member": case "view-intersection-store":
