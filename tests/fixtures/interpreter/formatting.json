@@ -1714,7 +1714,7 @@
     },
     {
       "id": "format-native-real-specification-boundary",
-      "stage": "R2",
+      "stage": "LA326",
       "source": "print(format(1.25,\".2f\"))\n",
       "stdout": "1.25\n",
       "profiles": [
