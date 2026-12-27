@@ -79,6 +79,33 @@ O78. The 51-case `generator-frames.json` corpus runs through six source drivers
 and installed offline acceptance. Units add foreign-owner/allocation rejection,
 parked callbacks, retained-frame cancellation and hard-limit teardown.
 
+## Frame locals as a construction source
+
+LA-275–LA-283 adopt optimized frame locals as a mapping source in
+classes-source/1. `dict(proxy, **keywords)`, dictionary subtype construction,
+native initialization and update capture the keys in native local/free/extra
+order. Each value is read when its key is consumed. The result is shallow,
+retains the first equal key and applies keyword overrides after the source.
+Writes to an existing dictionary are visible to later source callbacks. A
+failed source read leaves the written prefix in place and skips later entries.
+
+Dictionary displays accept `{**proxy}` with ordinary dictionary keys. Calls
+accept `function(**proxy)` through the existing exact-string keyword contract.
+Duplicate detection precedes the repeated value read and later argument
+expressions. Keyword name validation occurs at invocation. String-subtype
+keyword binding remains a separate part of the function-binding contract.
+
+Native dictionary `|= proxy` and `dict.__ior__(target, proxy)` use the same
+update path and return or keep the original target. Dictionary subtype
+overrides still dispatch normally. Parked execution retains the proxy, its
+frame and destination. Cancellation and close release unfinished operations.
+An existing destination in a persistent session retains completed writes.
+
+The expanded generator-frame corpus covers retained generator and caller
+frames, optimized comprehensions, callback mutation and failures. Composed
+source acceptance runs in the offline console and the installed npm package.
+The standard item, call-argument and execution limits apply.
+
 Pinned references: [frame and proxy implementation](https://github.com/python/cpython/blob/v3.14.7/Objects/frameobject.c),
 [generator implementation](https://github.com/python/cpython/blob/v3.14.7/Objects/genobject.c),
 and [PEP 667](https://peps.python.org/pep-0667/).

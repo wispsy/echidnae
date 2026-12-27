@@ -20,19 +20,37 @@ from interpreter_browser_smoke import EXAMPLE, Handler, Server
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def smoke(require_installed=False, aggregations=False, traversals=False, ordering=False):
+def smoke(require_installed=False, aggregations=False, traversals=False, ordering=False, frame_locals=False):
     package = Path(echidnae.python.__file__).resolve()
     if require_installed:
         assert not package.is_relative_to(ROOT), 'Requires an isolated installed distribution.'
     assert platform.python_version() == '3.14.7'
     feature = 'ordering' if ordering else 'traversals' if traversals else 'aggregations' if aggregations else 'display'
-    corpus_name = 'ordering-traversals' if ordering else 'formatting' if feature == 'display' else feature
+    if frame_locals:
+        feature = 'frame-locals'
+    corpus_name = {'frame-locals': 'generator-frames', 'ordering': 'ordering-traversals',
+                   'display': 'formatting'}.get(feature, feature)
     corpus_path = ROOT / f'tests/fixtures/interpreter/{corpus_name}.json'
     corpus = json.loads(corpus_path.read_bytes())
     example_name = 'ordering_traversals' if ordering else feature
-    example = (ROOT / f'examples/interpreter_{example_name}.py').read_text(encoding='utf-8')
+    if frame_locals:
+        example = next(case['source'] for case in corpus['cases'] if case['id'] == 'frame-mapping-composed-installed-report')
+    else:
+        example = (ROOT / f'examples/interpreter_{example_name}.py').read_text(encoding='utf-8')
     expected = subprocess.check_output([sys.executable, '-I', '-S', '-c', example], text=True, timeout=10)
-    if ordering:
+    if frame_locals:
+        stages = {'LA275', 'LA276', 'LA277', 'LA278', 'LA279', 'LA280', 'LA282'}
+        frame = 'fail at frame-mapping-original.py:2'
+        restart_source = 'print(list({"before": 1, **{"after": 2}}))\n'
+        restart_stdout = "['before', 'after']\n"
+        callbacks = [('frame-mapping-hash', (
+            'def record(title): yield title\n'
+            'p=record("Draft").gi_frame.f_locals\n'
+            'class Key:\n armed=False\n def __hash__(self):\n'
+            '  if self.armed:\n   print("entered")\n   while True: pass\n  return 23\n'
+            'k=Key()\np[k]=7\nk.armed=True\ndict(p,review="ready")\n'
+        ))]
+    elif ordering:
         stages = {'LA204', 'LA207', 'LA210', 'LA270'}
         frame = 'key at ordering-original.py:2'
         restart_source = ('print(sorted(map(abs,reversed([-3,1,-2]))),list(zip([1,2],[3,4],strict=True)))\n'
@@ -81,7 +99,7 @@ def smoke(require_installed=False, aggregations=False, traversals=False, orderin
         restart_stdout = "[1.5] -0.0 {'ready': True}\n"
         callbacks = [(name, 'class Slow:\n def __repr__(self):\n  print("entered")\n  while True: pass\nprint(' + expression + ')\n')
                      for name, expression in [('list-repr', '[Slow()]'), ('dict-key-repr', '{Slow(): [1.5]}')]]
-    if not (traversals or ordering):
+    if not (traversals or ordering or frame_locals):
         stages = {stage}
     checks = []
     with tempfile.TemporaryDirectory() as temporary:
@@ -125,7 +143,7 @@ def smoke(require_installed=False, aggregations=False, traversals=False, orderin
                     run(example, expected)
                     checks.append('report-example-after-offline-reload')
                     for case in corpus['cases']:
-                        if case['stage'] not in stages or case.get('modules'):
+                        if case['stage'] not in stages or case.get('modules') or (frame_locals and case['source'] == example):
                             continue
                         run(case['source'], case['stdout'], case.get('error_type'))
                         if case['id'].endswith('original-dynamic-frame'):
@@ -181,11 +199,12 @@ if __name__ == '__main__':
     parser.add_argument('--aggregations', action='store_true', help='Accept selection and accumulation programs.')
     parser.add_argument('--traversals', action='store_true', help='Accept lazy transformations and traversal reports.')
     parser.add_argument('--ordering', action='store_true', help='Accept reverse traversal, hints and stable reports.')
+    parser.add_argument('--frame-locals', action='store_true', help='Accept frame-local mapping construction and expansion.')
     parser.add_argument('--report', type=Path)
     args = parser.parse_args()
-    if sum((args.aggregations, args.traversals, args.ordering)) > 1:
+    if sum((args.aggregations, args.traversals, args.ordering, args.frame_locals)) > 1:
         parser.error('Select one ordinary source feature.')
-    report = smoke(args.require_installed, args.aggregations, args.traversals, args.ordering)
+    report = smoke(args.require_installed, args.aggregations, args.traversals, args.ordering, args.frame_locals)
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
