@@ -1126,6 +1126,9 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
           else if (values.isBinary(receiver)) { values.binaryMethod(receiver, arg); stack.push(allocate(ValueMethod, receiver, arg)); }
           else if (arg === "encode" && values.isString(receiver)) stack.push(allocate(ValueMethod, receiver, arg));
           else if (op === "attribute-get" && values.isSlice(receiver)) stack.push(values.sliceAttribute(receiver, arg));
+          else if (["module-get", "attribute-get"].includes(op) && frame.pool.code.version >= 4 &&
+              receiver instanceof DictionaryViewValue && receiver.kind !== 1 && arg === "isdisjoint")
+            read(attributeTask(receiver, arg, summary(frame, cursor)));
           else if (op === "attribute-get" && (receiver instanceof FrameValue || receiver instanceof FrameLocalsValue || receiver instanceof Cell || receiver instanceof CodeValue || receiver instanceof BuiltinValue || receiver instanceof SuperValue || receiver instanceof ClassValue || receiver instanceof ClassNamespaceValue || receiver instanceof DictionaryViewValue || receiver instanceof InstanceValue || receiver instanceof BoundMethodValue || receiver instanceof FunctionValue || receiver instanceof PropertyValue || receiver instanceof MethodWrapperValue)) {
             if (arg === "__get__" && frame.pool.code.version !== 5 &&
                 (receiver instanceof FunctionValue || classes.nativeDescriptorKind(receiver) !== null))
