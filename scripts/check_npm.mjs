@@ -85,7 +85,7 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
     return item;
   });
   const formattingCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/formatting.json"), "utf8"));
-  const formattingCases = ["ascii-composed-installed-report", "format-composed-installed-report", "format-integer-composed-installed-report"].map(id => {
+  const formattingCases = ["ascii-composed-installed-report", "format-composed-installed-report", "format-integer-composed-installed-report", "format-character-composed-installed-report"].map(id => {
     const item = formattingCorpus.cases.find(candidate => candidate.id === id);
     assert.ok(item, "Installed formatting fixture is missing: " + id);
     return item;

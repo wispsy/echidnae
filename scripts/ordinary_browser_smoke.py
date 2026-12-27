@@ -97,7 +97,7 @@ def smoke(require_installed=False, aggregations=False, traversals=False, orderin
             ('addition', 'class Slow:\n def __add__(self,other):\n  print("entered")\n  while True: pass\nsum([1],Slow())\n'),
         ]
     else:
-        stages = {'LA192', 'LA316', 'LA319', 'LA322'}
+        stages = {'LA192', 'LA316', 'LA319', 'LA322', 'LA325'}
         frame = '__repr__ at display-original.py:2'
         restart_source = ('print([1.5],-0.0,{"ready":True})\n'
                           'print(ascii("é"),format("Ω","·^4s"),format(-1234,"012,d"))\n')
