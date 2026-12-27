@@ -184,6 +184,33 @@ test('view isdisjoint streams beyond the container limit within the shared work 
   closed(bounded.closed);
 });
 
+test('large exact keys views bulk-copy sparse keys within a separate work budget', async () => {
+  const source = `
+mapping={True: 1}
+for key in range(2, 258): mapping[key]=key
+del mapping[2]
+def copy_keys():
+ result=mapping.keys() | []
+ result.clear()
+ print(len(result), len(mapping))
+def copy_size():
+ print(len(mapping.keys() | []))
+`;
+  const {registry} = await compileSourceModules([unit(source)], {languageProfile: corpus.profile});
+  const session = new ModuleSession(registry);
+  try {
+    session.run({maxWork: 20000000});
+    let output = '';
+    for (const name of ['copy_size', 'copy_keys']) {
+      const event = session.enqueue(session.register(name), [], {}, text => { output += text; });
+      while (session.pending) session.pump();
+      await event.result;
+    }
+    assert.equal(output, '256\n0 256\n');
+  } finally { session.close(); registry.close(); }
+  closed(session.stats());
+});
+
 test('dictionary missing-key descriptors retain an unnamed owner through parking and teardown', async () => {
   const source = `
 class Hook:

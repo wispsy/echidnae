@@ -2528,8 +2528,14 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   const updateViewSet = (result, source, operation, initial, site, after, depth) => {
     const payload = classes.payload(source);
     if (initial && values.isSet(payload)) return valueTask(values.copySet(payload, false), site, after);
+    const nativeKeys = initial && source instanceof DictionaryViewValue && source.kind === 0 &&
+      !(source.owner instanceof InstanceValue) ? source.dictionary : null;
+    if (nativeKeys !== null) {
+      const copied = values.copyNativeViewKeys(nativeKeys);
+      if (copied !== null) return valueTask(copied, site, after);
+    }
     const storage = values.isSet(payload) ? payload.storage : operation !== "discard" && values.isDict(source) ? source :
-      initial && source instanceof DictionaryViewValue && source.kind === 0 && !(source.owner instanceof InstanceValue) ? source.dictionary : null;
+      nativeKeys;
     state.temporaries.push(result, source);
     if (storage === null) {
       if (operation === "set") return consumeTask("set", source, site, after, depth, result);

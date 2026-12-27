@@ -582,6 +582,28 @@ export class ValueRuntime {
     storage ??= this.dict([]);
     return this.make(64, [storage], () => new SetValue(storage, frozen));
   }
+  exactViewKey(key) { return typeof key === "bigint" || typeof key === "boolean" || key instanceof StringValue; }
+  copyNativeViewKeys(dictionary) {
+    if (dictionary.entries.length < 32) return null;
+    for (const {key} of dictionary.entries) {
+      this.charge(1);
+      if (!this.exactViewKey(key)) return null;
+    }
+    return this.setFromDistinctEntries(dictionary.entries);
+  }
+  setFromDistinctEntries(entries) {
+    this.limit(entries.length <= VALUE_LIMITS.items, "Container length budget exceeded.");
+    const storage = new DictValue(entries.length);
+    storage.entries = entries.map((entry, position) => {
+      this.charge(1);
+      return {key: entry.key, value: null, hash: entry.hash, position};
+    });
+    storage.slots = entries.length;
+    storage.usable -= entries.length;
+    storage.ownedKeys = true;
+    const {bytes, children} = valueLayout(storage);
+    return this.newSet(false, this.make(bytes, children, () => storage));
+  }
   setLookupKey(value) { return value instanceof SetValue && !value.frozen ? this.newSet(true, value.storage) : value; }
   setMethod(value, name) {
     if (name === "copy" || !value.frozen && ["add", "discard", "remove", "clear"].includes(name)) return;
