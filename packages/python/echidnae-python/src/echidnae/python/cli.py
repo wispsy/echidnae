@@ -6,6 +6,7 @@ from pathlib import Path
 import sys
 
 from echidnae.python import __version__
+from echidnae.python._library_lock import LIBRARY_PROFILES
 from echidnae.python.assets import ArtifactError, json_bytes, read_runtime, runtime_lock
 from echidnae.python.bundles import read_bundle
 from echidnae.python.web import build_web
@@ -41,7 +42,7 @@ def main(argv: list[str] | None = None) -> int:
     interpreter.add_argument("--engine", type=Path, required=True, help="Directory containing the known source-console engine assets.")
     interpreter.add_argument("--output", type=Path, required=True)
     interpreter.add_argument("--title", default="Echidnae Python Console")
-    interpreter.add_argument("--library-profile", choices=["core-only/1", "operator/1"], default="core-only/1")
+    interpreter.add_argument("--library-profile", choices=LIBRARY_PROFILES, default="core-only/1")
     interpreter.add_argument("--host-profile", choices=["output-only/1"], default="output-only/1")
     interpreter.add_argument("--language-profile", choices=["core-source/1", "classes-source/1"], default="core-source/1")
     args = parser.parse_args(argv)

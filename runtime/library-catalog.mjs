@@ -25,5 +25,27 @@ export const LIBRARY_CATALOG = {
         }
       }
     ]
+  },
+  "pattern-abcs/1": {
+    "fingerprint": "75b60851f35996c59f7b2b1cbad3103bcd7cd6530bc3c7d1c0beaf7d143f8d8d",
+    "id": "pattern-abcs/1",
+    "language_profile": "classes-source/1",
+    "modules": [
+      {
+        "imports": [],
+        "name": "abc",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/abc.py",
+          "sha256": "21fa27b11ce27928df5e1d6205021b98455c04d855c7bbec7ff410177b1abb2b",
+          "size_bytes": 161
+        }
+      }
+    ]
   }
 };

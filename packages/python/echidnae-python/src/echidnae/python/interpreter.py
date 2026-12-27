@@ -157,6 +157,8 @@ def build_interpreter(source: ConsoleSource, engine: InterpreterAssets, output: 
     manifest, source_files = _source_snapshot(source)
     engine_files = _engine_snapshot(engine)
     profile = _library_profile(engine.library_profile)
+    if profile.get('language_profile', language_profile) != language_profile:
+        raise ArtifactError(f"{profile['id']} requires {profile['language_profile']}.")
     if host_profile != 'output-only/1':
         raise ArtifactError('Unavailable host-module profile; async adapters require INT-10.')
     requested = Path(output).absolute()

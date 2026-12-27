@@ -1,6 +1,6 @@
 """Known source-console assets, canonical LF bytes; refresh with scripts/lock_interpreter.py."""
 
-ENGINE_FINGERPRINT = '4efeaa2d8eca8acf3220a50a12b0f85cace1d9cff88223c414761a9ee04508fd'
+ENGINE_FINGERPRINT = '0b348b1d0ca0f0520bd86525cd2cd1fb0d43b79ce737fb44298149bb864f682d'
 ENGINE_FILES = (
     ('browser-protocol.mjs', 10966, '85f50d640eaa5324cf62e75f5dc6050186bf167201208d26e84a49efd74bf499'),
     ('bytecode.mjs', 6836, 'e76fabeea879bc1da8016283f7e74df5974479666b100199c2d3c31a53b8ecf4'),
@@ -13,10 +13,10 @@ ENGINE_FILES = (
     ('function-objects.mjs', 14765, '308fa88d2b725233383a8ac8e69bf3b6a8e82f3601d6039ab0ce3396b4413dbb'),
     ('functions.mjs', 109132, 'b4522b7ed3d4f9a7c6634e0b5cd00df307c34fe0387c26ff1fed4a173422c189'),
     ('interpreter-host.mjs', 7318, '4afadfd987000afa6221ee73dcd64e9c00a2d13c4324718248d396302a39296d'),
-    ('interpreter-worker.mjs', 8855, '324cc23100eb40ef04f2909b805d7abc0c8651b4608b3a61a95470ec7e74e19e'),
+    ('interpreter-worker.mjs', 8858, '62015d5bd46ea73f960d22f8887e58141c42820a5bafc3adce9863327ed09ad6'),
     ('lazy-iteration.mjs', 6946, 'd418ea65c1f0ac8a171b560f18b5d341fc2a4c16c410cdd91ada6699d3e5d748'),
-    ('library-catalog.mjs', 907, '0adcaae0f6f07b4e1acb22e46493ec99f7247a5828b426c703530d8b2736032c'),
-    ('library-selection.mjs', 3661, 'b1e2c756afef5a45a1a71fb09fa284290c8f999a1dfb854f2f536fe183119a8a'),
+    ('library-catalog.mjs', 1582, 'e7b91c53385249e4a0c49a984697ae1dc132c8efbcf49448b15b563fd9d2562b'),
+    ('library-selection.mjs', 4573, '0a001f8a94d114d41d737f5fd1e0e03f000944e3a30b9c4fb1eca69e49f37bd5'),
     ('licenses/CPYTHON.txt', 13804, 'b0e25a78cffb43f4d92de8b61ccfa1f1f98ecbc22330b54b5251e7b6ba010231'),
     ('licenses/POCKET-PYTHON.txt', 1066, '30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85'),
     ('licenses/UNICODE.txt', 1995, 'e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96'),
@@ -81,10 +81,10 @@ ENGINE_IMPORTS = (
     ('interpreter-worker.mjs', 'browser-protocol.mjs'),
     ('interpreter-worker.mjs', 'library-selection.mjs'),
     ('interpreter-worker.mjs', 'module-session.mjs'),
-    ('interpreter-worker.mjs', 'source-modules.mjs'),
     ('lazy-iteration.mjs', 'function-objects.mjs'),
     ('lazy-iteration.mjs', 'operations.mjs'),
     ('library-selection.mjs', 'library-catalog.mjs'),
+    ('library-selection.mjs', 'source-modules.mjs'),
     ('memory.mjs', 'function-objects.mjs'),
     ('memory.mjs', 'values.mjs'),
     ('module-context.mjs', 'function-objects.mjs'),
