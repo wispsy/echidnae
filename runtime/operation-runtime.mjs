@@ -1030,8 +1030,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     return instanceTask(receiver, type, site, continuation("match-class", {receiver, type, positional, keywords, phase: "check"}));
   };
   const unpackFinish = (record, site) => {
-    const items = record.result.items;
-    if (items.length < record.before + (record.tail ?? 0)) return unaryTask("unpack-short", record.result, site, record.after);
+    const items = record.result.items, expected = record.before + (record.tail ?? 0);
+    if (items.length < expected) return valueTask(record.result, site,
+      continuation("unpack-short", {expected, starred: record.tail !== null, after: record.after}));
     let result;
     if (record.tail === null) result = values.tuple(items);
     else {
@@ -1964,8 +1965,14 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       continuation("unpack-rest-hinted", {...completion, iterator: value}), 0);
     if (completion?.kind === "unpack-rest-hinted") return unaryTask("next", completion.iterator, site,
       continuation("unpack-rest-next", completion));
+    if (completion?.kind === "unpack-short")
+      python("ValueError", "not enough values to unpack (expected " + (completion.starred ? "at least " : "") +
+        completion.expected + ", got " + value.items.length + ")");
     if (completion?.kind === "unpack-next") {
-      if (completion.tail === null && completion.result.items.length === completion.before) python("ValueError", "Too many values to unpack");
+      if (completion.tail === null && completion.result.items.length === completion.before) {
+        const source = completion.receiver, exact = values.isList(source) || values.isSequenceType(source, "tuple");
+        python("ValueError", "too many values to unpack (expected " + completion.before + (exact ? ", got " + source.items.length : "") + ")");
+      }
       state.temporaries.push(value); values.append(completion.result, value);
       if (completion.tail !== null && completion.result.items.length === completion.before)
         return unaryTask("iter", completion.iterator, site, continuation("unpack-rest-iter", completion));
@@ -3002,9 +3009,6 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         if (task.kind === "unary" && task.operation === "delegate-raise") { injectGenerator(task.value); return; }
         if (task.kind === "unary" && task.operation === "attribute-error") throw new Raised(task.value);
         if (task.kind === "unary" && task.operation === "list-sort-mutated") python("ValueError", "list modified during sort");
-        if (task.kind === "unary" && task.operation === "unpack-short") {
-          state.temporaries = operationRoots(task); python("ValueError", "Not enough values to unpack");
-        }
         if (task.kind === "unary" && task.operation === "class-delete-missing") python("NameError", "name is not defined in class namespace");
         if (task.kind === "unary" && task.operation === "match-rest-mapping-required")
           python("TypeError", "'" + classes.typeOf(task.value).name + "' object is not a mapping");

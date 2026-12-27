@@ -299,6 +299,7 @@ export function completion(kind, fields = {}) {
           record.tail !== null && (!Number.isSafeInteger(record.tail) || record.tail < 0 || record.before + record.tail + 1 > 128))
         throw new TypeError("Invalid unpacking phase.");
       break;
+    case "unpack-short": record = {kind, expected: fields.expected, starred: fields.starred, after}; break;
     case "call-duplicate-result": record = {kind, receiver: fields.receiver, key: fields.key, after}; break;
     case "call-map-lookup": case "call-map-keys": case "call-map-sequence": case "call-map-hash":
     case "call-map-probe": case "call-map-value": case "call-map-insert": case "call-map-stored":
@@ -606,6 +607,7 @@ function visit(record) {
     case "display-iter": case "display-hinted": case "display-next": return [record.receiver, ...(record.source === null ? [] : [record.source]), record.iterator, ...completionRoots(record.after)];
     case "display-insert": return [record.receiver, ...completionRoots(record.after)];
     case "unpack-iter": case "unpack-next": case "unpack-rest-iter": case "unpack-rest-hinted": case "unpack-rest-next": return [record.receiver, record.iterator, record.sourceIterator, record.result, ...completionRoots(record.after)];
+    case "unpack-short": return completionRoots(record.after);
     case "call-duplicate-result": return [record.receiver, record.key, ...completionRoots(record.after)];
     case "call-map-lookup": case "call-map-keys": case "call-map-sequence": case "call-map-hash":
     case "call-map-probe": case "call-map-value": case "call-map-insert": case "call-map-stored":
