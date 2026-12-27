@@ -1478,8 +1478,7 @@ export class ClassRuntime {
     }
     if (receiver instanceof DictionaryViewValue && name === "mapping") {
       if (operation !== "get") this.attributeMutationFailure(receiver, name, null, false, "Dictionary view mapping is read-only");
-      if (receiver.owner !== undefined) this.fail("UnsupportedOperationError", "Dictionary subclass view mappings require the #116 proxy contract", "UNSUPPORTED");
-      return {kind: "value", value: this.make(ClassNamespaceValue, receiver.dictionary)};
+      return {kind: "value", value: this.make(ClassNamespaceValue, receiver.owner ?? receiver.dictionary)};
     }
     if (operation !== "get" && name !== "__class__" && (this.containerDirectoryNames(this.payload(receiver)) !== null || this.values.isRange(receiver) || this.values.isSlice(receiver)))
       this.attributeMutationFailure(receiver, name, null, false, "Container storage is read-only");

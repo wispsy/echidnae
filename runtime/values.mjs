@@ -1188,7 +1188,7 @@ export class ValueRuntime {
   classNamespaceEntry(receiver, key) {
     this.charge(1); this.memory?.primitive(receiver);
     const name = this.text(key), owner = receiver.owner;
-    if (owner instanceof ClassNamespaceValue || owner instanceof DictValue || owner.namespaceDictionary) {
+    if (owner instanceof ClassNamespaceValue || owner instanceof DictValue || owner instanceof InstanceValue || owner.namespaceDictionary) {
       const dictionary = this.classNamespaceDictionary(receiver), position = this.find(dictionary, key);
       return {found: position >= 0, value: position >= 0 ? dictionary.entries[position].value : null};
     }
@@ -1379,10 +1379,14 @@ export class ValueRuntime {
     for (let index = start; positive ? index < stop : index > stop; index += step) { this.charge(1); result.push(items[Number(index)]); }
     return value instanceof StringValue ? this.string(result) : value instanceof BinaryValue ? this.binaryValue(result, value.mutable) : value instanceof TupleValue ? this.tuple(result) : this.list(result);
   }
-  classNamespaceDictionary(proxy) {
+  classNamespaceOwner(proxy) {
     let owner = proxy.owner;
     while (owner instanceof ClassNamespaceValue) { this.charge(1); owner = owner.owner; }
-    const dictionary = owner instanceof DictValue ? owner : owner.namespaceDictionary;
+    return owner;
+  }
+  classNamespaceDictionary(proxy) {
+    const owner = this.classNamespaceOwner(proxy);
+    const dictionary = owner instanceof DictValue ? owner : owner instanceof InstanceValue ? owner.nativePayload : owner.namespaceDictionary;
     if (!(dictionary instanceof DictValue)) throw new TypeError("A materialized namespace dictionary is required.");
     this.memory?.primitive(dictionary); return dictionary;
   }
