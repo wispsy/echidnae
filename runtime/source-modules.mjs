@@ -1,8 +1,10 @@
 import {compileSource} from "./source-compiler.mjs";
 import {SourceError, SOURCE_LIMITS} from "./source-tokens.mjs";
 import {verifyRegistry, REGISTRY_LIMITS} from "./module-registry.mjs";
+import {profileModules, requireLibraryLanguage} from "./library-selection.mjs";
 
 const encoder = new TextEncoder();
+const registryProfiles = new WeakMap();
 const moduleName = value => typeof value === "string" && value.length <= 192 && /^[A-Za-z_][A-Za-z_0-9]*(\.[A-Za-z_][A-Za-z_0-9]*)*$/.test(value);
 const failure = (message, code = "UNSUPPORTED") => { throw new SourceError(code, message, {filename: "<registry>", phase: "registry"}); };
 const hash = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), byte => byte.toString(16).padStart(2, "0")).join("");
@@ -62,3 +64,12 @@ export async function compileSourceModules(input, {entry = "app", ...options} = 
     entry, roots: ["sources", "code"], modules: records}, assets);
   return Object.freeze({registry, compilations: Object.freeze(compilations), languageProfile: options.languageProfile ?? "core-source/1"});
 }
+
+export async function compileSelectedSource(source, selection, options = {}) {
+  requireLibraryLanguage(selection, options.languageProfile);
+  const result = await compileSourceModules(profileModules(source, selection), {...options, entry: "app"});
+  registryProfiles.set(result.registry, selection.id);
+  return result;
+}
+
+export const registryLibraryProfile = registry => registryProfiles.get(registry);
