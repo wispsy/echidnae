@@ -23,7 +23,8 @@
     "LA296",
     "LA297",
     "LA298",
-    "LA299"
+    "LA299",
+    "LA300"
   ],
   "cases": [
     {
@@ -494,6 +495,24 @@
       "stage": "LA299",
       "source": "for values in ((1, 2, 3), [1, 2, 3], iter([1, 2, 3]), (1,)):\n    try:\n        left, right = values\n    except ValueError as error:\n        print(str(error))\n",
       "stdout": "too many values to unpack (expected 2, got 3)\ntoo many values to unpack (expected 2, got 3)\ntoo many values to unpack (expected 2)\nnot enough values to unpack (expected 2, got 1)\n"
+    },
+    {
+      "id": "sequence-pattern-ignores-advertised-class",
+      "stage": "LA300",
+      "source": "class Spoof:\n    @property\n    def __class__(self):\n        print(\"advertised\")\n        return list\n    def __len__(self):\n        raise AssertionError(\"unexpected length\")\n    def __getitem__(self, key):\n        raise AssertionError(\"unexpected item\")\nsubject = Spoof()\nmatch subject:\n    case [_, _]: print(\"unexpected\")\n    case _: print(\"sequence miss\")\nmatch subject:\n    case list(value): print(value is subject)\nclass Actual(list):\n    @property\n    def __class__(self):\n        raise AssertionError(\"unexpected advertisement\")\nmatch Actual([7]):\n    case [value]: print(value)\n",
+      "stdout": "sequence miss\nadvertised\nTrue\n7\n"
+    },
+    {
+      "id": "discarded-star-observes-current-length",
+      "stage": "LA300",
+      "source": "class Growing(list):\n    def __len__(self):\n        size = list.__len__(self)\n        print(\"length\", size)\n        return size\n    def __getitem__(self, key):\n        print(\"item\", key)\n        if key == 0:\n            self.append(9)\n        return list.__getitem__(self, key)\n    def __iter__(self):\n        raise AssertionError(\"unexpected iteration\")\nmatch Growing([4, 5]):\n    case [first, *_, last]: print(first, last)\n",
+      "stdout": "length 2\nitem 0\nlength 3\nitem 2\n4 9\n"
+    },
+    {
+      "id": "released-buffer-keeps-sequence-shape",
+      "stage": "LA300",
+      "source": "view = memoryview(b\"ab\")\nview.release()\nmatch view:\n    case [*_]: print(\"sequence shape\")\nfor use in (\"length\", \"iteration\"):\n    try:\n        if use == \"length\":\n            match view:\n                case [_, _]: print(\"unexpected\")\n        else:\n            match view:\n                case [*parts]: print(\"unexpected\")\n    except ValueError:\n        print(use)\n",
+      "stdout": "sequence shape\nlength\niteration\n"
     }
   ]
 }
