@@ -29,7 +29,7 @@ const NATIVE_ARITIES = Object.freeze({
 export function operationRuntime({state, memory, values, classes, moduleContext, maxDepth,
   allocate, mutate, python, nameError, addTrace, registryException, hard, charge, enter, bind, block, store, onOutput, setCell, load, loadName, builtinLookup, reflectFrame, generatorFrame, visibleFrame, classNamespace, classFallback, classModule, beginClass, enterClass, classQualification, classFirstline, classEnd, handlerType, raiseException, settle, resumeGenerator, yieldGenerator, delegateResult, injectGenerator, withResult, exceptionTraceback}) {
   const compiler = dynamicCompiler({state, memory, values, classes, allocate, charge, python, hard});
-  const sorting = stableSorting({state, values, mutate, charge, python});
+  const sorting = stableSorting({state, values, allocate, mutate, charge, python});
   const lazy = lazyIteration({state, values, allocate, mutate, charge, python});
   const evaluator = dynamicEvaluator({state, values, classes, allocate, enter, bind, loadName, classModule, compiler, python});
   const importer = dynamicImporter({state, moduleContext, values, classes, builtinLookup, python, hard});
@@ -586,6 +586,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   };
   const hintCount = (value, site, after) => {
     if (value > BigInt(VALUE_LIMITS.items)) hard("BUDGET", "ExecutionLimitError", "Iterable length hint exceeds the sequence budget.");
+    if (after?.kind === "consume-hinted" && after.result.sortMutated === false)
+      return valueTask(value === 0n, site, after);
     return valueTask(null, site, after);
   };
   const hintLookup = (record, site) => {
@@ -598,16 +600,17 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   const iterableHint = (receiver, site, after, depth) => {
     const record = {receiver, after, depth};
     state.temporaries.push(receiver);
+    const watchSort = after?.kind === "consume-hinted" && after.result.sortMutated === false;
     if (receiver instanceof ProtocolIteratorValue && receiver.kind === "reverse")
       return callTask(classes.builtin(receiver.nativeName + ".__length_hint__"), [receiver], [], [], site, continuation("hint-call", record), depth);
     if (receiver instanceof ProtocolIteratorValue && receiver.kind === "indexed")
-      return receiver.exhausted ? valueTask(null, site, after) :
+      return receiver.exhausted ? valueTask(watchSort ? true : null, site, after) :
         unaryTask("len", receiver.source, site, continuation("hint-indexed", record), depth);
     if (subtypeProxyOwner(receiver))
       return unaryTask("len", receiver, site, continuation("hint-length", record), depth);
     if (!userProtocol(receiver)) {
       values.checkConstructionHint(receiver);
-      return valueTask(null, site, after);
+      return valueTask(watchSort ? values.emptyConstructionHint(receiver) : null, site, after);
     }
     return classes.hasSlot(classes.checkingType(receiver), "__len__") ?
       unaryTask("len", receiver, site, continuation("hint-length", record), depth) : hintLookup(record, site);
@@ -1139,6 +1142,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const binding = bindingRecovery(value, completion, site);
     if (binding) return binding;
     for (let current = completion; current; current = current.after) {
+      if (current.kind === "sort-inplace") sorting.restore(current);
       if (current.kind === "dict-update-probe" && isException(value, "AttributeError"))
         return valueTask(null, site, continuation("dict-update-pairs", current));
       if (current.kind === "dict-update-pair-iter" && isException(value, "TypeError"))
@@ -1739,6 +1743,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       state.temporaries.push(result);
       if (name === "insert") items.splice(Number(index), 0, item); else items.splice(Number(index), 1);
       mutate(receiver, () => { const before = receiver.items; receiver.items = items; return () => { receiver.items = before; }; });
+      if (name === "insert") values.markListGrowth(receiver);
       return valueTask(result, site, after);
     }
     if (completion?.kind === "dictionary-pop") {
@@ -2085,8 +2090,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (completion?.kind === "consume-iter") return completion.hinted ?
       iterableHint(completion.receiver, site, continuation("consume-hinted", {...completion, receiver: value}), completion.depth) :
       consumeNext(completion.name, value, completion.result, site, completion.after, completion.depth);
-    if (completion?.kind === "consume-hinted")
+    if (completion?.kind === "consume-hinted") {
+      // A positive or default hint can allocate during a sort even if the iterator yields nothing.
+      if (value !== true) values.markListGrowth(completion.result);
       return consumeNext(completion.name, completion.receiver, completion.result, site, completion.after, completion.depth);
+    }
     if (completion?.kind === "consume-next") {
       const {name, receiver, result, after, depth} = completion;
       state.temporaries.push(value);
@@ -2943,6 +2951,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         }
         if (task.kind === "unary" && task.operation === "delegate-raise") { injectGenerator(task.value); return; }
         if (task.kind === "unary" && task.operation === "attribute-error") throw new Raised(task.value);
+        if (task.kind === "unary" && task.operation === "list-sort-mutated") python("ValueError", "list modified during sort");
         if (task.kind === "unary" && task.operation === "unpack-short") {
           state.temporaries = operationRoots(task); python("ValueError", "Not enough values to unpack");
         }
@@ -3518,12 +3527,16 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           continue;
         }
         state.temporaries.push(...operationRoots(task));
+        const inPlaceSortKey = completion?.kind === "sort-key" && completion.after?.kind === "sort-inplace";
         if (callable instanceof BoundMethodValue || callable instanceof MethodWrapperValue && callable.kind === "staticmethod" || classes.isInstance(callable)) {
           charge(1);
           if (classes.isInstance(callable)) {
             if (++depth > maxDepth) python("RecursionError", "maximum implicit call dispatch depth exceeded");
             const plan = classes.special(callable, "__call__");
-            if (!plan) python("TypeError", "Instance has no callable type slot");
+            if (!plan) {
+              if (inPlaceSortKey) python("TypeError", "'" + classes.typeOf(callable).name + "' object is not callable");
+              python("TypeError", "Instance has no callable type slot");
+            }
             completion = continuation("relay", {after: completion, receiver: callable});
             if (plan.kind === "value") task = callTask(plan.value, args, keywords, keywordValues, site, completion, depth);
             else task = callTask(plan.callable, plan.args, [], [], site, continuation("invoke", {args, keywords, keywordValues, after: completion, depth}), depth);
@@ -3728,6 +3741,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               values.checkConstructionHint(source);
               task = consumeTask("list", source, site,
                 continuation("item-result", {receiver: original, after: completion}), depth, receiver); continue;
+            }
+            if (nativeName === "sort") {
+              task = sorting.startInPlace(original, receiver, rest, keywords, keywordValues, site, completion, depth);
+              continue;
             }
             if (["count", "index", "remove"].includes(nativeName)) {
               if (nativeName === "remove") {
@@ -4954,6 +4971,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           task = deliver(value, completion, site); continue;
         }
+        if (inPlaceSortKey) python("TypeError", "'" + classes.typeOf(callable).name + "' object is not callable");
         python("TypeError", "Value is not callable in this profile");
       } catch (error) {
         if (error instanceof NamespaceLookupRequest) {

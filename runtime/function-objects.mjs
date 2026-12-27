@@ -97,6 +97,21 @@ export class HierarchyTransaction {
     this.active = false;
   }
 }
+export class ListSortStorage {
+  constructor(owner, target, working) {
+    this.owner = owner; this.target = target; this.working = working;
+    this.previousMutation = target.sortMutated;
+    this.reversed = false; this.active = false;
+  }
+  rollback() {
+    if (!this.active) return;
+    if (this.reversed) this.working.items.reverse();
+    this.target.items = this.working.items;
+    this.working.items = [];
+    this.target.sortMutated = this.previousMutation;
+    this.active = false;
+  }
+}
 export class ClassNamespaceValue {
   constructor(owner) { this.owner = owner; Object.freeze(this); }
 }
