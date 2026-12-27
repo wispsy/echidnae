@@ -251,3 +251,42 @@ match make():
         print(rest["tail"][0] is first, first[0] is first)
 `, 'proxy item\n', 'proxy item\nTrue True\n');
 });
+
+test('starred sequence patterns retain earlier values during a parked iterator callback', async () => {
+  await parkedMatch(`
+class Rows(list):
+    def __len__(self):
+        return 2
+    def __iter__(self):
+        shared = []
+        shared.append(shared)
+        yield shared
+        print("sequence pull")
+        yield [shared]
+match Rows():
+    case [first, *middle, last]:
+        print(len(middle), first is last[0], first is first[0])
+`, 'sequence pull\n', 'sequence pull\n0 True True\n');
+});
+
+test('a starred pattern releases its partial result when owned iteration exceeds the budget', async () => {
+  const source = `
+class Rows(list):
+    def __iter__(self):
+        print("entered")
+        while True:
+            yield 7
+match Rows():
+    case [*parts]:
+        print("unexpected", parts)
+`;
+  const result = await runSourceRequest({
+    modules: [{name: 'app', package: false, imports: [], source, notice: 'Synthetic match fixture'}],
+    compileOptions: profile,
+    options: {maxSteps: 500},
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.error.code, 'BUDGET');
+  assert.equal(result.stdout, 'entered\n');
+  for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(result.closed[key], 0, key);
+});
