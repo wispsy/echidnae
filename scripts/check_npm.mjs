@@ -57,6 +57,15 @@ records.clear()
 dict.__init__(copy, [("pair", 8)], keyword=9)
 print(type(copy) is dict, key, copy[key] is value, value[0], len(view), copy["pair"], copy["keyword"])
 `;
+  const containersSource = `
+work=["pending","retry","pending"]
+records={"pending": 1,"retry": 2}
+items=records.items()
+print(work.remove("pending") is None, work)
+print(records.keys().isdisjoint(work), items.isdisjoint([("retry", 3)]))
+records["retry"]=3
+print(items.isdisjoint([("retry", 3)]))
+`;
   writeFileSync(resolve(temporary, "check.mjs"), `
 import assert from 'node:assert/strict';
 import {runSourceRequest} from '@echidnae/python';
@@ -87,6 +96,15 @@ const dictionary = await runSourceRequest({
 assert.equal(dictionary.ok, true, JSON.stringify(dictionary.error));
 assert.equal(dictionary.stdout, 'True work True 7 0 8 9\\n');
 for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(dictionary.closed[key], 0, key);
+for (const languageProfile of ['core-source/1', 'classes-source/1']) {
+  const containers = await runSourceRequest({
+    modules: [{name:'app', package:false, imports:[], notice:'Installed container fixture', source:${JSON.stringify(containersSource)}}],
+    compileOptions: {languageProfile}
+  });
+  assert.equal(containers.ok, true, JSON.stringify(containers.error));
+  assert.equal(containers.stdout, "True ['retry', 'pending']\\nFalse True\\nFalse\\n");
+  for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(containers.closed[key], 0, key);
+}
 console.log('Installed @echidnae/python executed new Python source');
 `);
   execFileSync(process.execPath, [resolve(temporary, "check.mjs")], {cwd: temporary, stdio: "inherit"});
