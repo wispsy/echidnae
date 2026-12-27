@@ -158,3 +158,48 @@ test('paused print bindings keep their graph rooted and support close or cancell
     }
   } finally { registry.close(); }
 });
+
+test('ASCII conversion bounds Unicode expansion and releases text on budget and memory failure', async () => {
+  const source = 'class Render:\n def __repr__(self): return "😀"*SIZE\nlen(ascii(Render()))\n';
+  const exact = await run(source.replace('SIZE', '6553'));
+  assert.equal(exact.error, undefined, JSON.stringify(exact.error));
+  closed(exact);
+  const limited = await run(source.replace('SIZE', '6554'));
+  assert.equal(limited.error.code, 'BUDGET');
+  assert.match(limited.error.message, /ASCII representation/);
+  closed(limited);
+  const oom = await run(source.replace('SIZE', '5000'), {}, {maxBytes: 90000});
+  assert.equal(oom.error.code, 'OOM');
+  closed(oom);
+});
+
+test('ASCII conversion resumes or releases a parked repr callback', async () => {
+  const source = 'class Render:\n def __repr__(self):\n  held=["Ω"]\n  print("entered")\n  return held[0]\nprint(ascii([Render(), "é"]))\n';
+  const {registry} = await compileSourceModules([unit(source)], profile);
+  try {
+    for (const mode of ['finish', 'close', 'cancel']) {
+      const session = new ModuleSession(registry);
+      let cancelled = false, output = '';
+      session.context.begin({shouldCancel: () => cancelled}, text => { output += text; });
+      const execution = Execution.modules(session.context);
+      let parked = false;
+      try {
+        while (execution.state !== 'completed') {
+          const snapshot = execution.advance();
+          if (execution.state === 'paused') session.memory.collect([], {cleanup: true});
+          if (output === 'entered\n' && snapshot.frames.some(frame => frame.completion === 'format-result')) {
+            parked = true;
+            if (mode === 'cancel') {
+              cancelled = true;
+              assert.throws(() => execution.advance(), {code: 'CANCELLED'});
+            }
+            if (mode !== 'finish') break;
+          }
+        }
+        assert.ok(parked);
+        assert.equal(output, mode === 'finish' ? "entered\n[\\u03a9, '\\xe9']\n" : 'entered\n');
+      } finally { execution.close(); session.context.finish(); session.close(); }
+      closed({closed: session.stats()});
+    }
+  } finally { registry.close(); }
+});
