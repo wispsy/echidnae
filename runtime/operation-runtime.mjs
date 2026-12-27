@@ -2193,6 +2193,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (value === completion.key) return valueTask(true, site, completion.after);
       return compareTask("equal", value, completion.key, site, continuation("search-equal", completion), completion.depth);
     }
+    if (completion?.kind === "view-set-ready")
+      return updateViewSet(value, completion.source, false, site, completion.after, completion.depth);
+    if (completion?.kind === "view-set-cached") return viewSetCachedNext(completion, site);
     if (completion?.kind === "view-intersection-iter") return viewIntersectionNext({...completion, iterator: value}, site);
     if (completion?.kind === "view-intersection-next") {
       const record = {...completion, item: value};
@@ -2478,6 +2481,25 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     state.temporaries = operationRoots(task);
     return task;
   };
+  const updateViewSet = (result, source, initial, site, after, depth) => {
+    const payload = classes.payload(source);
+    if (initial && values.isSet(payload)) return valueTask(values.copySet(payload, false), site, after);
+    const storage = values.isSet(payload) ? payload.storage : values.isDict(source) ? source :
+      initial && source instanceof DictionaryViewValue && source.kind === 0 ? source.dictionary : null;
+    state.temporaries.push(result, source);
+    if (storage === null) return consumeTask("set", source, site, after, depth, result);
+    return viewSetCachedNext({result, source, storage, position: 0, size: storage.entries.length, after, depth}, site);
+  };
+  const viewSetCachedNext = (record, site) => {
+    const {result, storage, position, size, depth, after} = record;
+    if (storage.entries.length !== size) python("RuntimeError", "Container changed size during iteration");
+    const index = values.dictionaryPosition(storage, position), entry = storage.entries[index];
+    if (!entry) return valueTask(result, site, after);
+    return dictionaryTask(result.storage, entry.key, site, continuation("view-set-cached", {...record, position: entry.position + 1}),
+      depth, "set", null, values.dictionaryEntryHash(entry));
+  };
+  const viewSetUnion = (left, right, site, after, depth) =>
+    updateViewSet(values.newSet(), left, true, site, continuation("view-set-ready", {source: right, after, depth}), depth);
   const viewIntersection = (view, other, site, after, depth) => {
     const size = view.dictionary.entries.length;
     const setIntersection = values.isSet(other) && !other.frozen && size <= other.storage.entries.length;
@@ -2908,9 +2930,15 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           for (; position < candidates.length; position++) {
             charge(1);
             const [receiver, slot] = candidates[position];
-            if (!inplace && operation === "bit-and" && isSetView(receiver)) {
-              task = viewIntersection(receiver, candidates[position][2], site, completion, depth);
-              break;
+            if (!inplace && isSetView(receiver)) {
+              if (operation === "bit-and") {
+                task = viewIntersection(receiver, candidates[position][2], site, completion, depth);
+                break;
+              }
+              if (operation === "bit-or") {
+                task = viewSetUnion(left, right, site, completion, depth);
+                break;
+              }
             }
             if (!userProtocol(receiver) || !inplace && !(active & (receiver === left && slot === ordinary ? 1 : 2)) ||
                 !inplace && slot === reflected && userProtocol(left) && userProtocol(right) && classes.checkingType(left) === classes.checkingType(right)) continue;
@@ -4617,6 +4645,13 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             const [receiver, other] = args, name = callable.name.slice(callable.name.indexOf(".") + 1);
             const proxy = receiver instanceof ClassNamespaceValue, view = receiver instanceof DictionaryViewValue;
             if (!(proxy || view)) python("TypeError", "Native mapping operation requires a matching receiver");
+            if (isSetView(receiver) && ["__or__", "__ror__"].includes(name)) {
+              if (keywords.length) python("TypeError", "wrapper " + name + "() takes no keyword arguments");
+              if (args.length !== 2) python("TypeError", "expected 1 argument, got " + (args.length - 1));
+              const [left, right] = name === "__or__" ? [receiver, other] : [other, receiver];
+              task = viewSetUnion(left, right, site, completion, depth);
+              continue;
+            }
             if (isSetView(receiver) && ["__and__", "__rand__"].includes(name)) {
               if (keywords.length) python("TypeError", "wrapper " + name + "() takes no keyword arguments");
               if (args.length !== 2) python("TypeError", "expected 1 argument, got " + (args.length - 1));

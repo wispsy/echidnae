@@ -1259,7 +1259,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
         const right = stack.pop(); dispatch(compareTask(op, stack.pop(), right, summary(frame, cursor)));
       }
       else if (Object.hasOwn(ARITHMETIC_SLOTS, op.startsWith("inplace-") ? op.slice(8) : op) &&
-          (["bit-and", "inplace-bit-and"].includes(op) &&
+          (["bit-and", "bit-or", "inplace-bit-and", "inplace-bit-or"].includes(op) &&
              [stack.at(-2), stack.at(-1)].some(value => value instanceof DictionaryViewValue && value.kind !== 1) ||
            stack.at(-2) instanceof FrameLocalsValue || stack.at(-1) instanceof FrameLocalsValue || stack.at(-2) instanceof ClassNamespaceValue || stack.at(-1) instanceof ClassNamespaceValue || userProtocol(stack.at(-2)) || userProtocol(stack.at(-1)))) {
         const right = stack.pop(), left = stack.pop(); dispatch(arithmeticTask(op, [left, right], summary(frame, cursor)));
