@@ -203,3 +203,25 @@ match make_subject():
         print(list(rest), rest["before"][0] is captured, rest["after"][0] is captured)
 `, 'rest item\n', "rest item\n['before', 'after'] True True\n");
 });
+
+test('duplicate-key representation retains the callback receiver and releases it on interruption', async () => {
+  await parkedMatch(`
+class Key:
+    def __init__(self):
+        self.cycle = [self]
+    def __hash__(self):
+        return 23
+    def __repr__(self):
+        print("duplicate repr")
+        return "live key" if self.cycle[0] is self else "lost"
+class Dotted:
+    key = Key()
+value = "unbound"
+try:
+    match {Dotted.key: [7], "extra": [8]}:
+        case {Dotted.key: value, Dotted.key: second}:
+            print("unexpected")
+except ValueError as error:
+    print(str(error), value)
+`, 'duplicate repr\n', 'duplicate repr\nmapping pattern checks duplicate key (live key) unbound\n');
+});
