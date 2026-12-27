@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "suite": "interpreter-pattern-abcs/1",
+  "profile": "classes-source/1",
+  "library_profile": "pattern-abcs/1",
+  "reference_version": "3.14.7",
+  "implemented_stages": [
+    "LA307"
+  ],
+  "cases": [
+    {
+      "id": "inherited-abstract-method-and-property-markers",
+      "stage": "LA307",
+      "source": "from abc import ABC, ABCMeta, abstractmethod\nclass Root(ABC):\n    @abstractmethod\n    def read(self): pass\n    @property\n    @abstractmethod\n    def label(self): pass\nclass Partial(Root):\n    def read(self): return 7\nclass Ready(Partial):\n    label = \"open\"\nfor kind in (Root, Partial):\n    print(isinstance(kind, ABCMeta), sorted(kind.__abstractmethods__))\n    try:\n        kind()\n    except TypeError as error:\n        print(str(error))\nvalue = Ready()\nprint(value.read(), value.label, len(Ready.__abstractmethods__))\n",
+      "stdout": "True ['label', 'read']\nCan't instantiate abstract class Root without an implementation for abstract methods 'label', 'read'\nTrue ['label']\nCan't instantiate abstract class Partial without an implementation for abstract method 'label'\n7 open 0\n"
+    },
+    {
+      "id": "abstract-object-allocation-and-owned-descriptor-flags",
+      "stage": "LA307",
+      "source": "from abc import ABC, abstractmethod\nclass Source(ABC):\n    @classmethod\n    @abstractmethod\n    def parse(cls): pass\n    @staticmethod\n    @abstractmethod\n    def clean(): pass\nclass WithResult(Source):\n    def __new__(cls): return 7\ntry:\n    object.__new__(Source)\nexcept TypeError as error:\n    print(str(error))\nprint(WithResult(), Source.__dict__[\"parse\"].__isabstractmethod__)\n",
+      "stdout": "Can't instantiate abstract class Source without an implementation for abstract methods 'clean', 'parse'\n7 True\n"
+    }
+  ]
+}

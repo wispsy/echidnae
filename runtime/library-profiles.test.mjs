@@ -2,11 +2,12 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {libraryProfile, hostProfile, verifyLibraries, compileProfileSource} from "./library-profiles.mjs";
+import {compileSelectedSource, registryLibraryProfile} from "./library-selection.mjs";
 import {ModuleSession} from "./module-session.mjs";
 
 const text = async name => (await readFile(new URL(name, import.meta.url), "utf8")).replaceAll("\r\n", "\n");
-const supplied = async () => [{name: "operator", package: false, imports: [],
-  source: await text("library/operator.py"), notice: await text("licenses/POCKET-PYTHON.txt")}];
+const supplied = (id = "operator/1") => Promise.all(libraryProfile(id).modules.map(async ({name, package: package_, imports, source, notice}) =>
+  ({name, package: package_, imports: [...imports], source: await text(source.path), notice: await text(notice.path)})));
 async function run(source, options = {}) {
   const {registry, library} = await compileProfileSource(source, options);
   const session = new ModuleSession(registry); let stdout = "";
@@ -54,4 +55,17 @@ test("selection, source bytes and grants are snapshotted across hashing", async 
   finally { session.close(); registry.close(); }
   await assert.rejects(compileProfileSource("pass", {profile: "operator/1", libraries: await supplied(), maxWork: 1}), error => error.code === "COMPILE_BUDGET");
   await assert.rejects(compileProfileSource("pass", {profile: "operator/1", libraries: await supplied(), shouldCancel: () => true}), error => error.code === "CANCELLED");
+});
+
+test("pattern ABCs require an intact opt-in classes source selection", async () => {
+  const profile = "pattern-abcs/1", languageProfile = "classes-source/1";
+  const libraries = await supplied(profile), selection = await verifyLibraries(profile, libraries);
+  await assert.rejects(compileProfileSource("import abc", {profile, libraries}), {code: "LIBRARY_PROFILE"});
+  await assert.rejects(compileSelectedSource("import abc", {...selection}, {languageProfile}), {code: "LIBRARY_PROFILE"});
+  await assert.rejects(run("import abc", {languageProfile}), {name: "ImportError"});
+  const {registry} = await compileSelectedSource("from abc import ABC\n", selection, {languageProfile});
+  try { assert.equal(registryLibraryProfile(registry), profile); }
+  finally { registry.close(); }
+  libraries[0].source = libraries[0].source.replace("abstractmethod", "abstractmethoD");
+  await assert.rejects(compileProfileSource("import abc", {profile, libraries, languageProfile}), {code: "LIBRARY_INTEGRITY"});
 });
