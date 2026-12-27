@@ -629,12 +629,6 @@
     },
     {
       "path": "runtime/operation-runtime.mjs",
-      "site": "if (operands[0] instanceof InstanceValue) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"General user mapping proxy construction is owned by #116.\");",
-      "owner": "#116",
-      "boundary": "General mapping-proxy constructors beyond native namespace views."
-    },
-    {
-      "path": "runtime/operation-runtime.mjs",
       "site": "if (name !== \"get\") hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Native dictionary view API \" + callable.name + \" is owned by #116/#117.\");",
       "owner": "table:native-apis",
       "boundary": "Adopted finite names execute through owned paths; unadopted names use the native field/API/slot owners."

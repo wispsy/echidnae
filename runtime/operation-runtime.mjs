@@ -4769,12 +4769,13 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (!operands.length && keywords.length === 1 && keywords[0] === "mapping") operands = keywordValues;
             else if (keywords.length) python("TypeError", "mappingproxy received invalid arguments");
             if (operands.length !== 1 || callable.name.endsWith(".__new__") && args[0] !== classes.builtin("mappingproxy")) python("TypeError", "mappingproxy requires one mapping");
-            if (!(values.isDict(operands[0]) || operands[0] instanceof ClassNamespaceValue)) {
-              if (operands[0] instanceof InstanceValue) hard("UNSUPPORTED", "UnsupportedOperationError", "General user mapping proxy construction is owned by #116.");
-              python("TypeError", "mappingproxy requires a mapping");
-            }
-            if (values.isDict(operands[0])) values.enableNamespace(operands[0]);
-            task = valueTask(allocate(ClassNamespaceValue, operands[0]), site, completion); continue;
+            const owner = operands[0], payload = classes.payload(owner), kind = values.typeName(payload);
+            const ownedMapping = owner instanceof InstanceValue &&
+              !["list", "tuple"].includes(kind) && (values.isDict(payload) || classes.hasSlot(owner.type, "__getitem__"));
+            if (!(values.isDict(owner) || owner instanceof ClassNamespaceValue || ownedMapping))
+              python("TypeError", "mappingproxy() argument must be a mapping, not " + classes.typeOf(owner).name);
+            if (values.isDict(owner)) values.enableNamespace(owner);
+            task = valueTask(allocate(ClassNamespaceValue, owner), site, completion); continue;
           }
           if (callable.name.startsWith("mappingproxy.") || /^dict_(keys|values|items)\./.test(callable.name)) {
             const [receiver, other] = args, name = callable.name.slice(callable.name.indexOf(".") + 1);

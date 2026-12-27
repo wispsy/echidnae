@@ -19,7 +19,8 @@
     "LA291",
     "LA293",
     "LA294",
-    "LA295"
+    "LA295",
+    "LA296"
   ],
   "cases": [
     {
@@ -448,6 +449,18 @@
       "stage": "LA295",
       "source": "class Report(dict):\n    def __iter__(self):\n        return dict.__iter__(self)\n    def keys(self):\n        return [\"title\", \"count\"]\ndef draft(report):\n    yield report\njob = draft(Report({\"title\": \"Draft\", \"count\": 4, \"skip\": 9}))\nview = job.gi_frame.f_locals\nmatch view:\n    case {\"report\": {\"title\": title, **fields}, **rest}:\n        print(title, list(fields), fields[\"count\"], len(rest))\nclass Fields:\n    name = \"report\"\nview[\"stage\"] = \"ready\"\ntry:\n    match view:\n        case {Fields.name: first, Fields.name: second}: print(\"unexpected\")\nexcept ValueError as error:\n    print(str(error), title)\n",
       "stdout": "Draft ['count'] 4 0\nmapping pattern checks duplicate key ('report') Draft\n"
+    },
+    {
+      "id": "custom-mapping-requires-proxy-for-pattern-eligibility",
+      "stage": "LA296",
+      "source": "class Report:\n    def __init__(self):\n        self.data = {\"title\": [7], \"extra\": [8]}\n    def __len__(self):\n        print(\"length\")\n        return len(self.data)\n    def __getitem__(self, key):\n        print(\"item\", key)\n        return self.data[key]\n    def keys(self):\n        print(\"keys\")\n        return list(self.data)\n    def get(self, key, default):\n        print(\"get\", key)\n        return self.data.get(key, default)\nsubject = Report()\nmatch subject:\n    case {}: print(\"unexpected\")\n    case _: print(\"ordinary instance\")\nProxy = type(dict.__dict__)\nview = Proxy(subject)\nmatch view:\n    case [*_]: print(\"unexpected\")\n    case {\"title\": title, **rest}:\n        print(title is subject.data[\"title\"], list(rest), rest[\"extra\"] is subject.data[\"extra\"])\n",
+      "stdout": "ordinary instance\nlength\nget title\nkeys\nitem title\nitem extra\nTrue ['extra'] True\n"
+    },
+    {
+      "id": "mappingproxy-checks-the-actual-mapping-slot",
+      "stage": "LA296",
+      "source": "Proxy = type(dict.__dict__)\nclass Bare: pass\nclass NoCall:\n    __getitem__ = None\nclass Items(list):\n    def __getitem__(self, key):\n        return 5\nplain = Bare()\nplain.__getitem__ = lambda key: 5\nfor target in (plain, Items(), (1,), None):\n    try:\n        Proxy(target)\n    except TypeError as error:\n        print(str(error))\nmatch Proxy(NoCall()):\n    case {}: print(\"mapping shape\")\nclass Backing(dict): pass\nbacking = Backing({\"name\": 7})\nview = Proxy(backing)\nbacking[\"name\"] = 8\nmatch view:\n    case {\"name\": found}: print(found)\n",
+      "stdout": "mappingproxy() argument must be a mapping, not Bare\nmappingproxy() argument must be a mapping, not Items\nmappingproxy() argument must be a mapping, not tuple\nmappingproxy() argument must be a mapping, not NoneType\nmapping shape\n8\n"
     }
   ]
 }
