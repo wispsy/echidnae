@@ -466,9 +466,9 @@ Native object mutation wrappers and direct mapping descriptors use the same
 selection. The 87 reference cases include exact/subtype keys, subtype dictionary
 owners and live-owner controls. Temporary proxies, detached owners and cyclic
 keys remain reachable through the error independently of args and release on
-cancellation/close. This mutation contract does not admit reading a dictionary
-subclass view's mapping proxy, view set operations or populated dictionary
-constructors; those retain #116.
+cancellation/close. The later [practical container contract](interpreter-practical-containers.md)
+adds populated dictionary constructors and reads of mapping proxies from
+dictionary subtype views. Dictionary view set operations remain under #116/#117.
 
 LA-52 accepts callable/view failures across modules, dynamic source, causes,
 notes, retained owner cycles and suspended cleanup. Run
