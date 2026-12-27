@@ -78,6 +78,9 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
   const frameCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/generator-frames.json"), "utf8"));
   const frameCase = frameCorpus.cases.find(item => item.id === "frame-mapping-composed-installed-report");
   assert.ok(frameCase, "Installed frame-local mapping fixture is missing");
+  const containersCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/practical-containers.json"), "utf8"));
+  const nativeViewCase = containersCorpus.cases.find(item => item.id === "dict-view-large-live-native");
+  assert.ok(nativeViewCase, "Installed native view fixture is missing");
   writeFileSync(resolve(temporary, "check.mjs"), `
 import assert from 'node:assert/strict';
 import {runSourceRequest} from '@echidnae/python';
@@ -118,6 +121,14 @@ for (const languageProfile of ['core-source/1', 'classes-source/1']) {
     + "True False\\n['retry'] ['done', 'pending', 'retry'] ['pending']\\n"
     + "[('done', 4), ('pending', 1)]\\nTrue [('pending', 1)]\\nTrue True ['retry', 'pending']\\n");
   for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(containers.closed[key], 0, key);
+  const nativeViews = await runSourceRequest({
+    modules: [{name:'app', package:false, imports:[], notice:'Installed native views fixture', source:${JSON.stringify(nativeViewCase.source)}}],
+    compileOptions: {languageProfile},
+    options: {maxWork: 4000000}
+  });
+  assert.equal(nativeViews.ok, true, JSON.stringify(nativeViews.error));
+  assert.equal(nativeViews.stdout, ${JSON.stringify(nativeViewCase.stdout)});
+  for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(nativeViews.closed[key], 0, key);
 }
 const frameMapping = await runSourceRequest({
   modules: [{name:'app', package:false, imports:[], notice:'Installed frame-local mapping fixture', source:${JSON.stringify(frameCase.source)}}],

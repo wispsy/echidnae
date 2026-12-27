@@ -588,23 +588,27 @@ export class ValueRuntime {
     return this.make(64, [storage], () => new SetValue(storage, frozen));
   }
   exactViewKey(key) { return key === null || typeof key === "bigint" || typeof key === "boolean" || key instanceof StringValue; }
-  hasExactViewKeys(dictionary) {
-    for (const {key} of dictionary.entries) {
+  hasExactViewEntries(dictionary, items = false) {
+    for (const {key, value} of dictionary.entries) {
       this.charge(1);
-      if (!this.exactViewKey(key)) return false;
+      if (!this.exactViewKey(key) || items && !this.exactViewKey(value)) return false;
     }
     return true;
   }
   copyNativeViewKeys(dictionary) {
-    return dictionary.entries.length >= 32 && this.hasExactViewKeys(dictionary) ?
+    return dictionary.entries.length >= 32 && this.hasExactViewEntries(dictionary) ?
       this.setFromDistinctEntries(dictionary.entries) : null;
   }
-  setFromDistinctEntries(entries) {
+  setFromDistinctEntries(entries, items = false) {
     this.limit(entries.length <= VALUE_LIMITS.items, "Container length budget exceeded.");
     const storage = new DictValue(entries.length);
     storage.entries = entries.map((entry, position) => {
       this.charge(1);
-      return {key: entry.key, value: null, hash: entry.hash, position};
+      if (!items) return {key: entry.key, value: null, hash: entry.hash, position};
+      const key = new TupleValue([entry.key, entry.value]);
+      let hash = 14695981039346656037n;
+      for (const part of key.items) hash = this.combineHash(hash, this.exactScalarHash(part));
+      return {key, value: null, hash: 'p:' + normalizedHash(BigInt.asIntN(64, hash ^ 2n)), position};
     });
     storage.slots = entries.length;
     storage.usable -= entries.length;
@@ -622,29 +626,30 @@ export class ValueRuntime {
     }
     return index;
   }
-  withExactViewIndexes(left, right, use) {
+  withExactViewIndexes(left, right, items, use) {
     if (Math.min(left.entries.length, right.entries.length) < 32 ||
-        !this.hasExactViewKeys(left) || !this.hasExactViewKeys(right)) return null;
+        !this.hasExactViewEntries(left, items) || !this.hasExactViewEntries(right, items)) return null;
     const release = this.memory?.external(128 + 64 * (left.entries.length + right.entries.length));
     try {
       const first = this.exactViewIndex(left.entries), second = first && this.exactViewIndex(right.entries);
       return second === null ? null : use(first, second);
     } finally { release?.(false); }
   }
-  exactViewMatch(entry, candidate) {
-    return candidate !== undefined && (entry.key === candidate.key || this.equal(entry.key, candidate.key));
+  exactViewMatch(entry, candidate, items) {
+    return candidate !== undefined && (entry.key === candidate.key || this.equal(entry.key, candidate.key)) &&
+      (!items || entry.value === candidate.value || this.equal(entry.value, candidate.value));
   }
-  scanExactViews(receiver, source, expectedMember, exhausted) {
-    return this.withExactViewIndexes(receiver, source, (target, input) => {
+  scanExactViews(receiver, source, items, expectedMember, exhausted) {
+    return this.withExactViewIndexes(receiver, source, items, (target, input) => {
       for (const [hash, entry] of input) {
         this.charge(1);
-        if (this.exactViewMatch(entry, target.get(hash)) !== expectedMember) return !exhausted;
+        if (this.exactViewMatch(entry, target.get(hash), items) !== expectedMember) return !exhausted;
       }
       return exhausted;
     });
   }
-  combineExactViews(left, right, operation) {
-    return this.withExactViewIndexes(left, right, (first, second) => {
+  combineExactViews(left, right, items, operation) {
+    return this.withExactViewIndexes(left, right, items, (first, second) => {
       const entries = [];
       if (operation === "bit-and") {
         // Intersection keeps the objects yielded by the smaller input. The
@@ -652,21 +657,23 @@ export class ValueRuntime {
         const [input, target] = first.size < second.size ? [first, second] : [second, first];
         for (const [hash, entry] of input) {
           this.charge(1);
-          if (this.exactViewMatch(entry, target.get(hash))) entries.push(entry);
+          if (this.exactViewMatch(entry, target.get(hash), items)) entries.push(entry);
         }
       } else {
+        // Items XOR contributes unpaired right items before the residual left items.
+        if (items && operation === "bit-xor") [first, second] = [second, first];
         for (const [hash, entry] of first) {
           this.charge(1);
-          if (operation === "bit-or" || !this.exactViewMatch(entry, second.get(hash))) entries.push(entry);
+          if (operation === "bit-or" || !this.exactViewMatch(entry, second.get(hash), items)) entries.push(entry);
         }
         if (operation !== "subtract") {
           for (const [hash, entry] of second) {
             this.charge(1);
-            if (!this.exactViewMatch(entry, first.get(hash))) entries.push(entry);
+            if (!this.exactViewMatch(entry, first.get(hash), items)) entries.push(entry);
           }
         }
       }
-      return this.setFromDistinctEntries(entries);
+      return this.setFromDistinctEntries(entries, items);
     });
   }
   setLookupKey(value) { return value instanceof SetValue && !value.frozen ? this.newSet(true, value.storage) : value; }

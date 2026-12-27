@@ -246,6 +246,39 @@ def mutate():
   closed(session.stats());
 });
 
+test('native items-view algebra releases scratch space on cancellation and at the container limit', async () => {
+  const source = `
+a=dict.fromkeys(range(512), 1)
+b=dict.fromkeys(range(512, 1024), 2)
+def capacity(): return len(a.items() | b.items())
+def overflow():
+ b[1024]=2
+ return len(a.items() | b.items())
+`;
+  const {registry} = await compileSourceModules([unit(source)], {languageProfile: corpus.profile});
+  const session = new ModuleSession(registry);
+  try {
+    session.run({maxWork: 100000000});
+    const capacity = session.register('capacity');
+    const baseline = session.stats().external;
+    const cancelled = session.enqueue(capacity, [], {shouldCancel: () => session.stats().external > baseline + 1});
+    while (session.pending) session.pump(3);
+    await assert.rejects(cancelled.result, {code: 'CANCELLED'});
+    assert.equal(session.stats().external, baseline);
+    const accepted = session.enqueue(capacity);
+    while (session.pending) {
+      session.pump(3);
+      session.memory.collect([], {cleanup: true});
+    }
+    assert.deepEqual(await accepted.result, {type: 'int', value: '1024'});
+    const overflow = session.enqueue(session.register('overflow'));
+    while (session.pending) session.pump(3);
+    await assert.rejects(overflow.result, {code: 'BUDGET', message: 'Container length budget exceeded.'});
+    assert.equal(session.stats().external, baseline + 1);
+  } finally { session.close(); registry.close(); }
+  closed(session.stats());
+});
+
 test('dictionary missing-key descriptors retain an unnamed owner through parking and teardown', async () => {
   const source = `
 class Hook:
