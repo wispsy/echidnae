@@ -47,7 +47,8 @@
     "LA-261",
     "LA-262",
     "LA-263",
-    "LA-264"
+    "LA-264",
+    "LA-265"
   ],
   "cases": [
     {
@@ -3002,6 +3003,12 @@
         "classes-source/1",
         "core-source/1"
       ]
+    },
+    {
+      "id": "dict-view-union-proxy-operand-order",
+      "stage": "LA-265",
+      "source": "class Key:\n def __hash__(self): print(\"hash\"); return 5\nkey=Key()\nd={key:1}\nproxy=d.keys().mapping\nview={}.keys()\nprint(next(iter(view|proxy)) is key)\nprint(next(iter(proxy|view)) is key)\nprint(next(iter(view.__ror__(proxy))) is key)\n",
+      "stdout": "hash\nhash\nTrue\nTrue\nhash\nTrue\n"
     }
   ]
 }
