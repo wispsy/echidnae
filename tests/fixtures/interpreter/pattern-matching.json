@@ -20,7 +20,8 @@
     "LA293",
     "LA294",
     "LA295",
-    "LA296"
+    "LA296",
+    "LA297"
   ],
   "cases": [
     {
@@ -461,6 +462,18 @@
       "stage": "LA296",
       "source": "Proxy = type(dict.__dict__)\nclass Bare: pass\nclass NoCall:\n    __getitem__ = None\nclass Items(list):\n    def __getitem__(self, key):\n        return 5\nplain = Bare()\nplain.__getitem__ = lambda key: 5\nfor target in (plain, Items(), (1,), None):\n    try:\n        Proxy(target)\n    except TypeError as error:\n        print(str(error))\nmatch Proxy(NoCall()):\n    case {}: print(\"mapping shape\")\nclass Backing(dict): pass\nbacking = Backing({\"name\": 7})\nview = Proxy(backing)\nbacking[\"name\"] = 8\nmatch view:\n    case {\"name\": found}: print(found)\n",
       "stdout": "mappingproxy() argument must be a mapping, not Bare\nmappingproxy() argument must be a mapping, not Items\nmappingproxy() argument must be a mapping, not tuple\nmappingproxy() argument must be a mapping, not NoneType\nmapping shape\n8\n"
+    },
+    {
+      "id": "native-indexed-proxies-are-mappings-without-get",
+      "stage": "LA297",
+      "source": "Proxy = type(dict.__dict__)\nclass Text(str): pass\nfor backing in (\"x\", Text(\"y\"), b\"z\", bytearray(b\"z\"), range(1), memoryview(b\"z\")):\n    view = Proxy(backing)\n    match view:\n        case [*_]:\n            print(\"unexpected\")\n        case {}:\n            print(type(backing).__name__, len(view), view[0])\n    try:\n        match view:\n            case {0: value}: print(\"unexpected\")\n    except AttributeError:\n        print(\"no get\")\n    try:\n        match view:\n            case {**rest}: print(\"unexpected\")\n    except TypeError:\n        print(\"no keys\")\n",
+      "stdout": "str 1 x\nno get\nno keys\nText 1 y\nno get\nno keys\nbytes 1 122\nno get\nno keys\nbytearray 1 122\nno get\nno keys\nrange 1 0\nno get\nno keys\nmemoryview 1 122\nno get\nno keys\n"
+    },
+    {
+      "id": "frame-locals-through-nested-mapping-proxies",
+      "stage": "LA297",
+      "source": "def build(value):\n    alias = value\n    yield alias\nProxy = type(dict.__dict__)\ng = build([7])\nshared = next(g)\nbacking = g.gi_frame.f_locals\nview = Proxy(Proxy(backing))\nbacking[\"state\"] = \"ready\"\nmatch view:\n    case {\"value\": [count], **rest}:\n        print(count, list(rest), rest[\"alias\"] is shared, rest[\"state\"])\nbacking[\"value\"] = [8]\nmatch view:\n    case {\"value\": [count]}: print(count, shared)\n",
+      "stdout": "7 ['alias', 'state'] True ready\n8 [7]\n"
     }
   ]
 }
