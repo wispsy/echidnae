@@ -1237,6 +1237,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       }
       if (current.kind === "delegate-bind" && value.name === "AttributeError") return unaryTask("delegate-raise", current.receiver, site);
       if (current.kind.startsWith("call-map-")) {
+        if (current.mode === "dict-update") continue;
         if (current.mode === "pattern-rest") {
           if (isException(value, "AttributeError")) return unaryTask("match-rest-mapping-required", current.mapping, site);
         } else {
