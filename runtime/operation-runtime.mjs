@@ -2230,7 +2230,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return value ? dictionaryTask(completion.result.storage, completion.item, site,
         continuation("view-intersection-store", {...completion, item: null, hash: null}), completion.depth, "set", null, completion.hash) :
         viewIntersectionNext(completion, site);
-    if (completion?.kind === "view-intersection-store") return viewIntersectionNext(completion, site);
+    if (completion?.kind === "view-intersection-store")
+      return completion.setIntersection && completion.result.storage.entries.length === completion.receiver.storage.entries.length ?
+        valueTask(completion.result, site, completion.after) : viewIntersectionNext(completion, site);
     if (completion?.kind === "view-compare-size")
       return compareViewSizes(completion, Number(value), site);
     if (completion?.kind === "view-scan-iter") return viewScanNext({...completion, iterator: value}, site);
@@ -2573,8 +2575,6 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     return unaryTask("iter", source, site, continuation("view-intersection-iter", {receiver, source, result, setIntersection, after, depth}), depth);
   };
   const viewIntersectionNext = (record, site) => {
-    if (record.setIntersection && record.result.storage.entries.length === record.receiver.storage.entries.length)
-      return valueTask(record.result, site, record.after);
     const task = unaryTask("next", record.iterator, site, continuation("view-intersection-next", {...record, item: null}), record.depth);
     state.temporaries = operationRoots(task);
     return task;
