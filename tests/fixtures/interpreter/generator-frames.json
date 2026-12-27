@@ -10,7 +10,8 @@
     "LA277",
     "LA278",
     "LA279",
-    "LA280"
+    "LA280",
+    "LA282"
   ],
   "cases": [
     {
@@ -468,6 +469,19 @@
       "stage": "LA280",
       "source": "def produce(x): yield x\np=produce(7).gi_frame.f_locals\nd={\"x\":0}\nclass Key:\n armed=False\n def __hash__(self):\n  if self.armed:\n   print(\"source sees\",d[\"x\"])\n   p[\"tail\"]=d[\"x\"]\n  return 23\nk=Key()\np[k]=8\np[\"tail\"]=9\nk.armed=True\nd |= p\nprint(d[\"x\"],d[\"tail\"],list(d)[1] is k)\n",
       "stdout": "source sees 7\nsource sees 7\nsource sees 7\n7 7 True\n"
+    },
+    {
+      "id": "frame-mapping-composed-installed-report",
+      "stage": "LA282",
+      "source": "def record(title, scores):\n revision=1\n yield revision\ngenerator=record(\"Draft\",[7,9])\nnext(generator)\nframe=generator.gi_frame\ngenerator.close()\nlive=frame.f_locals\nlive[\"review\"]=\"ready\"\nsnapshot=dict(live,review=\"snapshot\")\nmerged={\"before\":0,**live}\nalias=merged\nmerged |= live\ndef report(title,/,**fields):\n print(title,list(fields),fields[\"scores\"] is snapshot[\"scores\"],fields[\"review\"])\nreport(\"Report\",**live,**{\"after\":1})\nlive[\"title\"]=\"Final\"\nprint(snapshot[\"title\"],merged[\"title\"],live[\"title\"],merged is alias,snapshot[\"review\"])\n",
+      "stdout": "Report ['title', 'scores', 'revision', 'review', 'after'] True ready\nDraft Draft Final True snapshot\n"
+    },
+    {
+      "id": "frame-mapping-original-dynamic-frame",
+      "stage": "LA282",
+      "source": "def record(title): yield title\np=record(\"Draft\").gi_frame.f_locals\nexec(compile('def fail(self):\\n if self.armed: raise LookupError(\"original frame key\")\\n return 23\\n',\"frame-mapping-original.py\",\"exec\"))\nclass Key:\n armed=False\n __hash__=fail\nk=Key()\np[k]=7\nk.armed=True\ndict(p,review=\"ready\")\n",
+      "error_type": "LookupError",
+      "stdout": ""
     }
   ]
 }
