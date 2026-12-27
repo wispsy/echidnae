@@ -12,7 +12,8 @@
     "LA222",
     "LA223",
     "LA224",
-    "LA287"
+    "LA287",
+    "LA288"
   ],
   "cases": [
     {
@@ -369,6 +370,18 @@
       "stage": "LA287",
       "source": "def work(record):\n    marker = record\n    yield marker\ng = work([7])\nmarker = next(g)\nview = g.gi_frame.f_locals\nmatch view:\n    case {\"missing\": value}: print(\"unexpected\")\n    case {\"marker\": value, **rest}:\n        print(value is marker, type(rest) is dict, list(rest), rest[\"record\"] is value)\nmatch work(None).gi_frame.f_locals:\n    case {}: print(\"frame mapping\")\nmatch [(\"marker\", marker)]:\n    case {}: print(\"unexpected\")\n    case _: print(\"sequence\")\n",
       "stdout": "True True ['record'] True\nframe mapping\nsequence\n"
+    },
+    {
+      "id": "frame-mapping-guard-mutation-and-shallow-rest",
+      "stage": "LA288",
+      "source": "def record(primary):\n    copy = primary\n    yield copy\ndef mutate(proxy):\n    proxy[\"primary\"] = [8]\n    del proxy[\"extra\"]\n    proxy[\"added\"] = 9\n    return False\ng = record([7])\nshared = next(g)\np = g.gi_frame.f_locals\np[\"extra\"] = shared\nmatch p:\n    case {\"primary\": [value], **before} if mutate(p):\n        print(\"unexpected\")\n    case {\"primary\": [replacement], **after}:\n        print(value, replacement, list(before), list(after))\n        print(before[\"copy\"] is before[\"extra\"], after[\"copy\"] is shared, after[\"added\"])\nprint(list(p), p[\"primary\"], shared)\n",
+      "stdout": "7 8 ['copy', 'extra'] ['copy', 'added']\nTrue True 9\n['primary', 'copy', 'added'] [8] [7]\n"
+    },
+    {
+      "id": "frame-mapping-length-before-dotted-key",
+      "stage": "LA288",
+      "source": "class Keys:\n    @property\n    def key(self):\n        print(\"key\")\n        return \"record\"\ndef generator(record):\n    yield record\nprobe = Keys()\ng = generator(3)\np = g.gi_frame.f_locals\nmatch p:\n    case {probe.key: first, \"padding\": second}: print(\"unexpected\")\n    case {probe.key: found, **rest}: print(found, rest)\n",
+      "stdout": "key\n3 {}\n"
     }
   ]
 }
