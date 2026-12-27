@@ -27,7 +27,7 @@ export const LIBRARY_CATALOG = {
     ]
   },
   "pattern-abcs/1": {
-    "fingerprint": "75b60851f35996c59f7b2b1cbad3103bcd7cd6530bc3c7d1c0beaf7d143f8d8d",
+    "fingerprint": "b53aa4125361196476e7a27d621935edc8945acb4955eccf1945df5a43dfc945",
     "id": "pattern-abcs/1",
     "language_profile": "classes-source/1",
     "modules": [
@@ -42,8 +42,40 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/abc.py",
-          "sha256": "21fa27b11ce27928df5e1d6205021b98455c04d855c7bbec7ff410177b1abb2b",
-          "size_bytes": 161
+          "sha256": "7b57fe803a75b80a4d016c495fb6be5f31a8931f13ce1297faa0a32459df2597",
+          "size_bytes": 1493
+        }
+      },
+      {
+        "imports": [],
+        "name": "collections",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": true,
+        "source": {
+          "path": "library/collections/__init__.py",
+          "sha256": "44cccc9ad244e0bb3da43243632a8d7b7cfd4e8e91ccdd3bbc676142f73545a0",
+          "size_bytes": 75
+        }
+      },
+      {
+        "imports": [
+          "abc"
+        ],
+        "name": "collections.abc",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/collections/abc.py",
+          "sha256": "e5c65757113f0ba058eca7796d9070bb236fb97fec209d901d5370ae52272e9c",
+          "size_bytes": 1636
         }
       }
     ]

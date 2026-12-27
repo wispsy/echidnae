@@ -84,12 +84,16 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
     assert.ok(item, "Installed pattern fixture is missing: " + id);
     return item;
   });
+  const abcCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/pattern-abcs.json"), "utf8"));
+  const abcCase = abcCorpus.cases.find(item => item.id === "abc-pattern-composed-installed-report");
+  assert.ok(abcCase, "Installed pattern ABC fixture is missing");
   const containersCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/practical-containers.json"), "utf8"));
   const nativeViewCase = containersCorpus.cases.find(item => item.id === "dict-view-large-live-native");
   assert.ok(nativeViewCase, "Installed native view fixture is missing");
   writeFileSync(resolve(temporary, "check.mjs"), `
 import assert from 'node:assert/strict';
-import {runSourceRequest} from '@echidnae/python';
+import {readFileSync} from 'node:fs';
+import {compileProfileSource, libraryProfile, ModuleSession, runSourceRequest} from '@echidnae/python';
 const result = await runSourceRequest({modules: [{name:'app', package:false, imports:[], notice:'Installed package fixture', source:'print(sorted([3, 1, 2]))\\n'}]});
 assert.equal(result.ok, true, JSON.stringify(result.error));
 assert.equal(result.stdout, '[1, 2, 3]\\n');
@@ -145,6 +149,23 @@ for (const {id, source, stdout} of ${JSON.stringify([frameCase, ...patternCases]
   assert.equal(mapping.stdout, stdout, id);
   for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(mapping.closed[key], 0, id + ': ' + key);
 }
+const abcProfile = 'pattern-abcs/1';
+const libraryAsset = path => readFileSync(new URL('lib/' + path, import.meta.resolve('@echidnae/python')), 'utf8');
+const libraries = libraryProfile(abcProfile).modules.map(({name, package: package_, imports, source, notice}) =>
+  ({name, package: package_, imports, source: libraryAsset(source.path), notice: libraryAsset(notice.path)}));
+const abcOptions = {languageProfile: 'classes-source/1'};
+const abc = await compileProfileSource(${JSON.stringify(abcCase.source)}, {...abcOptions, profile: abcProfile, libraries});
+const abcSession = new ModuleSession(abc.registry);
+let abcOutput = '';
+try {
+  abcSession.run({maxWork: 10000000}, text => { abcOutput += text; });
+  assert.equal(abcOutput, ${JSON.stringify(abcCase.stdout)});
+} finally { abcSession.close(); abc.registry.close(); }
+for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(abcSession.stats()[key], 0, key);
+const reduced = await compileProfileSource('from collections.abc import Mapping', abcOptions);
+const reducedSession = new ModuleSession(reduced.registry);
+try { assert.throws(() => reducedSession.run(), {name: 'ImportError'}); }
+finally { reducedSession.close(); reduced.registry.close(); }
 console.log('Installed @echidnae/python executed new Python source');
 `);
   execFileSync(process.execPath, [resolve(temporary, "check.mjs")], {cwd: temporary, stdio: "inherit"});

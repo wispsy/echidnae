@@ -6,6 +6,7 @@ import json
 import os
 from pathlib import Path
 import platform
+import runpy
 import subprocess
 import sys
 import tempfile
@@ -151,6 +152,19 @@ def check(target, channel=None, corpus_path=CORPUS, stages=None, stepped=False, 
         [{**module, 'notice': 'Synthetic class fixture notice\n'} for module in case.get('modules', [])],
         'compileOptions': {'languageProfile': report['profile']},
         'options': {'maxSteps': 50000, 'maxWork': 20000000}, **({'parked': True} if parked else {})} for case in cases]
+    if library_profile := corpus.get('library_profile'):
+        lock = ROOT.parent / 'packages/python/echidnae-python/src/echidnae/python/_library_lock.py'
+        profiles = runpy.run_path(str(lock))['LIBRARY_PROFILES']
+        libraries = [
+            {**{key: record[key] for key in ('name', 'package', 'imports')},
+             **{key: (ROOT / record[key]['path']).read_text(encoding='utf-8') for key in ('source', 'notice')}}
+            for record in profiles[library_profile]['modules']
+        ]
+        for request, case in zip(requests, cases, strict=True):
+            if case.get('modules') or case.get('imports'):
+                raise ValueError('Library-profile cases require the selected module closure.')
+            request.pop('modules')
+            request.update(profile=library_profile, libraries=libraries, source=case['source'])
     stepped = stepped or parked
     if target == 'node':
         # Match the shared inventory's case-count cost estimate while retaining

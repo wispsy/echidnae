@@ -1,2 +1,6 @@
 import {runSourceRequest} from "./source-request.mjs";
-self.onmessage = async event => self.postMessage(await runSourceRequest(event.data));
+import {runLibraryProfileRequest} from "./library-profile-request.mjs";
+self.onmessage = async ({data}) => {
+  const run = data.profile === undefined ? runSourceRequest : runLibraryProfileRequest;
+  self.postMessage(await run(data));
+};
