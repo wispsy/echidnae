@@ -319,3 +319,40 @@ test('significant-digit formatting bounds precision, exponent text and grouped o
   assert.equal(exact.stdout, '65536 1\n');
   closed(exact);
 });
+
+test('owned float conversion resumes or releases a parked numeric format', async () => {
+  const source = `class Count(int):
+ def __float__(self):
+  print("convert")
+  return 999.9
+def render():
+ return format(Count(5), "·" + "^11.3g")
+print(render())
+`;
+  const {registry} = await compileSourceModules([unit(source)], profile);
+  try {
+    for (const mode of ['finish', 'close', 'cancel']) {
+      const session = new ModuleSession(registry);
+      let cancelled = false, output = '', parked = false;
+      session.context.begin({shouldCancel: () => cancelled}, text => { output += text; });
+      const execution = Execution.modules(session.context);
+      try {
+        while (execution.state !== 'completed') {
+          const snapshot = execution.advance();
+          if (execution.state === 'paused') session.memory.collect([], {cleanup: true});
+          if (output === 'convert\n' && snapshot.frames.some(frame => frame.completion === 'numeric-result')) {
+            parked = true;
+            if (mode === 'cancel') {
+              cancelled = true;
+              assert.throws(() => execution.advance(), {code: 'CANCELLED'});
+            }
+            if (mode !== 'finish') break;
+          }
+        }
+        assert.ok(parked);
+        assert.equal(output, mode === 'finish' ? 'convert\n···1e+03···\n' : 'convert\n');
+      } finally { execution.close(); session.context.finish(); session.close(); }
+      closed({closed: session.stats()});
+    }
+  } finally { registry.close(); }
+});

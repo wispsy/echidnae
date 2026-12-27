@@ -24,7 +24,8 @@
     "LA327",
     "LA328",
     "LA329",
-    "LA330"
+    "LA330",
+    "LA331"
   ],
   "cases": [
     {
@@ -1716,7 +1717,7 @@
     },
     {
       "id": "format-native-real-specification-boundary",
-      "stage": "R2",
+      "stage": "LA326",
       "source": "print(format(1.25,\".2f\"))\n",
       "stdout": "1.25\n",
       "profiles": [
@@ -2056,6 +2057,52 @@
       "stage": "LA330",
       "source": "for value, spec in [(2.5,\"d\"),(1,\"s\"),(2.5,\",n\"),(2.5,\"._n\"),(1.0,\".2147483648g\")]:\n    try: print(format(value,spec))\n    except ValueError as error: print(str(error))\n",
       "stdout": "Unknown format code 'd' for object of type 'float'\nUnknown format code 's' for object of type 'int'\nCannot specify ',' with 'n'.\nCannot specify '_' with 'n'.\nprecision too big\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-general-core-installed-report",
+      "stage": "LA331",
+      "source": "for label, value in [(\"signal\",1.234567e-5),(\"count\",999.9),(\"rate\",0.125)]:\n    print(format(label,\"\u00b7<7s\"),format(value,\".3g\"),format(value,\".2E\"),format(value,\".1f\"))\n",
+      "stdout": "signal\u00b7 1.23e-05 1.23E-05 0.0\ncount\u00b7\u00b7 1e+03 1.00E+03 999.9\nrate\u00b7\u00b7\u00b7 0.125 1.25E-01 0.1\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-general-composed-installed-report",
+      "stage": "LA331",
+      "source": "class Measurement(int):\n    def __float__(self): return 9.9999e-5\nclass Row:\n    def __format__(self, spec):\n        point=Measurement(7)\n        return format(point,spec)+\" \"+format(point,\".2E\")+\" \"+format(point,\".4%\")\nprint(format(Row(),\"\u00b7^12.3g\"))\n",
+      "stdout": "\u00b7\u00b7\u00b70.0001\u00b7\u00b7\u00b7 1.00E-04 0.0100%\n"
+    },
+    {
+      "id": "format-float-implicit-type-boundary",
+      "stage": "R2",
+      "source": "print(repr(format(12.5,\">8\")))\n",
+      "stdout": "'    12.5'\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-float-locale-boundary",
+      "stage": "R2",
+      "source": "print(format(12.5,\"n\"))\n",
+      "stdout": "12.5\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-complex-nonempty-boundary",
+      "stage": "R2",
+      "source": "print(format(1+2j,\".2g\"))\n",
+      "stdout": "1+2j\n",
       "profiles": [
         "core-source/1",
         "classes-source/1"
