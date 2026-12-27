@@ -7,7 +7,8 @@
   "implemented_stages": [
     "LA307",
     "LA310",
-    "LA311"
+    "LA311",
+    "LA312"
   ],
   "cases": [
     {
@@ -45,6 +46,24 @@
       "stage": "LA311",
       "source": "from collections.abc import Mapping, Sequence\nclass Base: pass\nclass Child(Base): pass\nitem = Child()\ndef shape(value):\n    match value:\n        case [*_]: return \"sequence\"\n        case {}: return \"mapping\"\n        case _: return \"neither\"\nprint(shape(item))\nMapping.register(Child)\nprint(shape(item), shape(Base()))\nSequence.register(Base)\nclass Later(Child): pass\nprint(shape(item), shape(Later()), isinstance(item, Mapping), isinstance(item, Sequence))\nMapping.register(Base)\nprint(shape(item), shape(Base()), shape(Later()))\n",
       "stdout": "neither\nmapping neither\nsequence sequence True True\nmapping mapping mapping\n"
+    },
+    {
+      "id": "flag-precedence-native-membership-and-reassignment",
+      "stage": "LA312",
+      "source": "from collections.abc import Mapping, Sequence\ndef shape(value):\n    match value:\n        case [*_]: return \"sequence\"\n        case {}: return \"mapping\"\n        case _: return \"neither\"\nclass SequenceFirst(Sequence, Mapping):\n    def __getitem__(self, key): raise IndexError\n    def __len__(self): return 0\nclass MappingFirst(Mapping, Sequence):\n    def __getitem__(self, key): raise KeyError(key)\n    def __len__(self): return 0\n    def __iter__(self): return iter(())\nprint(shape(SequenceFirst()), shape(MappingFirst()))\nprint(isinstance(\"text\", Sequence), shape(\"text\"))\nMapping.register(list)\nprint(isinstance([], Mapping), shape([]))\nclass Original: pass\nclass New: pass\nSequence.register(Original)\nMapping.register(New)\nclass Child(Original): pass\nChild.__bases__ = (New,)\nclass Grandchild(Child): pass\nprint(shape(Child()), shape(Grandchild()), isinstance(Child(), Mapping))\n",
+      "stdout": "sequence mapping\nTrue neither\nTrue sequence\nsequence sequence True\n"
+    },
+    {
+      "id": "mapping-capture-continues-after-registration-during-key-resolution",
+      "stage": "LA312",
+      "source": "from collections.abc import Mapping, Sequence\nclass Record(Mapping):\n    def __init__(self): self.values = {\"name\": [7], \"extra\": [8]}\n    def __len__(self): return len(self.values)\n    def __getitem__(self, key): return self.values[key]\n    def __iter__(self): return iter(self.values)\nclass Keys:\n    @property\n    def name(self):\n        print(\"key\")\n        Sequence.register(Record)\n        return \"name\"\nkeys = Keys()\nrecord = Record()\nmatch record:\n    case {keys.name: value, **rest}:\n        print(value is record.values[\"name\"], rest[\"extra\"] is record.values[\"extra\"])\nmatch record:\n    case [*_]: print(\"next shape\")\n    case _: print(\"unexpected\")\n",
+      "stdout": "key\nTrue True\nnext shape\n"
+    },
+    {
+      "id": "virtual-mapping-lookup-and-rest-use-owned-methods",
+      "stage": "LA312",
+      "source": "from collections.abc import Mapping\nclass Duck:\n    def __len__(self): return 2\n    def __getitem__(self, key):\n        print(\"item\", key)\n        return self.values[key]\n    def get(self, key, default):\n        print(\"get\", key)\n        return self.values.get(key, default)\n    def keys(self):\n        print(\"keys\")\n        return [\"a\", \"b\"]\nsubject = Duck()\nsubject.values = {\"a\": [7], \"b\": [8]}\nmatch subject:\n    case {}: print(\"unexpected\")\n    case _: print(\"unregistered\")\nMapping.register(Duck)\nmatch subject:\n    case {\"a\": [value], **rest}: print(value, rest)\n",
+      "stdout": "unregistered\nget a\nkeys\nitem a\nitem b\n7 {'b': [8]}\n"
     }
   ]
 }
