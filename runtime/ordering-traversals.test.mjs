@@ -107,3 +107,68 @@ test('sorting shares work, allocation, depth and cancellation limits', async () 
   const cancelled = await run('sorted(range(1000,0,-1))\n', {shouldCancel: () => ++polls > 1000});
   assert.equal(cancelled.error.code, 'CANCELLED'); closed(cancelled);
 });
+
+test('in-place sorting retains a detached subtype and cyclic items while parked', async () => {
+  await parked(`
+class Item:
+ def __init__(self,n): self.n=n;self.link=self
+class Records(list): pass
+a=Records([Item(3),Item(1)])
+def key(value):
+ print("key",len(a))
+ return value.link.n
+print(a.sort(key=key),[x.n for x in a],a[0].link is a[0])
+`, 'key 0\nkey 0\nNone [1, 3] True\n', 'key 0\n');
+  await parked(`
+class Truth:
+ def __bool__(self):
+  print("comparison truth")
+  return True
+class Item:
+ def __lt__(self,other): return Truth()
+a=[Item(),Item()]
+first=a[0]
+a.sort()
+print(a[1] is first)
+`, 'comparison truth\nTrue\n', 'comparison truth\n');
+});
+
+test('interrupting in-place sort restores the list in a persistent session', async () => {
+  const source = `
+items=[3,1]
+def key(value):
+ items.append(8)
+ print("detached")
+ while True: pass
+def start_sort():
+ items.sort(key=key,reverse=True)
+def inspect_list():
+ print(items)
+`;
+  const {registry} = await compileSourceModules([unit(source)], profile);
+  try {
+    for (const mode of ['close', 'cancel', 'budget']) {
+      const session = new ModuleSession(registry);
+      try {
+        session.run();
+        const start = session.register('start_sort'), inspect = session.register('inspect_list');
+        let output = '', cancel = false;
+        const event = session.enqueue(start, [], {maxSteps: 2000, maxWork: 200000,
+          shouldCancel: () => cancel}, text => { output += text; });
+        while (!output && session.pending) session.pump(1);
+        assert.equal(output, 'detached\n');
+        session.memory.collect([], {cleanup: true});
+        if (mode === 'close') assert.equal(event.cancel(), true);
+        if (mode === 'cancel') cancel = true;
+        while (session.pending) session.pump();
+        await assert.rejects(event.result, {code: mode === 'budget' ? 'BUDGET' : 'CANCELLED'});
+
+        const next = session.enqueue(inspect, [], {}, text => { output += text; });
+        while (session.pending) session.pump();
+        await next.result;
+        assert.equal(output, 'detached\n[3, 1]\n');
+      } finally { session.close(); }
+      closed({closed: session.stats()});
+    }
+  } finally { registry.close(); }
+});
