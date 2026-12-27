@@ -241,7 +241,7 @@
       "path": "runtime/source-parser.mjs",
       "site": "if (!this.classes) this.unsupported(\"Structural patterns require classes-source/1.\", start);",
       "owner": "#121",
-      "boundary": "Pattern admission is limited to classes-source/1. Adopted mapping subjects include dictionaries, dictionary subtypes, mapping proxies and optimized frame locals."
+      "boundary": "Pattern admission is limited to classes-source/1. Adopted mapping subjects include dictionaries, dictionary subtypes, live native and owned mapping proxies, and optimized frame locals."
     },
     {
       "path": "runtime/operation-runtime.mjs",
@@ -626,12 +626,6 @@
       "site": "if (!(receiver instanceof FunctionValue)) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Default directories for this layout require their own stage.\");",
       "owner": "boundary:execution-interface",
       "boundary": "Internal synchronous/legacy helpers cannot drive owned callbacks; current source uses the owned execution machine."
-    },
-    {
-      "path": "runtime/operation-runtime.mjs",
-      "site": "if (operands[0] instanceof InstanceValue) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"General user mapping proxy construction is owned by #116.\");",
-      "owner": "#116",
-      "boundary": "General mapping-proxy constructors beyond native namespace views."
     },
     {
       "path": "runtime/operation-runtime.mjs",
