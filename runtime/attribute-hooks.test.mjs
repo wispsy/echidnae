@@ -94,7 +94,7 @@ test('deferred special reflection refuses before instance hook effects', async (
 });
 
 test('unadopted metaclass protocols refuse definitions before class-body effects', async () => {
-  for (const slot of ['__aenter__', '__format__']) {
+  for (const slot of ['__aenter__', '__await__']) {
     const result = await run('class M(type):\n print("never")\n '+slot+'=None\n');
     assert.equal(result.error.code, 'UNSUPPORTED'); assert.equal(result.stdout, ''); if (result.closed) closed(result.closed);
     const dynamic = await run('type("M",(type,),{"'+slot+'":None})\n');

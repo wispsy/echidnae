@@ -203,3 +203,18 @@ test('ASCII conversion resumes or releases a parked repr callback', async () => 
     }
   } finally { registry.close(); }
 });
+
+test('string format width is bounded before allocation and large precision clamps to the input', async () => {
+  const source = 'print(len(format("x", "WIDTHs")))\n';
+  const max = await run(source.replace('WIDTH', '65536'));
+  assert.equal(max.stdout, '65536\n');
+  assert.equal(max.error, undefined, JSON.stringify(max.error));
+  closed(max);
+  const limited = await run(source.replace('WIDTH', '65537'));
+  assert.equal(limited.error.code, 'BUDGET');
+  assert.match(limited.error.message, /String format width/);
+  closed(limited);
+  const oom = await run(source.replace('WIDTH', '50000'), {}, {maxBytes: 90000});
+  assert.equal(oom.error.code, 'OOM');
+  closed(oom);
+});
