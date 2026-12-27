@@ -29,7 +29,7 @@ const NATIVE_ARITIES = Object.freeze({
 export function operationRuntime({state, memory, values, classes, moduleContext, maxDepth,
   allocate, mutate, python, nameError, addTrace, registryException, hard, charge, enter, bind, block, store, onOutput, setCell, load, loadName, builtinLookup, reflectFrame, generatorFrame, visibleFrame, classNamespace, classFallback, classModule, beginClass, enterClass, classQualification, classFirstline, classEnd, handlerType, raiseException, settle, resumeGenerator, yieldGenerator, delegateResult, injectGenerator, withResult, exceptionTraceback}) {
   const compiler = dynamicCompiler({state, memory, values, classes, allocate, charge, python, hard});
-  const sorting = stableSorting({state, values, mutate, charge, python});
+  const sorting = stableSorting({state, values, allocate, mutate, charge, python});
   const lazy = lazyIteration({state, values, allocate, mutate, charge, python});
   const evaluator = dynamicEvaluator({state, values, classes, allocate, enter, bind, loadName, classModule, compiler, python});
   const importer = dynamicImporter({state, moduleContext, values, classes, builtinLookup, python, hard});
@@ -1139,6 +1139,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const binding = bindingRecovery(value, completion, site);
     if (binding) return binding;
     for (let current = completion; current; current = current.after) {
+      if (current.kind === "sort-inplace") sorting.restore(current);
       if (current.kind === "dict-update-probe" && isException(value, "AttributeError"))
         return valueTask(null, site, continuation("dict-update-pairs", current));
       if (current.kind === "dict-update-pair-iter" && isException(value, "TypeError"))
@@ -1739,6 +1740,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       state.temporaries.push(result);
       if (name === "insert") items.splice(Number(index), 0, item); else items.splice(Number(index), 1);
       mutate(receiver, () => { const before = receiver.items; receiver.items = items; return () => { receiver.items = before; }; });
+      if (name === "insert") values.markListGrowth(receiver);
       return valueTask(result, site, after);
     }
     if (completion?.kind === "dictionary-pop") {
@@ -2943,6 +2945,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         }
         if (task.kind === "unary" && task.operation === "delegate-raise") { injectGenerator(task.value); return; }
         if (task.kind === "unary" && task.operation === "attribute-error") throw new Raised(task.value);
+        if (task.kind === "unary" && task.operation === "list-sort-mutated") python("ValueError", "list modified during sort");
         if (task.kind === "unary" && task.operation === "unpack-short") {
           state.temporaries = operationRoots(task); python("ValueError", "Not enough values to unpack");
         }
@@ -3728,6 +3731,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               values.checkConstructionHint(source);
               task = consumeTask("list", source, site,
                 continuation("item-result", {receiver: original, after: completion}), depth, receiver); continue;
+            }
+            if (nativeName === "sort") {
+              task = sorting.startInPlace(original, receiver, rest, keywords, keywordValues, site, completion, depth);
+              continue;
             }
             if (["count", "index", "remove"].includes(nativeName)) {
               if (nativeName === "remove") {

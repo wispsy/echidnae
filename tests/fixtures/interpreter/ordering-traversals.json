@@ -12,7 +12,8 @@
     "LA207",
     "LA208",
     "LA209",
-    "LA210"
+    "LA210",
+    "LA267"
   ],
   "cases": [
     {
@@ -1580,12 +1581,24 @@
       "stdout": "[1]\n"
     },
     {
-      "id": "list-sort-boundary",
-      "stage": "Future",
+      "id": "list-sort-in-place",
+      "stage": "LA267",
       "source": "a=[2,1]\na.sort()\nprint(a)\n",
-      "owner": "#116",
-      "boundary": "In-place list sorting and mutation during sorting remain separately owned.",
-      "stdout": "[1, 2]\n"
+      "stdout": "[1, 2]\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "list-sort-return-none-and-alias",
+      "stage": "LA267",
+      "source": "a=[3,-1,2,0,2]\nalias=a\nprint(a.sort(),a,alias is a)\nprint(a.sort(reverse=True),alias)\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "None [-1, 0, 2, 2, 3] True\nNone [3, 2, 2, 0, -1]\n"
     }
   ]
 }
