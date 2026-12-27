@@ -72,6 +72,8 @@ print(sorted(keys&expected), sorted(keys|expected), sorted(keys-expected))
 print(sorted(items^expected.items()))
 records["done"]=4
 print(items>expected.items(), sorted(items^expected.items()))
+alias=work
+print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is work, alias)
 `;
   writeFileSync(resolve(temporary, "check.mjs"), `
 import assert from 'node:assert/strict';
@@ -111,7 +113,7 @@ for (const languageProfile of ['core-source/1', 'classes-source/1']) {
   assert.equal(containers.ok, true, JSON.stringify(containers.error));
   assert.equal(containers.stdout, "True ['retry', 'pending']\\nFalse True\\nFalse\\n"
     + "True False\\n['retry'] ['done', 'pending', 'retry'] ['pending']\\n"
-    + "[('done', 4), ('pending', 1)]\\nTrue [('pending', 1)]\\n");
+    + "[('done', 4), ('pending', 1)]\\nTrue [('pending', 1)]\\nTrue True ['retry', 'pending']\\n");
   for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(containers.closed[key], 0, key);
 }
 console.log('Installed @echidnae/python executed new Python source');
