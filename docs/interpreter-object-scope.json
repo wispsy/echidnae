@@ -1088,6 +1088,12 @@
       "site": "this.fail(\"UnsupportedOperationError\", \"Lazy iterator subclasses require the #116 layout contract\", \"UNSUPPORTED\");",
       "owner": "#116",
       "boundary": "Lazy iterator subclass layouts require their own native storage and constructor contract."
+    },
+    {
+      "path": "runtime/operation-runtime.mjs",
+      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"This native format specification is outside the adopted profile.\");",
+      "owner": "#127",
+      "boundary": "The native formatter adopts the explicitly qualified format specifications."
     }
   ],
   "native_tables": {

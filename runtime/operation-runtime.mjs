@@ -81,6 +81,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     return enterClass({...record, prepared}, record.rawModule, site);
   };
   const count = tag => { state.transitions[tag] = (state.transitions[tag] || 0) + 1; };
+  const nativeFormat = (receiver, spec, owner, site, after, depth) => {
+    if (!spec.points.length) return unaryTask("str", receiver, site, after, depth);
+    if (owner === "object") python("TypeError", "unsupported format string passed to " + classes.typeOf(receiver).name + ".__format__");
+    if (owner === "str") return valueTask(values.formatString(classes.payload(receiver), receiver, spec, classes.typeOf(receiver).name), site, after);
+    hard("UNSUPPORTED", "UnsupportedOperationError", "This native format specification is outside the adopted profile.");
+  };
   const display = value => {
     if (value instanceof NotImplementedValue) return "NotImplemented";
     if (value === null) return "None";
@@ -1358,7 +1364,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         if (typeof value !== "bigint" && typeof value !== "boolean") python("TypeError", "__index__ returned a non-integer value");
         if (typeof value === "boolean") value = values.int(BigInt(value));
       } else if (completion.kind === "format-result") {
-        if (!values.isString(classes.payload(value))) python("TypeError", completion.slot + " returned non-string (type " + classes.typeOf(value).name + ")");
+        if (!values.isString(classes.payload(value))) {
+          const name = classes.typeOf(value).name;
+          python("TypeError", completion.slot === "__format__" ? "__format__ must return a str, not " + name :
+            completion.slot + " returned non-string (type " + name + ")");
+        }
       } else if (completion.kind === "ascii-result") {
         value = values.asciiRepresentation(classes.payload(value), value);
       } else if (completion.kind === "protocol-result") {
@@ -3916,6 +3926,13 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           if (nativeOwner === "object" && nativeName === "__str__") {
             task = unaryTask("repr", args[0], site, completion, depth); continue;
           }
+          if (nativeName === "__format__" && ["object", "str", "int", "float", "complex"].includes(nativeOwner)) {
+            if (keywords.length) python("TypeError", callable.name + "() takes no keyword arguments");
+            if (args.length !== 2) python("TypeError", callable.name + "() takes exactly one argument (" + (args.length - 1) + " given)");
+            const spec = classes.payload(args[1]);
+            if (!values.isString(spec)) python("TypeError", "__format__() argument must be str, not " + (args[1] === null ? "None" : classes.typeOf(args[1]).name));
+            task = nativeFormat(args[0], spec, nativeOwner, site, completion, depth); continue;
+          }
           if (nativeOwner === "cell" && nativeName === "__new__") {
             if (args[0] !== classes.builtin("cell")) python("TypeError", "cell.__new__ requires the cell type");
             task = callTask(classes.builtin("cell"), args.slice(1), keywords, keywordValues, site, completion, depth); continue;
@@ -5052,6 +5069,29 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (keywords.length) python("TypeError", "ascii() takes no keyword arguments");
             if (args.length !== 1) python("TypeError", "ascii() takes exactly one argument (" + args.length + " given)");
             task = unaryTask("repr", args[0], site, continuation("ascii-result", {after: completion}), depth); continue;
+          }
+          if (callable.name === "format") {
+            count("builtin:format");
+            if (keywords.length) python("TypeError", "format() takes no keyword arguments");
+            if (!args.length) python("TypeError", "format expected at least 1 argument, got 0");
+            if (args.length > 2) python("TypeError", "format expected at most 2 arguments, got " + args.length);
+            const receiver = args[0], originalSpec = args.length === 2 ? args[1] : values.string([]);
+            const spec = classes.payload(originalSpec);
+            if (!values.isString(spec)) python("TypeError", "format() argument 2 must be str, not " + (originalSpec === null ? "None" : classes.typeOf(originalSpec).name));
+            state.temporaries.push(originalSpec);
+            if (!userProtocol(receiver)) {
+              const name = classes.typeOf(receiver).name;
+              const owner = ["str", "int", "bool", "float", "complex"].includes(name) ? name : "object";
+              task = nativeFormat(receiver, spec, owner, site, completion, depth); continue;
+            }
+            if (++depth > maxDepth) python("RecursionError", "maximum implicit formatting dispatch depth exceeded");
+            const plan = classes.special(receiver, "__format__");
+            if (!plan) python("TypeError", "Type " + classes.typeOf(receiver).name + " doesn't define __format__");
+            const finish = continuation("format-result", {receiver, slot: "__format__", after: completion});
+            task = plan.kind === "value" ? callTask(plan.value, [originalSpec], [], [], site, finish, depth) :
+              callTask(plan.callable, plan.args, [], [], site,
+                continuation("invoke", {args: [originalSpec], keywords: [], keywordValues: [], after: finish, depth}), depth);
+            continue;
           }
           if (callable.name === "str" && args.length === 1 && !keywords.length && (userProtocol(args[0]) || exceptionDisplay(args[0]) || containerDisplay(args[0]))) {
             count("builtin:str"); task = unaryTask("str", args[0], site, completion, depth); continue;

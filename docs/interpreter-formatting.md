@@ -30,8 +30,8 @@ variable or pass it through an adopted callback; formatting must use the same
 operation path in each case.
 
 Default address-bearing object/class/function/module
-displays, exception repr, __format__/format, format specifications, f-strings,
-t-strings and byte decoding remain explicit future work in INT-TEXT-01.
+displays, exception repr, numeric format specifications, f-strings and
+t-strings remain explicit future work in INT-TEXT-01.
 An instance with no adopted representation must fail UNSUPPORTED rather than
 receive an invented default display. Primitive value support does not imply its
 full display API. Direct attribute access to a missing root object method retains
@@ -196,3 +196,36 @@ type-level descriptor binding, callback ordering, error propagation and owned
 continuations as `repr`. The formatting corpus and installed console exercise
 nested values, interruption during a representation callback, and fresh offline
 execution. Availability is bounded by the representation types above.
+
+## The format builtin and string specifications
+
+`format(value, format_spec="", /)` accepts a positional value and an optional
+string specification. Both profiles admit empty specifications for adopted
+native displays and the string mini-language below. Classes-source/1 also
+admits `object.__format__` and `str.__format__` descriptors and owned
+`__format__` methods. Owned lookup uses the actual type or metaclass, binds
+once, passes the original specification object and requires a string result.
+The callback may return a subtype, which retains its identity. The default
+object descriptor delegates an empty specification to the existing `str`
+operation and raises `TypeError` for a nonempty specification.
+
+Native string formatting supports a one-code-point fill, left (`<`), right
+(`>`) and center (`^`) alignment, decimal width, decimal precision and
+optional `s` presentation. A leading ASCII zero supplies the zero fill when
+the specification omits a fill. Width, precision and padding count Unicode
+code points. Shortening applies before padding, and odd center padding adds
+the extra position on the right. For a nonempty specification that leaves
+the value unchanged, the result retains the original string or subtype.
+An empty specification on an exact string also retains identity. String
+subtypes use the existing `str` operation for the empty specification.
+
+Precision is clamped to the input length. Width and allocated output use the
+65,536-code-point text limit. Invalid specifications raise Python errors
+before output allocation. The pinned corpus checks layout, diagnostic order,
+descriptor behavior and suspended callbacks. Installed npm and wheel checks
+exercise composed report formatting, with browser Stop/Restart and fresh
+offline source execution.
+
+Nonempty numeric format specifications, further default representations,
+`str.format`, `str.format_map`, f-string syntax and t-string syntax remain
+under #127.

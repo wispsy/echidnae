@@ -203,3 +203,54 @@ test('ASCII conversion resumes or releases a parked repr callback', async () => 
     }
   } finally { registry.close(); }
 });
+
+test('string format width is bounded before allocation and large precision clamps to the input', async () => {
+  const source = 'print(len(format("x", "WIDTHs")))\n';
+  const max = await run(source.replace('WIDTH', '65536'));
+  assert.equal(max.stdout, '65536\n');
+  assert.equal(max.error, undefined, JSON.stringify(max.error));
+  closed(max);
+  const limited = await run(source.replace('WIDTH', '65537'));
+  assert.equal(limited.error.code, 'BUDGET');
+  assert.match(limited.error.message, /String format width/);
+  closed(limited);
+  const oom = await run(source.replace('WIDTH', '50000'), {}, {maxBytes: 90000});
+  assert.equal(oom.error.code, 'OOM');
+  closed(oom);
+});
+
+test('format owns an original spec across descriptor binding, parked execution and interruption', async () => {
+  const source = `class Request(str): pass
+class Record:
+ @property
+ def __format__(self):
+  print("bind")
+  return self.render
+ def render(self, request):
+  print("call", type(request) is Request)
+  return format(request, "·^5s")
+print(format(Record(), Request("é😀")))
+`;
+  const {registry} = await compileSourceModules([unit(source)], profile);
+  try {
+    for (const stopAt of [null, 'bind\n', 'bind\ncall True\n']) {
+      const session = new ModuleSession(registry);
+      let cancelled = false, output = '';
+      session.context.begin({shouldCancel: () => cancelled}, text => { output += text; });
+      const execution = Execution.modules(session.context);
+      try {
+        while (execution.state !== 'completed') {
+          execution.advance();
+          if (execution.state === 'paused') session.memory.collect([], {cleanup: true});
+          if (stopAt && output === stopAt) {
+            cancelled = true;
+            assert.throws(() => execution.advance(), {code: 'CANCELLED'});
+            break;
+          }
+        }
+        assert.equal(output, stopAt ?? 'bind\ncall True\n·é😀··\n');
+      } finally { execution.close(); session.context.finish(); session.close(); }
+      closed({closed: session.stats()});
+    }
+  } finally { registry.close(); }
+});

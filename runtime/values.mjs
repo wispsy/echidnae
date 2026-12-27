@@ -1,13 +1,19 @@
 // Independent Python values. Native Number is used only inside explicit floats.
 import {GeneratorValue, FrameValue, FrameLocalsValue, generatorRoots, Cell, Environment, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, ClassValue, HierarchyTransaction, ListSortStorage, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, IntegerIdentityRecord, TracebackValue} from "./function-objects.mjs";
 import {isPrintable} from "./string-printability.mjs";
-import {divideIntegers, powerIntegers, powerReals, modularPower, roundInteger, roundReal, reprReal, parseInteger, parseReal, parseComplex, complexArithmetic, complexPower} from "./numeric.mjs";
+import {divideIntegers, powerIntegers, powerReals, modularPower, roundInteger, roundReal, reprReal, decimalDigit, parseInteger, parseReal, parseComplex, complexArithmetic, complexPower} from "./numeric.mjs";
 export const VALUE_LIMITS = Object.freeze({digits: 4096, text: 65536, items: 1024, depth: 32});
+const STRING_FORMAT_ALIGNMENTS = new Map([[60, "left"], [62, "right"], [94, "center"], [61, "sign"]]);
+const FORMAT_GROUPINGS = new Map([[44, ","], [95, "_"]]);
 
 function codePointEscape(point) {
   const width = point <= 255 ? 2 : point <= 65535 ? 4 : 8;
   const hex = point.toString(16).padStart(width, "0");
   return [92, width === 2 ? 120 : width === 4 ? 117 : 85, ...Array.from(hex, char => char.charCodeAt(0))];
+}
+
+function formatCode(point) {
+  return point >= 32 && point < 127 ? String.fromCharCode(point) : "\\x" + point.toString(16);
 }
 
 // CPython's whitespace includes the C0 information separators and U+0085.
@@ -507,6 +513,72 @@ export class ValueRuntime {
       points.push(...part);
     }
     return this.string(points);
+  }
+  formatString(value, original, spec, typeName) {
+    const points = spec.points;
+    const invalid = message => this.fail("ValueError", message);
+    let position = 0, fill = null;
+    if (STRING_FORMAT_ALIGNMENTS.has(points[1])) fill = points[position++];
+    const alignment = STRING_FORMAT_ALIGNMENTS.get(points[position]);
+    if (alignment) position++;
+    const sign = [43, 45, 32].includes(points[position]) ? points[position++] : null;
+    const coerceZero = points[position] === 122;
+    if (coerceZero) position++;
+    const alternate = points[position] === 35;
+    if (alternate) position++;
+    if (fill === null && points[position] === 48) {
+      fill = 48;
+      position++;
+    }
+    const readCount = () => {
+      let count = null;
+      while (position < points.length) {
+        this.charge(1);
+        const digit = decimalDigit(points[position]);
+        if (digit === null) break;
+        count = (count ?? 0n) * 10n + BigInt(digit);
+        if (count > 0x7fffffffffffffffn) invalid("Too many decimal digits in format string");
+        position++;
+      }
+      return count;
+    };
+    const width = readCount() ?? 0n;
+    const readGrouping = () => {
+      const grouping = FORMAT_GROUPINGS.get(points[position]);
+      if (!grouping) return null;
+      const second = FORMAT_GROUPINGS.get(points[++position]);
+      if (second && second !== grouping) invalid("Cannot specify both ',' and '_'.");
+      return grouping;
+    };
+    const grouping = readGrouping();
+    let precision = null, fractionGrouping = null;
+    if (points[position] === 46) {
+      position++;
+      precision = readCount();
+      if (precision === null) invalid("Format specifier missing precision");
+      fractionGrouping = readGrouping();
+    }
+    if (points.length - position > 1) invalid("Invalid format specifier '" + this.text(spec) + "' for object of type '" + typeName + "'");
+    const presentation = points[position] ?? 115;
+    const code = String.fromCodePoint(presentation);
+    const groupable = grouping === "_" ? "bdoxXeEfFgG%" : "deEfFgG%";
+    const rejectedGrouping = grouping && !groupable.includes(code) ? grouping : code === "n" ? fractionGrouping : null;
+    if (rejectedGrouping) invalid("Cannot specify '" + rejectedGrouping + "' with '" + formatCode(presentation) + "'.");
+    if (presentation !== 115) invalid("Unknown format code '" + formatCode(presentation) + "' for object of type '" + typeName + "'");
+    if (sign !== null) invalid((sign === 32 ? "Space" : "Sign") + " not allowed in string format specifier");
+    if (coerceZero) invalid("Negative zero coercion (z) not allowed in string format specifier");
+    if (alternate) invalid("Alternate form (#) not allowed in string format specifier");
+    if (alignment === "sign") invalid("'=' alignment not allowed in string format specifier");
+
+    this.limit(width <= BigInt(VALUE_LIMITS.text), "String format width budget exceeded.");
+    const length = precision !== null && precision < BigInt(value.points.length) ? Number(precision) : value.points.length;
+    const padding = Math.max(0, Number(width) - length);
+    if (!padding && length === value.points.length) return original;
+    const left = alignment === "right" ? padding : alignment === "center" ? Math.floor(padding / 2) : 0;
+    this.charge(length + padding);
+    const padded = new Array(length + padding).fill(fill ?? 32);
+    for (let index = 0; index < length; index++) padded[left + index] = value.points[index];
+    return this.string(padded);
   }
   isSlice(value) { return value instanceof SliceValue; }
   isSequence(value) { return sequence(value) || value instanceof RangeValue || value instanceof MemoryViewValue; }
