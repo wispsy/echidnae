@@ -241,7 +241,7 @@
       "path": "runtime/source-parser.mjs",
       "site": "if (!this.classes) this.unsupported(\"Structural patterns require classes-source/1.\", start);",
       "owner": "#121",
-      "boundary": "Pattern admission is limited to classes-source/1 and the adopted pattern forms."
+      "boundary": "Pattern admission is limited to classes-source/1. Adopted mapping subjects include dictionaries, dictionary subtypes, mapping proxies and optimized frame locals."
     },
     {
       "path": "runtime/operation-runtime.mjs",
