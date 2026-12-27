@@ -254,3 +254,15 @@ print(format(Record(), Request("é😀")))
     }
   } finally { registry.close(); }
 });
+
+test('integer formatting bounds requested width and grouped output before allocation', async () => {
+  for (const [spec, expected] of [['65537d', /Integer format width/], ['065536,d', /Integer format result length/]]) {
+    const result = await run('format(0, "' + spec + '")\n');
+    assert.equal(result.error.code, 'BUDGET');
+    assert.match(result.error.message, expected);
+    closed(result);
+  }
+  const oom = await run('format(0, "050000,d")\n', {}, {maxBytes: 90000});
+  assert.equal(oom.error.code, 'OOM');
+  closed(oom);
+});
