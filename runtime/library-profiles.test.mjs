@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {libraryProfile, hostProfile, verifyLibraries, compileProfileSource} from "./library-profiles.mjs";
-import {compileSelectedSource, registryLibraryProfile} from "./library-selection.mjs";
+import {compileSelectedSource, registryLibraryProfile} from "./source-modules.mjs";
 import {ModuleSession} from "./module-session.mjs";
 import {ClassValue} from "./function-objects.mjs";
 import {runSourceRequest} from "./source-request.mjs";
