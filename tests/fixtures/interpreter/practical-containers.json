@@ -48,7 +48,8 @@
     "LA-262",
     "LA-263",
     "LA-264",
-    "LA-265"
+    "LA-265",
+    "LA-286"
   ],
   "cases": [
     {
@@ -3009,6 +3010,42 @@
       "stage": "LA-265",
       "source": "class Key:\n def __hash__(self): print(\"hash\"); return 5\nkey=Key()\nd={key:1}\nproxy=d.keys().mapping\nview={}.keys()\nprint(next(iter(view|proxy)) is key)\nprint(next(iter(proxy|view)) is key)\nprint(next(iter(view.__ror__(proxy))) is key)\n",
       "stdout": "hash\nhash\nTrue\nTrue\nhash\nTrue\n"
+    },
+    {
+      "id": "dict-view-large-live-native",
+      "stage": "LA-286",
+      "source": "a={True: 0}\nb={1: 0}\nfor n in range(2, 36): a[n]=n\nfor n in range(4, 38): b[n]=n\nkeys=a.keys()\nitems=a.items()\nprior=b.items()\nprint(len(keys | []), len(keys | b.keys()), len(items & prior), len(items ^ prior))\na[4]=40\ndel a[5]\nb[2]=2\nprint(items <= prior, len(items - prior), len(items | prior), len(items ^ prior))\nprint((4,40) in (items | prior), (4,4) in (items | prior))\n",
+      "stdout": "35 37 33 4\nFalse 2 38 6\nTrue True\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "dict-view-large-preserves-source-key-identity",
+      "stage": "LA-286",
+      "source": "a={True: \"one\"}\nb={1: \"one\"}\nfor n in range(2, 34):\n a[n]=n\n b[n]=n\nfor key in (a.keys() | b.keys()):\n if key==1: print(key is True)\nfor key in (a.keys() & b.keys()):\n if key==1: print(key is True)\nfor key,value in (a.items() & b.items()):\n if key==1: print(key is True, value)\n",
+      "stdout": "True\nFalse\nFalse one\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "dict-view-large-key-hash-collisions",
+      "stage": "LA-286",
+      "source": "a={-1: \"left\"}\nb={-2: \"right\"}\nfor n in range(1, 33): a[n]=n\nfor n in range(33, 65): b[n]=n\nleft=a.keys()\nright=b.keys()\nprint(left.isdisjoint(right), len(left | right), len(left & right))\na[-2]=0\nprint(left.isdisjoint(right), len(left | right), sorted(left & right))\n",
+      "stdout": "True 66 0\nFalse 66 [-2]\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "dict-view-large-owned-value-fallback",
+      "stage": "LA-286",
+      "source": "class Value:\n def __eq__(self, other):\n  print(\"compare\")\n  return True\n def __hash__(self): raise AssertionError(\"cancelled pair was hashed\")\na={0: Value()}\nb={0: Value()}\nfor n in range(1, 33):\n a[n]=n\n b[n]=n\nprint(len(a.items() ^ b.items()))\n",
+      "stdout": "compare\n0\n"
     }
   ]
 }

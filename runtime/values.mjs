@@ -73,6 +73,11 @@ export class IteratorValue {
 
 const numeric = value => typeof value === "bigint" || typeof value === "boolean" || value instanceof FloatValue;
 const integer = value => typeof value === "boolean" ? BigInt(value) : value;
+const HASH_MODULUS = 2305843009213693951n;
+const normalizedHash = value => {
+  if (value < -9223372036854775808n || value > 9223372036854775807n) value %= HASH_MODULUS;
+  return value === -1n ? -2n : value;
+};
 const sequence = value => value instanceof StringValue || value instanceof TupleValue || value instanceof ListValue || value instanceof BinaryValue;
 const elements = value => value instanceof StringValue ? value.points : value.items;
 const hashUnits = units => {
@@ -582,6 +587,95 @@ export class ValueRuntime {
     storage ??= this.dict([]);
     return this.make(64, [storage], () => new SetValue(storage, frozen));
   }
+  exactViewKey(key) { return key === null || typeof key === "bigint" || typeof key === "boolean" || key instanceof StringValue; }
+  hasExactViewEntries(dictionary, items = false) {
+    for (const {key, value} of dictionary.entries) {
+      this.charge(1);
+      if (!this.exactViewKey(key) || items && !this.exactViewKey(value)) return false;
+    }
+    return true;
+  }
+  copyNativeViewKeys(dictionary) {
+    return dictionary.entries.length >= 32 && this.hasExactViewEntries(dictionary) ?
+      this.setFromDistinctEntries(dictionary.entries) : null;
+  }
+  setFromDistinctEntries(entries, items = false) {
+    this.limit(entries.length <= VALUE_LIMITS.items, "Container length budget exceeded.");
+    const storage = new DictValue(entries.length);
+    storage.entries = entries.map((entry, position) => {
+      this.charge(1);
+      if (!items) return {key: entry.key, value: null, hash: entry.hash, position};
+      const key = new TupleValue([entry.key, entry.value]);
+      let hash = 14695981039346656037n;
+      for (const part of key.items) hash = this.combineHash(hash, this.exactScalarHash(part));
+      return {key, value: null, hash: 'p:' + normalizedHash(BigInt.asIntN(64, hash ^ 2n)), position};
+    });
+    storage.slots = entries.length;
+    storage.usable -= entries.length;
+    storage.ownedKeys = true;
+    const {bytes, children} = valueLayout(storage);
+    return this.newSet(false, this.make(bytes, children, () => storage));
+  }
+  exactViewIndex(entries) {
+    const index = new Map();
+    for (const entry of entries) {
+      this.charge(1);
+      const hash = entry.hash.startsWith('p:') ? BigInt(entry.hash.slice(2)) : this.exactScalarHash(entry.key);
+      if (index.has(hash)) return null;
+      index.set(hash, entry);
+    }
+    return index;
+  }
+  withExactViewIndexes(left, right, items, use) {
+    if (Math.min(left.entries.length, right.entries.length) < 32 ||
+        !this.hasExactViewEntries(left, items) || !this.hasExactViewEntries(right, items)) return null;
+    const release = this.memory?.external(128 + 64 * (left.entries.length + right.entries.length));
+    try {
+      const first = this.exactViewIndex(left.entries), second = first && this.exactViewIndex(right.entries);
+      return second === null ? null : use(first, second);
+    } finally { release?.(false); }
+  }
+  exactViewMatch(entry, candidate, items) {
+    return candidate !== undefined && (entry.key === candidate.key || this.equal(entry.key, candidate.key)) &&
+      (!items || entry.value === candidate.value || this.equal(entry.value, candidate.value));
+  }
+  scanExactViews(receiver, source, items, expectedMember, exhausted) {
+    return this.withExactViewIndexes(receiver, source, items, (target, input) => {
+      for (const [hash, entry] of input) {
+        this.charge(1);
+        if (this.exactViewMatch(entry, target.get(hash), items) !== expectedMember) return !exhausted;
+      }
+      return exhausted;
+    });
+  }
+  combineExactViews(left, right, items, operation) {
+    return this.withExactViewIndexes(left, right, items, (first, second) => {
+      const entries = [];
+      if (operation === "bit-and") {
+        // Intersection keeps the objects yielded by the smaller input. The
+        // right input supplies them on a size tie.
+        const [input, target] = first.size < second.size ? [first, second] : [second, first];
+        for (const [hash, entry] of input) {
+          this.charge(1);
+          if (this.exactViewMatch(entry, target.get(hash), items)) entries.push(entry);
+        }
+      } else {
+        // Items XOR contributes unpaired right items before the residual left items.
+        if (items && operation === "bit-xor") [first, second] = [second, first];
+        for (const [hash, entry] of first) {
+          this.charge(1);
+          if (operation === "bit-or" || !this.exactViewMatch(entry, second.get(hash), items)) entries.push(entry);
+        }
+        if (operation !== "subtract") {
+          for (const [hash, entry] of second) {
+            this.charge(1);
+            if (!this.exactViewMatch(entry, first.get(hash), items)) entries.push(entry);
+          }
+        }
+      }
+      return this.setFromDistinctEntries(entries, items);
+    });
+  }
   setLookupKey(value) { return value instanceof SetValue && !value.frozen ? this.newSet(true, value.storage) : value; }
   setMethod(value, name) {
     if (name === "copy" || !value.frozen && ["add", "discard", "remove", "clear"].includes(name)) return;
@@ -974,14 +1068,23 @@ export class ValueRuntime {
   }
   hashResult(value) {
     if (typeof value !== "bigint" && typeof value !== "boolean") this.fail("TypeError", "__hash__ must return an integer");
-    value = integer(value);
-    if (value < -9223372036854775808n || value > 9223372036854775807n) value %= 2305843009213693951n;
-    return this.int(value === -1n ? -2n : value);
+    return this.int(normalizedHash(integer(value)));
   }
   hashParts(value) {
     return value instanceof SliceValue ? [value.start, value.stop, value.step] : value instanceof TupleValue ? value.items : null;
   }
   combineHash(hash, item) { return BigInt.asUintN(64, (hash ^ BigInt.asUintN(64, item)) * 1099511628211n); }
+  exactScalarHash(value) {
+    if (value === null) return BigInt.asIntN(64, 0x9e3779b97f4a7c15n);
+    if (value instanceof StringValue) {
+      let hash = 14695981039346656037n;
+      for (const point of value.points) { this.charge(1); hash = this.combineHash(hash, BigInt(point)); }
+      return normalizedHash(BigInt.asIntN(64, hash ^ BigInt(value.points.length)));
+    }
+    const number = integer(value);
+    this.charge(number.toString().length);
+    return normalizedHash(number % HASH_MODULUS);
+  }
   nameHash(name) {
     this.charge(1);
     let hash = 14695981039346656037n, length = 0;
@@ -995,6 +1098,7 @@ export class ValueRuntime {
   }
   pythonHash(value, depth = 0) {
     this.depth(depth); this.charge(1);
+    if (this.exactViewKey(value)) return this.int(this.exactScalarHash(value));
     if (value instanceof FrameLocalsValue) this.fail("TypeError", "unhashable type: 'FrameLocalsProxy'");
     if (value instanceof ClassNamespaceValue) this.fail("TypeError", "unhashable type: 'mappingproxy'");
     if (value instanceof DictionaryViewValue && value.kind !== 1) this.fail("TypeError", "unhashable dictionary view");
@@ -1024,7 +1128,7 @@ export class ValueRuntime {
       return this.hashResult(BigInt.asIntN(64, hash ^ BigInt(value.storage.entries.length) * 69069n));
     }
     if (value instanceof RangeValue) this.fail("UnsupportedOperationError", "Range hashing requires a later sequence stage.", "UNSUPPORTED");
-    const modulus = 2305843009213693951n;
+    const modulus = HASH_MODULUS;
     if (value instanceof ComplexValue) {
       const part = number => {
         if (Number.isNaN(number)) return this.identityHash(value);
@@ -1037,10 +1141,6 @@ export class ValueRuntime {
       };
       return this.hashResult(BigInt.asIntN(64,part(value.real)+1000003n*part(value.imag)));
     }
-    if (typeof value === "bigint" || typeof value === "boolean") {
-      const number = integer(value); this.charge(number.toString().length);
-      return this.hashResult(number % modulus);
-    }
     if (value instanceof FloatValue) {
       if (Number.isNaN(value.value)) return this.identityHash(value);
       if (!Number.isFinite(value.value)) return this.int(value.value < 0 ? -314159n : 314159n);
@@ -1052,13 +1152,12 @@ export class ValueRuntime {
       if (bits >> 63n) hash = -hash;
       return this.hashResult(hash);
     }
-    if (value === null) return this.hashResult(BigInt.asIntN(64, 0x9e3779b97f4a7c15n));
-    if (value instanceof StringValue || value instanceof TupleValue || value instanceof BinaryValue || value instanceof SliceValue) {
+    if (value instanceof TupleValue || value instanceof BinaryValue || value instanceof SliceValue) {
       let hash = 14695981039346656037n;
-      const parts = value instanceof StringValue ? value.points : this.hashParts(value) || value.items;
+      const parts = this.hashParts(value) || value.items;
       for (const part of parts) {
         this.charge(1);
-        const item = value instanceof StringValue || value instanceof BinaryValue ? BigInt(part) : this.pythonHash(part, depth + 1);
+        const item = value instanceof BinaryValue ? BigInt(part) : this.pythonHash(part, depth + 1);
         hash = this.combineHash(hash, item);
       }
       return this.hashResult(BigInt.asIntN(64, hash ^ BigInt(parts.length)));

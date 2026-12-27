@@ -184,6 +184,101 @@ test('view isdisjoint streams beyond the container limit within the shared work 
   closed(bounded.closed);
 });
 
+test('large exact keys views bulk-copy sparse keys within a separate work budget', async () => {
+  const source = `
+mapping={True: 1}
+for key in range(2, 258): mapping[key]=key
+del mapping[2]
+def copy_keys():
+ result=mapping.keys() | []
+ result.clear()
+ print(len(result), len(mapping))
+def copy_size():
+ print(len(mapping.keys() | []))
+`;
+  const {registry} = await compileSourceModules([unit(source)], {languageProfile: corpus.profile});
+  const session = new ModuleSession(registry);
+  try {
+    session.run({maxWork: 20000000});
+    let output = '';
+    for (const name of ['copy_size', 'copy_keys']) {
+      const event = session.enqueue(session.register(name), [], {}, text => { output += text; });
+      while (session.pending) session.pump();
+      await event.result;
+    }
+    assert.equal(output, '256\n0 256\n');
+  } finally { session.close(); registry.close(); }
+  closed(session.stats());
+});
+
+test('large native keys-view pairs use the default work budget for comparisons and algebra', async () => {
+  const source = `
+a={True: 1}
+b={1: 1}
+for key in range(2, 256): a[key]=key
+for key in range(128, 383): b[key]=key
+a["left"]=0
+b["right"]=0
+left=a.keys()
+right=b.keys()
+def compare():
+ print(left == right, left <= right, left.isdisjoint(right))
+def unite(): print(len(left | right))
+def intersect(): print(len(left & right))
+def subtract(): print(len(left - right))
+def symmetric(): print(len(left ^ right))
+def mutate():
+ b["latest"]=0
+ print(len(left | right), right >= b.keys())
+`;
+  const {registry} = await compileSourceModules([unit(source)], {languageProfile: corpus.profile});
+  const session = new ModuleSession(registry);
+  try {
+    session.run({maxWork: 30000000});
+    let output = '';
+    for (const name of ['compare', 'unite', 'intersect', 'subtract', 'symmetric', 'mutate']) {
+      const event = session.enqueue(session.register(name), [], {}, text => { output += text; });
+      while (session.pending) session.pump();
+      await event.result;
+    }
+    assert.equal(output, 'False False False\n384\n129\n127\n255\n385 True\n');
+  } finally { session.close(); registry.close(); }
+  closed(session.stats());
+});
+
+test('native items-view algebra releases scratch space on cancellation and at the container limit', async () => {
+  const source = `
+a=dict.fromkeys(range(512), 1)
+b=dict.fromkeys(range(512, 1024), 2)
+def capacity(): return len(a.items() | b.items())
+def overflow():
+ b[1024]=2
+ return len(a.items() | b.items())
+`;
+  const {registry} = await compileSourceModules([unit(source)], {languageProfile: corpus.profile});
+  const session = new ModuleSession(registry);
+  try {
+    session.run({maxWork: 100000000});
+    const capacity = session.register('capacity');
+    const baseline = session.stats().external;
+    const cancelled = session.enqueue(capacity, [], {shouldCancel: () => session.stats().external > baseline + 1});
+    while (session.pending) session.pump(3);
+    await assert.rejects(cancelled.result, {code: 'CANCELLED'});
+    assert.equal(session.stats().external, baseline);
+    const accepted = session.enqueue(capacity);
+    while (session.pending) {
+      session.pump(3);
+      session.memory.collect([], {cleanup: true});
+    }
+    assert.deepEqual(await accepted.result, {type: 'int', value: '1024'});
+    const overflow = session.enqueue(session.register('overflow'));
+    while (session.pending) session.pump(3);
+    await assert.rejects(overflow.result, {code: 'BUDGET', message: 'Container length budget exceeded.'});
+    assert.equal(session.stats().external, baseline + 1);
+  } finally { session.close(); registry.close(); }
+  closed(session.stats());
+});
+
 test('dictionary missing-key descriptors retain an unnamed owner through parking and teardown', async () => {
   const source = `
 class Hook:
