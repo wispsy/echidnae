@@ -44,8 +44,8 @@ to exact dictionaries with at least 32 entries per indexed operand, using intege
 boolean, string and None keys. Items views require values from those same families.
 Hash collisions within an indexed operand, subtype owners and callback-bearing
 operands use the existing owned operations. These paths still share the VM's
-work and memory budgets. A 1,024-element result is accepted at the existing
-container limit; a 1,025-element result raises the container budget error.
+work and memory budgets. The existing container limit accepts a 1,024-element
+result and raises the container budget error at 1,025.
 
 `practical-containers.json` records exact source observations. The shared test
 manifest runs the admitted profiles in Node and Chromium through draining,
