@@ -240,6 +240,8 @@ def checks(costs_path=None):
     ):
         add(name + '-browser', 'browser-integration', 'python', f'scripts/{script}.py',
             '--report', f'build/{name}-browser-report.json', seconds=weight)
+    add('pattern-abc-console-browser', 'browser-integration', 'python', 'scripts/library_profiles_browser_smoke.py',
+        '--pattern-abcs', '--report', 'build/pattern-abc-console-browser-report.json', seconds=30)
     add('micropython-browser', 'browser-integration', 'python', 'scripts/browser_smoke.py', seconds=30)
     add('containers-browser', 'browser-integration', 'python', 'scripts/object_integration_browser_smoke.py',
         '--containers', '--report', 'build/containers-browser-report.json', seconds=20)

@@ -245,7 +245,7 @@ unlisted behavior remains deferred until another explicit contract adopts it.
 
 ## Libraries, packages and repository integration
 
-Only core-only/1 and the selected operator/1 API profile are implemented.
+The implemented library profiles are core-only/1, operator/1 and the selected pattern-abcs/1 API.
 INT-LIB-01 selects exact json/math/random APIs and evaluates a licensed colorsys
 source pilot after its syntax/API dependencies pass. It does not mark those
 modules implemented. Any reused code needs a pinned origin, license/notices,
