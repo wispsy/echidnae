@@ -1970,7 +1970,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (completion?.kind === "call-duplicate-result") python("TypeError", "Call received multiple values for keyword argument '" + values.text(value) + "'");
     if (completion?.kind === "call-map-lookup") return callTask(value, [], [], [], site, continuation("call-map-keys", completion));
     if (completion?.kind === "call-map-keys") {
-      if (completion.mode === "dict-update" && values.isList(value))
+      if (["dict-update", "pattern-rest"].includes(completion.mode) && values.isList(value))
         return mappingNext({...completion, keys: value, position: 0}, site);
       return consumeTask("list", value, site, continuation("call-map-sequence", completion));
     }

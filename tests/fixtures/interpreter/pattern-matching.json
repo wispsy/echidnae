@@ -15,7 +15,8 @@
     "LA287",
     "LA288",
     "LA289",
-    "LA290"
+    "LA290",
+    "LA291"
   ],
   "cases": [
     {
@@ -396,6 +397,24 @@
       "stage": "LA290",
       "source": "class Base(dict):\n    def get(self, key, default):\n        print(\"get\", key)\n        return dict.get(self, key, default)\n    def keys(self):\n        print(\"keys\")\n        return [\"extra\", \"main\", \"extra\"]\n    def __getitem__(self, key):\n        print(\"item\", key)\n        return dict.__getitem__(self, key)\nclass Inherited(Base):\n    __iter__ = dict.__iter__\nclass Custom(Base):\n    def __iter__(self):\n        print(\"unexpected iteration\")\n        return dict.__iter__(self)\ndef capture(source):\n    match source:\n        case {\"main\": selected, **rest}:\n            print(type(rest) is dict, list(rest), selected is rest[\"extra\"])\nfor kind in (Base, Inherited, Custom):\n    shared = []\n    capture(kind({\"main\": shared, \"extra\": shared, \"omitted\": 4}))\n",
       "stdout": "get main\nTrue ['extra', 'omitted'] True\nget main\nTrue ['extra', 'omitted'] True\nget main\nkeys\nitem extra\nitem main\nitem extra\nTrue ['extra'] True\n"
+    },
+    {
+      "id": "mapping-rest-observes-key-list-mutation",
+      "stage": "LA291",
+      "source": "class Subject(dict):\n    def __iter__(self):\n        return dict.__iter__(self)\n    def keys(self):\n        self.returned = [\"main\", \"extra\"]\n        print(\"keys\")\n        return self.returned\n    def __getitem__(self, key):\n        print(\"item\", key)\n        if key == \"main\":\n            self.returned.append(\"added\")\n        return dict.__getitem__(self, key)\n    def get(self, key, default):\n        print(\"get\", key)\n        return dict.get(self, key, default)\nsubject = Subject({\"main\": 1, \"extra\": 2, \"added\": 3})\nmatch subject:\n    case {\"main\": 0, **unused}: print(\"unexpected\")\n    case {\"main\": value, **rest}: print(value, list(rest), rest[\"added\"])\n",
+      "stdout": "get main\nget main\nkeys\nitem main\nitem extra\nitem added\n1 ['extra', 'added'] 3\n"
+    },
+    {
+      "id": "mapping-rest-subtype-errors-before-capture",
+      "stage": "LA291",
+      "source": "class Subject(dict):\n    def __iter__(self):\n        return dict.__iter__(self)\n    def keys(self):\n        if mode == \"keys\":\n            raise AttributeError(\"keys failed\")\n        return [\"extra\"]\n    def __getitem__(self, key):\n        if mode == \"item\":\n            raise AttributeError(\"item failed\")\n        return dict.__getitem__(self, key)\nfor mode in (\"keys\", \"item\", \"remove\"):\n    value = \"unset\"\n    rest = \"unset\"\n    try:\n        match Subject({\"main\": 1, \"extra\": 2}):\n            case {\"main\": value, **rest}: print(\"unexpected\")\n    except TypeError as error:\n        print(mode, str(error), value, rest)\n    except KeyError as error:\n        print(mode, error.args, value, rest)\n",
+      "stdout": "keys 'Subject' object is not a mapping unset unset\nitem 'Subject' object is not a mapping unset unset\nremove ('main',) unset unset\n"
+    },
+    {
+      "id": "mapping-rest-frame-callback-attribute-error",
+      "stage": "LA291",
+      "source": "class Key:\n    armed = False\n    def __hash__(self):\n        if self.armed:\n            raise AttributeError(\"frame key\")\n        return 23\ndef record(value):\n    yield value\np = record(7).gi_frame.f_locals\nkey = Key()\np[key] = 8\nkey.armed = True\ntry:\n    match p:\n        case {\"value\": value, **rest}: print(\"unexpected\")\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "'FrameLocalsProxy' object is not a mapping\n"
     }
   ]
 }
