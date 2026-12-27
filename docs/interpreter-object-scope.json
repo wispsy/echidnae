@@ -1094,6 +1094,18 @@
       "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"This native format specification is outside the adopted profile.\");",
       "owner": "#127",
       "boundary": "The native formatter adopts the explicitly qualified format specifications."
+    },
+    {
+      "path": "runtime/values.mjs",
+      "site": "if (\"cneEfFgG%\".includes(code)) this.fail(\"UnsupportedOperationError\", \"This integer presentation is outside the adopted profile.\", \"UNSUPPORTED\");",
+      "owner": "#127",
+      "boundary": "Character, locale-aware and float-backed integer presentation codes remain under #127."
+    },
+    {
+      "path": "runtime/values.mjs",
+      "site": "if (alignment || fill !== null || width || grouping) this.fail(\"UnsupportedOperationError\", \"Integer padding and grouping require a later formatting stage.\", \"UNSUPPORTED\");",
+      "owner": "#127",
+      "boundary": "Integer padding and grouping retain a separate finite formatting slice."
     }
   ],
   "native_tables": {
