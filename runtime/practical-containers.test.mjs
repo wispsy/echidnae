@@ -101,6 +101,28 @@ print(make()(7))
   await callbackLifetime(source, 'entered\nTrue\nNone\n');
 });
 
+test('view comparison retains detached dictionary owners and owned truth across collection', async () => {
+  const source = `
+class Truth:
+ def __init__(self, owner): self.owner=owner
+ def __bool__(self):
+  print("entered")
+  print(self.owner[1].owner is self.owner)
+  return True
+class Item:
+ def __init__(self, owner): self.owner=owner
+ def __eq__(self, other): return Truth(self.owner)
+class Items(dict): pass
+def make(extra):
+ mapping=Items()
+ mapping[1]=Item(mapping)
+ if extra: mapping[2]=extra
+ return mapping.items()
+print(make(0)<make(1))
+`;
+  await callbackLifetime(source, 'entered\nTrue\nTrue\n');
+});
+
 test('view isdisjoint retains a detached dictionary and generator across collection', async () => {
   const source = `
 class Items(dict): pass

@@ -27,6 +27,7 @@ use their own lookup contracts. Subtype subscription has a separate missing-key 
 | LA-251–LA-253 | `dict_keys.mapping`, `dict_values.mapping`, `dict_items.mapping` on dictionary subtypes | Retain the actual subtype after the view is released. Reads, mapping methods, membership, length, iteration, display, hashing, comparison and union use its owned operations. The proxy stays read-only. Mapping-pattern rest copies through the backing subtype's keys and item protocol. |
 | LA-254 | `list.remove(value, /)` | Removes the first identity or equality match from the live list and returns None. Owned equality and truth callbacks can mutate the list. A successful comparison removes the current item at the matching index if it still exists. |
 | LA-255 | `dict_keys.isdisjoint(other, /)`, `dict_items.isdisjoint(other, /)` | Stream adopted iterables and stop at the first common element. Exact sets and set-like dictionary views use the shorter operand for iteration. Live item membership accepts native tuple subtypes and preserves owned key hashing, value comparison and truth conversion. |
+| LA-256–LA-258 | `dict_keys` and `dict_items` rich comparisons | Compare against native sets, frozensets and set-like dictionary views. Cardinality determines when to check inclusion. Native descriptors return NotImplemented for other operands. Live item comparison supports unhashable values when neither side needs to hash the whole item. |
 
 LA-193–LA-195 separately adopt [min/max and sum](interpreter-aggregations.md),
 including owned key/comparison/addition callbacks and composed offline reports.
@@ -53,7 +54,7 @@ python scripts/object_integration_browser_smoke.py --containers
 ```
 
 The earlier extension-hint refusal is now adopted as LA-206. The differential
-matrix retains an explicit refusal for dictionary view set operations. Positive cases and negative boundaries are counted separately.
+matrix retains an explicit refusal for dictionary view algebra. Positive cases and negative boundaries are counted separately.
 Ordinary exception argument/chaining and generic subclass semantics are specified
 in the [exception contract](interpreter-exceptions.md). No library, package,
 host capability or release promise follows from this container slice.
