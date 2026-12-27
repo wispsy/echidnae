@@ -359,6 +359,14 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     items.sort((left, right) => values.less(left, right) ? -1 : values.less(right, left) ? 1 : 0);
     return values.list(items);
   };
+  const sequenceScanMatch = (record, site) => {
+    const {receiver: original, name, position, after} = record;
+    if (name === "index") return valueTask(values.int(BigInt(position)), site, after);
+    const receiver = classes.payload(original);
+    // Equality and truth callbacks can replace or remove the matched slot.
+    if (position < receiver.items.length) values.remove(receiver, BigInt(position));
+    return valueTask(null, site, after);
+  };
   const sequenceScan = (record, site) => {
     const receiver = classes.payload(record.receiver);
     while (record.position < receiver.items.length && BigInt(record.position) < record.stop) {
@@ -366,10 +374,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       const candidate = receiver.items[record.position];
       if (candidate !== record.key) return compareTask("equal", candidate, record.key, site,
         continuation("sequence-scan-equal", {...record, candidate}), record.depth);
-      if (record.name === "index") return valueTask(values.int(BigInt(record.position)), site, record.after);
+      if (record.name !== "count") return sequenceScanMatch(record, site);
       record = {...record, position: record.position + 1, count: record.count + 1};
     }
     if (record.name === "index") python("ValueError", "Sequence index value not found");
+    if (record.name === "remove") python("ValueError", "list.remove(x): x not in list");
     return valueTask(values.int(BigInt(record.count)), site, record.after);
   };
   const bindNamed = (labels, args, keywords, keywordValues) => {
@@ -1251,6 +1260,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (current.kind === "next-default") return valueTask(current.default, site, current.after);
       if (current.kind === "for-next") return valueTask(null, site, continuation("for-exhausted"));
       if (current.kind === "search-next") return valueTask(false, site, current.after);
+      if (current.kind === "disjoint-next") return valueTask(true, site, current.after);
       if (current.kind === "display-next") return valueTask(current.receiver, site, current.after);
       if (["unpack-next", "unpack-rest-next"].includes(current.kind)) return unpackFinish(current, site);
       if (current.kind === "call-star-next") return valueTask(current.receiver, site, current.after);
@@ -1388,7 +1398,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (completion?.kind === "view-item") {
       const [found, item] = values.comparisonSequence(value);
       if (!found) return valueTask(false, site, completion.after);
-      const needle = completion.key.items[1];
+      const needle = classes.payload(completion.key).items[1];
       return item === needle ? valueTask(true, site, completion.after) :
         compareTask("equal", item, needle, site, continuation("contains-result", completion), completion.depth);
     }
@@ -1784,7 +1794,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (completion?.kind === "text-join-values") return joinText(completion.receiver, value.items, site, completion.after);
     if (completion?.kind === "sequence-scan-equal") return unaryTask("truth", value, site, continuation("sequence-scan-truth", completion), completion.depth);
     if (completion?.kind === "sequence-scan-truth") {
-      if (value && completion.name === "index") return valueTask(values.int(BigInt(completion.position)), site, completion.after);
+      if (value && completion.name !== "count") return sequenceScanMatch(completion, site);
       return sequenceScan({...completion, position: completion.position + 1, count: completion.count + (value ? 1 : 0)}, site);
     }
     if (completion?.kind === "native-bytes-init") {
@@ -2182,6 +2192,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (value === completion.key) return valueTask(true, site, completion.after);
       return compareTask("equal", value, completion.key, site, continuation("search-equal", completion), completion.depth);
     }
+    if (completion?.kind === "disjoint-iter") return disjointNext({...completion, iterator: value}, site);
+    if (completion?.kind === "disjoint-next")
+      return containsTask(completion.receiver, value, site, continuation("disjoint-member", completion), completion.depth);
+    if (completion?.kind === "disjoint-member")
+      return value ? valueTask(false, site, completion.after) : disjointNext(completion, site);
     if (completion?.kind === "iter-result") {
       if (!(values.isIterator(value) || userProtocol(value) && classes.hasSlot(classes.checkingType(value), "__next__")))
         python("TypeError", "__iter__ returned a non-iterator");
@@ -2416,6 +2431,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const task = unaryTask("next", receiver, site, continuation("search-next", {receiver, key, after, depth}), depth);
     // Transfer to the next closed owner before discarding previous search items.
     // A long native-iterator search must not retain every compared value.
+    state.temporaries = operationRoots(task);
+    return task;
+  };
+  const disjointNext = (record, site) => {
+    const task = unaryTask("next", record.iterator, site, continuation("disjoint-next", record), record.depth);
     state.temporaries = operationRoots(task);
     return task;
   };
@@ -3052,8 +3072,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           if (receiver instanceof DictionaryViewValue) {
             if (receiver.kind === 0) { task = dictionaryTask(receiver.dictionary, key, site, continuation("relay", {receiver, after: completion}), depth, "contains"); continue; }
             if (receiver.kind === 2) {
-              if (!values.isSequenceType(key, "tuple") || key.items.length !== 2) { task = valueTask(false, site, completion); continue; }
-              task = dictionaryTask(receiver.dictionary, key.items[0], site, continuation("view-item", {receiver, key, depth, after: completion}), depth, "probe"); continue;
+              const pair = classes.payload(key);
+              if (!values.isSequenceType(pair, "tuple") || pair.items.length !== 2) { task = valueTask(false, site, completion); continue; }
+              task = dictionaryTask(receiver.dictionary, pair.items[0], site, continuation("view-item", {receiver, key, depth, after: completion}), depth, "probe"); continue;
             }
             task = unaryTask("iter", receiver, site, continuation("search-iter", {receiver, key, after: completion, depth}), depth); continue;
           }
@@ -3542,10 +3563,13 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               task = consumeTask("list", source, site,
                 continuation("item-result", {receiver: original, after: completion}), depth, receiver); continue;
             }
-            if (["count", "index"].includes(nativeName)) {
-              if (keywords.length || rest.length < 1 || rest.length > (nativeName === "index" ? 3 : 1))
+            if (["count", "index", "remove"].includes(nativeName)) {
+              if (nativeName === "remove") {
+                if (keywords.length) python("TypeError", "list.remove() takes no keyword arguments");
+                if (rest.length !== 1) python("TypeError", "list.remove() takes exactly one argument (" + rest.length + " given)");
+              } else if (keywords.length || rest.length < 1 || rest.length > (nativeName === "index" ? 3 : 1))
                 python("TypeError", "Invalid " + nativeName + " arguments");
-              task = nativeName === "count" ? sequenceScan({receiver: original, key: rest[0], name: nativeName,
+              task = nativeName !== "index" ? sequenceScan({receiver: original, key: rest[0], name: nativeName,
                 position: 0, stop: (1n << 63n) - 1n, count: 0, candidate: null, depth, after: completion}, site) :
                 unaryTask("index", rest.length > 1 ? rest[1] : 0n, site,
                   continuation("sequence-bound", {receiver: original, key: rest[0], bounds: [0n, rest.length > 2 ? rest[2] : (1n << 63n) - 1n], position: 0, depth, after: completion}), depth);
@@ -4519,6 +4543,16 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             const [receiver, other] = args, name = callable.name.slice(callable.name.indexOf(".") + 1);
             const proxy = receiver instanceof ClassNamespaceValue, view = receiver instanceof DictionaryViewValue;
             if (!(proxy || view)) python("TypeError", "Native mapping operation requires a matching receiver");
+            if (view && name === "isdisjoint") {
+              if (keywords.length) python("TypeError", callable.name + "() takes no keyword arguments");
+              if (args.length !== 2) python("TypeError", callable.name + "() takes exactly one argument (" + (args.length - 1) + " given)");
+              const size = receiver.dictionary.entries.length;
+              if (receiver === other) { task = valueTask(size === 0, site, completion); continue; }
+              const otherSize = other instanceof DictionaryViewValue && other.kind !== 1 ? other.dictionary.entries.length :
+                values.isSet(other) ? other.storage.entries.length : size;
+              const [target, source] = size < otherSize ? [other, receiver] : [receiver, other];
+              task = unaryTask("iter", source, site, continuation("disjoint-iter", {receiver: target, source, depth, after: completion}), depth); continue;
+            }
             const owner = proxy ? subtypeProxyOwner(receiver) : null;
             if (owner && ["keys", "values", "items", "copy", "get"].includes(name)) {
               if (name === "get") {

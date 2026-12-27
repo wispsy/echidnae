@@ -81,6 +81,55 @@ async function callbackLifetime(source, expected) {
   } } finally { registry.close(); }
 }
 
+test('list.remove retains a detached receiver and truth result across collection', async () => {
+  const source = `
+class Truth:
+ def __init__(self, owner): self.owner=owner
+ def __bool__(self):
+  print("entered")
+  print(self.owner[0].owner is self.owner)
+  return True
+class Item:
+ def __init__(self, owner): self.owner=owner
+ def __eq__(self, other): return Truth(self.owner)
+def make():
+ result=[]
+ result.append(Item(result))
+ return result.remove
+print(make()(7))
+`;
+  await callbackLifetime(source, 'entered\nTrue\nNone\n');
+});
+
+test('view isdisjoint retains a detached dictionary and generator across collection', async () => {
+  const source = `
+class Items(dict): pass
+def make():
+ result=Items()
+ result[7]=result
+ return result.keys().isdisjoint
+def feed():
+ yield 6
+ print("entered")
+ yield 7
+ raise AssertionError("read past the overlap")
+print(make()(feed()))
+`;
+  await callbackLifetime(source, 'entered\nFalse\n');
+});
+
+test('view isdisjoint streams beyond the container limit within the shared work budget', async () => {
+  const source = 'keys={-1:7}.keys()\nprint(keys.isdisjoint(range(4096)))\n';
+  const result = await runSourceRequest({modules: [unit(source)], options: {maxWork: 20000000}});
+  assert.equal(result.stdout, 'True\n', JSON.stringify(result.error));
+  assert.equal(result.ok, true);
+  closed(result.closed);
+
+  const bounded = await runSourceRequest({modules: [unit(source)], options: {maxWork: 100000}});
+  assert.equal(bounded.error?.type, 'ExecutionLimitError', JSON.stringify(bounded.error));
+  closed(bounded.closed);
+});
+
 test('dictionary missing-key descriptors retain an unnamed owner through parking and teardown', async () => {
   const source = `
 class Hook:
