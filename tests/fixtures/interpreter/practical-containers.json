@@ -38,7 +38,8 @@
     "LA-251",
     "LA-252",
     "LA-253",
-    "LA-254"
+    "LA-254",
+    "LA-255"
   ],
   "cases": [
     {
@@ -2747,6 +2748,68 @@
       "stage": "LA-254",
       "source": "class Item:\n def __eq__(self,other):\n  a.append(\"side effect\")\n  raise RuntimeError(\"compare\")\na=[Item()]\ntry: a.remove(1)\nexcept RuntimeError as e: print(e,len(a),a[1])\n",
       "stdout": "compare 2 side effect\n"
+    },
+    {
+      "id": "view-isdisjoint-live-basic",
+      "stage": "LA-255",
+      "source": "a={1:10,2:20}\nkeys=a.keys()\nitems=a.items()\nprint(keys.isdisjoint([3,4]),keys.isdisjoint((2,4)))\nprint(items.isdisjoint([(2,30)]),items.isdisjoint([(2,20)]))\na[2]=30\nprint(items.isdisjoint([(2,30)]),items.isdisjoint([[2,30]]))\n",
+      "stdout": "True False\nTrue False\nFalse True\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "view-isdisjoint-self-and-empty",
+      "stage": "LA-255",
+      "source": "a={1:[]}\nfor view in (a.keys(),a.items()):\n print(view.isdisjoint(view))\na.clear()\nfor view in (a.keys(),a.items()):\n print(view.isdisjoint(view))\n",
+      "stdout": "False\nFalse\nTrue\nTrue\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "view-isdisjoint-streams-and-skips-hints",
+      "stage": "LA-255",
+      "source": "class Feed:\n def __iter__(self):\n  print(\"iter\")\n  return self\n def __next__(self):\n  print(\"next\")\n  return 7\n def __len__(self): raise AssertionError(\"unexpected len\")\n def __length_hint__(self): raise AssertionError(\"unexpected hint\")\nprint({7:8}.keys().isdisjoint(Feed()))\n",
+      "stdout": "iter\nnext\nFalse\n"
+    },
+    {
+      "id": "view-isdisjoint-callback-errors",
+      "stage": "LA-255",
+      "source": "class Key:\n def __hash__(self): raise StopIteration(\"hash\")\ndef feed():\n yield 1\n raise RuntimeError(\"iteration\")\nkeys={2:3}.keys()\ntry: keys.isdisjoint(feed())\nexcept RuntimeError as e: print(e)\ntry: keys.isdisjoint([Key()])\nexcept StopIteration as e: print(e)\n",
+      "stdout": "iteration\nhash\n"
+    },
+    {
+      "id": "view-isdisjoint-respects-live-item-equality",
+      "stage": "LA-255",
+      "source": "class Truth:\n def __bool__(self):\n  print(\"truth\")\n  a.clear()\n  return True\nclass Item:\n def __eq__(self,other):\n  print(\"equal\",other)\n  return Truth()\na={2:Item()}\nview=a.items()\nprint(view.isdisjoint([(2,6)]),len(view))\n",
+      "stdout": "equal 6\ntruth\nFalse 0\n"
+    },
+    {
+      "id": "view-isdisjoint-shorter-native-operand",
+      "stage": "LA-255",
+      "source": "items={1:[],2:[]}.items()\nprint(items.isdisjoint(set()),items.isdisjoint({(1,8)}))\ntry: items.isdisjoint({(3,8),(4,8),(5,8)})\nexcept TypeError: print(\"hashing an item raises\")\nkey_view={1:0}.keys()\nprint(items.isdisjoint(key_view),key_view.isdisjoint(items))\n",
+      "stdout": "True True\nhashing an item raises\nTrue True\n"
+    },
+    {
+      "id": "view-isdisjoint-live-dictionary-subtype-and-tuple-subtype",
+      "stage": "LA-255",
+      "source": "class Source(dict):\n def __getitem__(self,key): raise AssertionError(\"item hook\")\n def __iter__(self): raise AssertionError(\"iteration hook\")\nclass Pair(tuple):\n def __len__(self): raise AssertionError(\"len hook\")\n def __getitem__(self,index): raise AssertionError(\"index hook\")\nd=Source()\nd[1]=[7]\npair=Pair((1,[7]))\nview=dict.items(d)\nnative=type(view).isdisjoint\nprint(native(view,[pair]),pair in view)\nprint(native.__get__(view,type(view))([(2,[7])]))\n",
+      "stdout": "False True\nTrue\n"
+    },
+    {
+      "id": "view-isdisjoint-native-signature",
+      "stage": "LA-255",
+      "source": "keys={}.keys()\nfor args in ((),([],[])):\n try: keys.isdisjoint(*args)\n except TypeError as e: print(e)\ntry: keys.isdisjoint(object=[])\nexcept TypeError as e: print(e)\ntry: type(keys).isdisjoint({}.items(),[])\nexcept TypeError as e: print(e)\ntry: keys.isdisjoint(7)\nexcept TypeError: print(\"not iterable\")\n",
+      "stdout": "dict_keys.isdisjoint() takes exactly one argument (0 given)\ndict_keys.isdisjoint() takes exactly one argument (2 given)\ndict_keys.isdisjoint() takes no keyword arguments\ndescriptor 'isdisjoint' for 'dict_keys' objects doesn't apply to a 'dict_items' object\nnot iterable\n"
+    },
+    {
+      "id": "view-isdisjoint-empty-consumes-input",
+      "stage": "LA-255",
+      "source": "def feed():\n print(\"first\")\n yield 1\n print(\"last\")\nprint({}.keys().isdisjoint(feed()))\n",
+      "stdout": "first\nlast\nTrue\n"
     }
   ]
 }
