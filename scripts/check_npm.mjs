@@ -78,6 +78,9 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
   const frameCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/generator-frames.json"), "utf8"));
   const frameCase = frameCorpus.cases.find(item => item.id === "frame-mapping-composed-installed-report");
   assert.ok(frameCase, "Installed frame-local mapping fixture is missing");
+  const patternCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/pattern-matching.json"), "utf8"));
+  const patternCase = patternCorpus.cases.find(item => item.id === "mapping-pattern-composed-installed-report");
+  assert.ok(patternCase, "Installed mapping pattern fixture is missing");
   const containersCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/practical-containers.json"), "utf8"));
   const nativeViewCase = containersCorpus.cases.find(item => item.id === "dict-view-large-live-native");
   assert.ok(nativeViewCase, "Installed native view fixture is missing");
@@ -130,13 +133,15 @@ for (const languageProfile of ['core-source/1', 'classes-source/1']) {
   assert.equal(nativeViews.stdout, ${JSON.stringify(nativeViewCase.stdout)});
   for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(nativeViews.closed[key], 0, key);
 }
-const frameMapping = await runSourceRequest({
-  modules: [{name:'app', package:false, imports:[], notice:'Installed frame-local mapping fixture', source:${JSON.stringify(frameCase.source)}}],
-  compileOptions: {languageProfile: 'classes-source/1'}
-});
-assert.equal(frameMapping.ok, true, JSON.stringify(frameMapping.error));
-assert.equal(frameMapping.stdout, ${JSON.stringify(frameCase.stdout)});
-for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(frameMapping.closed[key], 0, key);
+for (const {id, source, stdout} of ${JSON.stringify([frameCase, patternCase])}) {
+  const mapping = await runSourceRequest({
+    modules: [{name:'app', package:false, imports:[], notice:'Installed mapping fixture', source}],
+    compileOptions: {languageProfile: 'classes-source/1'}
+  });
+  assert.equal(mapping.ok, true, id + ': ' + JSON.stringify(mapping.error));
+  assert.equal(mapping.stdout, stdout, id);
+  for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(mapping.closed[key], 0, id + ': ' + key);
+}
 console.log('Installed @echidnae/python executed new Python source');
 `);
   execFileSync(process.execPath, [resolve(temporary, "check.mjs")], {cwd: temporary, stdio: "inherit"});
