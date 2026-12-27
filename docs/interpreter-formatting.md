@@ -249,7 +249,7 @@ result. Integer precision and negative zero coercion raise `ValueError` for
 the adopted presentations.
 
 Locale-aware presentations, float-backed integer presentations,
-and nonempty float and complex format specifications remain under #127.
+other float presentations and nonempty complex format specifications remain under #127.
 
 ## Integer character presentation
 
@@ -264,3 +264,18 @@ coercion raise `ValueError`. Out-of-range integers raise `OverflowError`.
 The native-long diagnostic uses the interpreter's signed 64-bit boundary.
 
 [Pinned CPython formatter](https://github.com/python/cpython/blob/v3.14.7/Python/formatter_unicode.c)
+
+## Native fixed-point specifications
+
+Both source profiles admit `f` and `F` for native floats. Exact binary64
+ratios determine the rounded value with ties to even. The default precision
+is six decimal places. The alternate form retains a decimal point at zero
+precision, and `z` clears the sign of a rounded negative zero before sign
+selection. `F` capitalizes infinity and NaN.
+
+The layout uses the integer sign, fill and alignment rules with separate
+comma or underscore grouping for integral and fractional digits. Fractional
+groups count from the decimal point. Sign-aware zero padding participates in
+integral grouping. Precision and output length are bounded before large
+allocations. Classes-source/1 exposes the native descriptor and preserves
+owned overrides.

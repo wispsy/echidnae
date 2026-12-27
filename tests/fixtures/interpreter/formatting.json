@@ -19,7 +19,8 @@
     "LA322",
     "LA323",
     "LA324",
-    "LA325"
+    "LA325",
+    "LA326"
   ],
   "cases": [
     {
@@ -1911,6 +1912,42 @@
       "stage": "LA325",
       "source": "for code in [65, 937, 128640]:\n    print(format(code,\"\u00b7^5c\"),format(code,\"#08x\"),ascii(format(code,\"c\")))\n",
       "stdout": "\u00b7\u00b7A\u00b7\u00b7 0x000041 'A'\n\u00b7\u00b7\u03a9\u00b7\u00b7 0x0003a9 '\\u03a9'\n\u00b7\u00b7\ud83d\ude80\u00b7\u00b7 0x01f680 '\\U0001f680'\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-float-fixed-rounding",
+      "stage": "LA326",
+      "source": "for value in [0.0, -0.0, 0.125, 0.375, -0.125, 2.675, 9.995, 1e30, 5e-324, 1.7976931348623157e308]:\n    for spec in [\"f\", \".2f\", \".0f\", \"#.0f\", \"+z.2F\"]:\n        print(format(value,spec))\nprint(format(5e-324,\".324f\")[-8:])\n",
+      "stdout": "0.000000\n0.00\n0\n0.\n+0.00\n-0.000000\n-0.00\n-0\n-0.\n+0.00\n0.125000\n0.12\n0\n0.\n+0.12\n0.375000\n0.38\n0\n0.\n+0.38\n-0.125000\n-0.12\n-0\n-0.\n-0.12\n2.675000\n2.67\n3\n3.\n+2.67\n9.995000\n9.99\n10\n10.\n+9.99\n1000000000000000019884624838656.000000\n1000000000000000019884624838656.00\n1000000000000000019884624838656\n1000000000000000019884624838656.\n+1000000000000000019884624838656.00\n0.000000\n0.00\n0\n0.\n+0.00\n179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.000000\n179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.00\n179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368\n179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.\n+179769313486231570814527423731704356798070567525844996598917476803157260780028538760589558632766878171540458953514382464234321326889464182768467546703537516986049910576551282076245490090389328944075868508455133942304583236903222948165808559332123348274797826204144723168738177180919299881250404026184124858368.00\n00000005\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-float-fixed-layout",
+      "stage": "LA326",
+      "source": "for value in [12345.125, -12345.125, -0.0, float(\"inf\"), -float(\"inf\"), -float(\"nan\")]:\n    for spec in [\"+020,.6_f\", \"\ud83d\udd25^22,.4F\", \"0>15,.2f\", \"0=16_.4,f\", \".,f\", \"0=14,.2f\"]:\n        print(repr(format(value,spec)))\n",
+      "stdout": "'+000,012,345.125_000'\n'\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd2512,345.1250\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25'\n'00000012,345.12'\n'00_012_345.125,0'\n'12345.125,000'\n'000,012,345.12'\n'-000,012,345.125_000'\n'\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25-12,345.1250\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25'\n'00000-12,345.12'\n'-0_012_345.125,0'\n'-12345.125,000'\n'-00,012,345.12'\n'-000,000,000.000_000'\n'\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25-0.0000\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25'\n'0000000000-0.00'\n'-0_000_000.000,0'\n'-0.000,000'\n'-00,000,000.00'\n'+0000000000000000inf'\n'\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25INF\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25'\n'000000000000inf'\n'0000000000000inf'\n'inf'\n'00000000000inf'\n'-0000000000000000inf'\n'\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25-INF\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25'\n'00000000000-inf'\n'-000000000000inf'\n'-inf'\n'-0000000000inf'\n'+0000000000000000nan'\n'\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25NAN\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25\ud83d\udd25'\n'000000000000nan'\n'0000000000000nan'\n'nan'\n'00000000000nan'\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-float-fixed-descriptors",
+      "stage": "LA326",
+      "source": "class Value(float):\n    def __float__(self):\n        print(\"unexpected __float__\")\n        return 9.0\nclass Override(Value):\n    def __format__(self,spec): return \"owned:\"+spec\nvalue=Override(2.625)\nprint(format(Value(-2.625),\".2f\"),format(value,\".2f\"),float.__format__(value,\".2f\"))\ntry: float.__format__(value, spec=\".1f\")\nexcept TypeError as error: print(str(error))\n",
+      "stdout": "-2.62 owned:.2f 2.62\nfloat.__format__() takes no keyword arguments\n"
+    },
+    {
+      "id": "format-float-fixed-diagnostics",
+      "stage": "LA326",
+      "source": "for spec in [\"_,f\", \".,_f\", \".f\", \"abc\", \"d\", \"_x\", \".2147483648f\"]:\n    try: print(format(2.5,spec))\n    except ValueError as error: print(str(error))\n",
+      "stdout": "Cannot specify both ',' and '_'.\nCannot specify both ',' and '_'.\nFormat specifier missing precision\nInvalid format specifier 'abc' for object of type 'float'\nUnknown format code 'd' for object of type 'float'\nUnknown format code 'x' for object of type 'float'\nprecision too big\n",
       "profiles": [
         "core-source/1",
         "classes-source/1"

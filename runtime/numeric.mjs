@@ -142,6 +142,28 @@ export function floatRatio(value) {
   return {numerator, denominator};
 }
 
+function roundDecimal(numerator, denominator, places, charge) {
+  charge(1075 + 4 * Math.abs(places));
+  const scale = 10n ** BigInt(Math.abs(places));
+  return places < 0 ? roundQuotient(numerator, denominator * scale) :
+    roundQuotient(numerator * scale, denominator);
+}
+
+export function fixedRealDigits(value, precision, charge) {
+  // All finite binary64 values terminate within 1074 decimal places.
+  const places = Math.min(precision, 1074);
+  const {numerator, denominator} = floatRatio(value);
+  const coefficient = roundDecimal(numerator, denominator, places, charge);
+  const digits = coefficient.toString().padStart(places + 1, "0");
+  const point = digits.length - places;
+  charge(precision);
+  return {
+    digits: digits.slice(0, point),
+    fraction: digits.slice(point) + "0".repeat(precision - places),
+    zero: coefficient === 0n
+  };
+}
+
 // Shortest decimal round trip, choosing the closest decimal and even ties.
 // Exact ratios avoid inheriting the host's display thresholds or digit choice.
 export function reprReal(value, charge = () => {}) {

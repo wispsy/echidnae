@@ -86,6 +86,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (owner === "object") python("TypeError", "unsupported format string passed to " + classes.typeOf(receiver).name + ".__format__");
     if (owner === "str") return valueTask(values.formatString(classes.payload(receiver), receiver, spec, classes.typeOf(receiver).name), site, after);
     if (owner === "int" || owner === "bool") return valueTask(values.formatInteger(classes.payload(receiver), spec, classes.typeOf(receiver).name), site, after);
+    if (owner === "float") return valueTask(values.formatFloat(classes.payload(receiver), spec, classes.typeOf(receiver).name), site, after);
     hard("UNSUPPORTED", "UnsupportedOperationError", "This native format specification is outside the adopted profile.");
   };
   const display = value => {
