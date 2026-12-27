@@ -18,7 +18,8 @@
     "LA290",
     "LA291",
     "LA293",
-    "LA294"
+    "LA294",
+    "LA295"
   ],
   "cases": [
     {
@@ -441,6 +442,12 @@
       "stage": "LA294",
       "source": "class Key:\n    def __init__(self, name):\n        self.name = name\n    def __hash__(self):\n        return 23\n    def __eq__(self, other):\n        return type(other) is Key and self.name == other.name\n    def __repr__(self):\n        print(\"unexpected repr\")\n        return self.name\nclass Dotted:\n    one = Key(\"one\")\n    two = Key(\"two\")\n    opaque = object()\n    again = opaque\nmatch {Dotted.one: [1], Dotted.two: [2]}:\n    case {Dotted.one: [first], Dotted.two: [second], **rest}: print(first, second, len(rest))\ntry:\n    match {Dotted.opaque: 1, \"padding\": 2}:\n        case {Dotted.opaque: first, Dotted.again: second}: print(\"unexpected\")\nexcept ValueError:\n    print(\"duplicate without formatting\")\n",
       "stdout": "1 2 0\nduplicate without formatting\n"
+    },
+    {
+      "id": "mapping-pattern-composed-installed-report",
+      "stage": "LA295",
+      "source": "class Report(dict):\n    def __iter__(self):\n        return dict.__iter__(self)\n    def keys(self):\n        return [\"title\", \"count\"]\ndef draft(report):\n    yield report\njob = draft(Report({\"title\": \"Draft\", \"count\": 4, \"skip\": 9}))\nview = job.gi_frame.f_locals\nmatch view:\n    case {\"report\": {\"title\": title, **fields}, **rest}:\n        print(title, list(fields), fields[\"count\"], len(rest))\nclass Fields:\n    name = \"report\"\nview[\"stage\"] = \"ready\"\ntry:\n    match view:\n        case {Fields.name: first, Fields.name: second}: print(\"unexpected\")\nexcept ValueError as error:\n    print(str(error), title)\n",
+      "stdout": "Draft ['count'] 4 0\nmapping pattern checks duplicate key ('report') Draft\n"
     }
   ]
 }
