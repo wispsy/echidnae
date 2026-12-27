@@ -18,6 +18,10 @@ const ABC_NATIVE_TYPES = Object.freeze({
   sequence: new Set(["list", "tuple", "range", "str", "bytes", "bytearray", "memoryview"]),
   mapping: new Set(["dict", "mappingproxy", "FrameLocalsProxy"]),
 });
+const NATIVE_MATCH_KINDS = Object.freeze({
+  list: "sequence", tuple: "sequence", range: "sequence", memoryview: "sequence",
+  dict: "mapping", mappingproxy: "mapping", FrameLocalsProxy: "mapping",
+});
 const NATIVE_TYPES = new Set(["list_reverseiterator", "reversed", "map", "filter", "enumerate", "zip", "type", "bool", "int", "float", "complex", "str", "list", "tuple", "dict", "range", "slice", "set", "frozenset", "bytes", "bytearray", "memoryview",
   "mappingproxy", "super", "property", "staticmethod", "classmethod", "NoneType", "NotImplementedType", "function", "method", "method-wrapper", "method_descriptor", "wrapper_descriptor", "builtin_function_or_method", "generator", "module", "code", "frame", "FrameLocalsProxy", "cell", "traceback",
   "list_iterator", "tuple_iterator", "str_iterator", "str_ascii_iterator", "dict_keyiterator", "range_iterator", "longrange_iterator", "set_iterator", "bytes_iterator", "bytearray_iterator", "memory_iterator", "iterator", "callable_iterator", ...Object.keys(EXCEPTIONS)]);
@@ -305,11 +309,12 @@ const NATIVE_WRAPPER_DIRECTORY_KEYS = Object.freeze([
 ]);
 
 export class ClassRuntime {
-  constructor({memory = null, charge = () => {}, fail = null, values = null, builtin = null} = {}) {
+  constructor({memory = null, charge = () => {}, fail = null, values = null, builtin = null, patternABCs = false} = {}) {
     this.memory = memory; this.charge = charge;
     this.fail = fail || ((name, message, code = "PYTHON") => { throw Object.assign(new Error(message), {name, code}); });
     this.values = values || new ValueRuntime({memory, charge, fail: this.fail});
     this.builtin = builtin || (name => this.make(BuiltinValue, name));
+    this.patternABCs = patternABCs;
     this.values.nativeCallableDescriptor = name => this.builtin(name);
   }
   make(Type, ...args) {
@@ -377,6 +382,11 @@ export class ClassRuntime {
     const customMro = metaclass instanceof ClassValue && (this.hasSlot(metaclass, "mro") || !this.hasTypeNamespace({metaclass}));
     const parents = customMro ? [] : this.mergeMro(bases);
     const type = new ClassValue(name, qualname, module, bases, parents, namespace, false, metaclass, !dynamic, automaticHash);
+    if (this.patternABCs) for (const base of bases) {
+      this.charge(1);
+      const kind = this.matchKind(base);
+      if (kind) { type.abcMatchKind = kind; break; }
+    }
     type.storage = this.storageLayout(name, bases, namespace, slotNames);
     type.mroPending = customMro; type.customMro = customMro;
     type.protocolNames = protocolNames?.length ? [...protocolNames] : null;
@@ -2165,6 +2175,9 @@ export class ClassRuntime {
     }
     return false;
   }
+  matchKind(type) {
+    return type instanceof BuiltinValue ? NATIVE_MATCH_KINDS[type.name] : type?.abcMatchKind;
+  }
   registerABC(parent, type) {
     if (!this.isType(type)) this.fail("TypeError", "Can only register classes");
     if (this.abcSubclass(type, parent)) return type;
@@ -2173,7 +2186,11 @@ export class ClassRuntime {
       this.charge(1); return this.memory.hasLiveValue(edge.deref());
     });
     this.bounded(parents.length < CLASS_LIMITS.mro, "Virtual class registration budget exceeded");
+    const kind = this.matchKind(parent);
+    const affected = kind && type instanceof ClassValue ?
+      this.memory.liveValues(ClassValue).filter(child => this.actualSubtype(child, type)) : [];
     this.functionMetadata(type, "abcParents", [...parents, new WeakRef(parent)]);
+    for (const child of affected) child.abcMatchKind = kind;
     return type;
   }
   superProxy(type, receiver = null, advertised = undefined) {

@@ -112,7 +112,18 @@ Native self matching applies when positional metadata is absent and the
 native type supports it. The installed checks compose the three pattern
 kinds.
 
-Standard-library ABC inheritance and virtual registration as pattern
-eligibility sources remain under #121 and depend on the library API
-selection in #126.
+LA-305–LA-313 add the optional [pattern ABC profile](interpreter-profiles.md).
+Classes inherit the first eligible sequence or mapping flag from their actual
+bases. Registration through the selected ABCs changes the flag on a registered
+heap class and its current descendants. Later subclasses inherit the flag.
+An actual base change preserves the flags already established for that class.
+Registration of a native type updates virtual membership while preserving its
+native shape. For example, `str` qualifies for the `Sequence()` class pattern
+and skips sequence-shaped patterns.
+
+Shape checks use the actual type's flag. The admitted sequence and mapping
+protocols use the same owned extraction and capture paths as native subjects.
+Changing the flag during dotted key evaluation affects the next shape check.
+The current extraction finishes with the mapping protocol already selected.
+Broader ABC APIs and unadopted collection types remain under #126.
 Core-source/1 retains its explicit match refusal.
