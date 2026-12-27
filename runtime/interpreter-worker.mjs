@@ -1,5 +1,6 @@
 import {ModuleSession} from "./module-session.mjs";
-import {verifyLibraries, compileSelectedSource, requireLibraryLanguage} from "./library-selection.mjs";
+import {compileSelectedSource} from "./source-modules.mjs";
+import {verifyLibraries, requireLibraryLanguage} from "./library-selection.mjs";
 import {Peer, CONSOLE_LIMITS, application, capabilities, limits, record, exact, fields, request,
   failure, exception, readText, sourceValue, textValue, diagnostic, checkError} from "./browser-protocol.mjs";
 

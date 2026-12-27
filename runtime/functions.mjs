@@ -187,7 +187,8 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     if (!state.builtins.has(name)) state.builtins.set(name, make());
     return state.builtins.get(name);
   };
-  const classes = new ClassRuntime({memory, charge, values, fail: values.fail, builtin: nativeBuiltin});
+  const classes = new ClassRuntime({memory, charge, values, fail: values.fail, builtin: nativeBuiltin,
+    patternABCs: moduleContext?.libraryProfile === "pattern-abcs/1"});
   const userProtocol = value => classes.protocolObject(value);
   const objectType = () => moduleContext.builtin("object", () => classes.root());
   const setCell = (cell, value, bound = true) => mutate(cell, () => {

@@ -1,7 +1,5 @@
 import {LIBRARY_CATALOG} from "./library-catalog.mjs";
-import {compileSourceModules} from "./source-modules.mjs";
-
-const selections = new WeakSet(), registryProfiles = new WeakMap();
+const selections = new WeakSet();
 
 const freeze = value => {
   if (value && typeof value === "object") { Object.values(value).forEach(freeze); Object.freeze(value); }
@@ -52,7 +50,7 @@ export async function verifyLibraries(id, input) {
   selections.add(selection);
   return selection;
 }
-function profileModules(source, selection) {
+export function profileModules(source, selection) {
   return [{name: "app", package: false, source, imports: selection.modules.map(item => item.name),
     notice: "Source entered in the local console; no redistribution license is inferred."}, ...selection.modules];
 }
@@ -61,13 +59,6 @@ export function requireLibraryLanguage(selection, language = "core-source/1") {
   const required = libraryProfile(selection.id).language_profile;
   if (required && language !== required) fail(selection.id + " requires " + required + ".");
 }
-export async function compileSelectedSource(source, selection, options = {}) {
-  requireLibraryLanguage(selection, options.languageProfile);
-  const result = await compileSourceModules(profileModules(source, selection), {...options, entry: "app"});
-  registryProfiles.set(result.registry, selection.id);
-  return result;
-}
-export const registryLibraryProfile = registry => registryProfiles.get(registry);
 export function isSourceLocation(filename) {
   return filename === "sources/app.py" || Object.values(LIBRARY_CATALOG).some(profile =>
     profile.modules.some(module => filename === "sources/" + module.name.replaceAll(".", "/") + (module.package ? "/__init__.py" : ".py")));
