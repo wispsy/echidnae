@@ -30,7 +30,7 @@ variable or pass it through an adopted callback; formatting must use the same
 operation path in each case.
 
 Default address-bearing object/class/function/module
-displays, exception repr, numeric format specifications, f-strings and
+displays, exception repr, further numeric format specifications, f-strings and
 t-strings remain explicit future work in INT-TEXT-01.
 An instance with no adopted representation must fail UNSUPPORTED rather than
 receive an invented default display. Primitive value support does not imply its
@@ -226,6 +226,27 @@ descriptor behavior and suspended callbacks. Installed npm and wheel checks
 exercise composed report formatting, with browser Stop/Restart and fresh
 offline source execution.
 
-Nonempty numeric format specifications, further default representations,
+Further numeric format specifications and default representations,
 `str.format`, `str.format_map`, f-string syntax and t-string syntax remain
 under #127.
+
+## Native integer specifications
+
+Both source profiles admit native integer decimal (`d`, also the default
+presentation for a nonempty specification), binary (`b`), octal (`o`),
+and hexadecimal (`x` and `X`). The same grammar applies to booleans with
+a nonempty specification. An empty specification uses the existing display,
+including `True` and `False`. Classes-source/1 supports the reflected
+`int.__format__` descriptor, inherited integer slots and owned overrides.
+
+The specification accepts signs, radix prefixes, Unicode fill, alignment
+including `=`, and decimal width. Commas group decimal digits by threes.
+Underscores group decimal digits by threes and binary, octal and hexadecimal
+digits by fours. Sign-aware zero padding participates in digit grouping, so
+a separator can take the output past the requested minimum width. The hard
+65,536-code-point text limit applies to both requested width and the actual
+result. Integer precision and negative zero coercion raise `ValueError` for
+the adopted presentations.
+
+Character and locale-aware presentations, float-backed integer presentations,
+and nonempty float and complex format specifications remain under #127.
