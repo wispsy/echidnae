@@ -1260,6 +1260,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (current.kind === "next-default") return valueTask(current.default, site, current.after);
       if (current.kind === "for-next") return valueTask(null, site, continuation("for-exhausted"));
       if (current.kind === "search-next") return valueTask(false, site, current.after);
+      if (current.kind === "view-set-next") return valueTask(current.result, site, current.after);
       if (current.kind === "view-intersection-next") return valueTask(current.result, site, current.after);
       if (current.kind === "view-scan-next") return valueTask(current.exhausted, site, current.after);
       if (current.kind === "display-next") return valueTask(current.receiver, site, current.after);
@@ -2194,8 +2195,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return compareTask("equal", value, completion.key, site, continuation("search-equal", completion), completion.depth);
     }
     if (completion?.kind === "view-set-ready")
-      return updateViewSet(value, completion.source, false, site, completion.after, completion.depth);
+      return updateViewSet(value, completion.source, completion.operation, false, site, completion.after, completion.depth);
     if (completion?.kind === "view-set-cached") return viewSetCachedNext(completion, site);
+    if (completion?.kind === "view-set-iter") return viewSetNext({...completion, iterator: value}, site);
+    if (completion?.kind === "view-set-next")
+      return dictionaryTask(completion.result.storage, value, site, continuation("view-set-stored", completion), completion.depth, completion.operation);
+    if (completion?.kind === "view-set-stored") return viewSetNext(completion, site);
     if (completion?.kind === "view-intersection-iter") return viewIntersectionNext({...completion, iterator: value}, site);
     if (completion?.kind === "view-intersection-next") {
       const record = {...completion, item: value};
@@ -2481,14 +2486,15 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     state.temporaries = operationRoots(task);
     return task;
   };
-  const updateViewSet = (result, source, initial, site, after, depth) => {
+  const updateViewSet = (result, source, operation, initial, site, after, depth) => {
     const payload = classes.payload(source);
     if (initial && values.isSet(payload)) return valueTask(values.copySet(payload, false), site, after);
-    const storage = values.isSet(payload) ? payload.storage : values.isDict(source) ? source :
+    const storage = values.isSet(payload) ? payload.storage : operation === "set" && values.isDict(source) ? source :
       initial && source instanceof DictionaryViewValue && source.kind === 0 ? source.dictionary : null;
     state.temporaries.push(result, source);
-    if (storage === null) return consumeTask("set", source, site, after, depth, result);
-    return viewSetCachedNext({result, source, storage, position: 0, size: storage.entries.length, after, depth}, site);
+    if (storage === null) return operation === "set" ? consumeTask("set", source, site, after, depth, result) :
+      unaryTask("iter", source, site, continuation("view-set-iter", {result, source, operation, after, depth}), depth);
+    return viewSetCachedNext({result, source, storage, position: 0, size: storage.entries.length, operation, after, depth}, site);
   };
   const viewSetCachedNext = (record, site) => {
     const {result, storage, position, size, depth, after} = record;
@@ -2496,10 +2502,16 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const index = values.dictionaryPosition(storage, position), entry = storage.entries[index];
     if (!entry) return valueTask(result, site, after);
     return dictionaryTask(result.storage, entry.key, site, continuation("view-set-cached", {...record, position: entry.position + 1}),
-      depth, "set", null, values.dictionaryEntryHash(entry));
+      depth, record.operation, null, values.dictionaryEntryHash(entry));
   };
-  const viewSetUnion = (left, right, site, after, depth) =>
-    updateViewSet(values.newSet(), left, true, site, continuation("view-set-ready", {source: right, after, depth}), depth);
+  const viewSetNext = (record, site) => {
+    const task = unaryTask("next", record.iterator, site, continuation("view-set-next", record), record.depth);
+    state.temporaries = operationRoots(task);
+    return task;
+  };
+  const viewSetBinary = (operation, left, right, site, after, depth) =>
+    updateViewSet(values.newSet(), left, "set", true, site,
+      continuation("view-set-ready", {source: right, operation: operation === "subtract" ? "discard" : "set", after, depth}), depth);
   const viewIntersection = (view, other, site, after, depth) => {
     const size = view.dictionary.entries.length;
     const setIntersection = values.isSet(other) && !other.frozen && size <= other.storage.entries.length;
@@ -2935,8 +2947,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
                 task = viewIntersection(receiver, candidates[position][2], site, completion, depth);
                 break;
               }
-              if (operation === "bit-or") {
-                task = viewSetUnion(left, right, site, completion, depth);
+              if (["bit-or", "subtract"].includes(operation)) {
+                task = viewSetBinary(operation, left, right, site, completion, depth);
                 break;
               }
             }
@@ -4645,11 +4657,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             const [receiver, other] = args, name = callable.name.slice(callable.name.indexOf(".") + 1);
             const proxy = receiver instanceof ClassNamespaceValue, view = receiver instanceof DictionaryViewValue;
             if (!(proxy || view)) python("TypeError", "Native mapping operation requires a matching receiver");
-            if (isSetView(receiver) && ["__or__", "__ror__"].includes(name)) {
+            if (isSetView(receiver) && ["__or__", "__ror__", "__sub__", "__rsub__"].includes(name)) {
               if (keywords.length) python("TypeError", "wrapper " + name + "() takes no keyword arguments");
               if (args.length !== 2) python("TypeError", "expected 1 argument, got " + (args.length - 1));
-              const [left, right] = name === "__or__" ? [receiver, other] : [other, receiver];
-              task = viewSetUnion(left, right, site, completion, depth);
+              const [left, right] = name.startsWith("__r") ? [other, receiver] : [receiver, other];
+              task = viewSetBinary(name.endsWith("sub__") ? "subtract" : "bit-or", left, right, site, completion, depth);
               continue;
             }
             if (isSetView(receiver) && ["__and__", "__rand__"].includes(name)) {

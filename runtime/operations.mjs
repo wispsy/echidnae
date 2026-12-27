@@ -324,11 +324,15 @@ export function completion(kind, fields = {}) {
         expectedMember: fields.expectedMember, exhausted: fields.exhausted, after, depth: fields.depth};
       depthCheck(record.depth); break;
     case "view-set-ready":
-      record = {kind, source: fields.source, after, depth: fields.depth};
+      record = {kind, source: fields.source, operation: fields.operation, after, depth: fields.depth};
       depthCheck(record.depth); break;
     case "view-set-cached":
       record = {kind, source: fields.source, storage: fields.storage, result: fields.result,
-        position: fields.position, size: fields.size, after, depth: fields.depth};
+        position: fields.position, size: fields.size, operation: fields.operation, after, depth: fields.depth};
+      depthCheck(record.depth); break;
+    case "view-set-iter": case "view-set-next": case "view-set-stored":
+      record = {kind, source: fields.source, result: fields.result, iterator: fields.iterator ?? null,
+        operation: fields.operation, after, depth: fields.depth};
       depthCheck(record.depth); break;
     case "view-intersection-iter": case "view-intersection-next": case "view-intersection-hash": case "view-intersection-member": case "view-intersection-store":
       record = {kind, source: fields.source, receiver: fields.receiver, result: fields.result, iterator: fields.iterator ?? null,
@@ -597,6 +601,8 @@ function visit(record) {
     case "view-scan-iter": case "view-scan-next": case "view-scan-member": return [record.receiver, record.source, record.iterator, ...completionRoots(record.after)];
     case "view-set-ready": return [record.source, ...completionRoots(record.after)];
     case "view-set-cached": return [record.source, record.storage, record.result, ...completionRoots(record.after)];
+    case "view-set-iter": case "view-set-next": case "view-set-stored":
+      return [record.source, record.result, record.iterator, ...completionRoots(record.after)];
     case "view-intersection-iter": case "view-intersection-next": case "view-intersection-hash": case "view-intersection-member": case "view-intersection-store":
       return [record.source, record.receiver, record.result, record.iterator, record.item, record.hash, ...completionRoots(record.after)];
     case "sentinel-equal": case "sentinel-truth": return [record.receiver, record.value, ...completionRoots(record.after)];

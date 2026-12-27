@@ -43,7 +43,8 @@
     "LA-256",
     "LA-257",
     "LA-259",
-    "LA-260"
+    "LA-260",
+    "LA-261"
   ],
   "cases": [
     {
@@ -2916,6 +2917,28 @@
       "stage": "LA-260",
       "source": "def feed():\n yield 8\n print(\"before error\")\n raise ValueError(\"feed stopped\")\nd={1:2}\ntry:\n d.keys()|feed()\nexcept ValueError as error:\n print(error, sorted(d))\ntry:\n {1:[]}.items()|[]\nexcept TypeError:\n print(\"unhashable pair\")\n",
       "stdout": "before error\nfeed stopped [1]\nunhashable pair\n"
+    },
+    {
+      "id": "dict-view-difference-operands",
+      "stage": "LA-261",
+      "source": "d={1:2,3:4}\na=d.keys()\nprint(sorted(a-[3,3,7]), sorted([3,3,7]-a), sorted(frozenset([1,9])-a))\nprint(sorted(d.items()-[(3,4)]), sorted(a-{1:8}), sorted({7:8}-a))\na-=[3]\nprint(sorted(a), sorted(d))\n",
+      "stdout": "[1] [7] [9]\n[(1, 2)] [3] [7]\n[1] [1, 3]\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "dict-view-difference-stored-hashes",
+      "stage": "LA-261",
+      "source": "class Key:\n def __init__(self,name): self.name=name\n def __hash__(self): print(\"hash\",self.name); return 7\n def __eq__(self,other): print(\"equal\",self.name,other.name); return True\na=Key(\"a\")\nb=Key(\"b\")\nkeys={a:1}.keys()\nother={b}\nprint(len(keys-other))\nprint(len(other-keys))\nprint(len(keys.__rsub__([b])))\n",
+      "stdout": "hash a\nhash b\nequal a b\n0\nhash a\nequal b a\n0\nhash b\nhash a\nequal b a\n0\n"
+    },
+    {
+      "id": "dict-view-difference-consumes-after-empty",
+      "stage": "LA-261",
+      "source": "def feed():\n yield 1\n print(\"after last matching key\")\n raise ValueError(\"feed stopped\")\nd={1:2}\ntry:\n d.keys()-feed()\nexcept ValueError as error:\n print(error, sorted(d))\ntry:\n {frozenset([1]):2}.keys()-[{1}]\nexcept TypeError:\n print(\"unhashable element\")\n",
+      "stdout": "after last matching key\nfeed stopped [1]\nunhashable element\n"
     }
   ]
 }
