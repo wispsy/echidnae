@@ -3,7 +3,7 @@ import {GeneratorValue, FrameValue, FrameLocalsValue, generatorRoots, Cell, Envi
 import {isPrintable} from "./string-printability.mjs";
 import {divideIntegers, powerIntegers, powerReals, modularPower, roundInteger, roundReal, reprReal, decimalDigit, parseInteger, parseReal, parseComplex, complexArithmetic, complexPower} from "./numeric.mjs";
 export const VALUE_LIMITS = Object.freeze({digits: 4096, text: 65536, items: 1024, depth: 32});
-const STRING_FORMAT_ALIGNMENTS = new Map([[60, "left"], [62, "right"], [94, "center"], [61, "sign"]]);
+const FORMAT_ALIGNMENTS = new Map([[60, "left"], [62, "right"], [94, "center"], [61, "sign"]]);
 const FORMAT_GROUPINGS = new Map([[44, ","], [95, "_"]]);
 
 function codePointEscape(point) {
@@ -514,19 +514,20 @@ export class ValueRuntime {
     }
     return this.string(points);
   }
-  formatString(value, original, spec, typeName) {
+  parseFormatSpec(spec, typeName, defaultPresentation) {
     const points = spec.points;
     const invalid = message => this.fail("ValueError", message);
     let position = 0, fill = null;
-    if (STRING_FORMAT_ALIGNMENTS.has(points[1])) fill = points[position++];
-    const alignment = STRING_FORMAT_ALIGNMENTS.get(points[position]);
+    if (FORMAT_ALIGNMENTS.has(points[1])) fill = points[position++];
+    const alignment = FORMAT_ALIGNMENTS.get(points[position]);
     if (alignment) position++;
     const sign = [43, 45, 32].includes(points[position]) ? points[position++] : null;
     const coerceZero = points[position] === 122;
     if (coerceZero) position++;
     const alternate = points[position] === 35;
     if (alternate) position++;
-    if (fill === null && points[position] === 48) {
+    const zeroFill = fill === null && points[position] === 48;
+    if (zeroFill) {
       fill = 48;
       position++;
     }
@@ -559,12 +560,17 @@ export class ValueRuntime {
       fractionGrouping = readGrouping();
     }
     if (points.length - position > 1) invalid("Invalid format specifier '" + this.text(spec) + "' for object of type '" + typeName + "'");
-    const presentation = points[position] ?? 115;
+    const presentation = points[position] ?? defaultPresentation;
     const code = String.fromCodePoint(presentation);
     const groupable = grouping === "_" ? "bdoxXeEfFgG%" : "deEfFgG%";
     const rejectedGrouping = grouping && !groupable.includes(code) ? grouping : code === "n" ? fractionGrouping : null;
     if (rejectedGrouping) invalid("Cannot specify '" + rejectedGrouping + "' with '" + formatCode(presentation) + "'.");
-    if (presentation !== 115) invalid("Unknown format code '" + formatCode(presentation) + "' for object of type '" + typeName + "'");
+    return {code, alignment, fill, zeroFill, sign, coerceZero, alternate, width, grouping, precision};
+  }
+  formatString(value, original, spec, typeName) {
+    const {code, alignment, fill, sign, coerceZero, alternate, width, precision} = this.parseFormatSpec(spec, typeName, 115);
+    const invalid = message => this.fail("ValueError", message);
+    if (code !== "s") invalid("Unknown format code '" + formatCode(code.codePointAt(0)) + "' for object of type '" + typeName + "'");
     if (sign !== null) invalid((sign === 32 ? "Space" : "Sign") + " not allowed in string format specifier");
     if (coerceZero) invalid("Negative zero coercion (z) not allowed in string format specifier");
     if (alternate) invalid("Alternate form (#) not allowed in string format specifier");
@@ -579,6 +585,49 @@ export class ValueRuntime {
     const padded = new Array(length + padding).fill(fill ?? 32);
     for (let index = 0; index < length; index++) padded[left + index] = value.points[index];
     return this.string(padded);
+  }
+  formatInteger(value, spec, typeName) {
+    const {code, alignment, fill, zeroFill, sign, coerceZero, alternate, width, grouping, precision} = this.parseFormatSpec(spec, typeName, 100);
+    const radix = {b: 2, o: 8, d: 10, x: 16, X: 16}[code];
+    if (radix === undefined) {
+      if ("cneEfFgG%".includes(code)) this.fail("UnsupportedOperationError", "This integer presentation is outside the adopted profile.", "UNSUPPORTED");
+      this.fail("ValueError", "Unknown format code '" + formatCode(code.codePointAt(0)) + "' for object of type '" + typeName + "'");
+    }
+    if (precision !== null) this.fail("ValueError", "Precision not allowed in integer format specifier");
+    if (coerceZero) this.fail("ValueError", "Negative zero coercion (z) not allowed in integer format specifier");
+    this.limit(width <= BigInt(VALUE_LIMITS.text), "Integer format width budget exceeded.");
+    const integer = BigInt(value), negative = integer < 0n;
+    this.charge(valueLayout(integer).work);
+    let digits = (negative ? -integer : integer).toString(radix);
+    if (code === "X") digits = digits.toUpperCase();
+    const prefix = alternate && code !== "d" ? "0" + code : "";
+    const signText = negative ? "-" : sign === 43 ? "+" : sign === 32 ? " " : "";
+    const head = signText + prefix;
+    const align = alignment ?? (zeroFill ? "sign" : "right");
+    const groupSize = radix === 10 ? 3 : 4;
+    let digitCount = digits.length;
+    if (grouping && align === "sign" && fill === 48) {
+      // The minimum width includes separators inserted between padding zeros.
+      const digitWidth = Math.max(1, Number(width) - head.length);
+      const separators = Math.floor((digitWidth - 1) / (groupSize + 1));
+      digitCount = Math.max(digitCount, digitWidth - separators);
+    }
+    const separatorCount = grouping ? Math.floor((digitCount - 1) / groupSize) : 0;
+    const length = head.length + digitCount + separatorCount;
+    const size = Math.max(Number(width), length);
+    this.limit(size <= VALUE_LIMITS.text, "Integer format result length budget exceeded.");
+    this.charge(size);
+    const padding = size - length;
+    const left = align === "right" ? padding : align === "center" ? Math.floor(padding / 2) : 0;
+    const points = new Array(size).fill(fill ?? 32);
+    for (let index = 0; index < head.length; index++) points[left + index] = head.charCodeAt(index);
+    let position = left + head.length + (align === "sign" ? padding : 0);
+    const zeroes = digitCount - digits.length;
+    for (let index = 0; index < digitCount; index++) {
+      if (grouping && index && (digitCount - index) % groupSize === 0) points[position++] = grouping.charCodeAt(0);
+      points[position++] = index < zeroes ? 48 : digits.charCodeAt(index - zeroes);
+    }
+    return this.string(points);
   }
   isSlice(value) { return value instanceof SliceValue; }
   isSequence(value) { return sequence(value) || value instanceof RangeValue || value instanceof MemoryViewValue; }
