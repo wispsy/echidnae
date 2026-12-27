@@ -71,6 +71,34 @@ offline reload/restart, tampered source refusal and a full-to-reduced update tha
 removes both grants and the cached optional source. Existing console acceptance
 remains mandatory.
 
+## Pattern ABC profile
+
+`pattern-abcs/1` selects `abc`, the `collections` package namespace and
+`collections.abc` for `classes-source/1`. The profile supplies
+`abc.ABCMeta`, `abc.ABC`, `abc.abstractmethod`, `collections.abc.Sequence`,
+`Mapping` and the pattern-facing `KeysView` methods. Inherited abstract
+function, property, class-method and static-method markers govern ordinary
+object allocation. Sequence iteration and membership and mapping `get`,
+`keys` and membership use owned source execution. Keys views support length,
+live iteration and membership.
+
+Virtual registration validates actual class arguments and cycles. Registrations
+use bounded weak edges that respect logical collection. The source compiler
+enables the private helpers only in original code from verified profile
+modules. Selection grants access to the reviewed sources and retains the
+output-only host profile.
+
+The [pattern contract](interpreter-pattern-matching.md) describes flags,
+inheritance and registration. General `abc` cache and update APIs, custom
+`__subclasshook__`, other collection ABCs and additional mixin methods remain
+under #126. The adopted surface supports the pattern eligibility work in #121.
+
+```sh
+uv run echidnae-python interpreter-web build/console-source/CONSOLE-SOURCE.json \
+  --engine runtime --language-profile classes-source/1 \
+  --library-profile pattern-abcs/1 --output build/pattern-abc-console
+```
+
 The [measurement tool and methods](interpreter-measurements.md) distinguish
 engine, library, data, bridge and source bytes; full/reduced behavior; compression
 policy; startup boundaries; logical arena accounting and observed browser/process

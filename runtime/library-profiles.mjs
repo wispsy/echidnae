@@ -1,4 +1,5 @@
-import {verifyLibraries, hostProfile, LibraryProfileError, compileSelectedSource} from "./library-selection.mjs";
+import {verifyLibraries, hostProfile, LibraryProfileError} from "./library-selection.mjs";
+import {compileSelectedSource} from "./source-modules.mjs";
 export {libraryProfile, hostProfile, verifyLibraries, snapshotLibraries, LibraryProfileError} from "./library-selection.mjs";
 
 export async function compileProfileSource(source, {profile = "core-only/1", libraries = [], host = "output-only/1", ...options} = {}) {

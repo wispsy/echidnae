@@ -25,6 +25,17 @@ class ABCMeta(type):
         cls.__abstractmethods__ = frozenset(abstract)
         return cls
 
+    def register(cls, subclass):
+        return _abc_register(cls, subclass)
+
+    def __subclasscheck__(cls, subclass):
+        return _abc_subclass(cls, subclass)
+
+    def __instancecheck__(cls, instance):
+        actual = type(instance)
+        advertised = getattr(instance, "__class__", actual)
+        return _abc_subclass(cls, advertised) or (advertised is not actual and _abc_subclass(cls, actual))
+
 
 class ABC(metaclass=ABCMeta):
     """Base class for declaring abstract methods."""
