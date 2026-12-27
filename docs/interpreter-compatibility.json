@@ -108,8 +108,8 @@
     {
       "id": "container-values",
       "status": "partial",
-      "scope": "List/tuple/dict literals, item access/mutation, scalar list deletion, primitive reads, list append/aliases/in-place operations and primitive-key dictionary equivalence/order; classes-source/1 also admits bounded list/tuple RHS slice assignment/deletion. Classes-source/1 also adopts user/default dictionary keys and owned list/tuple/dictionary equality. Finite list/tuple construction preserves primitive and owned iterable elements; owned list hints are adopted, while tuple traversal skips hints in the pinned reference. Set/frozenset construction, displays, owned membership/equality, finite mutation APIs and primitive algebra are adopted. Bytes/bytearray values adopt a finite binary-sequence/codec surface. Ordinary list/tuple repetition makes shallow copies with primitive factors in both profiles and owned index callbacks in classes-source/1. LA-1\u2013LA-7 adopt list copy/clear/reverse/insert/pop/count/index/extend, tuple count/index and dict get/setdefault/pop/keys/values/items with owned callbacks and live views; exact signatures and retained boundaries are in docs/interpreter-practical-containers.md. LA-193 adds owned min/max selection with key/default, live iteration and first-tie identity. LA-194 adds sum with owned ordinary addition and explicitly phased numeric accumulation. LA-195 adds composed reports, retained bound keys/accumulators, live mutation, generator cleanup, modules/dynamic source and installed offline Stop/Restart/profile-update acceptance. LA-236 through LA-244 adopt dict copy, clear, popitem, subtype missing-key dispatch and update via native dictionaries, mapping protocols, pairs and keywords. Populated dictionary constructors and native reinitialization share update semantics in classes-source/1. Mapping proxies from dictionary subtype views forward owned mapping operations.",
-      "gaps": "Remaining list/text/consumer APIs, user length hints, general iterable slice assignment, and view set operations retain their exact #116/#117 owners; structural dictionary comparison mutation outside adopted native namespaces remains deferred.",
+      "scope": "List/tuple/dict literals, item access/mutation, scalar list deletion, primitive reads, list append/aliases/in-place operations and primitive-key dictionary equivalence/order; classes-source/1 also admits bounded list/tuple RHS slice assignment/deletion. Classes-source/1 also adopts user/default dictionary keys and owned list/tuple/dictionary equality. Finite list/tuple construction preserves primitive and owned iterable elements; owned list hints are adopted, while tuple traversal skips hints in the pinned reference. Set/frozenset construction, displays, owned membership/equality, finite mutation APIs and primitive algebra are adopted. Bytes/bytearray values adopt a finite binary-sequence/codec surface. Ordinary list/tuple repetition makes shallow copies with primitive factors in both profiles and owned index callbacks in classes-source/1. LA-1\u2013LA-7 adopt list copy/clear/reverse/insert/pop/count/index/extend, tuple count/index and dict get/setdefault/pop/keys/values/items with owned callbacks and live views; exact signatures and retained boundaries are in docs/interpreter-practical-containers.md. LA-193 adds owned min/max selection with key/default, live iteration and first-tie identity. LA-194 adds sum with owned ordinary addition and explicitly phased numeric accumulation. LA-195 adds composed reports, retained bound keys/accumulators, live mutation, generator cleanup, modules/dynamic source and installed offline Stop/Restart/profile-update acceptance. LA-236 through LA-244 adopt dict copy, clear, popitem, subtype missing-key dispatch and update via native dictionaries, mapping protocols, pairs and keywords. Populated dictionary constructors and native reinitialization share update semantics in classes-source/1. Mapping proxies from dictionary subtype views forward owned mapping operations. LA-266 through LA-274 add stable in-place list sorting with preserved receiver identity, callback isolation, mutation detection and owned lifecycle. The native descriptor and subtype forms use classes-source/1.",
+      "gaps": "Broader list, text and consumer APIs, general iterable slice assignment and native view scaling retain their exact issue owners. Structural dictionary comparison mutation outside adopted native namespaces remains deferred. The list sort contract qualifies consistent ordering, with comparator scheduling and failed-sort permutations dependent on the sorting algorithm.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -146,7 +146,11 @@
         "tests/fixtures/interpreter/aggregations.json:aggregation-retained-bound-callable",
         "tests/fixtures/interpreter/aggregations.json:aggregation-core-report",
         "tests/fixtures/interpreter/aggregations.json:aggregation-modules",
-        "tests/fixtures/interpreter/practical-containers.json:dict-subclass-view-proxy-forwards-protocols"
+        "tests/fixtures/interpreter/practical-containers.json:dict-subclass-view-proxy-forwards-protocols",
+        "tests/fixtures/interpreter/ordering-traversals.json:list-sort-return-none-and-alias",
+        "tests/fixtures/interpreter/ordering-traversals.json:list-sort-subtype-binding-and-shadowing",
+        "tests/fixtures/interpreter/ordering-traversals.json:list-sort-alias-mutation-and-empty-noops",
+        "tests/fixtures/interpreter/ordering-traversals.json:list-sort-original-dynamic-frame"
       ]
     },
     {
@@ -5371,7 +5375,7 @@
       "id": "sorted",
       "status": "partial",
       "scope": "Fresh stable ordering of adopted iterables, original-source hints, keyword validation after materialization, owned reverse truth, exactly one key call per item before rich less-than/truth comparisons, preserved identity and stable descending ties.",
-      "gaps": "The finite contract qualifies consistent ordering relations, not CPython internal comparator schedules. In-place list.sort and remaining value families retain their own scopes.",
+      "gaps": "The finite contract qualifies consistent ordering relations. Comparator scheduling and remaining value families retain their documented boundaries.",
       "reference_version": "3.14.7",
       "targets": [
         "node",

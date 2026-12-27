@@ -88,6 +88,25 @@ The 208 ordering unit checks, 651 adjacent runtime checks, 26 relevant Python
 checks, 759 compatibility probes per target and 52 installed offline checks pass
 locally. CI review and final-main smoke remain the merge checkpoint.
 
+LA-266–LA-274 adopt `list.sort(*, key=None, reverse=False)`. Calls on list
+instances are shared by both profiles. The native unbound descriptor and subtype
+dispatch are qualified in classes-source/1. The operation returns None, keeps
+aliases and item identities, and preserves ties in either direction.
+
+Reverse truth runs before the list detaches its items. Key calls run once per
+item in the original order. The receiver appears empty to keys, comparisons and
+their truth callbacks until a callback writes to it. The sorter discards these
+writes when it restores the retained items. Growth, including allocation from
+an admitted length hint, raises ValueError when sorting otherwise succeeds.
+An existing callback error takes precedence. Parked and interrupted executions
+retain and restore the receiver's storage, including in a persistent module
+session. The ordering report runs in the installed offline console, and the
+isolated npm test runs an in-place sort in both profiles.
+
+The stable sorter qualifies consistent ordering relations. Comparator schedules
+and the partial order left by a comparison error can differ from CPython.
+List item and execution budgets also bound insertion work and key storage.
+
 References: [reverse implementation](https://github.com/python/cpython/blob/v3.14.7/Objects/enumobject.c),
 [length hints](https://github.com/python/cpython/blob/v3.14.7/Objects/abstract.c),
 [list operations](https://github.com/python/cpython/blob/v3.14.7/Objects/listobject.c).
