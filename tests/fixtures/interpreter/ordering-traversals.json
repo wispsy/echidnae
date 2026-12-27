@@ -13,7 +13,8 @@
     "LA208",
     "LA209",
     "LA210",
-    "LA267"
+    "LA267",
+    "LA268"
   ],
   "cases": [
     {
@@ -1599,6 +1600,38 @@
         "classes-source/1"
       ],
       "stdout": "None [-1, 0, 2, 2, 3] True\nNone [3, 2, 2, 0, -1]\n"
+    },
+    {
+      "id": "list-sort-stable-ties-and-owned-identities",
+      "stage": "LA268",
+      "source": "first=[2,\"first\"]\nlast=[2,\"last\"]\na=[first,[1,\"other\"],last]\nprint(a.sort(key=lambda row:row[0]),a[1] is first,a[2] is last)\nprint(a.sort(key=lambda row:row[0],reverse=True),a[0] is first,a[1] is last)\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "None True True\nNone True True\n"
+    },
+    {
+      "id": "list-sort-subtype-binding-and-shadowing",
+      "stage": "LA268",
+      "source": "class L(list):\n def __iter__(self): raise ValueError(\"wrong iterator\")\n def __lt__(self,other): raise ValueError(\"wrong receiver comparison\")\nclass Shadow(L):\n def sort(self): return \"own\"\na=L([3,1,2])\nb=a.sort\nprint(b(),list.__getitem__(a,slice(None)))\nc=Shadow([2,1])\nprint(c.sort(),list.sort(c,reverse=False),list.__getitem__(c,slice(None)))\nd=[4,2]\nprint(list.__dict__[\"sort\"](d),d)\n",
+      "stdout": "None [1, 2, 3]\nown None [1, 2]\nNone [2, 4]\n"
+    },
+    {
+      "id": "list-sort-signature-errors",
+      "stage": "LA268",
+      "source": "def report(callback):\n try: callback()\n except TypeError as e: print(str(e))\na=[2,1]\nreport(lambda:a.sort(1,unexpected=1))\nreport(lambda:a.sort(unexpected=1,key=None,reverse=False))\nreport(lambda:a.sort(key=None,worse=2))\nreport(lambda:list.sort())\nreport(lambda:list.sort(self=a))\nreport(lambda:list.sort((2,1),unknown=1))\nreport(lambda:a.sort(key=3))\nprint(a,[].sort(key=3))\n",
+      "stdout": "sort() takes no positional arguments\nsort() takes at most 2 keyword arguments (3 given)\nsort() got an unexpected keyword argument 'worse'\nunbound method list.sort() needs an argument\nunbound method list.sort() needs an argument\ndescriptor 'sort' for 'list' objects doesn't apply to a 'tuple' object\n'int' object is not callable\n[2, 1] None\n"
+    },
+    {
+      "id": "list-sort-primitive-families",
+      "stage": "LA268",
+      "source": "numbers=[2**100,True,1.5,-2**100,False]\nwords=[\"z\",\"\u00e9\",\"\ud83d\ude00\",\"a\"]\npairs=[(2,1),(1,2),(1,1)]\nnumbers.sort()\nwords.sort()\npairs.sort()\nprint(numbers,words,pairs)\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "[-1267650600228229401496703205376, False, True, 1.5, 1267650600228229401496703205376] ['a', 'z', '\u00e9', '\ud83d\ude00'] [(1, 1), (1, 2), (2, 1)]\n"
     }
   ]
 }

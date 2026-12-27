@@ -3521,12 +3521,16 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           continue;
         }
         state.temporaries.push(...operationRoots(task));
+        const inPlaceSortKey = completion?.kind === "sort-key" && completion.after?.kind === "sort-inplace";
         if (callable instanceof BoundMethodValue || callable instanceof MethodWrapperValue && callable.kind === "staticmethod" || classes.isInstance(callable)) {
           charge(1);
           if (classes.isInstance(callable)) {
             if (++depth > maxDepth) python("RecursionError", "maximum implicit call dispatch depth exceeded");
             const plan = classes.special(callable, "__call__");
-            if (!plan) python("TypeError", "Instance has no callable type slot");
+            if (!plan) {
+              if (inPlaceSortKey) python("TypeError", "'" + classes.typeOf(callable).name + "' object is not callable");
+              python("TypeError", "Instance has no callable type slot");
+            }
             completion = continuation("relay", {after: completion, receiver: callable});
             if (plan.kind === "value") task = callTask(plan.value, args, keywords, keywordValues, site, completion, depth);
             else task = callTask(plan.callable, plan.args, [], [], site, continuation("invoke", {args, keywords, keywordValues, after: completion, depth}), depth);
@@ -4961,6 +4965,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           task = deliver(value, completion, site); continue;
         }
+        if (inPlaceSortKey) python("TypeError", "'" + classes.typeOf(callable).name + "' object is not callable");
         python("TypeError", "Value is not callable in this profile");
       } catch (error) {
         if (error instanceof NamespaceLookupRequest) {
