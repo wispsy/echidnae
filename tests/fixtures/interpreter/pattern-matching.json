@@ -11,7 +11,15 @@
     "LA221",
     "LA222",
     "LA223",
-    "LA224"
+    "LA224",
+    "LA287",
+    "LA288",
+    "LA289",
+    "LA290",
+    "LA291",
+    "LA293",
+    "LA294",
+    "LA295"
   ],
   "cases": [
     {
@@ -362,6 +370,84 @@
       "stage": "LA224",
       "source": "backing = {}\nfor index in range(256):\n    backing[index] = index\nmatch backing.keys().mapping:\n    case {0: first, **rest}: print(first, len(rest), next(iter(rest)), rest[255], len(backing))\n",
       "stdout": "0 255 1 255 256\n"
+    },
+    {
+      "id": "frame-mapping-shape-lookup-and-rest",
+      "stage": "LA287",
+      "source": "def work(record):\n    marker = record\n    yield marker\ng = work([7])\nmarker = next(g)\nview = g.gi_frame.f_locals\nmatch view:\n    case {\"missing\": value}: print(\"unexpected\")\n    case {\"marker\": value, **rest}:\n        print(value is marker, type(rest) is dict, list(rest), rest[\"record\"] is value)\nmatch work(None).gi_frame.f_locals:\n    case {}: print(\"frame mapping\")\nmatch [(\"marker\", marker)]:\n    case {}: print(\"unexpected\")\n    case _: print(\"sequence\")\n",
+      "stdout": "True True ['record'] True\nframe mapping\nsequence\n"
+    },
+    {
+      "id": "frame-mapping-guard-mutation-and-shallow-rest",
+      "stage": "LA288",
+      "source": "def record(primary):\n    copy = primary\n    yield copy\ndef mutate(proxy):\n    proxy[\"primary\"] = [8]\n    del proxy[\"extra\"]\n    proxy[\"added\"] = 9\n    return False\ng = record([7])\nshared = next(g)\np = g.gi_frame.f_locals\np[\"extra\"] = shared\nmatch p:\n    case {\"primary\": [value], **before} if mutate(p):\n        print(\"unexpected\")\n    case {\"primary\": [replacement], **after}:\n        print(value, replacement, list(before), list(after))\n        print(before[\"copy\"] is before[\"extra\"], after[\"copy\"] is shared, after[\"added\"])\nprint(list(p), p[\"primary\"], shared)\n",
+      "stdout": "7 8 ['copy', 'extra'] ['copy', 'added']\nTrue True 9\n['primary', 'copy', 'added'] [8] [7]\n"
+    },
+    {
+      "id": "frame-mapping-length-before-dotted-key",
+      "stage": "LA288",
+      "source": "class Keys:\n    @property\n    def key(self):\n        print(\"key\")\n        return \"record\"\ndef generator(record):\n    yield record\nprobe = Keys()\ng = generator(3)\np = g.gi_frame.f_locals\nmatch p:\n    case {probe.key: first, \"padding\": second}: print(\"unexpected\")\n    case {probe.key: found, **rest}: print(found, rest)\n",
+      "stdout": "key\n3 {}\n"
+    },
+    {
+      "id": "frame-mapping-rest-interrupted-before-captures",
+      "stage": "LA289",
+      "source": "def record(value):\n    yield value\np = record(7).gi_frame.f_locals\nclass Key:\n    armed = False\n    def __hash__(self):\n        if self.armed:\n            print(\"rest hash\")\n            raise LookupError(\"rest lookup\")\n        return 23\nkey = Key()\np[key] = 8\nkey.armed = True\nvalue = \"unset\"\nrest = \"unset\"\ntry:\n    match p:\n        case {\"value\": value, **rest}: print(\"unexpected\")\nexcept LookupError as error:\n    print(str(error), value, rest, list(p)[-1] is key)\n",
+      "stdout": "rest hash\nrest lookup unset unset True\n"
+    },
+    {
+      "id": "mapping-rest-subtype-native-and-overridden-iteration",
+      "stage": "LA290",
+      "source": "class Base(dict):\n    def get(self, key, default):\n        print(\"get\", key)\n        return dict.get(self, key, default)\n    def keys(self):\n        print(\"keys\")\n        return [\"extra\", \"main\", \"extra\"]\n    def __getitem__(self, key):\n        print(\"item\", key)\n        return dict.__getitem__(self, key)\nclass Inherited(Base):\n    __iter__ = dict.__iter__\nclass Custom(Base):\n    def __iter__(self):\n        print(\"unexpected iteration\")\n        return dict.__iter__(self)\ndef capture(source):\n    match source:\n        case {\"main\": selected, **rest}:\n            print(type(rest) is dict, list(rest), selected is rest[\"extra\"])\nfor kind in (Base, Inherited, Custom):\n    shared = []\n    capture(kind({\"main\": shared, \"extra\": shared, \"omitted\": 4}))\n",
+      "stdout": "get main\nTrue ['extra', 'omitted'] True\nget main\nTrue ['extra', 'omitted'] True\nget main\nkeys\nitem extra\nitem main\nitem extra\nTrue ['extra'] True\n"
+    },
+    {
+      "id": "mapping-rest-observes-key-list-mutation",
+      "stage": "LA291",
+      "source": "class Subject(dict):\n    def __iter__(self):\n        return dict.__iter__(self)\n    def keys(self):\n        self.returned = [\"main\", \"extra\"]\n        print(\"keys\")\n        return self.returned\n    def __getitem__(self, key):\n        print(\"item\", key)\n        if key == \"main\":\n            self.returned.append(\"added\")\n        return dict.__getitem__(self, key)\n    def get(self, key, default):\n        print(\"get\", key)\n        return dict.get(self, key, default)\nsubject = Subject({\"main\": 1, \"extra\": 2, \"added\": 3})\nmatch subject:\n    case {\"main\": 0, **unused}: print(\"unexpected\")\n    case {\"main\": value, **rest}: print(value, list(rest), rest[\"added\"])\n",
+      "stdout": "get main\nget main\nkeys\nitem main\nitem extra\nitem added\n1 ['extra', 'added'] 3\n"
+    },
+    {
+      "id": "mapping-rest-subtype-errors-before-capture",
+      "stage": "LA291",
+      "source": "class Subject(dict):\n    def __iter__(self):\n        return dict.__iter__(self)\n    def keys(self):\n        if mode == \"keys\":\n            raise AttributeError(\"keys failed\")\n        return [\"extra\"]\n    def __getitem__(self, key):\n        if mode == \"item\":\n            raise AttributeError(\"item failed\")\n        return dict.__getitem__(self, key)\nfor mode in (\"keys\", \"item\", \"remove\"):\n    value = \"unset\"\n    rest = \"unset\"\n    try:\n        match Subject({\"main\": 1, \"extra\": 2}):\n            case {\"main\": value, **rest}: print(\"unexpected\")\n    except TypeError as error:\n        print(mode, str(error), value, rest)\n    except KeyError as error:\n        print(mode, error.args, value, rest)\n",
+      "stdout": "keys 'Subject' object is not a mapping unset unset\nitem 'Subject' object is not a mapping unset unset\nremove ('main',) unset unset\n"
+    },
+    {
+      "id": "mapping-rest-frame-callback-attribute-error",
+      "stage": "LA291",
+      "source": "class Key:\n    armed = False\n    def __hash__(self):\n        if self.armed:\n            raise AttributeError(\"frame key\")\n        return 23\ndef record(value):\n    yield value\np = record(7).gi_frame.f_locals\nkey = Key()\np[key] = 8\nkey.armed = True\ntry:\n    match p:\n        case {\"value\": value, **rest}: print(\"unexpected\")\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "'FrameLocalsProxy' object is not a mapping\n"
+    },
+    {
+      "id": "mapping-dotted-duplicates-render-the-second-key",
+      "stage": "LA293",
+      "source": "class Key:\n    def __init__(self, name):\n        self.name = name\n    def __hash__(self):\n        return 23\n    def __eq__(self, other):\n        return type(other) is Key\n    def __repr__(self):\n        print(\"repr\", self.name)\n        return self.name\nclass Dotted:\n    first = Key(\"first\")\n    second = Key(\"second\")\n    integer = 1\n    boolean = True\n    text = \"line\\nbreak\"\ntry:\n    match {Dotted.first: 2, \"padding\": 3}:\n        case {Dotted.first: a, Dotted.second: b}: print(\"unexpected\")\nexcept ValueError as error:\n    print(error.args)\ntry:\n    match {1: 2, \"padding\": 3}.keys().mapping:\n        case {Dotted.integer: a, Dotted.boolean: b}: print(\"unexpected\")\nexcept ValueError as error:\n    print(str(error))\ntry:\n    match {\"line\\nbreak\": 2, \"padding\": 3}:\n        case {Dotted.text: a, Dotted.text: b}: print(\"unexpected\")\nexcept ValueError as error:\n    print(str(error))\n",
+      "stdout": "repr second\n('mapping pattern checks duplicate key (second)',)\nmapping pattern checks duplicate key (True)\nmapping pattern checks duplicate key ('line\\nbreak')\n"
+    },
+    {
+      "id": "mapping-duplicate-repr-failure-precedes-value-error",
+      "stage": "LA293",
+      "source": "class Key:\n    def __hash__(self):\n        return 23\n    def __repr__(self):\n        print(\"repr\")\n        raise LookupError(\"render failed\")\nclass Keys:\n    one = Key()\n    again = one\nsaved = \"before\"\ntry:\n    match {Keys.one: 7, \"padding\": 9}:\n        case {Keys.one: saved, Keys.again: value}: print(\"unexpected\")\nexcept LookupError as error:\n    print(str(error), saved)\n",
+      "stdout": "repr\nrender failed before\n"
+    },
+    {
+      "id": "mapping-duplicate-stops-before-nested-patterns",
+      "stage": "LA294",
+      "source": "class Dotted:\n    one = \"key\"\n    again = \"key\"\n    @property\n    def nested(self):\n        print(\"unexpected nested pattern\")\n        return 9\nclass Source(dict):\n    def __len__(self):\n        print(\"length\")\n        return dict.__len__(self)\n    def get(self, key, default):\n        print(\"get\", key)\n        return dict.get(self, key, default)\nprobe = Dotted()\nfor source in (Source({\"other\": 8, \"more\": 9}), Source({\"key\": 8, \"more\": 9})):\n    original = \"unset\"\n    try:\n        match source:\n            case {probe.one: probe.nested as original, probe.again: value}: print(\"unexpected\")\n            case _: print(\"missing\", original)\n    except ValueError as error:\n        print(str(error), original)\n",
+      "stdout": "length\nget key\nmissing unset\nlength\nget key\nmapping pattern checks duplicate key ('key') unset\n"
+    },
+    {
+      "id": "mapping-hash-collision-is-not-a-duplicate",
+      "stage": "LA294",
+      "source": "class Key:\n    def __init__(self, name):\n        self.name = name\n    def __hash__(self):\n        return 23\n    def __eq__(self, other):\n        return type(other) is Key and self.name == other.name\n    def __repr__(self):\n        print(\"unexpected repr\")\n        return self.name\nclass Dotted:\n    one = Key(\"one\")\n    two = Key(\"two\")\n    opaque = object()\n    again = opaque\nmatch {Dotted.one: [1], Dotted.two: [2]}:\n    case {Dotted.one: [first], Dotted.two: [second], **rest}: print(first, second, len(rest))\ntry:\n    match {Dotted.opaque: 1, \"padding\": 2}:\n        case {Dotted.opaque: first, Dotted.again: second}: print(\"unexpected\")\nexcept ValueError:\n    print(\"duplicate without formatting\")\n",
+      "stdout": "1 2 0\nduplicate without formatting\n"
+    },
+    {
+      "id": "mapping-pattern-composed-installed-report",
+      "stage": "LA295",
+      "source": "class Report(dict):\n    def __iter__(self):\n        return dict.__iter__(self)\n    def keys(self):\n        return [\"title\", \"count\"]\ndef draft(report):\n    yield report\njob = draft(Report({\"title\": \"Draft\", \"count\": 4, \"skip\": 9}))\nview = job.gi_frame.f_locals\nmatch view:\n    case {\"report\": {\"title\": title, **fields}, **rest}:\n        print(title, list(fields), fields[\"count\"], len(rest))\nclass Fields:\n    name = \"report\"\nview[\"stage\"] = \"ready\"\ntry:\n    match view:\n        case {Fields.name: first, Fields.name: second}: print(\"unexpected\")\nexcept ValueError as error:\n    print(str(error), title)\n",
+      "stdout": "Draft ['count'] 4 0\nmapping pattern checks duplicate key ('report') Draft\n"
     }
   ]
 }

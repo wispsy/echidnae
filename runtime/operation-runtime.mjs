@@ -944,7 +944,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     return unaryTask("len", receiver, site, continuation("match-sequence-length", {receiver, count, star, mode}));
   };
   const matchMappingShape = (receiver, count, site) => {
-    if (!(receiver instanceof ClassNamespaceValue) && !values.isDict(classes.payload(receiver))) return valueTask(false, site);
+    if (!(receiver instanceof ClassNamespaceValue || receiver instanceof FrameLocalsValue) &&
+      !values.isDict(classes.payload(receiver))) return valueTask(false, site);
     return count ? unaryTask("len", receiver, site, continuation("match-mapping-length", {count})) : valueTask(true, site);
   };
   const matchMappingNext = (record, site) => {
@@ -958,12 +959,19 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       continuation("match-mapping-remove", {...record, position: record.position + 1}), 0, "delete");
   };
   const matchMapping = (receiver, keys, rest, site) => {
-    const proxy = receiver instanceof ClassNamespaceValue, dictionary = classes.payload(receiver);
-    if (!(proxy || values.isDict(dictionary)) || !values.isSequenceType(keys, "tuple") || keys.items.length > 128)
+    const proxy = receiver instanceof ClassNamespaceValue, frame = receiver instanceof FrameLocalsValue;
+    const dictionary = classes.payload(receiver);
+    if (!(proxy || frame || values.isDict(dictionary)) || !values.isSequenceType(keys, "tuple") || keys.items.length > 128)
       hard("BYTECODE", "BytecodeError", "Invalid mapping pattern extraction operands.");
     state.temporaries.push(receiver, keys);
     if (rest) {
-      if (subtypeProxyOwner(receiver)) {
+      if (frame) {
+        const snapshot = frameKeyList(receiver); state.temporaries.push(snapshot);
+        const result = values.dict([]);
+        return mappingNext({receiver: result, mapping: receiver, keys: snapshot, position: 0, version: null, mode: "pattern-rest",
+          after: continuation("match-mapping-remove", {keys, result, position: 0})}, site);
+      }
+      if (subtypeProxyOwner(receiver) || !nativeDictionaryIteration(receiver)) {
         const result = values.dict([]);
         const after = continuation("match-mapping-remove", {keys, result, position: 0});
         return attributeTask(receiver, "keys", site,
@@ -985,7 +993,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const seen = values.dict([]); state.temporaries.push(seen);
     const result = values.list([]); state.temporaries.push(result);
     const record = {receiver, keys, seen, result, position: 0};
-    if ((proxy || classes.isInstance(receiver)) && keys.items.length) {
+    if ((proxy || frame || classes.isInstance(receiver)) && keys.items.length) {
       const sentinel = classes.instance(classes.builtin("object"));
       return attributeTask(receiver, "get", site, continuation("match-mapping-lookup", {...record, sentinel, phase: "getter"}));
     }
@@ -1554,11 +1562,19 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return expandUnpack(receiver, star ?? count, star === null ? null : count - star - 1, site);
     }
     if (completion?.kind === "match-mapping-length") return valueTask(value >= BigInt(completion.count), site);
+    if (completion?.kind === "match-mapping-duplicate")
+      python("ValueError", value === null ? "Mapping pattern checks a duplicate key." :
+        "mapping pattern checks duplicate key (" + values.text(classes.payload(value)) + ")");
     if (completion?.kind === "match-mapping-lookup") {
       const {receiver, keys, seen, result, position, phase, getter, sentinel} = completion, key = keys.items[position];
       if (phase === "getter") return matchMappingNext({...completion, getter: value}, site);
       if (phase === "seen") {
-        if (value) python("ValueError", "Mapping pattern checks a duplicate key.");
+        if (value) {
+          const supportedRepr = userProtocol(key) ? classes.hasSlot(classes.checkingType(key), "__repr__") :
+            key === null || ["bool", "int", "float", "str", "bytes"].includes(values.typeName(key));
+          const diagnostic = continuation("match-mapping-duplicate");
+          return supportedRepr ? unaryTask("repr", key, site, diagnostic) : valueTask(null, site, diagnostic);
+        }
         return dictionaryTask(seen, key, site, continuation("match-mapping-lookup", {...completion, phase: "remember"}), 0, "set");
       }
       if (phase === "remember") {
@@ -1962,7 +1978,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (completion?.kind === "call-duplicate-result") python("TypeError", "Call received multiple values for keyword argument '" + values.text(value) + "'");
     if (completion?.kind === "call-map-lookup") return callTask(value, [], [], [], site, continuation("call-map-keys", completion));
     if (completion?.kind === "call-map-keys") {
-      if (completion.mode === "dict-update" && values.isList(value))
+      if (["dict-update", "pattern-rest"].includes(completion.mode) && values.isList(value))
         return mappingNext({...completion, keys: value, position: 0}, site);
       return consumeTask("list", value, site, continuation("call-map-sequence", completion));
     }
@@ -2986,7 +3002,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         }
         if (task.kind === "unary" && task.operation === "class-delete-missing") python("NameError", "name is not defined in class namespace");
         if (task.kind === "unary" && task.operation === "match-rest-mapping-required")
-          python("TypeError", "'mappingproxy' object is not a mapping");
+          python("TypeError", "'" + classes.typeOf(task.value).name + "' object is not a mapping");
         if (task.kind === "unary" && ["call-keyword-duplicate", "call-mapping-required"].includes(task.operation)) {
           state.temporaries = operationRoots(task);
           python("TypeError", task.operation === "call-keyword-duplicate" ? "Call received multiple values for a keyword argument" : "Argument after ** must be a mapping");
@@ -3491,6 +3507,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             continue;
           }
           if (["repr", "str", "repr-default"].includes(operation)) {
+            if (operation === "repr-default" && completion?.kind === "match-mapping-duplicate") {
+              task = valueTask(null, site, completion); continue;
+            }
             if (operation === "repr-default") hard("UNSUPPORTED", "UnsupportedOperationError", "Default object representations require a later formatting stage.");
             if (operation === "str" && value instanceof ExceptionValue && !value.type) {
               if (matchesException(value.name, "SyntaxError")) { task = syntaxMessage(value, site, completion, depth); continue; }
