@@ -11,7 +11,9 @@
     "LA314",
     "LA315",
     "LA316",
-    "LA317"
+    "LA317",
+    "LA318",
+    "LA319"
   ],
   "cases": [
     {
@@ -1709,6 +1711,65 @@
       "profiles": [
         "core-source/1",
         "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-string-precision-and-padding",
+      "stage": "LA318",
+      "source": "text=\"\u00e9\ud83d\ude00e\u0301\"\nfor spec in [\"\",\"s\",\"8\",\"8.3s\",\"*>8.2s\",\"\ud83d\ude80^7.2s\",\"\u00b7<6s\",\"^5.0\",\">\u0660\u0666.\u0662s\",\"06\",\" >06\",\"0>06\",\"s>\",\".2_\",\".2,\"]:\n    print(repr(format(text,spec)))\n",
+      "stdout": "'\u00e9\ud83d\ude00e\u0301'\n'\u00e9\ud83d\ude00e\u0301'\n'\u00e9\ud83d\ude00e\u0301    '\n'\u00e9\ud83d\ude00e     '\n'******\u00e9\ud83d\ude00'\n'\ud83d\ude80\ud83d\ude80\u00e9\ud83d\ude00\ud83d\ude80\ud83d\ude80\ud83d\ude80'\n'\u00e9\ud83d\ude00e\u0301\u00b7\u00b7'\n'     '\n'    \u00e9\ud83d\ude00'\n'\u00e9\ud83d\ude00e\u030100'\n'  \u00e9\ud83d\ude00e\u0301'\n'00\u00e9\ud83d\ude00e\u0301'\n'\u00e9\ud83d\ude00e\u0301'\n'\u00e9\ud83d\ude00'\n'\u00e9\ud83d\ude00'\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-string-identity-and-descriptors",
+      "stage": "LA318",
+      "source": "class Text(str):\n    def __str__(self): return \"override\"\nvalue=Text(\"\u00e9\ud83d\ude00\")\nprint(format(value),str.__format__(value,\"\"),value.__format__(\"s\") is value)\nprint(type(format(value,\"^5s\")) is str,format(value,\".9s\") is value)\nprint(format(str.__new__(str,\"abc\"),\">5\"))\ntry: str.__format__(value,None)\nexcept TypeError as error: print(str(error))\ntry: str.__format__(value, spec=\"s\")\nexcept TypeError as error: print(str(error))\n",
+      "stdout": "override override True\nTrue True\n  abc\n__format__() argument must be str, not None\nstr.__format__() takes no keyword arguments\n"
+    },
+    {
+      "id": "format-string-errors-and-precedence",
+      "stage": "LA318",
+      "source": "for spec in [\"+s\",\"+q\",\" s\",\"zs\",\"#s\",\"=5s\",\"_.2s\",\",_\",\"_.2,\",\".\",\",.2d\",\"_.2f\",\".2,n\",\"abc\",\"\u00e9\",\"\ud83d\ude00\",\"\\x00\",\"9223372036854775808s\",\"2.9223372036854775808s\"]:\n    try: format(\"test\",spec)\n    except ValueError as error: print(str(error))\n",
+      "stdout": "Sign not allowed in string format specifier\nUnknown format code 'q' for object of type 'str'\nSpace not allowed in string format specifier\nNegative zero coercion (z) not allowed in string format specifier\nAlternate form (#) not allowed in string format specifier\n'=' alignment not allowed in string format specifier\nCannot specify '_' with 's'.\nCannot specify both ',' and '_'.\nCannot specify '_' with 's'.\nFormat specifier missing precision\nUnknown format code 'd' for object of type 'str'\nUnknown format code 'f' for object of type 'str'\nCannot specify ',' with 'n'.\nInvalid format specifier 'abc' for object of type 'str'\nUnknown format code '\\xe9' for object of type 'str'\nUnknown format code '\\x1f600' for object of type 'str'\nUnknown format code '\\x0' for object of type 'str'\nToo many decimal digits in format string\nToo many decimal digits in format string\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-string-bounded-precision",
+      "stage": "LA318",
+      "source": "text=\"abc\"\nprint(format(text,\".9223372036854775807s\") is text, repr(format(text,\"00000000000000000000000001\")))\n",
+      "stdout": "True 'abc'\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-composed-installed-report",
+      "stage": "LA319",
+      "source": "class Reading:\n    def __init__(self, name, value):\n        self.name=name\n        self.value=value\n    def __format__(self, spec):\n        return format(self.name,spec)+\" \"+format(self.value)\nrows=[Reading(\"caf\u00e9\",21.5),Reading(\"\ud83c\udf21\",1e-5)]\nspec=\"\u00b7>8.4s\"\nfor row in rows:\n    print(format(row,spec),ascii(format(row,spec)))\n",
+      "stdout": "\u00b7\u00b7\u00b7\u00b7caf\u00e9 21.5 '\\xb7\\xb7\\xb7\\xb7caf\\xe9 21.5'\n\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\ud83c\udf21 1e-05 '\\xb7\\xb7\\xb7\\xb7\\xb7\\xb7\\xb7\\U0001f321 1e-05'\n"
+    },
+    {
+      "id": "format-owned-nested-error",
+      "stage": "LA319",
+      "source": "class Request(str): pass\nclass Binding:\n    def __get__(self, owner, typ):\n        print(\"bind\",owner is record,typ is Record)\n        return owner.write\nclass Record:\n    __format__=Binding()\n    def write(self, request):\n        print(\"call\",request is spec,format(request,\">6s\"))\n        raise KeyError(\"missing\")\nrecord=Record()\nspec=Request(\"\u00e9\ud83d\ude00\")\nformat(record,spec)\n",
+      "stdout": "bind True True\ncall True     \u00e9\ud83d\ude00\n",
+      "error_type": "KeyError",
+      "error_frames": [
+        {
+          "function": "<module>",
+          "line": 13
+        },
+        {
+          "function": "write",
+          "line": 10
+        }
       ]
     }
   ]

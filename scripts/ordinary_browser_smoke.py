@@ -97,13 +97,14 @@ def smoke(require_installed=False, aggregations=False, traversals=False, orderin
             ('addition', 'class Slow:\n def __add__(self,other):\n  print("entered")\n  while True: pass\nsum([1],Slow())\n'),
         ]
     else:
-        stages = {'LA192', 'LA316'}
+        stages = {'LA192', 'LA316', 'LA319'}
         frame = '__repr__ at display-original.py:2'
-        restart_source = 'print([1.5],-0.0,{"ready":True})\nprint(ascii("é"))\n'
-        restart_stdout = "[1.5] -0.0 {'ready': True}\n'\\xe9'\n"
+        restart_source = 'print([1.5],-0.0,{"ready":True})\nprint(ascii("é"),format("Ω","·^4s"))\n'
+        restart_stdout = "[1.5] -0.0 {'ready': True}\n'\\xe9' ·Ω··\n"
         callbacks = [(name, 'class Slow:\n def __repr__(self):\n  print("entered")\n  while True: pass\nprint(' + expression + ')\n')
                      for name, expression in [('list-repr', '[Slow()]'), ('dict-key-repr', '{Slow(): [1.5]}'),
                                               ('ascii-repr', 'ascii([Slow()])')]]
+        callbacks.append(('format-slot', 'class Slow:\n def __format__(self,spec):\n  print("entered")\n  while True: pass\nformat(Slow(),"s")\n'))
     if aggregations:
         stages = {stage}
     checks = []

@@ -210,13 +210,19 @@ export function roundReal(value, ndigits, controls) {
 // Decimal zero points from the pinned Unicode 16.0.0 database (CPython 3.14.7).
 const decimalZeros = [48, 1632, 1776, 1984, 2406, 2534, 2662, 2790, 2918, 3046, 3174, 3302, 3430, 3558, 3664, 3792, 3872, 4160, 4240, 6112, 6160, 6470, 6608, 6784, 6800, 6992, 7088, 7232, 7248, 42528, 43216, 43264, 43472, 43504, 43600, 44016, 65296, 66720, 68912, 68928, 69734, 69872, 69942, 70096, 70384, 70736, 70864, 71248, 71360, 71376, 71386, 71472, 71904, 72016, 72688, 72784, 73040, 73120, 73552, 90416, 92768, 92864, 93008, 93552, 118000, 120782, 120792, 120802, 120812, 120822, 123200, 123632, 124144, 124401, 125264, 130032];
 const numericSpaces = new Set([133,160,5760,8192,8193,8194,8195,8196,8197,8198,8199,8200,8201,8202,8232,8233,8239,8287,12288]);
+export function decimalDigit(point) {
+  if (point < 128) return point >= 48 && point <= 57 ? point - 48 : null;
+  const zero = decimalZeros.find(start => point >= start && point < start + 10);
+  return zero === undefined ? null : point - zero;
+}
+
 export function numericText(text, {charge}) {
   let result = "";
   for (const character of text) {
     charge(1); const point = character.codePointAt(0);
     if (point < 128) { result += character; continue; }
-    const zero = decimalZeros.find(start => point >= start && point < start + 10);
-    result += zero !== undefined ? String(point - zero) : numericSpaces.has(point) ? " " : character;
+    const digit = decimalDigit(point);
+    result += digit !== null ? String(digit) : numericSpaces.has(point) ? " " : character;
   }
   return result.replace(/^[\x09-\x0d ]+|[\x09-\x0d ]+$/g, "");
 }

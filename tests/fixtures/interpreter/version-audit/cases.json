@@ -88,15 +88,15 @@
         "stdout": "1.25\n"
       },
       "engine_expectation": {
-        "classification": "unavailable-builtin",
+        "classification": "unsupported",
         "expected": {
           "ok": false,
           "stdout": "",
           "error": {
-            "code": "PYTHON",
-            "type": "NameError",
+            "code": "UNSUPPORTED",
+            "type": "UnsupportedOperationError",
             "phase": "execute",
-            "message": "name 'format' is not defined"
+            "message": "This native format specification is outside the adopted profile."
           }
         }
       }

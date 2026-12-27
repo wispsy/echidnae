@@ -687,7 +687,7 @@
       "id": "repr-str",
       "status": "partial",
       "scope": "print/str display None, bool, int, strings and adopted exception messages; str() and str(s) preserve the adopted identity rules. repr covers None/bool/int/str and explicit user __repr__; type-level __str__/__repr__ callbacks and print sequencing run on the owned machine. Bytes and bytearray repr/str are adopted in both source profiles. LA-190 adds shortest-round-trip binary64 repr/str/print, Python exponent thresholds, signed zero and non-finite spellings in both source profiles. LA-191 adds owned recursive list/tuple/dict representations, cycle markers, live traversal, captured dictionary pairs and repr callbacks. LA-192 accepts composed reports, retained callbacks, modules, generator cleanup, dynamic frames and installed offline Stop/Restart/profile updates.",
-      "gaps": "Default-object displays, exception repr, format specifications and unadopted str/print keyword or encoding forms remain deferred.",
+      "gaps": "Default-object displays, exception repr, unadopted str/print keyword or encoding forms and broader display remain deferred. The format builtin has a separate coverage row.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -1565,7 +1565,7 @@
     {
       "id": "formatted-strings",
       "status": "deferred",
-      "scope": "f-strings and formatting grammar; t-strings, Template/Interpolation and string.templatelib APIs.",
+      "scope": "f-string syntax and interpolation; t-strings, Template/Interpolation and string.templatelib APIs.",
       "gaps": "Tokenizer rejects these literal forms. Server-side t-string use by a consumer does not establish browser interpreter support.",
       "reference_version": "3.14.7",
       "targets": [
@@ -3122,7 +3122,8 @@
         "builtin-ascii"
       ],
       "evidence": [
-        "tests/fixtures/interpreter/formatting.json:ascii-code-point-widths"
+        "tests/fixtures/interpreter/formatting.json:ascii-code-point-widths",
+        "tests/fixtures/interpreter/formatting.json:ascii-composed-installed-report"
       ]
     },
     {
@@ -4446,8 +4447,8 @@
     {
       "id": "format",
       "status": "partial",
-      "scope": "Positional format(value, format_spec=\"\", /) with supported empty native displays and owned type-level __format__.",
-      "gaps": "Nonempty native format specifications and remaining native display types stay under #127.",
+      "scope": "Positional format(value, format_spec=\"\", /) with supported empty native displays, bounded native string specifications and owned type-level __format__.",
+      "gaps": "Numeric presentation specifications, expanded native display, str.format and f/t-string syntax stay under #127.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -4461,7 +4462,9 @@
       ],
       "evidence": [
         "tests/fixtures/interpreter/formatting.json:format-empty-primitives-and-containers",
-        "tests/fixtures/interpreter/formatting.json:format-descriptor-and-owned-identity"
+        "tests/fixtures/interpreter/formatting.json:format-descriptor-and-owned-identity",
+        "tests/fixtures/interpreter/formatting.json:format-string-precision-and-padding",
+        "tests/fixtures/interpreter/formatting.json:format-composed-installed-report"
       ]
     },
     {
