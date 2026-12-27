@@ -1562,11 +1562,19 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return expandUnpack(receiver, star ?? count, star === null ? null : count - star - 1, site);
     }
     if (completion?.kind === "match-mapping-length") return valueTask(value >= BigInt(completion.count), site);
+    if (completion?.kind === "match-mapping-duplicate")
+      python("ValueError", value === null ? "Mapping pattern checks a duplicate key." :
+        "mapping pattern checks duplicate key (" + values.text(classes.payload(value)) + ")");
     if (completion?.kind === "match-mapping-lookup") {
       const {receiver, keys, seen, result, position, phase, getter, sentinel} = completion, key = keys.items[position];
       if (phase === "getter") return matchMappingNext({...completion, getter: value}, site);
       if (phase === "seen") {
-        if (value) python("ValueError", "Mapping pattern checks a duplicate key.");
+        if (value) {
+          const supportedRepr = userProtocol(key) ? classes.hasSlot(classes.checkingType(key), "__repr__") :
+            key === null || ["bool", "int", "float", "str", "bytes"].includes(values.typeName(key));
+          const diagnostic = continuation("match-mapping-duplicate");
+          return supportedRepr ? unaryTask("repr", key, site, diagnostic) : valueTask(null, site, diagnostic);
+        }
         return dictionaryTask(seen, key, site, continuation("match-mapping-lookup", {...completion, phase: "remember"}), 0, "set");
       }
       if (phase === "remember") {
@@ -1970,7 +1978,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (completion?.kind === "call-duplicate-result") python("TypeError", "Call received multiple values for keyword argument '" + values.text(value) + "'");
     if (completion?.kind === "call-map-lookup") return callTask(value, [], [], [], site, continuation("call-map-keys", completion));
     if (completion?.kind === "call-map-keys") {
-      if (completion.mode === "dict-update" && values.isList(value))
+      if (["dict-update", "pattern-rest"].includes(completion.mode) && values.isList(value))
         return mappingNext({...completion, keys: value, position: 0}, site);
       return consumeTask("list", value, site, continuation("call-map-sequence", completion));
     }
@@ -3499,6 +3507,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             continue;
           }
           if (["repr", "str", "repr-default"].includes(operation)) {
+            if (operation === "repr-default" && completion?.kind === "match-mapping-duplicate") {
+              task = valueTask(null, site, completion); continue;
+            }
             if (operation === "repr-default") hard("UNSUPPORTED", "UnsupportedOperationError", "Default object representations require a later formatting stage.");
             if (operation === "str" && value instanceof ExceptionValue && !value.type) {
               if (matchesException(value.name, "SyntaxError")) { task = syntaxMessage(value, site, completion, depth); continue; }

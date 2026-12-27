@@ -35,6 +35,8 @@ def smoke(require_installed=False, aggregations=False, traversals=False, orderin
     example_name = 'ordering_traversals' if ordering else feature
     if frame_locals:
         example = next(case['source'] for case in corpus['cases'] if case['id'] == 'frame-mapping-composed-installed-report')
+        patterns = json.loads((ROOT / 'tests/fixtures/interpreter/pattern-matching.json').read_bytes())
+        pattern_case = next(case for case in patterns['cases'] if case['id'] == 'mapping-pattern-composed-installed-report')
     else:
         example = (ROOT / f'examples/interpreter_{example_name}.py').read_text(encoding='utf-8')
     expected = subprocess.check_output([sys.executable, '-I', '-S', '-c', example], text=True, timeout=10)
@@ -142,6 +144,9 @@ def smoke(require_installed=False, aggregations=False, traversals=False, orderin
                     ready()
                     run(example, expected)
                     checks.append('report-example-after-offline-reload')
+                    if frame_locals:
+                        run(pattern_case['source'], pattern_case['stdout'])
+                        checks.append(pattern_case['id'])
                     for case in corpus['cases']:
                         if case['stage'] not in stages or case.get('modules') or (frame_locals and case['source'] == example):
                             continue
@@ -199,7 +204,7 @@ if __name__ == '__main__':
     parser.add_argument('--aggregations', action='store_true', help='Accept selection and accumulation programs.')
     parser.add_argument('--traversals', action='store_true', help='Accept lazy transformations and traversal reports.')
     parser.add_argument('--ordering', action='store_true', help='Accept reverse traversal, hints and stable reports.')
-    parser.add_argument('--frame-locals', action='store_true', help='Accept frame-local mapping construction and expansion.')
+    parser.add_argument('--frame-locals', action='store_true', help='Accept frame-local mapping construction, expansion and matching.')
     parser.add_argument('--report', type=Path)
     args = parser.parse_args()
     if sum((args.aggregations, args.traversals, args.ordering, args.frame_locals)) > 1:
