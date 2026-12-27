@@ -1057,6 +1057,16 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     }
     return valueTask(false, site, record.after);
   };
+  const requireConcreteObject = type => {
+    const methods = type.namespace.get("__abstractmethods__");
+    if (!values.isSet(methods) || !methods.storage.entries.length) return;
+    const names = methods.storage.entries.map(entry => entry.key);
+    if (!names.every(name => name instanceof StringValue)) python("TypeError", "Abstract method names must be strings");
+    names.sort((left, right) => values.less(left, right) ? -1 : values.less(right, left) ? 1 : 0);
+    const quoted = names.map(name => values.text(values.repr(name))).join(", ");
+    python("TypeError", "Can't instantiate abstract class " + type.name +
+      " without an implementation for abstract method" + (names.length === 1 ? " " : "s ") + quoted);
+  };
   const frameLookup = (receiver, key, operation, item, fallback, hasFallback, site, after) => {
     const dictionary = classes.frameKeys(receiver.frame);
     return dictionaryTask(dictionary, key, site, continuation("frame-lookup", {receiver, key, item, fallback, hasFallback, operation, phase: 0, after}), 0, "probe");
@@ -3635,6 +3645,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               callTask(plan.callable, plan.args, [], [], site, continuation("invoke", {args: positional, keywords, keywordValues, after: target, depth}), depth);
             continue;
           }
+          requireConcreteObject(callable);
           const instance = classes.instance(callable); state.temporaries.push(instance);
           task = initialize(instance, args, keywords, keywordValues, site, completion, depth); continue;
         }
@@ -4320,6 +4331,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (classes.layoutFamily(type) !== "object") python("TypeError", "object.__new__ cannot allocate a native layout");
             if ((args.length > 1 || keywords.length) && (classes.hasSlot(type, "__new__") || !classes.hasSlot(type, "__init__")))
               python("TypeError", "object.__new__ received extra arguments");
+            requireConcreteObject(type);
             task = valueTask(classes.instance(type), site, completion); continue;
           }
           if (callable.name === "object.__init__") {
