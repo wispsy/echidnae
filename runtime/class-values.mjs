@@ -14,6 +14,10 @@ export const CONTAINER_METHODS = Object.freeze({
 });
 export const CONTAINER_METHOD_NAMES = new Set(Object.values(CONTAINER_METHODS).flat());
 export const CLASS_LIMITS = Object.freeze({bases: 16, mro: 64, attributes: 128, name: 256});
+const ABC_NATIVE_TYPES = Object.freeze({
+  sequence: new Set(["list", "tuple", "range", "str", "bytes", "bytearray", "memoryview"]),
+  mapping: new Set(["dict", "mappingproxy", "FrameLocalsProxy"]),
+});
 const NATIVE_TYPES = new Set(["list_reverseiterator", "reversed", "map", "filter", "enumerate", "zip", "type", "bool", "int", "float", "complex", "str", "list", "tuple", "dict", "range", "slice", "set", "frozenset", "bytes", "bytearray", "memoryview",
   "mappingproxy", "super", "property", "staticmethod", "classmethod", "NoneType", "NotImplementedType", "function", "method", "method-wrapper", "method_descriptor", "wrapper_descriptor", "builtin_function_or_method", "generator", "module", "code", "frame", "FrameLocalsProxy", "cell", "traceback",
   "list_iterator", "tuple_iterator", "str_iterator", "str_ascii_iterator", "dict_keyiterator", "range_iterator", "longrange_iterator", "set_iterator", "bytes_iterator", "bytearray_iterator", "memory_iterator", "iterator", "callable_iterator", ...Object.keys(EXCEPTIONS)]);
@@ -2149,7 +2153,7 @@ export class ClassRuntime {
     while (pending.length) {
       for (const base of this.mro(pending.pop())) {
         this.charge(1);
-        if (base === parent) return true;
+        if (base === parent || base instanceof BuiltinValue && ABC_NATIVE_TYPES[parent.abcPatternBase]?.has(base.name)) return true;
         if (seen.has(base)) continue;
         seen.add(base);
         for (const edge of base.abcParents ?? []) {

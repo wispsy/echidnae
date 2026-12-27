@@ -3663,6 +3663,13 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           enter(callable, bindings, site, completion); return;
         }
         if (callable instanceof BuiltinValue) {
+          if (callable.name === "_abc_pattern_base") {
+            const [type, label] = args, kind = values.text(label);
+            if (args.length !== 2 || keywords.length || !(type instanceof ClassValue) || !["sequence", "mapping"].includes(kind))
+              python("TypeError", "Pattern base requires a class and a supported kind");
+            type.abcPatternBase = kind;
+            task = valueTask(null, site, completion); continue;
+          }
           if (callable.name === "_abc_register" || callable.name === "_abc_subclass") {
             const [parent, type] = args;
             if (args.length !== 2 || keywords.length || !(parent instanceof ClassValue) || parent.root)

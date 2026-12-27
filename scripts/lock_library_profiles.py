@@ -29,6 +29,10 @@ def catalog():
         {'id': 'pattern-abcs/1', 'language_profile': 'classes-source/1', 'modules': [
             {'name': 'abc', 'package': False, 'imports': [],
              'source': descriptor('library/abc.py'), 'notice': notice},
+            {'name': 'collections', 'package': True, 'imports': [],
+             'source': descriptor('library/collections/__init__.py'), 'notice': notice},
+            {'name': 'collections.abc', 'package': False, 'imports': ['abc'],
+             'source': descriptor('library/collections/abc.py'), 'notice': notice},
         ]},
     ]
     return {value['id']: {**value, 'fingerprint': hashlib.sha256(encoded(value)).hexdigest()}
