@@ -26,7 +26,8 @@
     "LA299",
     "LA300",
     "LA302",
-    "LA303"
+    "LA303",
+    "LA304"
   ],
   "cases": [
     {
@@ -539,6 +540,12 @@
       "stage": "LA303",
       "source": "class Missing(AttributeError): pass\nclass Meta(type):\n    @property\n    def __match_args__(self):\n        print(\"missing metadata\")\n        raise Missing()\nclass Number(int, metaclass=Meta): pass\nnumber = Number(7)\nmatch \"not a number\":\n    case Number(value): print(\"unexpected\")\n    case _: print(\"instance miss\")\nmatch number:\n    case Number(value): print(value is number, value)\n",
       "stdout": "instance miss\nmissing metadata\nTrue 7\n"
+    },
+    {
+      "id": "pattern-eligibility-composed-installed-report",
+      "stage": "LA304",
+      "source": "class Row:\n    __match_args__ = (\"values\",)\n    values = [7, 8]\n    def __len__(self):\n        return 1\n    def __getitem__(self, name):\n        return self\n    def get(self, key, default):\n        return self if key == \"row\" else default\nrow = Row()\nview = type(dict.__dict__)(row)\nmatch row:\n    case {}: print(\"unexpected\")\n    case _: print(\"unwrapped row\")\nmatch view:\n    case {\"row\": Row([first, *rest])}: print(first, rest)\ntry:\n    match view:\n        case {\"row\": Row(first, second)}: print(\"unexpected\")\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "unwrapped row\n7 [8]\nRow() accepts 1 positional sub-pattern (2 given)\n"
     }
   ]
 }
