@@ -97,15 +97,17 @@ def smoke(require_installed=False, aggregations=False, traversals=False, orderin
             ('addition', 'class Slow:\n def __add__(self,other):\n  print("entered")\n  while True: pass\nsum([1],Slow())\n'),
         ]
     else:
-        stages = {'LA192', 'LA316', 'LA319', 'LA322', 'LA325'}
+        stages = {'LA192', 'LA316', 'LA319', 'LA322', 'LA325', 'LA328'}
         frame = '__repr__ at display-original.py:2'
         restart_source = ('print([1.5],-0.0,{"ready":True})\n'
-                          'print(ascii("é"),format("Ω","·^4s"),format(-1234,"012,d"))\n')
-        restart_stdout = "[1.5] -0.0 {'ready': True}\n'\\xe9' ·Ω·· -000,001,234\n"
+                          'print(ascii("é"),format("Ω","·^4s"),format(-1234,"012,d"))\n'
+                          'print(format(2.625,".2f"),format(0.125,".1%"))\n')
+        restart_stdout = "[1.5] -0.0 {'ready': True}\n'\\xe9' ·Ω·· -000,001,234\n2.62 12.5%\n"
         callbacks = [(name, 'class Slow:\n def __repr__(self):\n  print("entered")\n  while True: pass\nprint(' + expression + ')\n')
                      for name, expression in [('list-repr', '[Slow()]'), ('dict-key-repr', '{Slow(): [1.5]}'),
                                               ('ascii-repr', 'ascii([Slow()])')]]
         callbacks.append(('format-slot', 'class Slow:\n def __format__(self,spec):\n  print("entered")\n  while True: pass\nformat(Slow(),"s")\n'))
+        callbacks.append(('format-float-conversion', 'class Slow(int):\n def __float__(self):\n  print("entered")\n  while True: pass\nformat(Slow(1),".2f")\n'))
     if aggregations:
         stages = {stage}
     checks = []

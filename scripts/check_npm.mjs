@@ -85,7 +85,14 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
     return item;
   });
   const formattingCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/formatting.json"), "utf8"));
-  const formattingCases = ["ascii-composed-installed-report", "format-composed-installed-report", "format-integer-composed-installed-report", "format-character-composed-installed-report"].map(id => {
+  const formattingCases = [
+    "ascii-composed-installed-report",
+    "format-composed-installed-report",
+    "format-integer-composed-installed-report",
+    "format-character-composed-installed-report",
+    "format-fixed-core-installed-report",
+    "format-fixed-composed-installed-report",
+  ].map(id => {
     const item = formattingCorpus.cases.find(candidate => candidate.id === id);
     assert.ok(item, "Installed formatting fixture is missing: " + id);
     return item;
@@ -146,14 +153,17 @@ for (const languageProfile of ['core-source/1', 'classes-source/1']) {
   assert.equal(nativeViews.stdout, ${JSON.stringify(nativeViewCase.stdout)});
   for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(nativeViews.closed[key], 0, key);
 }
-for (const {id, source, stdout} of ${JSON.stringify([frameCase, ...patternCases, ...formattingCases])}) {
-  const observation = await runSourceRequest({
-    modules: [{name:'app', package:false, imports:[], notice:'Installed source fixture', source}],
-    compileOptions: {languageProfile: 'classes-source/1'}
-  });
-  assert.equal(observation.ok, true, id + ': ' + JSON.stringify(observation.error));
-  assert.equal(observation.stdout, stdout, id);
-  for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(observation.closed[key], 0, id + ': ' + key);
+for (const {id, source, stdout, profiles = ['classes-source/1']} of ${JSON.stringify([frameCase, ...patternCases, ...formattingCases])}) {
+  for (const languageProfile of profiles) {
+    const observation = await runSourceRequest({
+      modules: [{name:'app', package:false, imports:[], notice:'Installed source fixture', source}],
+      compileOptions: {languageProfile}
+    });
+    const label = id + ' (' + languageProfile + ')';
+    assert.equal(observation.ok, true, label + ': ' + JSON.stringify(observation.error));
+    assert.equal(observation.stdout, stdout, label);
+    for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(observation.closed[key], 0, label + ': ' + key);
+  }
 }
 const abcProfile = 'pattern-abcs/1';
 const libraryAsset = path => readFileSync(new URL('lib/' + path, import.meta.resolve('@echidnae/python')), 'utf8');

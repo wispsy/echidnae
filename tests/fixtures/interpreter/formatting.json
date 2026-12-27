@@ -21,7 +21,8 @@
     "LA324",
     "LA325",
     "LA326",
-    "LA327"
+    "LA327",
+    "LA328"
   ],
   "cases": [
     {
@@ -1985,6 +1986,22 @@
       "stage": "LA327",
       "source": "class Binding:\n    def __get__(self, instance, typ):\n        print(\"bind\")\n        return instance.to_float\nclass Count(int):\n    __float__=Binding()\n    def to_float(self):\n        print(\"call\")\n        return 5.25\nclass Bad(int):\n    def __float__(self): return 1\nclass Fails(int):\n    def __float__(self): raise KeyError(\"conversion failed\")\nprint(int.__format__(Count(1),\".1f\"))\nfor value,spec in [(Count(1),\",_f\"),(Count(1),\".2147483648f\"),(Bad(1),\"f\"),(Fails(1),\".2147483648f\")]:\n    try: print(format(value,spec))\n    except (TypeError,ValueError,KeyError) as error: print(str(error))\n",
       "stdout": "bind\ncall\n5.2\nCannot specify both ',' and '_'.\nbind\ncall\nprecision too big\nBad.__float__ returned non-float (type int)\n'conversion failed'\n"
+    },
+    {
+      "id": "format-fixed-core-installed-report",
+      "stage": "LA328",
+      "source": "for name, amount, goal in [(\"caf\u00e9\", 1234.125, 0.875), (\"\u03a9\", 7.375, 0.0625)]:\n    print(format(name,\"\u00b7<6s\"), format(amount,\"+012,.2f\"), format(goal,\".1%\"))\n",
+      "stdout": "caf\u00e9\u00b7\u00b7 +0,001,234.12 87.5%\n\u03a9\u00b7\u00b7\u00b7\u00b7\u00b7 +0,000,007.38 6.2%\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-fixed-composed-installed-report",
+      "stage": "LA328",
+      "source": "class Estimate(int):\n    def __float__(self): return 2.625\nclass Entry:\n    def __format__(self, spec):\n        return format(Estimate(4),spec)+\" \"+format(0.125,\".1%\")\nrequest=\"\ud83e\udd89\"+\">8.2f\"\nprint(format(Entry(), request))\n",
+      "stdout": "\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd892.62 12.5%\n"
     }
   ]
 }
