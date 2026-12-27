@@ -8,7 +8,8 @@
     "LA275",
     "LA276",
     "LA277",
-    "LA278"
+    "LA278",
+    "LA279"
   ],
   "cases": [
     {
@@ -418,6 +419,36 @@
       "stage": "LA278",
       "source": "def produce(x): yield x\np=produce(7).gi_frame.f_locals\nclass Key:\n armed=False\n def __hash__(self):\n  if self.armed and \"tail\" in p: del p[\"tail\"]\n  return 23\nk=Key()\np[k]=5\nk.armed=True\np[\"tail\"]=8\ntry: result={**p,\"last\":9}\nexcept KeyError: print(\"missing key\",\"tail\" in p)\n",
       "stdout": "missing key False\n"
+    },
+    {
+      "id": "frame-mapping-keyword-expansion-compose",
+      "stage": "LA279",
+      "source": "def produce(x,y): yield x\np=produce([7],[8]).gi_frame.f_locals\np[\"tail\"]=[9]\ndef capture(anchor,/,*,x,**rest):\n print(anchor,x is p[\"x\"],list(rest),rest[\"tail\"] is p[\"tail\"])\ncapture(*[10],prefix=11,**p,**{\"last\":12})\n",
+      "stdout": "10 True ['prefix', 'y', 'tail', 'last'] True\n"
+    },
+    {
+      "id": "frame-mapping-duplicate-stops-expansion-before-later-evaluation",
+      "stage": "LA279",
+      "source": "def produce(x): yield x\np=produce(7).gi_frame.f_locals\nclass Key:\n armed=False\n def __hash__(self):\n  if self.armed: print(\"late hash\")\n  return 23\nk=Key()\np[k]=8\nk.armed=True\ndef capture(**kw): print(\"unexpected call\")\ndef late(): print(\"late argument\")\ntry: capture(x=0,**p,**{\"after\":late()})\nexcept TypeError: print(\"duplicate\")\n",
+      "stdout": "duplicate\n"
+    },
+    {
+      "id": "frame-mapping-non-string-key-validation-follows-expansion",
+      "stage": "LA279",
+      "source": "def produce(x): yield x\np=produce(7).gi_frame.f_locals\nclass Key:\n armed=False\n def __hash__(self):\n  if self.armed: print(\"hash\")\n  return 23\nk=Key()\np[k]=8\nk.armed=True\ndef capture(**kw): print(\"unexpected call\")\ndef late():\n print(\"last expression\")\n return 9\ntry: capture(**p,**{\"after\":late()})\nexcept TypeError: print(\"invalid keyword\")\n",
+      "stdout": "hash\nhash\nhash\nhash\nlast expression\ninvalid keyword\n"
+    },
+    {
+      "id": "frame-mapping-keyword-owned-equality-collision",
+      "stage": "LA279",
+      "source": "def produce(x): yield x\np=produce(7).gi_frame.f_locals\nclass Key:\n armed=False\n def __hash__(self):\n  if self.armed: print(\"hash\")\n  return hash(\"marker\")\n def __eq__(self,other):\n  if self.armed: print(\"equal\",other)\n  return other==\"marker\"\nk=Key()\np[k]=8\nk.armed=True\ndef capture(**kw): print(\"unexpected call\")\ntry: capture(marker=0,**p)\nexcept TypeError: print(\"duplicate\")\n",
+      "stdout": "hash\nequal marker\nduplicate\n"
+    },
+    {
+      "id": "frame-mapping-keyword-source-lookup-error",
+      "stage": "LA279",
+      "source": "def produce(x): yield x\np=produce(7).gi_frame.f_locals\nclass Key:\n armed=False\n def __hash__(self):\n  if self.armed and \"tail\" in p: del p[\"tail\"]\n  return 23\nk=Key()\np[k]=5\nk.armed=True\ndef capture(**kw): print(\"unexpected\")\np[\"tail\"]=8\ntry: capture(**p)\nexcept TypeError: print(\"failed during expansion\",\"tail\" in p)\n",
+      "stdout": "failed during expansion False\n"
     }
   ]
 }
