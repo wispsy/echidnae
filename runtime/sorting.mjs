@@ -43,13 +43,17 @@ export function stableSorting({state, values, mutate, charge, python}) {
     if (args.length !== 1) python("TypeError", "sorted expected 1 argument, got " + args.length);
     return consumeTask("list", args[0], site, completion("sort-input", {keywords, keywordValues, depth, after}), depth);
   };
+  const reverseTruth = (receiver, {keywords, keywordValues, depth, after}, site) => {
+    const keyIndex = keywords.indexOf("key"), reverseIndex = keywords.indexOf("reverse");
+    const key = keyIndex < 0 ? null : keywordValues[keyIndex];
+    const reverse = reverseIndex < 0 ? false : keywordValues[reverseIndex];
+    return unaryTask("truth", reverse, site, completion("sort-reverse", {receiver, key, depth, after}), depth);
+  };
   const resume = (record, value, site) => {
     if (record.kind === "sort-input") {
       const invalid = record.keywords.find(name => !["key", "reverse"].includes(name));
       if (invalid !== undefined) python("TypeError", "sort() got an unexpected keyword argument '" + invalid + "'");
-      const key = record.keywords.includes("key") ? record.keywordValues[record.keywords.indexOf("key")] : null;
-      const reverse = record.keywords.includes("reverse") ? record.keywordValues[record.keywords.indexOf("reverse")] : false;
-      return unaryTask("truth", reverse, site, completion("sort-reverse", {receiver: value, key, depth: record.depth, after: record.after}), record.depth);
+      return reverseTruth(value, record, site);
     }
     if (record.kind === "sort-reverse") {
       state.temporaries.push(record.receiver, record.key);
