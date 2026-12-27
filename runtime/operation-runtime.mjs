@@ -586,6 +586,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   };
   const hintCount = (value, site, after) => {
     if (value > BigInt(VALUE_LIMITS.items)) hard("BUDGET", "ExecutionLimitError", "Iterable length hint exceeds the sequence budget.");
+    if (after?.kind === "consume-hinted" && after.result.sortMutated === false)
+      return valueTask(value === 0n, site, after);
     return valueTask(null, site, after);
   };
   const hintLookup = (record, site) => {
@@ -598,16 +600,17 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   const iterableHint = (receiver, site, after, depth) => {
     const record = {receiver, after, depth};
     state.temporaries.push(receiver);
+    const watchSort = after?.kind === "consume-hinted" && after.result.sortMutated === false;
     if (receiver instanceof ProtocolIteratorValue && receiver.kind === "reverse")
       return callTask(classes.builtin(receiver.nativeName + ".__length_hint__"), [receiver], [], [], site, continuation("hint-call", record), depth);
     if (receiver instanceof ProtocolIteratorValue && receiver.kind === "indexed")
-      return receiver.exhausted ? valueTask(null, site, after) :
+      return receiver.exhausted ? valueTask(watchSort ? true : null, site, after) :
         unaryTask("len", receiver.source, site, continuation("hint-indexed", record), depth);
     if (subtypeProxyOwner(receiver))
       return unaryTask("len", receiver, site, continuation("hint-length", record), depth);
     if (!userProtocol(receiver)) {
       values.checkConstructionHint(receiver);
-      return valueTask(null, site, after);
+      return valueTask(watchSort ? values.emptyConstructionHint(receiver) : null, site, after);
     }
     return classes.hasSlot(classes.checkingType(receiver), "__len__") ?
       unaryTask("len", receiver, site, continuation("hint-length", record), depth) : hintLookup(record, site);
@@ -2087,8 +2090,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (completion?.kind === "consume-iter") return completion.hinted ?
       iterableHint(completion.receiver, site, continuation("consume-hinted", {...completion, receiver: value}), completion.depth) :
       consumeNext(completion.name, value, completion.result, site, completion.after, completion.depth);
-    if (completion?.kind === "consume-hinted")
+    if (completion?.kind === "consume-hinted") {
+      // A positive or default hint can allocate during a sort even if the iterator yields nothing.
+      if (value !== true) values.markListGrowth(completion.result);
       return consumeNext(completion.name, completion.receiver, completion.result, site, completion.after, completion.depth);
+    }
     if (completion?.kind === "consume-next") {
       const {name, receiver, result, after, depth} = completion;
       state.temporaries.push(value);
@@ -3521,12 +3527,16 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           continue;
         }
         state.temporaries.push(...operationRoots(task));
+        const inPlaceSortKey = completion?.kind === "sort-key" && completion.after?.kind === "sort-inplace";
         if (callable instanceof BoundMethodValue || callable instanceof MethodWrapperValue && callable.kind === "staticmethod" || classes.isInstance(callable)) {
           charge(1);
           if (classes.isInstance(callable)) {
             if (++depth > maxDepth) python("RecursionError", "maximum implicit call dispatch depth exceeded");
             const plan = classes.special(callable, "__call__");
-            if (!plan) python("TypeError", "Instance has no callable type slot");
+            if (!plan) {
+              if (inPlaceSortKey) python("TypeError", "'" + classes.typeOf(callable).name + "' object is not callable");
+              python("TypeError", "Instance has no callable type slot");
+            }
             completion = continuation("relay", {after: completion, receiver: callable});
             if (plan.kind === "value") task = callTask(plan.value, args, keywords, keywordValues, site, completion, depth);
             else task = callTask(plan.callable, plan.args, [], [], site, continuation("invoke", {args, keywords, keywordValues, after: completion, depth}), depth);
@@ -4961,6 +4971,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           task = deliver(value, completion, site); continue;
         }
+        if (inPlaceSortKey) python("TypeError", "'" + classes.typeOf(callable).name + "' object is not callable");
         python("TypeError", "Value is not callable in this profile");
       } catch (error) {
         if (error instanceof NamespaceLookupRequest) {

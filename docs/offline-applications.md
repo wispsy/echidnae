@@ -415,9 +415,9 @@ retain their callable/source owners through pause and collection. The
 pipelines and aggregation. Primitive/function pipelines also run in core-source/1.
 
 [Reverse traversal and stable ordering](interpreter-ordering-traversals.md)
-add native/owned `reversed`, list/expansion length hints, and `sorted` with
-owned key, reverse and rich comparison callbacks. The
+add native/owned `reversed`, list/expansion length hints, and `sorted` and
+`list.sort` with owned key, reverse and rich comparison callbacks. The
 [ordering report](../examples/interpreter_ordering_traversals.py) combines stable ties, lazy
 pipelines and indexed/paired records. Its installed offline checks cover fresh
 source, original callback frames, interruption/restart and a core-profile update.
-In-place list sorting, serialization and remaining native layouts keep separate gates.
+Serialization and remaining native layouts keep separate gates.
