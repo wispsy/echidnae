@@ -5,7 +5,8 @@
   "reference_version": "3.14.7",
   "implemented_stages": [
     "O74",
-    "LA275"
+    "LA275",
+    "LA276"
   ],
   "cases": [
     {
@@ -355,6 +356,24 @@
       "stage": "LA275",
       "source": "def produce(x):\n yield x\np=produce(7).gi_frame.f_locals\nclass Key:\n armed=False\n def __hash__(self):\n  if self.armed:\n   print(\"mapping hash\")\n   p[\"x\"]=81\n  return 23\nk=Key()\np[k]=5\nk.armed=True\nd=dict(p,x=99)\nprint(d[\"x\"],p[\"x\"],list(d)[1] is k)\n",
       "stdout": "mapping hash\nmapping hash\nmapping hash\n99 81 True\n"
+    },
+    {
+      "id": "frame-mapping-subtype-construction-and-reinitialization",
+      "stage": "LA276",
+      "source": "def produce(x,y): yield x\np=produce([7],[8]).gi_frame.f_locals\np[3]=[9]\nclass D(dict):\n def __setitem__(self,key,value): raise ValueError(\"wrong assignment\")\nd=D(p,x=\"override\",last=\"keyword\")\nalias=d\nprint(type(d) is D,list(d),d[\"x\"],d[\"y\"] is p[\"y\"],d[3] is p[3])\nresult=dict.__init__(d,p,last=\"again\",fresh=\"ok\")\nprint(result,d is alias,d[\"x\"] is p[\"x\"],list(d),d[\"last\"],d[\"fresh\"])\nprint(d.update(p,x=31),d[\"x\"],p[\"x\"],list(d))\n",
+      "stdout": "True ['x', 'y', 3, 'last'] override True True\nNone True True ['x', 'y', 3, 'last', 'fresh'] again ok\nNone 31 [7] ['x', 'y', 3, 'last', 'fresh']\n"
+    },
+    {
+      "id": "frame-mapping-native-update-retains-prefix-on-late-read-failure",
+      "stage": "LA276",
+      "source": "def produce(x,y): yield x\np=produce([7],[8]).gi_frame.f_locals\nclass Key:\n armed=False\n def __hash__(self):\n  if self.armed: raise LookupError(\"read failed\")\n  return 23\nk=Key()\np[k]=9\np[\"tail\"]=10\nfor update in (dict.__init__,dict.update):\n target={\"old\":0,\"x\":-1}\n k.armed=True\n try: update(target,p,end=11)\n except LookupError as error: print(str(error),list(target),target[\"x\"] is p[\"x\"],target[\"y\"] is p[\"y\"])\n k.armed=False\n print(update(target,p,end=11),list(target)[3] is k,target[\"end\"])\n",
+      "stdout": "read failed ['old', 'x', 'y'] True True\nNone True 11\nread failed ['old', 'x', 'y'] True True\nNone True 11\n"
+    },
+    {
+      "id": "frame-mapping-native-update-reads-live-values",
+      "stage": "LA276",
+      "source": "def produce(x): yield x\np=produce(1).gi_frame.f_locals\nclass Key:\n armed=False\n def __hash__(self):\n  if self.armed:\n   print(\"read key\")\n   p[\"tail\"]=7\n  return 23\nk=Key()\np[k]=4\np[\"tail\"]=3\nk.armed=True\ntarget={}\ntarget.update(p)\nprint(target[\"tail\"],p[\"tail\"],list(target)[1] is k)\n",
+      "stdout": "read key\nread key\nread key\n7 7 True\n"
     }
   ]
 }
