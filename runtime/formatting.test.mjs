@@ -280,3 +280,24 @@ test('integer character formatting bounds code-point width and releases a failed
   assert.equal(oom.error.code, 'OOM');
   closed(oom);
 });
+
+test('fixed-point formatting bounds precision and grouped output and releases failed results', async () => {
+  for (const [spec, expected] of [
+    ['.65536f', /Float format precision/],
+    ['.65535f', /Float format result length/],
+    ['.50000_f', /Float format result length/],
+    ['65537.2%', /Float format width/],
+  ]) {
+    const result = await run('format(0.0, "' + spec + '")\n');
+    assert.equal(result.error.code, 'BUDGET');
+    assert.match(result.error.message, expected);
+    closed(result);
+  }
+  const exact = await run('print(len(format(0.0, ".65534f")))\n');
+  assert.equal(exact.error, undefined, JSON.stringify(exact.error));
+  assert.equal(exact.stdout, '65536\n');
+  closed(exact);
+  const oom = await run('format(0.0, ".50000f")\n', {}, {maxBytes: 90000});
+  assert.equal(oom.error.code, 'OOM');
+  closed(oom);
+});

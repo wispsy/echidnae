@@ -6,7 +6,7 @@ import {dynamicEvaluator} from "./dynamic-evaluation.mjs";
 import {dynamicCompiler} from "./dynamic-source.mjs";
 import {NATIVE_SUBCLASS_BASES, CONTAINER_METHODS, CONTAINER_METHOD_NAMES} from "./class-values.mjs";
 import {ARITHMETIC_SLOTS, ORDERING_SLOTS, CLASS_PROTOCOL_NAMES, NATIVE_PROTOCOL_KEYS, allowsClassSpecial} from "./class-policy.mjs";
-import {VALUE_LIMITS, StringValue} from "./values.mjs";
+import {VALUE_LIMITS, REAL_FORMAT_PRESENTATIONS, StringValue} from "./values.mjs";
 import {RegistryError} from "./module-registry.mjs";
 import {ModuleValue, FrameValue, FrameLocalsValue, Environment, SOURCE_BUILTINS, environmentCell, GeneratorValue, FunctionValue, CallArguments, Cell, CodeValue, SuperValue, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, NamespaceLookupRequest, InstanceValue, BoundMethodValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue} from "./function-objects.mjs";
 import {completion as continuation, completionRoots, callTask, constructTask, unaryTask, valueTask, itemTask, attributeTask, instanceTask, subclassTask, sliceTask, containsTask, compareTask, dictionaryTask, dictionaryBuildTask, namespaceCreateTask, hierarchyTask, arithmeticTask, numericTask, consumeTask, operationRoots} from "./operations.mjs";
@@ -85,7 +85,13 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (!spec.points.length) return unaryTask("str", receiver, site, after, depth);
     if (owner === "object") python("TypeError", "unsupported format string passed to " + classes.typeOf(receiver).name + ".__format__");
     if (owner === "str") return valueTask(values.formatString(classes.payload(receiver), receiver, spec, classes.typeOf(receiver).name), site, after);
-    if (owner === "int" || owner === "bool") return valueTask(values.formatInteger(classes.payload(receiver), spec, classes.typeOf(receiver).name), site, after);
+    if (owner === "int" || owner === "bool") {
+      const typeName = classes.typeOf(receiver).name;
+      const format = values.parseFormatSpec(spec, typeName, 100);
+      if (REAL_FORMAT_PRESENTATIONS.includes(format.code) && userProtocol(receiver))
+        return numericTask("float", [receiver], site, continuation("float-format-result", {spec, after}), depth);
+      return valueTask(values.formatInteger(classes.payload(receiver), format, typeName), site, after);
+    }
     if (owner === "float") return valueTask(values.formatFloat(classes.payload(receiver), spec, classes.typeOf(receiver).name), site, after);
     hard("UNSUPPORTED", "UnsupportedOperationError", "This native format specification is outside the adopted profile.");
   };
@@ -2190,6 +2196,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (value === (name === "any")) return valueTask(value, site, after);
       return consumeNext(name, receiver, result, site, after, depth);
     }
+    if (completion?.kind === "float-format-result")
+      return valueTask(values.formatFloat(value, completion.spec, "float"), site, completion.after);
     if (["numeric-result","numeric-index"].includes(completion?.kind)) {
       const {name,args,position,slot,after,depth} = completion;
       if (completion.kind === "numeric-result") {
@@ -2197,6 +2205,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         if (["__int__","__index__"].includes(slot)) {
           if (typeof value !== "bigint" && typeof value !== "boolean") python("TypeError",slot + " returned a non-integer value");
           if (typeof value === "boolean") value = values.int(BigInt(value));
+        } else if (slot === "__float__" && after?.kind === "float-format-result") {
+          const payload = classes.payload(value);
+          if (!values.isPrimitive(payload, "float"))
+            python("TypeError", classes.typeOf(args[position]).name + ".__float__ returned non-float (type " + classes.typeOf(value).name + ")");
+          value = payload;
         } else if (slot === "__float__" && !values.isPrimitive(value,"float") || slot === "__complex__" && !values.isComplex(value))
           python("TypeError",slot + " returned an invalid numeric value");
       }

@@ -20,7 +20,8 @@
     "LA323",
     "LA324",
     "LA325",
-    "LA326"
+    "LA326",
+    "LA327"
   ],
   "cases": [
     {
@@ -1827,7 +1828,7 @@
     },
     {
       "id": "format-integer-f-boundary",
-      "stage": "R2",
+      "stage": "LA327",
       "source": "print(repr(format(65,\"f\")))\n",
       "stdout": "'65.000000'\n",
       "profiles": [
@@ -1952,6 +1953,38 @@
         "core-source/1",
         "classes-source/1"
       ]
+    },
+    {
+      "id": "format-percent-scaling-and-layout",
+      "stage": "LA327",
+      "source": "for value in [0.0125, 0.02675, -0.000008, 1.375, 1e308, -float(\"inf\"), -float(\"nan\")]:\n    for spec in [\"%\", \"+z.2%\", \"#.0%\", \"+014,.4_%\", \"\u00b7^16.1%\"]:\n        print(repr(format(value,spec)))\n",
+      "stdout": "'1.250000%'\n'+1.25%'\n'1.%'\n'+00,001.250_0%'\n'\u00b7\u00b7\u00b7\u00b7\u00b7\u00b71.2%\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7'\n'2.675000%'\n'+2.67%'\n'3.%'\n'+00,002.675_0%'\n'\u00b7\u00b7\u00b7\u00b7\u00b7\u00b72.7%\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7'\n'-0.000800%'\n'+0.00%'\n'-0.%'\n'-00,000.000_8%'\n'\u00b7\u00b7\u00b7\u00b7\u00b7-0.0%\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7'\n'137.500000%'\n'+137.50%'\n'138.%'\n'+00,137.500_0%'\n'\u00b7\u00b7\u00b7\u00b7\u00b7137.5%\u00b7\u00b7\u00b7\u00b7\u00b7'\n'inf%'\n'+inf%'\n'inf%'\n'+000000000inf%'\n'\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7inf%\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7'\n'-inf%'\n'-inf%'\n'-inf%'\n'-000000000inf%'\n'\u00b7\u00b7\u00b7\u00b7\u00b7-inf%\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7'\n'nan%'\n'+nan%'\n'nan%'\n'+000000000nan%'\n'\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7nan%\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7'\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-fixed-integer-binary64-conversion",
+      "stage": "LA327",
+      "source": "for value in [True, False, 9007199254740993, -9007199254740995, 10**308]:\n    for spec in [\".0f\", \".2F\", \"+020,.2%\"]:\n        print(format(value,spec))\nfor spec in [\"f\", \"F\", \"%\", \".2147483648f\"]:\n    try: print(format(10**400,spec))\n    except OverflowError as error: print(str(error))\n",
+      "stdout": "1\n1.00\n+000,000,000,100.00%\n0\n0.00\n+000,000,000,000.00%\n9007199254740992\n9007199254740992.00\n+900,719,925,474,099,200.00%\n-9007199254740996\n-9007199254740996.00\n-900,719,925,474,099,584.00%\n100000000000000001097906362944045541740492309677311846336810682903157585404911491537163328978494688899061249669721172515611590283743140088328307009198146046031271664502933027185697489699588559043338384466165001178426897626212945177628091195786707458122783970171784415105291802893207873272974885715430223118336\n100000000000000001097906362944045541740492309677311846336810682903157585404911491537163328978494688899061249669721172515611590283743140088328307009198146046031271664502933027185697489699588559043338384466165001178426897626212945177628091195786707458122783970171784415105291802893207873272974885715430223118336.00\n+000000000000000inf%\nint too large to convert to float\nint too large to convert to float\nint too large to convert to float\nint too large to convert to float\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-fixed-integer-descriptor-conversion",
+      "stage": "LA327",
+      "source": "class Code(int):\n    def __float__(self):\n        print(\"convert\")\n        return 2.0\n    def __int__(self): return 3\n    def __index__(self): return 4\nclass Own(Code):\n    def __format__(self, spec): return \"owned:\"+spec\nprint(format(Code(15),\".1f\"),format(Own(15),\".1f\"),int.__format__(Own(15),\".1%\"))\n",
+      "stdout": "convert\nconvert\n2.0 owned:.1f 200.0%\n"
+    },
+    {
+      "id": "format-fixed-integer-callback-errors",
+      "stage": "LA327",
+      "source": "class Binding:\n    def __get__(self, instance, typ):\n        print(\"bind\")\n        return instance.to_float\nclass Count(int):\n    __float__=Binding()\n    def to_float(self):\n        print(\"call\")\n        return 5.25\nclass Bad(int):\n    def __float__(self): return 1\nclass Fails(int):\n    def __float__(self): raise KeyError(\"conversion failed\")\nprint(int.__format__(Count(1),\".1f\"))\nfor value,spec in [(Count(1),\",_f\"),(Count(1),\".2147483648f\"),(Bad(1),\"f\"),(Fails(1),\".2147483648f\")]:\n    try: print(format(value,spec))\n    except (TypeError,ValueError,KeyError) as error: print(str(error))\n",
+      "stdout": "bind\ncall\n5.2\nCannot specify both ',' and '_'.\nbind\ncall\nprecision too big\nBad.__float__ returned non-float (type int)\n'conversion failed'\n"
     }
   ]
 }

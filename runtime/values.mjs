@@ -3,6 +3,7 @@ import {GeneratorValue, FrameValue, FrameLocalsValue, generatorRoots, Cell, Envi
 import {isPrintable} from "./string-printability.mjs";
 import {divideIntegers, powerIntegers, powerReals, modularPower, roundInteger, roundReal, reprReal, fixedRealDigits, decimalDigit, parseInteger, parseReal, parseComplex, complexArithmetic, complexPower} from "./numeric.mjs";
 export const VALUE_LIMITS = Object.freeze({digits: 4096, text: 65536, items: 1024, depth: 32});
+export const REAL_FORMAT_PRESENTATIONS = "fF%";
 const FORMAT_ALIGNMENTS = new Map([[60, "left"], [62, "right"], [94, "center"], [61, "sign"]]);
 const FORMAT_GROUPINGS = new Map([[44, ","], [95, "_"]]);
 
@@ -586,12 +587,15 @@ export class ValueRuntime {
     for (let index = 0; index < length; index++) padded[left + index] = value.points[index];
     return this.string(padded);
   }
-  formatInteger(value, spec, typeName) {
-    const format = this.parseFormatSpec(spec, typeName, 100);
+  formatInteger(value, format, typeName) {
     const {code, alignment, fill, sign, coerceZero, alternate, width, precision} = format;
+    if (REAL_FORMAT_PRESENTATIONS.includes(code)) {
+      this.charge(valueLayout(value).work);
+      return this.formatReal(this.number(value), format);
+    }
     const radix = {b: 2, o: 8, d: 10, x: 16, X: 16}[code];
     if (radix === undefined && code !== "c") {
-      if ("neEfFgG%".includes(code)) this.fail("UnsupportedOperationError", "This integer presentation is outside the adopted profile.", "UNSUPPORTED");
+      if ("neEgG".includes(code)) this.fail("UnsupportedOperationError", "This integer presentation is outside the adopted profile.", "UNSUPPORTED");
       this.fail("ValueError", "Unknown format code '" + formatCode(code.codePointAt(0)) + "' for object of type '" + typeName + "'");
     }
     if (precision !== null) this.fail("ValueError", "Precision not allowed in integer format specifier");
@@ -620,9 +624,9 @@ export class ValueRuntime {
   }
   formatFloat(value, spec, typeName) {
     const format = this.parseFormatSpec(spec, typeName, 0);
-    if ("\0neEgG%".includes(format.code))
+    if ("\0neEgG".includes(format.code))
       this.fail("UnsupportedOperationError", "This native format specification is outside the adopted profile.", "UNSUPPORTED");
-    if (format.code !== "f" && format.code !== "F")
+    if (!REAL_FORMAT_PRESENTATIONS.includes(format.code))
       this.fail("ValueError", "Unknown format code '" + formatCode(format.code.codePointAt(0)) + "' for object of type '" + typeName + "'");
     return this.formatReal(this.number(value), format);
   }
@@ -630,6 +634,8 @@ export class ValueRuntime {
     const {code, sign, coerceZero, alternate, width, precision} = format;
     if (precision !== null && precision > 0x7fffffffn) this.fail("ValueError", "precision too big");
     this.limit(width <= BigInt(VALUE_LIMITS.text), "Float format width budget exceeded.");
+    const percent = code === "%" ? "%" : "";
+    if (percent) value *= 100;
     let negative = value < 0 || Object.is(value, -0);
     let parts;
     if (!Number.isFinite(value)) {
@@ -638,12 +644,14 @@ export class ValueRuntime {
     } else {
       const places = Number(precision ?? 6n);
       this.limit(places < VALUE_LIMITS.text, "Float format precision budget exceeded.");
+      const minimumLength = places + 1 + Number(places !== 0 || alternate) + percent.length;
+      this.limit(minimumLength <= VALUE_LIMITS.text, "Float format result length budget exceeded.");
       parts = fixedRealDigits(Math.abs(value), places, amount => this.charge(amount));
       parts.decimal = places !== 0 || alternate;
       if (coerceZero && parts.zero) negative = false;
     }
     const head = negative ? "-" : sign === 43 ? "+" : sign === 32 ? " " : "";
-    return this.formatNumericField(format, {...parts, head}, "Float");
+    return this.formatNumericField(format, {...parts, head, suffix: (parts.suffix ?? "") + percent}, "Float");
   }
   formatNumericField(format, {head, digits, decimal = false, fraction = "", suffix = "", groupSize = 3}, kind) {
     const {alignment, fill, zeroFill, width, grouping, fractionGrouping} = format;

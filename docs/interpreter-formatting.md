@@ -248,8 +248,8 @@ a separator can take the output past the requested minimum width. The hard
 result. Integer precision and negative zero coercion raise `ValueError` for
 the adopted presentations.
 
-Locale-aware presentations, float-backed integer presentations,
-other float presentations and nonempty complex format specifications remain under #127.
+Locale-aware presentations, other float presentations and nonempty complex
+format specifications remain under #127.
 
 ## Integer character presentation
 
@@ -279,3 +279,10 @@ groups count from the decimal point. Sign-aware zero padding participates in
 integral grouping. Precision and output length are bounded before large
 allocations. Classes-source/1 exposes the native descriptor and preserves
 owned overrides.
+
+Percentage presentation scales by 100 in binary64 before fixed-point rounding
+and appends `%`, including for infinity and NaN. Integers and booleans also
+admit `f`, `F` and `%`. Native integer conversion rounds the payload to binary64 and raises
+`OverflowError` when it cannot produce a finite value. Integer subtypes
+can supply `__float__` through the existing owned numeric protocol. Spec
+parsing precedes the callback and rendering follows its result.
