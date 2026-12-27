@@ -1254,12 +1254,14 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       }
       else if ((["equal", "not-equal"].includes(op) || Object.hasOwn(ORDERING_SLOTS, op)) &&
           (frame.pool.code.version === 5 && (values.hasUserEquality(stack.at(-2)) || values.hasUserEquality(stack.at(-1))) ||
-           frame.pool.code.version === 4 && ["equal", "not-equal"].includes(op) &&
+           frame.pool.code.version === 4 &&
              [stack.at(-2), stack.at(-1)].some(value => value instanceof DictionaryViewValue && value.kind !== 1))) {
         const right = stack.pop(); dispatch(compareTask(op, stack.pop(), right, summary(frame, cursor)));
       }
       else if (Object.hasOwn(ARITHMETIC_SLOTS, op.startsWith("inplace-") ? op.slice(8) : op) &&
-          (stack.at(-2) instanceof FrameLocalsValue || stack.at(-1) instanceof FrameLocalsValue || stack.at(-2) instanceof ClassNamespaceValue || stack.at(-1) instanceof ClassNamespaceValue || userProtocol(stack.at(-2)) || userProtocol(stack.at(-1)))) {
+          (["bit-and", "bit-or", "bit-xor", "subtract", "inplace-bit-and", "inplace-bit-or", "inplace-bit-xor", "inplace-subtract"].includes(op) &&
+             [stack.at(-2), stack.at(-1)].some(value => value instanceof DictionaryViewValue && value.kind !== 1) ||
+           stack.at(-2) instanceof FrameLocalsValue || stack.at(-1) instanceof FrameLocalsValue || stack.at(-2) instanceof ClassNamespaceValue || stack.at(-1) instanceof ClassNamespaceValue || userProtocol(stack.at(-2)) || userProtocol(stack.at(-1)))) {
         const right = stack.pop(), left = stack.pop(); dispatch(arithmeticTask(op, [left, right], summary(frame, cursor)));
       }
       else { const right = stack.pop(), left = stack.pop(); stack.push(op.startsWith("inplace-") ? values.inplace(op.slice(8), left, right) : values.binary(op, left, right)); }
