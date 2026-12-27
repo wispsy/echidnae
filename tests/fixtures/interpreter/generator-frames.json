@@ -7,7 +7,11 @@
     "O74",
     "LA275",
     "LA276",
-    "LA277"
+    "LA277",
+    "LA278",
+    "LA279",
+    "LA280",
+    "LA282"
   ],
   "cases": [
     {
@@ -399,6 +403,85 @@
       "stage": "LA277",
       "source": "def produce(x): yield x\np=produce(7).gi_frame.f_locals\nclass Key:\n armed=False\n def __hash__(self):\n  if self.armed and \"tail\" in p: del p[\"tail\"]\n  return 23\nk=Key()\np[k]=5\nk.armed=True\nfor make in (lambda:dict(p),lambda:dict(p,new=1)):\n p[\"tail\"]=8\n try: make()\n except KeyError: print(\"missing snapshot key\",\"tail\" in p)\ntarget={\"keep\":1}\np[\"tail\"]=8\ntry: target.update(p,new=1)\nexcept KeyError: print(list(target)[0],target[\"x\"],list(target)[2] is k,\"new\" in target)\n",
       "stdout": "missing snapshot key False\nmissing snapshot key False\nkeep 7 True False\n"
+    },
+    {
+      "id": "frame-mapping-dictionary-display-overrides-and-identity",
+      "stage": "LA278",
+      "source": "def produce(x): yield x\np=produce([7]).gi_frame.f_locals\np[5]=[8]\np[\"name\"]=[9]\nd={\"first\":1,\"x\":0,**p,**{\"name\":10,\"later\":11},\"last\":12}\nprint(list(d),d[\"x\"] is p[\"x\"],d[5] is p[5],d[\"name\"],d[\"last\"])\nprint({**p,**dict(p,x=13)}[\"x\"],p[\"x\"])\n",
+      "stdout": "['first', 'x', 5, 'name', 'later', 'last'] True True 10 12\n13 [7]\n"
+    },
+    {
+      "id": "frame-mapping-display-snapshots-keys-and-reads-live-values",
+      "stage": "LA278",
+      "source": "def produce(x): yield x\np=produce(1).gi_frame.f_locals\nclass Key:\n armed=False\n def __hash__(self):\n  if self.armed:\n   print(\"hash\")\n   p[\"tail\"]=7\n   p[\"late\"]=8\n  return 23\nk=Key()\np[k]=4\np[\"tail\"]=3\nk.armed=True\nd={**p}\nprint(d[\"tail\"],p[\"tail\"],\"late\" in d,\"late\" in p,list(d)[1] is k)\n",
+      "stdout": "hash\nhash\nhash\n7 7 False True True\n"
+    },
+    {
+      "id": "frame-mapping-display-source-key-error",
+      "stage": "LA278",
+      "source": "def produce(x): yield x\np=produce(7).gi_frame.f_locals\nclass Key:\n armed=False\n def __hash__(self):\n  if self.armed and \"tail\" in p: del p[\"tail\"]\n  return 23\nk=Key()\np[k]=5\nk.armed=True\np[\"tail\"]=8\ntry: result={**p,\"last\":9}\nexcept KeyError: print(\"missing key\",\"tail\" in p)\n",
+      "stdout": "missing key False\n"
+    },
+    {
+      "id": "frame-mapping-keyword-expansion-compose",
+      "stage": "LA279",
+      "source": "def produce(x,y): yield x\np=produce([7],[8]).gi_frame.f_locals\np[\"tail\"]=[9]\ndef capture(anchor,/,*,x,**rest):\n print(anchor,x is p[\"x\"],list(rest),rest[\"tail\"] is p[\"tail\"])\ncapture(*[10],prefix=11,**p,**{\"last\":12})\n",
+      "stdout": "10 True ['prefix', 'y', 'tail', 'last'] True\n"
+    },
+    {
+      "id": "frame-mapping-duplicate-stops-expansion-before-later-evaluation",
+      "stage": "LA279",
+      "source": "def produce(x): yield x\np=produce(7).gi_frame.f_locals\nclass Key:\n armed=False\n def __hash__(self):\n  if self.armed: print(\"late hash\")\n  return 23\nk=Key()\np[k]=8\nk.armed=True\ndef capture(**kw): print(\"unexpected call\")\ndef late(): print(\"late argument\")\ntry: capture(x=0,**p,**{\"after\":late()})\nexcept TypeError: print(\"duplicate\")\n",
+      "stdout": "duplicate\n"
+    },
+    {
+      "id": "frame-mapping-non-string-key-validation-follows-expansion",
+      "stage": "LA279",
+      "source": "def produce(x): yield x\np=produce(7).gi_frame.f_locals\nclass Key:\n armed=False\n def __hash__(self):\n  if self.armed: print(\"hash\")\n  return 23\nk=Key()\np[k]=8\nk.armed=True\ndef capture(**kw): print(\"unexpected call\")\ndef late():\n print(\"last expression\")\n return 9\ntry: capture(**p,**{\"after\":late()})\nexcept TypeError: print(\"invalid keyword\")\n",
+      "stdout": "hash\nhash\nhash\nhash\nlast expression\ninvalid keyword\n"
+    },
+    {
+      "id": "frame-mapping-keyword-owned-equality-collision",
+      "stage": "LA279",
+      "source": "def produce(x): yield x\np=produce(7).gi_frame.f_locals\nclass Key:\n armed=False\n def __hash__(self):\n  if self.armed: print(\"hash\")\n  return hash(\"marker\")\n def __eq__(self,other):\n  if self.armed: print(\"equal\",other)\n  return other==\"marker\"\nk=Key()\np[k]=8\nk.armed=True\ndef capture(**kw): print(\"unexpected call\")\ntry: capture(marker=0,**p)\nexcept TypeError: print(\"duplicate\")\n",
+      "stdout": "hash\nequal marker\nduplicate\n"
+    },
+    {
+      "id": "frame-mapping-keyword-source-lookup-error",
+      "stage": "LA279",
+      "source": "def produce(x): yield x\np=produce(7).gi_frame.f_locals\nclass Key:\n armed=False\n def __hash__(self):\n  if self.armed and \"tail\" in p: del p[\"tail\"]\n  return 23\nk=Key()\np[k]=5\nk.armed=True\ndef capture(**kw): print(\"unexpected\")\np[\"tail\"]=8\ntry: capture(**p)\nexcept TypeError: print(\"failed during expansion\",\"tail\" in p)\n",
+      "stdout": "failed during expansion False\n"
+    },
+    {
+      "id": "frame-mapping-inplace-union-retains-destination-on-success",
+      "stage": "LA280",
+      "source": "def produce(x): yield x\np=produce([7]).gi_frame.f_locals\np[\"tail\"]=[8]\nclass D(dict): pass\nclass Redirect(dict):\n def __ior__(self,other): return (\"owned\",other)\nfor target in ({\"seed\":0},D(seed=0)):\n alias=target\n target |= p\n print(target is alias,list(alias),alias[\"x\"] is p[\"x\"])\n result=dict.__ior__(target,p)\n print(result is target, result[\"tail\"] is p[\"tail\"])\nown=Redirect()\nown |= p\nprint(own[0],own[1] is p)\n",
+      "stdout": "True ['seed', 'x', 'tail'] True\nTrue True\nTrue ['seed', 'x', 'tail'] True\nTrue True\nowned True\n"
+    },
+    {
+      "id": "frame-mapping-inplace-union-retains-prefix-on-error",
+      "stage": "LA280",
+      "source": "def produce(x,y): yield x\np=produce([7],[8]).gi_frame.f_locals\nclass Key:\n armed=False\n def __hash__(self):\n  if self.armed: raise LookupError(\"failed lookup\")\n  return 23\nk=Key()\np[k]=9\np[\"tail\"]=10\ntarget={\"old\":0,\"x\":-1}\nalias=target\nk.armed=True\ntry: target |= p\nexcept LookupError as error: print(str(error),target is alias,list(alias),alias[\"x\"] is p[\"x\"])\n",
+      "stdout": "failed lookup True ['old', 'x', 'y'] True\n"
+    },
+    {
+      "id": "frame-mapping-inplace-union-reads-source-after-destination-writes",
+      "stage": "LA280",
+      "source": "def produce(x): yield x\np=produce(7).gi_frame.f_locals\nd={\"x\":0}\nclass Key:\n armed=False\n def __hash__(self):\n  if self.armed:\n   print(\"source sees\",d[\"x\"])\n   p[\"tail\"]=d[\"x\"]\n  return 23\nk=Key()\np[k]=8\np[\"tail\"]=9\nk.armed=True\nd |= p\nprint(d[\"x\"],d[\"tail\"],list(d)[1] is k)\n",
+      "stdout": "source sees 7\nsource sees 7\nsource sees 7\n7 7 True\n"
+    },
+    {
+      "id": "frame-mapping-composed-installed-report",
+      "stage": "LA282",
+      "source": "def record(title, scores):\n revision=1\n yield revision\ngenerator=record(\"Draft\",[7,9])\nnext(generator)\nframe=generator.gi_frame\ngenerator.close()\nlive=frame.f_locals\nlive[\"review\"]=\"ready\"\nsnapshot=dict(live,review=\"snapshot\")\nmerged={\"before\":0,**live}\nalias=merged\nmerged |= live\ndef report(title,/,**fields):\n print(title,list(fields),fields[\"scores\"] is snapshot[\"scores\"],fields[\"review\"])\nreport(\"Report\",**live,**{\"after\":1})\nlive[\"title\"]=\"Final\"\nprint(snapshot[\"title\"],merged[\"title\"],live[\"title\"],merged is alias,snapshot[\"review\"])\n",
+      "stdout": "Report ['title', 'scores', 'revision', 'review', 'after'] True ready\nDraft Draft Final True snapshot\n"
+    },
+    {
+      "id": "frame-mapping-original-dynamic-frame",
+      "stage": "LA282",
+      "source": "def record(title): yield title\np=record(\"Draft\").gi_frame.f_locals\nexec(compile('def fail(self):\\n if self.armed: raise LookupError(\"original frame key\")\\n return 23\\n',\"frame-mapping-original.py\",\"exec\"))\nclass Key:\n armed=False\n __hash__=fail\nk=Key()\np[k]=7\nk.armed=True\ndict(p,review=\"ready\")\n",
+      "error_type": "LookupError",
+      "stdout": ""
     }
   ]
 }

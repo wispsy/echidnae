@@ -894,6 +894,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       const keys = values.tuple(mapping.entries.map(entry => entry.key)); state.temporaries.push(keys);
       return mappingNext({receiver, mapping, keys, position: 0, version: mapping.version, mode, after: null}, site);
     }
+    if (mapping instanceof FrameLocalsValue) {
+      const keys = frameKeyList(mapping); state.temporaries.push(keys);
+      return mappingNext({receiver, mapping, keys, position: 0, version: null, mode, after: null}, site);
+    }
     if (!userProtocol(mapping)) python("TypeError", "Argument after ** must be a mapping");
     let plan;
     try { plan = classes.read(mapping, "keys"); }
@@ -1069,10 +1073,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   const frameEntries = receiver => [
     ...classes.frameKeys(receiver.frame).entries.filter(entry => entry.value.bound).map(entry => [entry.key, entry.value.value]),
     ...(receiver.frame.extras?.entries ?? []).map(entry => [entry.key, entry.value])];
+  const frameKeyList = receiver => values.list(frameEntries(receiver).map(([key]) => key));
   const frameSnapshotNext = (record, site) => record.position === record.keys.items.length ? valueTask(record.result, site, record.after) :
     frameLookup(record.receiver, record.keys.items[record.position], "read", null, null, false, site, continuation("frame-copy-value", record));
   const frameSnapshot = (receiver, site, after) => {
-    const keys = values.list(frameEntries(receiver).map(([key]) => key)); state.temporaries.push(receiver, keys);
+    const keys = frameKeyList(receiver); state.temporaries.push(receiver, keys);
     const result = values.dict([]); state.temporaries.push(result);
     return frameSnapshotNext({receiver, result, keys, position: 0, after}, site);
   };
@@ -2971,6 +2976,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               if (values.isDict(right) || right instanceof FrameLocalsValue) { task = frameUpdate({receiver: left, source: right, self: true, after: completion}, site); continue; }
               task = arithmeticTask("bit-or", args, site, completion, depth, 0, null, true); continue;
             }
+            if (inplace && values.isDict(left)) {
+              task = callTask(classes.builtin("dict.__ior__"), [left, right], [], [], site, completion, depth); continue;
+            }
             if (left instanceof FrameLocalsValue && (values.isDict(right) || right instanceof FrameLocalsValue) || right instanceof FrameLocalsValue && values.isDict(left)) {
               const receiver = left instanceof FrameLocalsValue ? left : right;
               task = frameSnapshot(receiver, site, continuation("frame-result", {action: "task", task, receiver})); continue;
@@ -4030,6 +4038,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             }
             if (["__iadd__", "__imul__", "__isub__", "__iand__", "__ior__", "__ixor__"].includes(nativeName)) {
               if (keywords.length || rest.length !== 1) python("TypeError", nativeName + " takes one argument");
+              if (nativeOwner === "dict" && nativeName === "__ior__" && rest[0] instanceof FrameLocalsValue) {
+                task = populateDictionary(original, rest, [], [], site, continuation("init", {instance: original, after: completion}), depth);
+                continue;
+              }
               const op = {__iadd__: "add", __imul__: "multiply", __isub__: "subtract", __iand__: "bit-and", __ior__: "bit-or", __ixor__: "bit-xor"}[nativeName];
               if (op === "multiply" && userProtocol(operands[0])) { task = unaryTask("index", operands[0], site, continuation("native-repeat", {receiver: original, inplace: true, after: completion}), depth); continue; }
               const result = values.inplace(op, receiver, operands[0]);

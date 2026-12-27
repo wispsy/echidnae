@@ -74,3 +74,85 @@ test('reflected frames reject foreign ownership and failed key materialization s
   assert.equal(environmentCell(first.context.module('app').environment,'g').value.status,'created');
  }finally{first.close();second.close();registry.close();}closed(first.stats());closed(second.stats());
 });
+
+test('frame-local construction retains temporary cyclic mapping owners while parked', async () => {
+ const source = `
+def produce(payload): yield payload
+class Key:
+ armed=False
+ def __hash__(self):
+  if self.armed: print("hash")
+  return 23
+def mapping():
+ p=produce([7]).gi_frame.f_locals
+ key=Key()
+ p[key]=p
+ key.armed=True
+ return p
+constructed=dict(mapping(),label="copied")
+spread={**mapping(),"label":"spread"}
+for result in (constructed,spread):
+ owner=list(result.values())[1]
+ print(result["payload"] is owner["payload"],result["label"])
+`;
+ const {registry}=await compileSourceModules([unit(source)],profile);
+ const session=new ModuleSession(registry);
+ let output='';
+ try {
+  const activation=session.start({maxWork:20000000},text=>{output+=text;});
+  while (activation.state!=='completed') {
+   activation.advance(1);
+   session.memory.collect([],{cleanup:true});
+  }
+  assert.equal(output,'hash\nhash\nhash\nhash\nhash\nhash\nTrue copied\nTrue spread\n');
+ } finally { session.close(); registry.close(); }
+ closed(session.stats());
+});
+
+test('stopping a frame-local merge preserves the prefix in a persistent destination', async () => {
+ const source = `
+def produce(payload): yield payload
+target={"before":0}
+class Key:
+ armed=False
+ def __hash__(self):
+  if self.armed:
+   print("entered")
+   while True: pass
+  return 23
+def start_merge():
+ global target
+ proxy=produce([7]).gi_frame.f_locals
+ key=Key()
+ proxy[key]=8
+ proxy["later"]=9
+ key.armed=True
+ target |= proxy
+def inspect():
+ print(list(target),target["payload"])
+`;
+ const {registry}=await compileSourceModules([unit(source)],profile);
+ try {
+  for (const mode of ['close','cancel','budget']) {
+   const session=new ModuleSession(registry);
+   let output='', cancel=false;
+   try {
+    session.run();
+    const start=session.register('start_merge'), inspect=session.register('inspect');
+    const event=session.enqueue(start,[],{maxSteps:3000,maxWork:20000000,shouldCancel:()=>cancel},text=>{output+=text;});
+    while (!output && session.pending) session.pump(1);
+    assert.equal(output,'entered\n');
+    session.memory.collect([],{cleanup:true});
+    if (mode==='close') assert.equal(event.cancel(),true);
+    if (mode==='cancel') cancel=true;
+    while (session.pending) session.pump();
+    await assert.rejects(event.result,{code:mode==='budget'?'BUDGET':'CANCELLED'});
+    const next=session.enqueue(inspect,[],{},text=>{output+=text;});
+    while (session.pending) session.pump();
+    await next.result;
+    assert.equal(output,"entered\n['before', 'payload'] [7]\n");
+   } finally { session.close(); }
+   closed(session.stats());
+  }
+ } finally { registry.close(); }
+});
