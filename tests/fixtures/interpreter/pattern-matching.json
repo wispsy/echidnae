@@ -17,7 +17,8 @@
     "LA289",
     "LA290",
     "LA291",
-    "LA293"
+    "LA293",
+    "LA294"
   ],
   "cases": [
     {
@@ -428,6 +429,18 @@
       "stage": "LA293",
       "source": "class Key:\n    def __hash__(self):\n        return 23\n    def __repr__(self):\n        print(\"repr\")\n        raise LookupError(\"render failed\")\nclass Keys:\n    one = Key()\n    again = one\nsaved = \"before\"\ntry:\n    match {Keys.one: 7, \"padding\": 9}:\n        case {Keys.one: saved, Keys.again: value}: print(\"unexpected\")\nexcept LookupError as error:\n    print(str(error), saved)\n",
       "stdout": "repr\nrender failed before\n"
+    },
+    {
+      "id": "mapping-duplicate-stops-before-nested-patterns",
+      "stage": "LA294",
+      "source": "class Dotted:\n    one = \"key\"\n    again = \"key\"\n    @property\n    def nested(self):\n        print(\"unexpected nested pattern\")\n        return 9\nclass Source(dict):\n    def __len__(self):\n        print(\"length\")\n        return dict.__len__(self)\n    def get(self, key, default):\n        print(\"get\", key)\n        return dict.get(self, key, default)\nprobe = Dotted()\nfor source in (Source({\"other\": 8, \"more\": 9}), Source({\"key\": 8, \"more\": 9})):\n    original = \"unset\"\n    try:\n        match source:\n            case {probe.one: probe.nested as original, probe.again: value}: print(\"unexpected\")\n            case _: print(\"missing\", original)\n    except ValueError as error:\n        print(str(error), original)\n",
+      "stdout": "length\nget key\nmissing unset\nlength\nget key\nmapping pattern checks duplicate key ('key') unset\n"
+    },
+    {
+      "id": "mapping-hash-collision-is-not-a-duplicate",
+      "stage": "LA294",
+      "source": "class Key:\n    def __init__(self, name):\n        self.name = name\n    def __hash__(self):\n        return 23\n    def __eq__(self, other):\n        return type(other) is Key and self.name == other.name\n    def __repr__(self):\n        print(\"unexpected repr\")\n        return self.name\nclass Dotted:\n    one = Key(\"one\")\n    two = Key(\"two\")\n    opaque = object()\n    again = opaque\nmatch {Dotted.one: [1], Dotted.two: [2]}:\n    case {Dotted.one: [first], Dotted.two: [second], **rest}: print(first, second, len(rest))\ntry:\n    match {Dotted.opaque: 1, \"padding\": 2}:\n        case {Dotted.opaque: first, Dotted.again: second}: print(\"unexpected\")\nexcept ValueError:\n    print(\"duplicate without formatting\")\n",
+      "stdout": "1 2 0\nduplicate without formatting\n"
     }
   ]
 }
