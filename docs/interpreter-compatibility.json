@@ -3107,9 +3107,9 @@
     },
     {
       "id": "ascii",
-      "status": "deferred",
-      "scope": "Not installed; resolving this builtin name raises Python NameError.",
-      "gaps": "No implementation/API support credit from the negative availability probe.",
+      "status": "partial",
+      "scope": "ascii(object, /) escapes non-ASCII code points in the adopted repr result in both source profiles.",
+      "gaps": "Objects outside the adopted repr surface retain its representation boundaries.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -3121,7 +3121,9 @@
       "probes": [
         "builtin-ascii"
       ],
-      "evidence": []
+      "evidence": [
+        "tests/fixtures/interpreter/formatting.json:ascii-code-point-widths"
+      ]
     },
     {
       "id": "bin",

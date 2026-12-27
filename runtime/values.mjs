@@ -4,6 +4,12 @@ import {isPrintable} from "./string-printability.mjs";
 import {divideIntegers, powerIntegers, powerReals, modularPower, roundInteger, roundReal, reprReal, parseInteger, parseReal, parseComplex, complexArithmetic, complexPower} from "./numeric.mjs";
 export const VALUE_LIMITS = Object.freeze({digits: 4096, text: 65536, items: 1024, depth: 32});
 
+function codePointEscape(point) {
+  const width = point <= 255 ? 2 : point <= 65535 ? 4 : 8;
+  const hex = point.toString(16).padStart(width, "0");
+  return [92, width === 2 ? 120 : width === 4 ? 117 : 85, ...Array.from(hex, char => char.charCodeAt(0))];
+}
+
 // CPython's whitespace includes the C0 information separators and U+0085.
 function pythonWhitespace(point) {
   return (point >= 0x09 && point <= 0x0d) || (point >= 0x1c && point <= 0x20) ||
@@ -479,11 +485,7 @@ export class ValueRuntime {
         if (point === quote || point === 92) append(92, point);
         else if ([9, 10, 13].includes(point)) append(92, {9: 116, 10: 110, 13: 114}[point]);
         else if (isPrintable(point, this.charge)) append(point);
-        else {
-          const width = point <= 255 ? 2 : point <= 65535 ? 4 : 8;
-          const hex = point.toString(16).padStart(width, "0");
-          append(92, width === 2 ? 120 : width === 4 ? 117 : 85, ...Array.from(hex, char => char.charCodeAt(0)));
-        }
+        else append(...codePointEscape(point));
       }
       append(quote); return this.string(points);
     }
@@ -491,6 +493,20 @@ export class ValueRuntime {
       typeof value === "bigint" ? value.toString() : null;
     if (text === null) this.fail("UnsupportedOperationError", "Representation of this value is outside the adopted profile.", "UNSUPPORTED");
     return this.string(Array.from(text, char => char.codePointAt(0)));
+  }
+  asciiRepresentation(value, original) {
+    this.charge(value.points.length + 1);
+    const first = value.points.findIndex(point => point > 127);
+    if (first === -1) return original;
+    const points = value.points.slice(0, first);
+    for (let index = first; index < value.points.length; index++) {
+      const point = value.points[index];
+      const part = point <= 127 ? [point] : codePointEscape(point);
+      this.limit(points.length + part.length <= VALUE_LIMITS.text, "ASCII representation length budget exceeded.");
+      this.charge(part.length);
+      points.push(...part);
+    }
+    return this.string(points);
   }
   isSlice(value) { return value instanceof SliceValue; }
   isSequence(value) { return sequence(value) || value instanceof RangeValue || value instanceof MemoryViewValue; }

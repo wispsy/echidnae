@@ -97,13 +97,14 @@ def smoke(require_installed=False, aggregations=False, traversals=False, orderin
             ('addition', 'class Slow:\n def __add__(self,other):\n  print("entered")\n  while True: pass\nsum([1],Slow())\n'),
         ]
     else:
-        stage = 'LA192'
+        stages = {'LA192', 'LA316'}
         frame = '__repr__ at display-original.py:2'
-        restart_source = 'print([1.5],-0.0,{"ready":True})\n'
-        restart_stdout = "[1.5] -0.0 {'ready': True}\n"
+        restart_source = 'print([1.5],-0.0,{"ready":True})\nprint(ascii("é"))\n'
+        restart_stdout = "[1.5] -0.0 {'ready': True}\n'\\xe9'\n"
         callbacks = [(name, 'class Slow:\n def __repr__(self):\n  print("entered")\n  while True: pass\nprint(' + expression + ')\n')
-                     for name, expression in [('list-repr', '[Slow()]'), ('dict-key-repr', '{Slow(): [1.5]}')]]
-    if not (traversals or ordering or frame_locals):
+                     for name, expression in [('list-repr', '[Slow()]'), ('dict-key-repr', '{Slow(): [1.5]}'),
+                                              ('ascii-repr', 'ascii([Slow()])')]]
+    if aggregations:
         stages = {stage}
     checks = []
     with tempfile.TemporaryDirectory() as temporary:

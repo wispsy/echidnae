@@ -7,7 +7,10 @@
     "R1",
     "LA190",
     "LA191",
-    "LA192"
+    "LA192",
+    "LA314",
+    "LA315",
+    "LA316"
   ],
   "cases": [
     {
@@ -1582,6 +1585,68 @@
         }
       ],
       "stdout": "{'report': [1.5]}\n"
+    },
+    {
+      "id": "ascii-code-point-widths",
+      "stage": "LA314",
+      "source": "print(ascii(\"A\u00e9\u00ff\u0100\u03a9\ud83d\ude00\\ud800\\n\\x7f\"))\n",
+      "stdout": "'A\\xe9\\xff\\u0100\\u03a9\\U0001f600\\ud800\\n\\x7f'\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "ascii-repr-quoting-and-retained-call",
+      "stage": "LA314",
+      "source": "render=ascii\ns=\"caf\u00e9's \\ path\"\nprint(render(s), render([s, 1.5, b\"\\xff\"]))\n",
+      "stdout": "\"caf\\xe9's \\\\ path\" [\"caf\\xe9's \\\\ path\", 1.5, b'\\xff']\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "ascii-positional-signature",
+      "stage": "LA314",
+      "source": "def check(call):\n    try: call()\n    except TypeError as error: print(str(error))\ncheck(lambda: ascii())\ncheck(lambda: ascii(1,2))\ncheck(lambda: ascii(object=1))\n",
+      "stdout": "ascii() takes exactly one argument (0 given)\nascii() takes exactly one argument (2 given)\nascii() takes no keyword arguments\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "ascii-repr-result-identity",
+      "stage": "LA315",
+      "source": "class Text(str): pass\nclass Render:\n    def __init__(self, text): self.text=text\n    def __repr__(self): return self.text\nfor text in [Text(\"plain\"), Text(\"\u00e9\"), Text(\"\ud83d\ude00\")]:\n    result=ascii(Render(text))\n    print(result, result is text, type(result) is str)\n",
+      "stdout": "plain True False\n\\xe9 False True\n\\U0001f600 False True\n"
+    },
+    {
+      "id": "ascii-nested-cyclic-repr",
+      "stage": "LA315",
+      "source": "calls=[]\nclass Render:\n    def __init__(self,text): self.text=text\n    def __repr__(self):\n        calls.append(self.text)\n        return self.text\nrecords=[Render(\"\u00e9\")]\nrecords.append(records)\nprint(ascii({\"\u03a9\": records, \"again\": records}))\nprint(calls)\n",
+      "stdout": "{'\\u03a9': [\\xe9, [...]], 'again': [\\xe9, [...]]}\n['\u00e9', '\u00e9']\n"
+    },
+    {
+      "id": "ascii-special-lookup-and-failure",
+      "stage": "LA315",
+      "source": "class Render:\n    @property\n    def __repr__(self):\n        print(\"bind\")\n        return self.render\n    def render(self):\n        print(\"call\")\n        raise ValueError(\"render failed\")\n    def __str__(self): return \"unused\"\nr=Render()\nr.__repr__=lambda: \"instance\"\ntry: ascii(r)\nexcept ValueError as error: print(str(error))\nclass Bad:\n    def __repr__(self): return 7\nascii(Bad())\n",
+      "stdout": "",
+      "error_type": "AttributeError"
+    },
+    {
+      "id": "ascii-repr-body-attribute-error",
+      "stage": "LA315",
+      "source": "class Render:\n    def __repr__(self):\n        raise AttributeError(\"body\")\nascii(Render())\n",
+      "stdout": "",
+      "error_type": "AttributeError"
+    },
+    {
+      "id": "ascii-composed-installed-report",
+      "stage": "LA316",
+      "source": "class Reading:\n    def __init__(self,name,value):\n        self.name=name\n        self.value=value\n    def __repr__(self):\n        return \"Reading\"+repr((self.name,self.value))\nentries=[Reading(\"caf\u00e9\",21.5),Reading(\"\ud83c\udf21\",1e-5)]\nreport={\"station\":\"\u00cele\",\"entries\":entries}\nhistory=[report]\nhistory.append(history)\nprint(ascii(history))\n",
+      "stdout": "[{'station': '\\xcele', 'entries': [Reading('caf\\xe9', 21.5), Reading('\\U0001f321', 1e-05)]}, [...]]\n"
     }
   ]
 }

@@ -1346,7 +1346,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return attributeTask(completion.error, "obj", site, continuation("attribute-context-object", completion), 0, "set", null, null, completion.receiver);
     if (completion?.kind === "attribute-context-object")
       return unaryTask("attribute-error", completion.error, site, completion.after);
-    while (["init", "relay", "attribute-context", "subclass-result", "vars-result", "property-name", "attribute-fallback", "protocol-result", "format-result", "index-result", "item-result"].includes(completion?.kind)) {
+    while (["init", "relay", "attribute-context", "subclass-result", "vars-result", "property-name", "attribute-fallback", "protocol-result", "format-result", "ascii-result", "index-result", "item-result"].includes(completion?.kind)) {
       count("deliver:" + completion.kind);
       if (completion.kind === "init") {
         if (value !== null) python("TypeError", "__init__() should return None");
@@ -1359,6 +1359,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         if (typeof value === "boolean") value = values.int(BigInt(value));
       } else if (completion.kind === "format-result") {
         if (!values.isString(classes.payload(value))) python("TypeError", completion.slot + " returned non-string (type " + classes.typeOf(value).name + ")");
+      } else if (completion.kind === "ascii-result") {
+        value = values.asciiRepresentation(classes.payload(value), value);
       } else if (completion.kind === "protocol-result") {
         if (completion.slot === "__bool__") {
           if (typeof value !== "boolean") python("TypeError", "__bool__() should return bool");
@@ -5044,6 +5046,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             count("builtin:repr");
             if (args.length !== 1 || keywords.length) python("TypeError", "repr() requires one positional argument");
             task = unaryTask("repr", args[0], site, completion, depth); continue;
+          }
+          if (callable.name === "ascii") {
+            count("builtin:ascii");
+            if (keywords.length) python("TypeError", "ascii() takes no keyword arguments");
+            if (args.length !== 1) python("TypeError", "ascii() takes exactly one argument (" + args.length + " given)");
+            task = unaryTask("repr", args[0], site, continuation("ascii-result", {after: completion}), depth); continue;
           }
           if (callable.name === "str" && args.length === 1 && !keywords.length && (userProtocol(args[0]) || exceptionDisplay(args[0]) || containerDisplay(args[0]))) {
             count("builtin:str"); task = unaryTask("str", args[0], site, completion, depth); continue;

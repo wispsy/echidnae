@@ -31,7 +31,7 @@ operation path in each case.
 
 Default address-bearing object/class/function/module
 displays, exception repr, __format__/format, format specifications, f-strings,
-t-strings, ascii and byte decoding remain explicit future work in INT-TEXT-01.
+t-strings and byte decoding remain explicit future work in INT-TEXT-01.
 An instance with no adopted representation must fail UNSUPPORTED rather than
 receive an invented default display. Primitive value support does not imply its
 full display API. Direct attribute access to a missing root object method retains
@@ -181,3 +181,18 @@ display belongs to source bytecode 4/5. It also reconciles three earlier syntax
 cases whose qualified metadata tuples can now be displayed, retaining their
 original assertions and adding full native-field/argument observations. The
 independent prior-compound metadata boundary remains explicit at field access.
+
+## ASCII representations
+
+`ascii(object, /)` applies the adopted `repr` operation once, then escapes each
+non-ASCII code point in the result with lowercase hexadecimal digits and the
+Python `\x`, `\u` or `\U` width. Existing ASCII characters, including
+backslashes from `repr`, pass through. An already ASCII result retains its
+identity and any string subtype. Escaping produces an exact string and is
+subject to the same work, text and allocation limits as other displays.
+
+Both source profiles admit the builtin. Classes-source/1 uses the same
+type-level descriptor binding, callback ordering, error propagation and owned
+continuations as `repr`. The formatting corpus and installed console exercise
+nested values, interruption during a representation callback, and fresh offline
+execution. Availability is bounded by the representation types above.
