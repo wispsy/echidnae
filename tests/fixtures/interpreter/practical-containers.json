@@ -46,7 +46,9 @@
     "LA-260",
     "LA-261",
     "LA-262",
-    "LA-263"
+    "LA-263",
+    "LA-264",
+    "LA-265"
   ],
   "cases": [
     {
@@ -2991,6 +2993,22 @@
       "stage": "LA-263",
       "source": "class Key:\n def __init__(self,name): self.name=name\n def __hash__(self): print(\"hash\",self.name); return 7\n def __eq__(self,other): print(\"equal\",self.name,other.name); return True\na=Key(\"a\")\nb=Key(\"b\")\nv={a:1}.keys()\ns={b}\nf=frozenset(s)\nprint(next(iter(v&s)) is a)\nprint(next(iter(f&v)) is b)\n",
       "stdout": "hash a\nhash b\nhash a\nequal b a\nTrue\nhash b\nequal a b\nhash b\nTrue\n"
+    },
+    {
+      "id": "dict-view-composed-live-workflow",
+      "stage": "LA-264",
+      "source": "records={\"queued\":1,\"running\":2}\nprevious={\"queued\":1,\"done\":3}\nkeys=records.keys()\nitems=records.items()\nprint(keys>={\"queued\"}, items==previous.items())\nprint(sorted(keys&previous), sorted(keys|previous), sorted(keys-previous))\nprint(sorted(items^previous.items()))\nrecords[\"queued\"]=9\nrecords[\"done\"]=3\nprint(items>previous.items(), sorted(items^previous.items()))\nprint(sorted(keys-previous), keys=={\"done\",\"queued\",\"running\"})\n",
+      "stdout": "True False\n['queued'] ['done', 'queued', 'running'] ['running']\n[('done', 3), ('running', 2)]\nFalse [('queued', 1), ('queued', 9), ('running', 2)]\n['running'] True\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "dict-view-union-proxy-operand-order",
+      "stage": "LA-265",
+      "source": "class Key:\n def __hash__(self): print(\"hash\"); return 5\nkey=Key()\nd={key:1}\nproxy=d.keys().mapping\nview={}.keys()\nprint(next(iter(view|proxy)) is key)\nprint(next(iter(proxy|view)) is key)\nprint(next(iter(view.__ror__(proxy))) is key)\n",
+      "stdout": "hash\nhash\nTrue\nTrue\nhash\nTrue\n"
     }
   ]
 }

@@ -1,6 +1,6 @@
 """Known source-console assets, canonical LF bytes; refresh with scripts/lock_interpreter.py."""
 
-ENGINE_FINGERPRINT = '124e0277085b51c1e34e13d2fb8c5421875482b9209cf153097050eb9779b3e9'
+ENGINE_FINGERPRINT = 'fdf22eaa7b8f68912aadeb48449e6d13136ff9890f5e7f896981c01aa3a18ae3'
 ENGINE_FILES = (
     ('browser-protocol.mjs', 10966, '85f50d640eaa5324cf62e75f5dc6050186bf167201208d26e84a49efd74bf499'),
     ('bytecode.mjs', 6836, 'e76fabeea879bc1da8016283f7e74df5974479666b100199c2d3c31a53b8ecf4'),
@@ -26,7 +26,7 @@ ENGINE_FILES = (
     ('module-session.mjs', 12883, 'b7b7859d18ecfee53cc79fbb3eb92820eabe0ad67ea97f5d317d5c59bd0619f1'),
     ('native-namespaces.mjs', 222970, '82fe51b162840bae67e65c61de875d6379b3fc15bd8f04f3a0cecf7b0ded42c9'),
     ('numeric.mjs', 16962, 'c6c05590f995d4cd8fbd77eae4cacc85e4604f42de7cfdbfacd66d61939c645a'),
-    ('operation-runtime.mjs', 387661, '2f931dc6d1f0ecab896072c1b55da6eecf0a727d709e850cf88a53876465d633'),
+    ('operation-runtime.mjs', 387696, '2b8b34a0c5b483e28c864469d6ef818be5f4e5227ef459fbbc3307894c5f9ba9'),
     ('operations.mjs', 72284, '1f1d41dea8de24153289ef0092aaf3c39440557e9dc7b9e19df73ff45abfaa5f'),
     ('sorting.mjs', 4000, '31a667c0d866cb2aedb53c91b9ec628b905ebcc60692bb8639868faf36b55cfb'),
     ('source-compiler.mjs', 64191, '3a87a91fa75333e1cc8b41c009f85e430035e2a3d156e83b6cbc2cd45a7737c1'),
