@@ -1260,7 +1260,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (current.kind === "next-default") return valueTask(current.default, site, current.after);
       if (current.kind === "for-next") return valueTask(null, site, continuation("for-exhausted"));
       if (current.kind === "search-next") return valueTask(false, site, current.after);
-      if (current.kind === "disjoint-next") return valueTask(true, site, current.after);
+      if (current.kind === "view-scan-next") return valueTask(current.exhausted, site, current.after);
       if (current.kind === "display-next") return valueTask(current.receiver, site, current.after);
       if (["unpack-next", "unpack-rest-next"].includes(current.kind)) return unpackFinish(current, site);
       if (current.kind === "call-star-next") return valueTask(current.receiver, site, current.after);
@@ -2192,11 +2192,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (value === completion.key) return valueTask(true, site, completion.after);
       return compareTask("equal", value, completion.key, site, continuation("search-equal", completion), completion.depth);
     }
-    if (completion?.kind === "disjoint-iter") return disjointNext({...completion, iterator: value}, site);
-    if (completion?.kind === "disjoint-next")
-      return containsTask(completion.receiver, value, site, continuation("disjoint-member", completion), completion.depth);
-    if (completion?.kind === "disjoint-member")
-      return value ? valueTask(false, site, completion.after) : disjointNext(completion, site);
+    if (completion?.kind === "view-scan-iter") return viewScanNext({...completion, iterator: value}, site);
+    if (completion?.kind === "view-scan-next")
+      return containsTask(completion.receiver, value, site, continuation("view-scan-member", completion), completion.depth);
+    if (completion?.kind === "view-scan-member")
+      return value === completion.expectedMember ? viewScanNext(completion, site) :
+        valueTask(!completion.exhausted, site, completion.after);
     if (completion?.kind === "iter-result") {
       if (!(values.isIterator(value) || userProtocol(value) && classes.hasSlot(classes.checkingType(value), "__next__")))
         python("TypeError", "__iter__ returned a non-iterator");
@@ -2434,8 +2435,22 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     state.temporaries = operationRoots(task);
     return task;
   };
-  const disjointNext = (record, site) => {
-    const task = unaryTask("next", record.iterator, site, continuation("disjoint-next", record), record.depth);
+  const isSetView = value => value instanceof DictionaryViewValue && value.kind !== 1;
+  const setLikeSize = value => {
+    if (isSetView(value)) return value.dictionary.entries.length;
+    const payload = classes.payload(value);
+    return values.isSet(payload) ? payload.storage.entries.length : null;
+  };
+  const viewScan = (receiver, source, expectedMember, exhausted, site, after, depth) =>
+    unaryTask("iter", source, site, continuation("view-scan-iter", {receiver, source, expectedMember, exhausted, after, depth}), depth);
+  const viewComparison = (operation, receiver, other, site, after, depth) => {
+    const size = setLikeSize(other), inverted = operation === "not-equal";
+    if (size === null) return null;
+    if (receiver.dictionary.entries.length !== size) return valueTask(inverted, site, after);
+    return viewScan(other, receiver, true, !inverted, site, after, depth);
+  };
+  const viewScanNext = (record, site) => {
+    const task = unaryTask("next", record.iterator, site, continuation("view-scan-next", record), record.depth);
     state.temporaries = operationRoots(task);
     return task;
   };
@@ -3012,6 +3027,14 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               if (values.isDict(a)) values.enableNamespace(a);
               if (values.isDict(b)) values.enableNamespace(b);
               task = compareTask(operation, a, b, site, proxyRelay(left, right, completion), depth); continue;
+            }
+          }
+          if (!ordering && (isSetView(left) || isSetView(right))) {
+            const receiver = isSetView(left) ? left : right, other = receiver === left ? right : left;
+            if (!userProtocol(other) || receiver === left || position > 0) {
+              const comparison = viewComparison(operation, receiver, other, site, completion, depth);
+              if (comparison !== null) { task = comparison; continue; }
+              if (!userProtocol(other)) { task = valueTask(operation === "not-equal", site, completion); continue; }
             }
           }
           if (!ordering && values.isSet(left) && values.isSet(right)) { left = left.storage; right = right.storage; }
@@ -4543,6 +4566,13 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             const [receiver, other] = args, name = callable.name.slice(callable.name.indexOf(".") + 1);
             const proxy = receiver instanceof ClassNamespaceValue, view = receiver instanceof DictionaryViewValue;
             if (!(proxy || view)) python("TypeError", "Native mapping operation requires a matching receiver");
+            if (isSetView(receiver) && ["__eq__", "__ne__"].includes(name)) {
+              if (keywords.length) python("TypeError", "wrapper " + name + "() takes no keyword arguments");
+              if (args.length !== 2) python("TypeError", "expected 1 argument, got " + (args.length - 1));
+              task = viewComparison(NATIVE_COMPARISONS[name], receiver, other, site, completion, depth) ??
+                valueTask(moduleContext.builtin("NotImplemented", () => allocate(NotImplementedValue)), site, completion);
+              continue;
+            }
             if (view && name === "isdisjoint") {
               if (keywords.length) python("TypeError", callable.name + "() takes no keyword arguments");
               if (args.length !== 2) python("TypeError", callable.name + "() takes exactly one argument (" + (args.length - 1) + " given)");
@@ -4551,7 +4581,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               const otherSize = other instanceof DictionaryViewValue && other.kind !== 1 ? other.dictionary.entries.length :
                 values.isSet(other) ? other.storage.entries.length : size;
               const [target, source] = size < otherSize ? [other, receiver] : [receiver, other];
-              task = unaryTask("iter", source, site, continuation("disjoint-iter", {receiver: target, source, depth, after: completion}), depth); continue;
+              task = viewScan(target, source, false, true, site, completion, depth); continue;
             }
             const owner = proxy ? subtypeProxyOwner(receiver) : null;
             if (owner && ["keys", "values", "items", "copy", "get"].includes(name)) {

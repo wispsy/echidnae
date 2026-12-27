@@ -39,7 +39,8 @@
     "LA-252",
     "LA-253",
     "LA-254",
-    "LA-255"
+    "LA-255",
+    "LA-256"
   ],
   "cases": [
     {
@@ -1687,12 +1688,10 @@
       "stdout": "7\n"
     },
     {
-      "id": "dict-view-set-boundary",
-      "stage": "ViewSets",
+      "id": "dict-view-set-equality",
+      "stage": "LA-256",
       "source": "print({1:7}.keys()=={1})\n",
-      "stdout": "True\n",
-      "owner": "#116",
-      "boundary": "Dictionary view set-like comparison and algebra require their own finite API contract."
+      "stdout": "True\n"
     },
     {
       "id": "composed-record-queue",
@@ -2810,6 +2809,46 @@
       "stage": "LA-255",
       "source": "def feed():\n print(\"first\")\n yield 1\n print(\"last\")\nprint({}.keys().isdisjoint(feed()))\n",
       "stdout": "first\nlast\nTrue\n"
+    },
+    {
+      "id": "dict-view-equality-live",
+      "stage": "LA-256",
+      "source": "d={1:7,2:8}\nkeys=d.keys()\nprint(keys=={2,1}, {2,1}==keys, keys!=frozenset([1,2]))\nprint(keys=={1:0,2:0}.keys(), keys==[1,2], keys==d.values())\ndel d[1]\nprint(keys!={1,2}, keys=={2})\n",
+      "stdout": "True True False\nTrue False False\nTrue True\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "dict-view-equality-unhashable-items",
+      "stage": "LA-256",
+      "source": "item=[]\nd={1:item}\nprint(d.items()=={1:[]}.items(), d.items()!={1:[7]}.items())\nprint(d.items()==d.items(), d.items()==d.values())\ntry:\n print(d.items()=={(1,7)})\nexcept TypeError:\n print(\"unhashable pair\")\n",
+      "stdout": "True True\nTrue False\nunhashable pair\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "dict-view-equality-owned-membership",
+      "stage": "LA-256",
+      "source": "class Truth:\n def __bool__(self): print(\"truth\"); return True\nclass V:\n def __eq__(self, other): print(\"equal\"); return Truth()\nclass K:\n def __hash__(self): print(\"hash\"); return 5\nk=K()\na={k:V()}.items()\nb={k:V()}.items()\nprint(a==b)\nprint(a==a)\nprint(a!={}.items())\n",
+      "stdout": "hash\nhash\nhash\nequal\ntruth\nTrue\nhash\nTrue\nTrue\n"
+    },
+    {
+      "id": "dict-view-equality-native-dispatch",
+      "stage": "LA-256",
+      "source": "class Other:\n def __eq__(self, other): return \"other equality\"\n def __ne__(self, other): return \"other inequality\"\nv={1:2}.keys()\nprint(v==Other(), Other()!=v)\nprint(v.__eq__([]), v.__ne__([]))\nprint(type(v).__eq__(v,{1}), type(v).__ne__(v,{1,2}))\n",
+      "stdout": "other equality other inequality\nNotImplemented NotImplemented\nTrue True\n"
+    },
+    {
+      "id": "dict-view-algebra-boundary",
+      "stage": "ViewSets",
+      "source": "print(len({1:7}.keys().__and__({1})))\n",
+      "stdout": "1\n",
+      "owner": "#116",
+      "boundary": "Dictionary view set algebra requires its own finite API contract."
     }
   ]
 }
