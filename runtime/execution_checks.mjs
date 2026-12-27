@@ -1,12 +1,15 @@
 // Test harness only; excluded from the pinned application asset closure.
 import {compileSourceModules} from './source-modules.mjs';
+import {compileProfileSource} from './library-profiles.mjs';
 import {ModuleSession} from './module-session.mjs';
 import {Execution} from './functions.mjs';
 
 export async function runExecutionRequest(request) {
   let registry = null, session = null, stdout = '', response, compilation = null, boundaries = 0;
   try {
-    const result = await compileSourceModules(request.modules, {entry: request.entry || 'app', ...request.compileOptions});
+    const result = request.profile === undefined ?
+      await compileSourceModules(request.modules, {entry: request.entry || 'app', ...request.compileOptions}) :
+      await compileProfileSource(request.source, {profile: request.profile, libraries: request.libraries, ...request.compileOptions});
     registry = result.registry; compilation = result.compilations;
     session = new ModuleSession(registry, {memoryLimits: request.memoryLimits});
     const context = session.context;

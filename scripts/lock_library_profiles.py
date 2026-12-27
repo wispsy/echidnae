@@ -19,13 +19,24 @@ def descriptor(path):
 
 
 def catalog():
-    profiles = {}
-    for identity, modules in [('core-only/1', []), ('operator/1', [{
-        'name': 'operator', 'package': False, 'imports': [],
-        'source': descriptor('library/operator.py'), 'notice': descriptor('licenses/POCKET-PYTHON.txt')}])]:
-        value = {'id': identity, 'modules': modules}
-        profiles[identity] = {**value, 'fingerprint': hashlib.sha256(encoded(value)).hexdigest()}
-    return profiles
+    notice = descriptor('licenses/POCKET-PYTHON.txt')
+    profiles = [
+        {'id': 'core-only/1', 'modules': []},
+        {'id': 'operator/1', 'modules': [
+            {'name': 'operator', 'package': False, 'imports': [],
+             'source': descriptor('library/operator.py'), 'notice': notice},
+        ]},
+        {'id': 'pattern-abcs/1', 'language_profile': 'classes-source/1', 'modules': [
+            {'name': 'abc', 'package': False, 'imports': [],
+             'source': descriptor('library/abc.py'), 'notice': notice},
+            {'name': 'collections', 'package': True, 'imports': [],
+             'source': descriptor('library/collections/__init__.py'), 'notice': notice},
+            {'name': 'collections.abc', 'package': False, 'imports': ['abc'],
+             'source': descriptor('library/collections/abc.py'), 'notice': notice},
+        ]},
+    ]
+    return {value['id']: {**value, 'fingerprint': hashlib.sha256(encoded(value)).hexdigest()}
+            for value in profiles}
 
 
 def outputs():

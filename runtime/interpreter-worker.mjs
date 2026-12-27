@@ -1,6 +1,6 @@
-import {compileSourceModules} from "./source-modules.mjs";
 import {ModuleSession} from "./module-session.mjs";
-import {verifyLibraries, profileModules} from "./library-selection.mjs";
+import {compileSelectedSource} from "./source-modules.mjs";
+import {verifyLibraries, requireLibraryLanguage} from "./library-selection.mjs";
 import {Peer, CONSOLE_LIMITS, application, capabilities, limits, record, exact, fields, request,
   failure, exception, readText, sourceValue, textValue, diagnostic, checkError} from "./browser-protocol.mjs";
 
@@ -37,8 +37,8 @@ export function attachInterpreterWorker(port) {
       if (!exact(message.arguments, ["source"])) throw exception(failure("BAD_VALUE", "Run requires only source.", "host", "HostError"));
       const source = readText(message.arguments.source, peer.limits.source_bytes);
       sourceValue(source, peer.limits);
-      const result = await compileSourceModules(profileModules(source, selection),
-      {entry: "app", languageProfile, maxBytes: peer.limits.source_bytes, maxWork: peer.limits.compile_work, shouldCancel: cancelled});
+      const result = await compileSelectedSource(source, selection,
+        {languageProfile, maxBytes: peer.limits.source_bytes, maxWork: peer.limits.compile_work, shouldCancel: cancelled});
       registry = result.registry;
       if (state === "closed" || token.cancelled) throw exception(failure("CANCELLED", "Run cancelled.", "host", "HostError"));
       session = new ModuleSession(registry, {memoryLimits: {maxBytes: peer.limits.memory_bytes,
@@ -83,6 +83,7 @@ export function attachInterpreterWorker(port) {
       if (!exact(message.limits, Object.keys(CONSOLE_LIMITS))) throw new Error("Explicit effective limits required.");
       peer.limits = bounds; state = "initializing";
       selection = await verifyLibraries(extended ? message.library_profile : "core-only/1", extended ? message.libraries : []);
+      requireLibraryLanguage(selection, languageProfile);
       if (state === "closed") return;
       state = "ready";
       peer.send("ready", {application: identity, capabilities: grants.map(grant => grant.id), limits: bounds,

@@ -1,4 +1,5 @@
 import {LIBRARY_CATALOG} from "./library-catalog.mjs";
+const selections = new WeakSet();
 
 const freeze = value => {
   if (value && typeof value === "object") { Object.values(value).forEach(freeze); Object.freeze(value); }
@@ -45,11 +46,18 @@ export async function verifyLibraries(id, input) {
           await digest(records[index][key]) !== profile.modules[index][key].sha256) fail("Library " + key + " differs from its reviewed identity.", "LIBRARY_INTEGRITY");
     }
   }
-  return freeze({id, fingerprint: profile.fingerprint, modules: records});
+  const selection = freeze({id, fingerprint: profile.fingerprint, modules: records});
+  selections.add(selection);
+  return selection;
 }
 export function profileModules(source, selection) {
   return [{name: "app", package: false, source, imports: selection.modules.map(item => item.name),
     notice: "Source entered in the local console; no redistribution license is inferred."}, ...selection.modules];
+}
+export function requireLibraryLanguage(selection, language = "core-source/1") {
+  if (!selections.has(selection)) fail("A verified library selection is required.");
+  const required = libraryProfile(selection.id).language_profile;
+  if (required && language !== required) fail(selection.id + " requires " + required + ".");
 }
 export function isSourceLocation(filename) {
   return filename === "sources/app.py" || Object.values(LIBRARY_CATALOG).some(profile =>

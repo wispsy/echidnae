@@ -175,6 +175,7 @@ export class MemoryArena {
     for (const value of this.#records.keys()) { this.#scopes.at(-1)?.charge(1); if (value instanceof Type) result.push(value); }
     return result;
   }
+  hasLiveValue(value) { return this.#records.has(value); }
   identityHash(value) {
     this.active();
     if (!this.#records.has(value)) throw new TypeError("Identity hashes require a live arena object.");

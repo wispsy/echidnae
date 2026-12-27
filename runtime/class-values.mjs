@@ -14,12 +14,20 @@ export const CONTAINER_METHODS = Object.freeze({
 });
 export const CONTAINER_METHOD_NAMES = new Set(Object.values(CONTAINER_METHODS).flat());
 export const CLASS_LIMITS = Object.freeze({bases: 16, mro: 64, attributes: 128, name: 256});
+const ABC_NATIVE_TYPES = Object.freeze({
+  sequence: new Set(["list", "tuple", "range", "str", "bytes", "bytearray", "memoryview"]),
+  mapping: new Set(["dict", "mappingproxy", "FrameLocalsProxy"]),
+});
+const NATIVE_MATCH_KINDS = Object.freeze({
+  list: "sequence", tuple: "sequence", range: "sequence", memoryview: "sequence",
+  dict: "mapping", mappingproxy: "mapping", FrameLocalsProxy: "mapping",
+});
 const NATIVE_TYPES = new Set(["list_reverseiterator", "reversed", "map", "filter", "enumerate", "zip", "type", "bool", "int", "float", "complex", "str", "list", "tuple", "dict", "range", "slice", "set", "frozenset", "bytes", "bytearray", "memoryview",
   "mappingproxy", "super", "property", "staticmethod", "classmethod", "NoneType", "NotImplementedType", "function", "method", "method-wrapper", "method_descriptor", "wrapper_descriptor", "builtin_function_or_method", "generator", "module", "code", "frame", "FrameLocalsProxy", "cell", "traceback",
   "list_iterator", "tuple_iterator", "str_iterator", "str_ascii_iterator", "dict_keyiterator", "range_iterator", "longrange_iterator", "set_iterator", "bytes_iterator", "bytearray_iterator", "memory_iterator", "iterator", "callable_iterator", ...Object.keys(EXCEPTIONS)]);
 for (const name of Object.keys(NATIVE_NAMESPACES)) if (name !== "object") NATIVE_TYPES.add(name);
 const NAMESPACE_DESCRIPTOR_KINDS = new Set(["method_descriptor", "wrapper_descriptor", "classmethod_descriptor", "getset_descriptor", "member_descriptor"]);
-const META_SPECIALS = new Set([...METACLASS_PROTOCOLS, "__subclasses__", "__slots__", "__mro_entries__", "__orig_bases__", "__prepare__", "__classcell__", "__classdictcell__", "__bases__", "__firstlineno__", "__static_attributes__", "__weakref__", "__dict__", "__new__", "__init__", "__init_subclass__", "__call__", "__module__", "__qualname__", "__instancecheck__", "__subclasscheck__", "__dir__", "__getattribute__", "__getattr__", "__name__", "__isabstractmethod__", "__doc__", "__setattr__", "__delattr__", "__match_args__"]);
+const META_SPECIALS = new Set([...METACLASS_PROTOCOLS, "__subclasses__", "__slots__", "__mro_entries__", "__orig_bases__", "__prepare__", "__classcell__", "__classdictcell__", "__bases__", "__firstlineno__", "__static_attributes__", "__weakref__", "__dict__", "__new__", "__init__", "__init_subclass__", "__call__", "__module__", "__qualname__", "__instancecheck__", "__subclasscheck__", "__dir__", "__getattribute__", "__getattr__", "__name__", "__isabstractmethod__", "__doc__", "__setattr__", "__delattr__", "__match_args__", "__abstractmethods__"]);
 const NATIVE_CHECK_METHODS = new Set(["type.__instancecheck__", "type.__subclasscheck__"]);
 const NATIVE_COPY_METHODS = new Set(["property.getter", "property.setter", "property.deleter"]);
 const NATIVE_PROPERTY_METHODS = new Set([...NATIVE_COPY_METHODS, "property.__set_name__"]);
@@ -301,11 +309,12 @@ const NATIVE_WRAPPER_DIRECTORY_KEYS = Object.freeze([
 ]);
 
 export class ClassRuntime {
-  constructor({memory = null, charge = () => {}, fail = null, values = null, builtin = null} = {}) {
+  constructor({memory = null, charge = () => {}, fail = null, values = null, builtin = null, patternABCs = false} = {}) {
     this.memory = memory; this.charge = charge;
     this.fail = fail || ((name, message, code = "PYTHON") => { throw Object.assign(new Error(message), {name, code}); });
     this.values = values || new ValueRuntime({memory, charge, fail: this.fail});
     this.builtin = builtin || (name => this.make(BuiltinValue, name));
+    this.patternABCs = patternABCs;
     this.values.nativeCallableDescriptor = name => this.builtin(name);
   }
   make(Type, ...args) {
@@ -373,6 +382,11 @@ export class ClassRuntime {
     const customMro = metaclass instanceof ClassValue && (this.hasSlot(metaclass, "mro") || !this.hasTypeNamespace({metaclass}));
     const parents = customMro ? [] : this.mergeMro(bases);
     const type = new ClassValue(name, qualname, module, bases, parents, namespace, false, metaclass, !dynamic, automaticHash);
+    if (this.patternABCs) for (const base of bases) {
+      this.charge(1);
+      const kind = this.matchKind(base);
+      if (kind) { type.abcMatchKind = kind; break; }
+    }
     type.storage = this.storageLayout(name, bases, namespace, slotNames);
     type.mroPending = customMro; type.customMro = customMro;
     type.protocolNames = protocolNames?.length ? [...protocolNames] : null;
@@ -2142,6 +2156,42 @@ export class ClassRuntime {
     this.touch(type); this.touch(parent);
     for (const base of this.mro(type)) { this.charge(1); if (base === parent) return true; }
     return false;
+  }
+  abcSubclass(type, parent) {
+    if (!this.isType(type)) this.fail("TypeError", "issubclass() arg 1 must be a class");
+    const pending = [type], seen = new Set();
+    while (pending.length) {
+      for (const base of this.mro(pending.pop())) {
+        this.charge(1);
+        if (base === parent || base instanceof BuiltinValue && ABC_NATIVE_TYPES[parent.abcPatternBase]?.has(base.name)) return true;
+        if (seen.has(base)) continue;
+        seen.add(base);
+        for (const edge of base.abcParents ?? []) {
+          this.charge(1);
+          const target = edge.deref();
+          if (target && !seen.has(target) && this.memory.hasLiveValue(target)) pending.push(target);
+        }
+      }
+    }
+    return false;
+  }
+  matchKind(type) {
+    return type instanceof BuiltinValue ? NATIVE_MATCH_KINDS[type.name] : type?.abcMatchKind;
+  }
+  registerABC(parent, type) {
+    if (!this.isType(type)) this.fail("TypeError", "Can only register classes");
+    if (this.abcSubclass(type, parent)) return type;
+    if (this.abcSubclass(parent, type)) this.fail("RuntimeError", "Refusing to create an inheritance cycle");
+    const parents = (type.abcParents ?? []).filter(edge => {
+      this.charge(1); return this.memory.hasLiveValue(edge.deref());
+    });
+    this.bounded(parents.length < CLASS_LIMITS.mro, "Virtual class registration budget exceeded");
+    const kind = this.matchKind(parent);
+    const affected = kind && type instanceof ClassValue ?
+      this.memory.liveValues(ClassValue).filter(child => this.actualSubtype(child, type)) : [];
+    this.functionMetadata(type, "abcParents", [...parents, new WeakRef(parent)]);
+    for (const child of affected) child.abcMatchKind = kind;
+    return type;
   }
   superProxy(type, receiver = null, advertised = undefined) {
     if (!this.isType(type)) this.fail("TypeError", "super requires an adopted type");
