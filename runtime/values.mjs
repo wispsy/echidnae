@@ -558,6 +558,24 @@ export class ValueRuntime {
     const length = value instanceof IteratorValue ? value.exhausted ? 0n : range.length - value.index : range.length;
     if (length > 9223372036854775807n) this.fail("OverflowError", "Python int too large to convert to length hint");
   }
+  emptyConstructionHint(value) {
+    if (value instanceof IteratorValue) {
+      if (value.exhausted) return true;
+      const source = value.value;
+      if (source instanceof DictValue || source instanceof SetValue)
+        return value.remaining === 0 || value.size !== (source instanceof SetValue ? source.storage : source).entries.length;
+      if (source instanceof RangeValue || source instanceof MemoryViewValue) return value.index >= source.length;
+      return value.index >= elements(source).length;
+    }
+    if (sequence(value)) return elements(value).length === 0;
+    if (value instanceof RangeValue) return value.length === 0n;
+    if (value instanceof DictValue) return value.entries.length === 0;
+    if (value instanceof ClassNamespaceValue) return this.classNamespaceDictionary(value).entries.length === 0;
+    if (value instanceof DictionaryViewValue) return value.dictionary.entries.length === 0;
+    if (value instanceof SetValue) return value.storage.entries.length === 0;
+    if (value instanceof MemoryViewValue) return value.length === 0;
+    return false;
+  }
   isDict(value) { return value instanceof DictValue; }
   isSet(value) { return value instanceof SetValue; }
   newSet(frozen = false, storage = null) {
