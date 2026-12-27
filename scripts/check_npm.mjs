@@ -32,8 +32,11 @@ try {
       readFileSync(resolve(root, "runtime", name)), name);
   }
   const proxySource = `
-backing = {"value": [7], "extra": [8]}
-view = backing.keys().mapping
+class Backing(dict):
+    def get(self, key, default):
+        return dict.get(self, key, default)
+backing = Backing({"value": [7], "extra": [8]})
+view = dict.keys(backing).mapping
 match view:
     case {"value": [value], **rest} if value == 7:
         print(type(rest) is dict, list(rest), rest["extra"] is backing["extra"])
@@ -43,7 +46,8 @@ class Records(dict):
     def __missing__(self, key):
         self[key] = []
         return self[key]
-records = Records(dict([("work", [])]))
+records = Records.fromkeys(["work"], [])
+records = Records(dict(records))
 records["work"].append(7)
 view = records.items()
 copy = records.copy()

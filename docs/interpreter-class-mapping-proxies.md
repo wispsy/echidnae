@@ -18,6 +18,10 @@ Qualified native type access also works when a metaclass shadows `__dict__`.
 | Union and reflected union | Produce a shallow dictionary, preserving left key order/identity and using right values for equal keys. Owned collisions and structural source mutation follow the pinned behavior. |
 | Mutation | Item assignment/deletion, attribute writes and in-place union retain native errors. Class mutation remains visible through all retained views. |
 
+Dictionary subtype views retain the actual subtype as the proxy's backing owner.
+[LA-251–LA-253](interpreter-practical-containers.md) qualify forwarding and
+ownership through the view's `mapping` entry point.
+
 Native bound, detached, qualified and rebound proxy/view entry points use the
 same operations. The actual mappingproxy type can wrap an admitted dictionary
 or another proxy, including the native `mapping` keyword. Its dictionary is
