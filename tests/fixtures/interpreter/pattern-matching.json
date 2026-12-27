@@ -11,7 +11,8 @@
     "LA221",
     "LA222",
     "LA223",
-    "LA224"
+    "LA224",
+    "LA287"
   ],
   "cases": [
     {
@@ -362,6 +363,12 @@
       "stage": "LA224",
       "source": "backing = {}\nfor index in range(256):\n    backing[index] = index\nmatch backing.keys().mapping:\n    case {0: first, **rest}: print(first, len(rest), next(iter(rest)), rest[255], len(backing))\n",
       "stdout": "0 255 1 255 256\n"
+    },
+    {
+      "id": "frame-mapping-shape-lookup-and-rest",
+      "stage": "LA287",
+      "source": "def work(record):\n    marker = record\n    yield marker\ng = work([7])\nmarker = next(g)\nview = g.gi_frame.f_locals\nmatch view:\n    case {\"missing\": value}: print(\"unexpected\")\n    case {\"marker\": value, **rest}:\n        print(value is marker, type(rest) is dict, list(rest), rest[\"record\"] is value)\nmatch work(None).gi_frame.f_locals:\n    case {}: print(\"frame mapping\")\nmatch [(\"marker\", marker)]:\n    case {}: print(\"unexpected\")\n    case _: print(\"sequence\")\n",
+      "stdout": "True True ['record'] True\nframe mapping\nsequence\n"
     }
   ]
 }
