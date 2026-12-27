@@ -1,8 +1,12 @@
-"""Select monorepo PR checks while retaining exhaustive scheduled/release validation."""
+"""Select affected validation jobs and partition the full regression matrix."""
 
 import json
 import os
 import subprocess
+
+
+def shard_rows(suite, count):
+    return [{"suite": suite, "shard": shard, "shards": count} for shard in range(1, count + 1)]
 
 
 def selection(paths, exhaustive=False):
@@ -12,13 +16,13 @@ def selection(paths, exhaustive=False):
                              path.startswith("scripts/") and "browser" in path for path in paths)
     python = runtime or any(path.endswith(".py") or path.startswith(("packages/python/", ".github/workflows/")) or
                                path in {"pyproject.toml", "uv.lock"} for path in paths)
-    matrix = []
-    if runtime:
-        matrix.extend({"suite": "browser-conformance", "shard": shard, "shards": 8} for shard in range(1, 9))
+    interpreter_matrix = shard_rows("interpreter", 5) if runtime else []
+    browser_matrix = shard_rows("browser-conformance", 10) if runtime else []
     if browser:
-        matrix.extend({"suite": "browser-integration", "shard": shard, "shards": 3} for shard in range(1, 4))
+        browser_matrix.extend(shard_rows("browser-integration", 3))
     return {"python": str(python).lower(), "runtime": str(runtime).lower(), "browser": str(browser).lower(),
-            "browser-matrix": json.dumps({"include": matrix})}
+            "interpreter-matrix": json.dumps({"include": interpreter_matrix}),
+            "browser-matrix": json.dumps({"include": browser_matrix})}
 
 
 if __name__ == "__main__":

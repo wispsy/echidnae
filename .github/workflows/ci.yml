@@ -1,8 +1,19 @@
 name: CI
+run-name: CI (${{ inputs.exhaustive && 'exhaustive' || 'regression' }})
 
 on:
   workflow_dispatch:
+    inputs:
+      exhaustive:
+        description: Include standalone reference checks, measurements, and smoke
+        type: boolean
+        default: false
   workflow_call:
+    inputs:
+      exhaustive:
+        description: Include standalone reference checks, measurements, and smoke
+        type: boolean
+        default: true
 
 permissions:
   contents: read
@@ -18,6 +29,7 @@ jobs:
       python: ${{ steps.select.outputs.python }}
       runtime: ${{ steps.select.outputs.runtime }}
       browser: ${{ steps.select.outputs.browser }}
+      interpreter-matrix: ${{ steps.select.outputs.interpreter-matrix }}
       browser-matrix: ${{ steps.select.outputs.browser-matrix }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -88,8 +100,7 @@ jobs:
     if: needs.changes.outputs.runtime == 'true' && (github.event_name != 'push' || github.ref != 'refs/heads/main')
     strategy:
       fail-fast: false
-      matrix:
-        shard: [1, 2, 3, 4]
+      matrix: ${{ fromJSON(needs.changes.outputs.interpreter-matrix) }}
     runs-on: ubuntu-latest
     timeout-minutes: 20
     env:
@@ -107,9 +118,11 @@ jobs:
       - uses: actions/cache@v5
         with:
           path: build/reference-cache
-          key: oracle-v1-${{ runner.os }}-node-${{ matrix.shard }}-${{ hashFiles('tests/fixtures/interpreter/*.json', 'runtime/check_classes.py', 'runtime/check_functions.py') }}
-          restore-keys: oracle-v1-${{ runner.os }}-node-${{ matrix.shard }}-
-      - run: uv run --no-sync python scripts/run_tests.py interpreter --shard ${{ matrix.shard }} --shards 4
+          key: oracle-v1-${{ runner.os }}-node-${{ matrix.shard }}-of-${{ matrix.shards }}-${{ hashFiles('scripts/test_manifest.py', 'scripts/test_costs.json', 'tests/fixtures/interpreter/*.json', 'runtime/check_classes.py', 'runtime/check_functions.py') }}
+          restore-keys: |
+            oracle-v1-${{ runner.os }}-node-${{ matrix.shard }}-of-${{ matrix.shards }}-
+            oracle-v1-${{ runner.os }}-node-${{ matrix.shard }}-
+      - run: uv run --no-sync python scripts/run_tests.py interpreter --shard ${{ matrix.shard }} --shards ${{ matrix.shards }}
       - uses: actions/upload-artifact@v5
         if: always()
         with:
@@ -146,8 +159,10 @@ jobs:
         if: matrix.suite == 'browser-conformance'
         with:
           path: build/reference-cache
-          key: oracle-v1-${{ runner.os }}-browser-${{ matrix.shard }}-${{ hashFiles('tests/fixtures/interpreter/*.json', 'runtime/check_classes.py', 'runtime/check_functions.py') }}
-          restore-keys: oracle-v1-${{ runner.os }}-browser-${{ matrix.shard }}-
+          key: oracle-v1-${{ runner.os }}-browser-${{ matrix.shard }}-of-${{ matrix.shards }}-${{ hashFiles('scripts/test_manifest.py', 'scripts/test_costs.json', 'tests/fixtures/interpreter/*.json', 'runtime/check_classes.py', 'runtime/check_functions.py') }}
+          restore-keys: |
+            oracle-v1-${{ runner.os }}-browser-${{ matrix.shard }}-of-${{ matrix.shards }}-
+            oracle-v1-${{ runner.os }}-browser-${{ matrix.shard }}-
       - run: uv run --no-sync python scripts/run_tests.py ${{ matrix.suite }} --shard ${{ matrix.shard }} --shards ${{ matrix.shards }}
       - uses: actions/upload-artifact@v5
         if: always()
@@ -159,7 +174,7 @@ jobs:
           if-no-files-found: error
 
   measurements:
-    if: github.event_name != 'pull_request' && (github.event_name != 'push' || github.ref != 'refs/heads/main')
+    if: inputs.exhaustive
     runs-on: ubuntu-latest
     timeout-minutes: 35
     env:

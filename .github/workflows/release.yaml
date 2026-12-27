@@ -52,6 +52,8 @@ jobs:
     if: needs.plan.outputs.validate == 'true' && needs.plan.outputs.python == 'true'
     name: Exhaustive source qualification
     uses: ./.github/workflows/ci.yml
+    with:
+      exhaustive: true
 
   build-python:
     needs: [plan, validate]

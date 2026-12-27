@@ -9,13 +9,12 @@ Interpreter jobs have a finite 20-minute bound so completed checks can upload
 reports and finish cache cleanup. Command selection, assertions and reference
 pins remain the same.
 
-CI-12 refreshes costs from all twelve successful Linux interpreter/browser
-conformance reports in the accepted eight-shard run. That run exposed larger
-exception costs than the previous samples: its two heaviest browser jobs spent
-1,011 and 1,027 seconds in checks despite similar modeled totals. Refreshed
-longest-first balancing models about 809 seconds per browser shard before setup.
-New checks retain case-count estimates until a complete successful job supplies
-their timings. The 20-minute job bound and full check matrix stay in place.
+CI-13 uses command timings from two successful Linux runs to balance
+five interpreter shards, ten browser conformance shards, and three browser
+integration shards. New checks use case-count estimates until successful
+reports supply timings.
+[First run](https://github.com/wispsy/echidnae/actions/runs/51995421200) ·
+[Second run](https://github.com/wispsy/echidnae/actions/runs/52027274526)
 
 The generated syntax corpus uses four deterministic case partitions for each
 Node/Chromium drain, stepped and parked driver. Each command validates its same
@@ -35,9 +34,9 @@ uv run --no-sync python scripts/run_tests.py focused --feature native-descriptor
 uv run --no-sync python scripts/run_tests.py focused --feature native-descriptors
 
 # The same suites and shard assignments used in CI.
-uv run --no-sync python scripts/run_tests.py interpreter --shard 1 --shards 4
+uv run --no-sync python scripts/run_tests.py interpreter --shard 1 --shards 5
 uv run --no-sync python scripts/run_tests.py prepare-browser
-uv run --no-sync python scripts/run_tests.py browser-conformance --shard 1 --shards 8
+uv run --no-sync python scripts/run_tests.py browser-conformance --shard 1 --shards 10
 uv run --no-sync python scripts/run_tests.py browser-integration --shard 1 --shards 3
 uv run --no-sync python scripts/run_tests.py python
 uv run --no-sync python scripts/ordinary_browser_smoke.py
@@ -78,10 +77,10 @@ Class-corpus differential checks reuse validated CPython reports under
 `build/reference-cache` (override with `POCKET_PYTHON_REFERENCE_CACHE`). Cache
 identity includes the complete corpus, Python build/host and both reference
 drivers; failed or damaged entries are recomputed. Reports record cache hits.
-CI restores each shard's cache across PR updates, including unchanged corpora
-when another corpus changes. Standalone `--reference-only` checks always execute
-CPython again, so nightly/manual/release validation independently verifies the
-recorded expectations. Remove the directory to benchmark a cold run.
+CI looks up reference caches by shard layout and can restore earlier shard
+caches when the layout changes. Standalone `--reference-only` checks execute
+CPython again to verify the recorded expectations independently. Remove the
+directory to benchmark a cold run.
 
 Browser differential requests use two concurrent fresh workers, with the same
 10-second per-case deadline and results retained in input order. A failure
@@ -130,19 +129,18 @@ implementing it; add browser or package checks when the change touches those
 paths. Let the parallel PR workflow provide broad regression coverage. Do not
 repeat the full local suite when passing CI already covers the same code.
 
-PR coverage retains every Node test, both interpreter drivers, core/class
-profiles, parked execution where adopted, browser conformance, offline console
-and Stop/Restart acceptance, and packaging on Linux/macOS/Windows. Browser
-conformance uses eight cost-balanced shards to leave setup, report upload and
-cleanup headroom inside the existing 20-minute job timeout. Successful Linux
-command timings supply scheduling weights; unmeasured syntax partitions retain
-a conservative cold-reference estimate. Standalone CPython reference runs
-duplicate references already exercised by differential
-checks, so they and repeated measurements run only in exhaustive validation.
-Nightly validation runs at 10:23 UTC; manual dispatch, release tags and the
-publication workflow also run the exhaustive inventory. Publication waits for
-that validation. Main pushes only build a wheel, start its installed CLI and
-execute a small program in each interpreter source profile.
+Manual CI dispatch defaults to regression coverage. It runs every Node test,
+core and classes source drivers with parked execution where adopted, browser
+conformance, offline console and Stop/Restart acceptance, and packaging on
+Linux, macOS, and Windows. Select `exhaustive` to add standalone CPython
+reference runs, measurements, and installed smoke checks. The release workflow
+requests that exhaustive profile whenever its release plan requires full
+source qualification.
+
+```sh
+gh workflow run ci.yml --ref BRANCH
+gh workflow run ci.yml --ref BRANCH -f exhaustive=true
+```
 
 Reuse the successful PR run for an ordinary squash merge. Merge stacked PRs
 oldest first, reconcile and retarget immediate dependents before removing their
