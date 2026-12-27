@@ -1260,6 +1260,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (current.kind === "next-default") return valueTask(current.default, site, current.after);
       if (current.kind === "for-next") return valueTask(null, site, continuation("for-exhausted"));
       if (current.kind === "search-next") return valueTask(false, site, current.after);
+      if (current.kind === "view-intersection-next") return valueTask(current.result, site, current.after);
       if (current.kind === "view-scan-next") return valueTask(current.exhausted, site, current.after);
       if (current.kind === "display-next") return valueTask(current.receiver, site, current.after);
       if (["unpack-next", "unpack-rest-next"].includes(current.kind)) return unpackFinish(current, site);
@@ -2192,6 +2193,20 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (value === completion.key) return valueTask(true, site, completion.after);
       return compareTask("equal", value, completion.key, site, continuation("search-equal", completion), completion.depth);
     }
+    if (completion?.kind === "view-intersection-iter") return viewIntersectionNext({...completion, iterator: value}, site);
+    if (completion?.kind === "view-intersection-next") {
+      const record = {...completion, item: value};
+      return completion.setIntersection ? unaryTask("hash", value, site, continuation("view-intersection-hash", record), completion.depth) :
+        containsTask(completion.receiver, value, site, continuation("view-intersection-member", record), completion.depth);
+    }
+    if (completion?.kind === "view-intersection-hash")
+      return dictionaryTask(completion.receiver.storage, completion.item, site,
+        continuation("view-intersection-member", {...completion, hash: value}), completion.depth, "contains", null, value);
+    if (completion?.kind === "view-intersection-member")
+      return value ? dictionaryTask(completion.result.storage, completion.item, site,
+        continuation("view-intersection-store", {...completion, item: null, hash: null}), completion.depth, "set", null, completion.hash) :
+        viewIntersectionNext(completion, site);
+    if (completion?.kind === "view-intersection-store") return viewIntersectionNext(completion, site);
     if (completion?.kind === "view-scan-iter") return viewScanNext({...completion, iterator: value}, site);
     if (completion?.kind === "view-scan-next")
       return containsTask(completion.receiver, value, site, continuation("view-scan-member", completion), completion.depth);
@@ -2460,6 +2475,21 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   };
   const viewScanNext = (record, site) => {
     const task = unaryTask("next", record.iterator, site, continuation("view-scan-next", record), record.depth);
+    state.temporaries = operationRoots(task);
+    return task;
+  };
+  const viewIntersection = (view, other, site, after, depth) => {
+    const size = view.dictionary.entries.length;
+    const setIntersection = values.isSet(other) && !other.frozen && size <= other.storage.entries.length;
+    const swap = isSetView(other) && size < other.dictionary.entries.length || setIntersection;
+    const [receiver, source] = swap ? [other, view] : [view, other];
+    const result = values.newSet();
+    return unaryTask("iter", source, site, continuation("view-intersection-iter", {receiver, source, result, setIntersection, after, depth}), depth);
+  };
+  const viewIntersectionNext = (record, site) => {
+    if (record.setIntersection && record.result.storage.entries.length === record.receiver.storage.entries.length)
+      return valueTask(record.result, site, record.after);
+    const task = unaryTask("next", record.iterator, site, continuation("view-intersection-next", {...record, item: null}), record.depth);
     state.temporaries = operationRoots(task);
     return task;
   };
@@ -2878,10 +2908,15 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           for (; position < candidates.length; position++) {
             charge(1);
             const [receiver, slot] = candidates[position];
+            if (!inplace && operation === "bit-and" && isSetView(receiver)) {
+              task = viewIntersection(receiver, candidates[position][2], site, completion, depth);
+              break;
+            }
             if (!userProtocol(receiver) || !inplace && !(active & (receiver === left && slot === ordinary ? 1 : 2)) ||
                 !inplace && slot === reflected && userProtocol(left) && userProtocol(right) && classes.checkingType(left) === classes.checkingType(right)) continue;
             plan = classes.special(receiver, slot); if (plan) break;
           }
+          if (task.kind !== "arithmetic") continue;
           if (plan) {
             if (++depth > maxDepth) python("RecursionError", "maximum implicit arithmetic dispatch depth exceeded");
             const hookArgs = [candidates[position][2], ...(operation === "power" && modulus !== null ? [modulus] : [])];
@@ -4582,6 +4617,13 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             const [receiver, other] = args, name = callable.name.slice(callable.name.indexOf(".") + 1);
             const proxy = receiver instanceof ClassNamespaceValue, view = receiver instanceof DictionaryViewValue;
             if (!(proxy || view)) python("TypeError", "Native mapping operation requires a matching receiver");
+            if (isSetView(receiver) && ["__and__", "__rand__"].includes(name)) {
+              if (keywords.length) python("TypeError", "wrapper " + name + "() takes no keyword arguments");
+              if (args.length !== 2) python("TypeError", "expected 1 argument, got " + (args.length - 1));
+              task = name === "__rand__" && isSetView(other) ? viewIntersection(other, receiver, site, completion, depth) :
+                viewIntersection(receiver, other, site, completion, depth);
+              continue;
+            }
             if (isSetView(receiver) && Object.hasOwn(NATIVE_COMPARISONS, name)) {
               if (keywords.length) python("TypeError", "wrapper " + name + "() takes no keyword arguments");
               if (args.length !== 2) python("TypeError", "expected 1 argument, got " + (args.length - 1));

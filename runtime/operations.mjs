@@ -323,6 +323,10 @@ export function completion(kind, fields = {}) {
       record = {kind, receiver: fields.receiver, source: fields.source, iterator: fields.iterator ?? null,
         expectedMember: fields.expectedMember, exhausted: fields.exhausted, after, depth: fields.depth};
       depthCheck(record.depth); break;
+    case "view-intersection-iter": case "view-intersection-next": case "view-intersection-hash": case "view-intersection-member": case "view-intersection-store":
+      record = {kind, source: fields.source, receiver: fields.receiver, result: fields.result, iterator: fields.iterator ?? null,
+        item: fields.item ?? null, hash: fields.hash ?? null, setIntersection: fields.setIntersection, after, depth: fields.depth};
+      depthCheck(record.depth); break;
     case "sentinel-equal": case "sentinel-truth":
       record = {kind, receiver: fields.receiver, value: fields.value, after, depth: fields.depth}; depthCheck(record.depth); break;
     case "compare-result": case "ne-result": case "sequence-item": case "sequence-truth":
@@ -584,6 +588,8 @@ function visit(record) {
     case "consume-iter": case "consume-hinted": case "consume-next": case "consume-truth": case "consume-stored": case "consume-byte": return [record.receiver, record.result, ...completionRoots(record.after)];
     case "contains-result": case "search-iter": case "search-next": case "search-equal": case "search-truth": return [record.receiver, record.key, ...completionRoots(record.after)];
     case "view-scan-iter": case "view-scan-next": case "view-scan-member": return [record.receiver, record.source, record.iterator, ...completionRoots(record.after)];
+    case "view-intersection-iter": case "view-intersection-next": case "view-intersection-hash": case "view-intersection-member": case "view-intersection-store":
+      return [record.source, record.receiver, record.result, record.iterator, record.item, record.hash, ...completionRoots(record.after)];
     case "sentinel-equal": case "sentinel-truth": return [record.receiver, record.value, ...completionRoots(record.after)];
     case "compare-result": case "ne-result": case "sequence-item": case "sequence-truth": return [record.left, record.right, ...completionRoots(record.after)];
     case "index-key": return [record.receiver, record.key, ...(record.operation === "set" ? [record.item] : []), ...completionRoots(record.after)];
