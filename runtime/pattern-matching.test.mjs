@@ -225,3 +225,29 @@ except ValueError as error:
     print(str(error), value)
 `, 'duplicate repr\n', 'duplicate repr\nmapping pattern checks duplicate key (live key) unbound\n');
 });
+
+test('nested mapping proxies retain their backing and captures while an item callback is parked', async () => {
+  await parkedMatch(`
+class Report:
+    def __init__(self, data):
+        self.data = data
+    def __len__(self):
+        return len(self.data)
+    def __getitem__(self, name):
+        if name == "tail":
+            print("proxy item")
+        return self.data[name]
+    def get(self, name, default):
+        return self.data.get(name, default)
+    def keys(self):
+        return ["main", "tail"]
+Proxy = type(dict.__dict__)
+def make():
+    shared = []
+    shared.append(shared)
+    return Proxy(Proxy(Report({"main": shared, "tail": [shared]})))
+match make():
+    case {"main": first, **rest}:
+        print(rest["tail"][0] is first, first[0] is first)
+`, 'proxy item\n', 'proxy item\nTrue True\n');
+});

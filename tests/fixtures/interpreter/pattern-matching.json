@@ -21,7 +21,8 @@
     "LA294",
     "LA295",
     "LA296",
-    "LA297"
+    "LA297",
+    "LA298"
   ],
   "cases": [
     {
@@ -474,6 +475,12 @@
       "stage": "LA297",
       "source": "def build(value):\n    alias = value\n    yield alias\nProxy = type(dict.__dict__)\ng = build([7])\nshared = next(g)\nbacking = g.gi_frame.f_locals\nview = Proxy(Proxy(backing))\nbacking[\"state\"] = \"ready\"\nmatch view:\n    case {\"value\": [count], **rest}:\n        print(count, list(rest), rest[\"alias\"] is shared, rest[\"state\"])\nbacking[\"value\"] = [8]\nmatch view:\n    case {\"value\": [count]}: print(count, shared)\n",
       "stdout": "7 ['alias', 'state'] True ready\n8 [7]\n"
+    },
+    {
+      "id": "nested-proxy-default-and-mutation",
+      "stage": "LA298",
+      "source": "class Record:\n    def __init__(self):\n        self.data = {\"first\": [7], \"tail\": [8]}\n        self.default = None\n    def __len__(self):\n        return len(self.data)\n    def __getitem__(self, key):\n        return self.data[key]\n    def keys(self):\n        yield \"first\"\n        yield \"tail\"\n    def get(self, key, default):\n        if key == \"missing\":\n            print(\"shared default\", self.default is default)\n        self.default = default\n        return self.data.get(key, default)\n    def advance(self):\n        self.data[\"tail\"] = [9]\n        return False\nProxy = type(dict.__dict__)\nbacking = Record()\nview = Proxy(Proxy(backing))\ntry:\n    view[\"first\"] = 0\nexcept TypeError:\n    print(\"read only\")\nmatch view:\n    case {\"first\": found, \"missing\": missing}: print(\"unexpected\")\n    case {\"first\": older, **before} if backing.advance(): print(\"unexpected\")\n    case {\"first\": current, **after}:\n        print(older is current, before[\"tail\"], after[\"tail\"])\n",
+      "stdout": "read only\nshared default True\nTrue [8] [9]\n"
     }
   ]
 }
