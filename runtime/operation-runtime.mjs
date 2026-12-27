@@ -2967,7 +2967,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             }
           }
 
-          if (operation === "bit-or" && (left instanceof ClassNamespaceValue || right instanceof ClassNamespaceValue)) {
+          if (operation === "bit-or" && !isSetView(left) && (left instanceof ClassNamespaceValue || right instanceof ClassNamespaceValue)) {
             if (inplace && left instanceof ClassNamespaceValue) python("TypeError", "mappingproxy does not support in-place union");
             if (left instanceof ClassNamespaceValue || !userProtocol(left) || task.position > 0) {
               const a = proxyOperand(left), b = proxyOperand(right);
