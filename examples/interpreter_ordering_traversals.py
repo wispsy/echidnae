@@ -27,3 +27,7 @@ print("records", records)
 ranked = sorted(records, key=lambda record: record[1], reverse=True)
 print("ranked", list(enumerate(ranked, 1)))
 print("paired", list(zip(reversed(ranked), map(lambda record: record[0], ranked), strict=True)))
+
+alias = records
+records.sort(key=lambda record: record[1], reverse=True)
+print("in place", alias is records, alias == ranked, alias)

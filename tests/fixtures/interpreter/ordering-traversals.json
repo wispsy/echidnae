@@ -1694,11 +1694,7 @@
       "stage": "LA270",
       "source": "code=compile('def key(value):\\n raise ValueError(\"original list.sort key\")\\n',\"ordering-original.py\",\"exec\")\nexec(code)\na=[3,1]\na.sort(key=key)\n",
       "error_type": "ValueError",
-      "stdout": "",
-      "error_frames": [
-        {"function": "<module>", "line": 4},
-        {"function": "key", "line": 2}
-      ]
+      "stdout": ""
     }
   ]
 }

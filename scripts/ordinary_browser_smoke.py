@@ -33,10 +33,11 @@ def smoke(require_installed=False, aggregations=False, traversals=False, orderin
     example = (ROOT / f'examples/interpreter_{example_name}.py').read_text(encoding='utf-8')
     expected = subprocess.check_output([sys.executable, '-I', '-S', '-c', example], text=True, timeout=10)
     if ordering:
-        stages = {'LA204', 'LA207', 'LA210'}
+        stages = {'LA204', 'LA207', 'LA210', 'LA270'}
         frame = 'key at ordering-original.py:2'
-        restart_source = 'print(sorted(map(abs,reversed([-3,1,-2]))),list(zip([1,2],[3,4],strict=True)))\n'
-        restart_stdout = '[1, 2, 3] [(1, 3), (2, 4)]\n'
+        restart_source = ('print(sorted(map(abs,reversed([-3,1,-2]))),list(zip([1,2],[3,4],strict=True)))\n'
+                          'items=[2,1,3]\nitems.sort(reverse=True)\nprint(items)\n')
+        restart_stdout = '[1, 2, 3] [(1, 3), (2, 4)]\n[3, 2, 1]\n'
         callbacks = [
             ('reverse-length', 'class S:\n def __len__(self):\n  print("entered")\n  while True: pass\n def __getitem__(self,i): return i\nreversed(S())\n'),
             ('reverse-pull', 'class S:\n def __len__(self): return 1\n def __getitem__(self,i):\n  print("entered")\n  while True: pass\nnext(reversed(S()))\n'),
@@ -47,6 +48,7 @@ def smoke(require_installed=False, aggregations=False, traversals=False, orderin
             ('sort-comparison', 'class S:\n def __lt__(self,other):\n  print("entered")\n  while True: pass\nsorted([S(),S()])\n'),
             ('sort-truth', 'class T:\n def __bool__(self):\n  print("entered")\n  while True: pass\nclass S:\n def __lt__(self,other): return T()\nsorted([S(),S()])\n'),
             ('sort-reverse', 'class R:\n def __bool__(self):\n  print("entered")\n  while True: pass\nsorted([1],reverse=R())\n'),
+            ('in-place-sort-key', 'items=[2,1]\ndef key(x):\n print("entered")\n while True: pass\nitems.sort(key=key)\n'),
         ]
     elif traversals:
         stages = {'LA198', 'LA201'}
