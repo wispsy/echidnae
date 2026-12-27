@@ -187,7 +187,8 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     if (!state.builtins.has(name)) state.builtins.set(name, make());
     return state.builtins.get(name);
   };
-  const classes = new ClassRuntime({memory, charge, values, fail: values.fail, builtin: nativeBuiltin});
+  const classes = new ClassRuntime({memory, charge, values, fail: values.fail, builtin: nativeBuiltin,
+    patternABCs: moduleContext?.libraryProfile === "pattern-abcs/1"});
   const userProtocol = value => classes.protocolObject(value);
   const objectType = () => moduleContext.builtin("object", () => classes.root());
   const setCell = (cell, value, bound = true) => mutate(cell, () => {
@@ -263,9 +264,10 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     if (frame.namespaceOrder && frame.locals.has(key)) { if (bound) frame.namespaceOrder.add(key); else frame.namespaceOrder.delete(key); }
   };
   const builtinLookup = (frame, name, site, after = null) => {
-    if ((name === "_abc_register" || name === "_abc_subclass") && moduleContext?.libraryProfile === "pattern-abcs/1" &&
-        frame.pool.module?.name === "abc" && frame.pool.module.pool === frame.pool)
-      return {value: nativeBuiltin(name)};
+    const libraryModule = name === "_abc_pattern_base" ? "collections.abc" :
+      name === "_abc_register" || name === "_abc_subclass" ? "abc" : null;
+    if (libraryModule && moduleContext?.libraryProfile === "pattern-abcs/1" &&
+        frame.pool.module?.name === libraryModule && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
     const namespace = frame.callable.builtins === undefined ? moduleContext?.defaultBuiltins : frame.callable.builtins;
     let dictionary = namespace instanceof Environment ? namespace.dictionary : namespace;
     if (namespace instanceof Environment && namespace !== moduleContext?.defaultBuiltins && dictionary === null) dictionary = values.environmentDictionary(namespace);

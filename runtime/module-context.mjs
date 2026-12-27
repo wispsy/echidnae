@@ -2,7 +2,7 @@ import {VerifiedRegistry, RegistryError} from "./module-registry.mjs";
 import {MemoryArena, ResourceError} from "./memory.mjs";
 import {Cell, Environment, ModuleValue, environmentCell} from "./function-objects.mjs";
 import {ValueRuntime, valueLayout} from "./values.mjs";
-import {registryLibraryProfile} from "./library-selection.mjs";
+import {registryLibraryProfile} from "./source-modules.mjs";
 
 const contexts = new WeakSet();
 const failure = (code, name, message) => { throw new ResourceError(code, name, message); };

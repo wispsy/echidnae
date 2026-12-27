@@ -934,9 +934,14 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const result = values.list([]); state.temporaries.push(result);
     return unaryTask("iter", receiver, site, continuation("unpack-iter", {receiver, result, before, tail}));
   };
+  const ownedMatchKind = receiver => {
+    if (!classes.patternABCs) return undefined;
+    const type = classes.isInstance(receiver) ? receiver.type : receiver instanceof ClassValue ? receiver.metaclass : null;
+    return type === null ? undefined : classes.matchKind(type) ?? null;
+  };
   const matchSequence = (receiver, count, star, mode, site) => {
-    const payload = classes.payload(receiver);
-    if (!["list", "tuple", "range", "memoryview"].includes(values.typeName(payload)))
+    const kind = ownedMatchKind(receiver);
+    if (kind === undefined ? !["list", "tuple", "range", "memoryview"].includes(values.typeName(classes.payload(receiver))) : kind !== "sequence")
       return valueTask(null, site);
     // A lone star requires only sequence admission.
     if (count === 1 && star === 0)
@@ -944,8 +949,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     return unaryTask("len", receiver, site, continuation("match-sequence-length", {receiver, count, star, mode}));
   };
   const matchMappingShape = (receiver, count, site) => {
-    if (!(receiver instanceof ClassNamespaceValue || receiver instanceof FrameLocalsValue) &&
-      !values.isDict(classes.payload(receiver))) return valueTask(false, site);
+    const kind = ownedMatchKind(receiver);
+    if (kind === undefined ? !(receiver instanceof ClassNamespaceValue || receiver instanceof FrameLocalsValue ||
+      values.isDict(classes.payload(receiver))) : kind !== "mapping") return valueTask(false, site);
     return count ? unaryTask("len", receiver, site, continuation("match-mapping-length", {count})) : valueTask(true, site);
   };
   const matchMappingNext = (record, site) => {
@@ -960,8 +966,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   };
   const matchMapping = (receiver, keys, rest, site) => {
     const proxy = receiver instanceof ClassNamespaceValue, frame = receiver instanceof FrameLocalsValue;
-    const dictionary = classes.payload(receiver);
-    if (!(proxy || frame || values.isDict(dictionary)) || !values.isSequenceType(keys, "tuple") || keys.items.length > 128)
+    const dictionary = classes.payload(receiver), native = values.isDict(dictionary);
+    // A dotted key can change the subject type's flag after the shape test.
+    // Extraction continues through the already selected object's mapping protocol.
+    const owned = classes.patternABCs && userProtocol(receiver);
+    if (!(proxy || frame || native || owned) || !values.isSequenceType(keys, "tuple") || keys.items.length > 128)
       hard("BYTECODE", "BytecodeError", "Invalid mapping pattern extraction operands.");
     state.temporaries.push(receiver, keys);
     if (rest) {
@@ -971,7 +980,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         return mappingNext({receiver: result, mapping: receiver, keys: snapshot, position: 0, version: null, mode: "pattern-rest",
           after: continuation("match-mapping-remove", {keys, result, position: 0})}, site);
       }
-      if (protocolProxyOwner(receiver) || !nativeDictionaryIteration(receiver)) {
+      if ((owned && !native) || protocolProxyOwner(receiver) || !nativeDictionaryIteration(receiver)) {
         const result = values.dict([]);
         const after = continuation("match-mapping-remove", {keys, result, position: 0});
         return attributeTask(receiver, "keys", site,
@@ -993,7 +1002,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const seen = values.dict([]); state.temporaries.push(seen);
     const result = values.list([]); state.temporaries.push(result);
     const record = {receiver, keys, seen, result, position: 0};
-    if ((proxy || frame || classes.isInstance(receiver)) && keys.items.length) {
+    if ((proxy || frame || owned || classes.isInstance(receiver)) && keys.items.length) {
       const sentinel = classes.instance(classes.builtin("object"));
       return attributeTask(receiver, "get", site, continuation("match-mapping-lookup", {...record, sentinel, phase: "getter"}));
     }
@@ -3663,6 +3672,14 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           enter(callable, bindings, site, completion); return;
         }
         if (callable instanceof BuiltinValue) {
+          if (callable.name === "_abc_pattern_base") {
+            const [type, label] = args, kind = values.text(label);
+            if (args.length !== 2 || keywords.length || !(type instanceof ClassValue) || !["sequence", "mapping"].includes(kind))
+              python("TypeError", "Pattern base requires a class and a supported kind");
+            type.abcPatternBase = kind;
+            type.abcMatchKind = kind;
+            task = valueTask(null, site, completion); continue;
+          }
           if (callable.name === "_abc_register" || callable.name === "_abc_subclass") {
             const [parent, type] = args;
             if (args.length !== 2 || keywords.length || !(parent instanceof ClassValue) || parent.root)

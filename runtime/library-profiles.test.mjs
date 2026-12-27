@@ -2,8 +2,10 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import {libraryProfile, hostProfile, verifyLibraries, compileProfileSource} from "./library-profiles.mjs";
-import {compileSelectedSource, registryLibraryProfile} from "./library-selection.mjs";
+import {compileSelectedSource, registryLibraryProfile} from "./source-modules.mjs";
 import {ModuleSession} from "./module-session.mjs";
+import {ClassValue} from "./function-objects.mjs";
+import {runSourceRequest} from "./source-request.mjs";
 
 const text = async name => (await readFile(new URL(name, import.meta.url), "utf8")).replaceAll("\r\n", "\n");
 const supplied = (id = "operator/1") => Promise.all(libraryProfile(id).modules.map(async ({name, package: package_, imports, source, notice}) =>
@@ -68,4 +70,89 @@ test("pattern ABCs require an intact opt-in classes source selection", async () 
   finally { registry.close(); }
   libraries[0].source = libraries[0].source.replace("abstractmethod", "abstractmethoD");
   await assert.rejects(compileProfileSource("import abc", {profile, libraries, languageProfile}), {code: "LIBRARY_INTEGRITY"});
+});
+
+test("virtual ABC edges leave both sides eligible for logical collection", async () => {
+  const profile = "pattern-abcs/1";
+  const {registry} = await compileProfileSource(`
+from abc import ABC
+class Holder(ABC): pass
+class Kept: pass
+def register():
+    class Temporary: pass
+    class TransientABC(ABC): pass
+    Holder.register(Temporary)
+    TransientABC.register(Kept)
+    print(issubclass(Temporary, Holder), issubclass(Kept, TransientABC))
+register()
+print(issubclass(Kept, Holder))
+`, {profile, libraries: await supplied(profile), languageProfile: "classes-source/1"});
+  const session = new ModuleSession(registry);
+  let stdout = "";
+  try {
+    session.run({maxWork: 10000000}, value => { stdout += value; });
+    assert.equal(stdout, "True True\nFalse\n");
+    const names = session.memory.liveValues(ClassValue).map(value => value.name);
+    assert.ok(names.includes("Holder") && names.includes("Kept"));
+    assert.ok(!names.includes("Temporary") && !names.includes("TransientABC"));
+  } finally { session.close(); registry.close(); }
+  for (const key of ["bytes", "objects", "roots", "frames", "external"]) assert.equal(session.stats()[key], 0, key);
+});
+
+test("an ordinary module named abc has no private profile helpers", async () => {
+  const result = await runSourceRequest({
+    modules: [{
+      name: "app", package: false, imports: ["abc"], source: "import abc", notice: "Test application",
+    }, {
+      name: "abc", package: false, imports: [], source: "_abc_subclass\n", notice: "Test module",
+    }],
+    compileOptions: {languageProfile: "classes-source/1"},
+  });
+  assert.equal(result.ok, false);
+  assert.equal(result.error.type, "NameError");
+  assert.equal(result.closed.objects, 0);
+});
+
+test("ABC pattern rest owns partial captures through a parked mapping callback", async () => {
+  const profile = "pattern-abcs/1";
+  const {registry} = await compileProfileSource(`
+from collections.abc import Mapping
+class Record(Mapping):
+    def __init__(self, data):
+        self.data = data
+    def __len__(self):
+        return len(self.data)
+    def __iter__(self):
+        return iter(self.data)
+    def __getitem__(self, key):
+        if key == "tail":
+            print("rest callback")
+        return self.data[key]
+def make():
+    shared = []
+    shared.append(shared)
+    return Record({"main": shared, "tail": [shared]})
+match make():
+    case {"main": main, **rest}:
+        print(main is main[0], main is rest["tail"][0])
+`, {profile, libraries: await supplied(profile), languageProfile: "classes-source/1"});
+  try {
+    for (const mode of ["finish", "cancel", "close"]) {
+      const session = new ModuleSession(registry);
+      let stdout = "", cancelled = false;
+      const activation = session.start({shouldCancel: () => cancelled, maxWork: 20000000}, value => { stdout += value; });
+      try {
+        while (activation.state !== "completed" && !stdout) activation.advance(1);
+        assert.equal(stdout, "rest callback\n");
+        assert.equal(activation.state, "parked");
+        session.memory.collect([], {cleanup: true});
+        if (mode === "cancel") {
+          cancelled = true;
+          assert.throws(() => activation.advance(1), {code: "CANCELLED"});
+        } else if (mode === "finish") activation.drain();
+        assert.equal(stdout, mode === "finish" ? "rest callback\nTrue True\n" : "rest callback\n");
+      } finally { activation.close(); session.close(); }
+      for (const key of ["bytes", "objects", "roots", "frames", "external"]) assert.equal(session.stats()[key], 0, key);
+    }
+  } finally { registry.close(); }
 });
