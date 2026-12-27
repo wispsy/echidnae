@@ -42,7 +42,13 @@
     "LA-255",
     "LA-256",
     "LA-257",
-    "LA-259"
+    "LA-259",
+    "LA-260",
+    "LA-261",
+    "LA-262",
+    "LA-263",
+    "LA-264",
+    "LA-265"
   ],
   "cases": [
     {
@@ -2893,6 +2899,116 @@
       "stage": "LA-259",
       "source": "a={1:7}.keys()\nprint(sorted(a.__and__([1,2])), sorted(a.__rand__([1,2])))\nclass Operand:\n def __and__(self,other): return \"left slot\"\n def __iter__(self): yield 1\nprint(Operand()&a, sorted(a&Operand()))\n",
       "stdout": "[1] [1]\nleft slot [1]\n"
+    },
+    {
+      "id": "dict-view-union-operands",
+      "stage": "LA-260",
+      "source": "d={1:2,3:4}\na=d.keys()\nprint(sorted(a|[4,3]), sorted([4,3]|a), sorted(frozenset([5])|a))\nprint(sorted(d.items()|[(5,6)]), sorted(a|{7:8}), sorted({7:8}|a))\na|=[8]\nprint(sorted(a), sorted(d))\n",
+      "stdout": "[1, 3, 4] [1, 3, 4] [1, 3, 5]\n[(1, 2), (3, 4), (5, 6)] [1, 3, 7] [1, 3, 7]\n[1, 3, 8] [1, 3]\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "dict-view-union-stored-hashes",
+      "stage": "LA-260",
+      "source": "class Key:\n def __init__(self,name): self.name=name\n def __hash__(self): print(\"hash\",self.name); return 7\n def __eq__(self,other): print(\"equal\",self.name,other.name); return True\na=Key(\"a\")\nb=Key(\"b\")\nkeys={a:1}.keys()\nother={b}\nprint(next(iter(keys|other)) is a)\nprint(next(iter(other|keys)) is b)\nprint(next(iter(keys.__ror__([b]))) is b)\n",
+      "stdout": "hash a\nhash b\nequal a b\nTrue\nhash a\nequal b a\nTrue\nhash b\nhash a\nequal b a\nTrue\n"
+    },
+    {
+      "id": "dict-view-union-iterable-error",
+      "stage": "LA-260",
+      "source": "def feed():\n yield 8\n print(\"before error\")\n raise ValueError(\"feed stopped\")\nd={1:2}\ntry:\n d.keys()|feed()\nexcept ValueError as error:\n print(error, sorted(d))\ntry:\n {1:[]}.items()|[]\nexcept TypeError:\n print(\"unhashable pair\")\n",
+      "stdout": "before error\nfeed stopped [1]\nunhashable pair\n"
+    },
+    {
+      "id": "dict-view-difference-operands",
+      "stage": "LA-261",
+      "source": "d={1:2,3:4}\na=d.keys()\nprint(sorted(a-[3,3,7]), sorted([3,3,7]-a), sorted(frozenset([1,9])-a))\nprint(sorted(d.items()-[(3,4)]), sorted(a-{1:8}), sorted({7:8}-a))\na-=[3]\nprint(sorted(a), sorted(d))\n",
+      "stdout": "[1] [7] [9]\n[(1, 2)] [3] [7]\n[1] [1, 3]\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "dict-view-difference-stored-hashes",
+      "stage": "LA-261",
+      "source": "class Key:\n def __init__(self,name): self.name=name\n def __hash__(self): print(\"hash\",self.name); return 7\n def __eq__(self,other): print(\"equal\",self.name,other.name); return True\na=Key(\"a\")\nb=Key(\"b\")\nkeys={a:1}.keys()\nother={b}\nprint(len(keys-other))\nprint(len(other-keys))\nprint(len(keys.__rsub__([b])))\n",
+      "stdout": "hash a\nhash b\nequal a b\n0\nhash a\nequal b a\n0\nhash b\nhash a\nequal b a\n0\n"
+    },
+    {
+      "id": "dict-view-difference-consumes-after-empty",
+      "stage": "LA-261",
+      "source": "def feed():\n yield 1\n print(\"after last matching key\")\n raise ValueError(\"feed stopped\")\nd={1:2}\ntry:\n d.keys()-feed()\nexcept ValueError as error:\n print(error, sorted(d))\ntry:\n {frozenset([1]):2}.keys()-[{1}]\nexcept TypeError:\n print(\"unhashable element\")\n",
+      "stdout": "after last matching key\nfeed stopped [1]\nunhashable element\n"
+    },
+    {
+      "id": "dict-view-xor-operands",
+      "stage": "LA-262",
+      "source": "d={1:2,3:4}\na=d.keys()\nprint(sorted(a^[3,3,7]), sorted([3,3,7]^a), sorted(frozenset([1,9])^a))\nprint(sorted(a^{1:8}), sorted({1:8}^a), sorted(a^{3:8}.keys()))\na^=[3]\nprint(sorted(a), sorted(d))\n",
+      "stdout": "[1, 7] [1, 7] [3, 9]\n[3] [3] [1]\n[1] [1, 3]\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "dict-view-xor-cancels-unhashable-pairs",
+      "stage": "LA-262",
+      "source": "a={1:[],2:5}\nb={1:[],3:7}\nprint(sorted(a.items()^b.items()), sorted(b.items()^a.items()))\nprint(len(a.items()^a.items()), sorted(a), sorted(b))\nfor other in [{1:[9]}.items(),[(1,[])]]:\n try:\n  a.items()^other\n except TypeError:\n  print(\"unhashable pair\")\n",
+      "stdout": "[(2, 5), (3, 7)] [(2, 5), (3, 7)]\n0 [1, 2] [1, 3]\nunhashable pair\nunhashable pair\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "dict-view-xor-owned-item-comparison",
+      "stage": "LA-262",
+      "source": "class Truth:\n def __bool__(self): print(\"truth\"); return True\nclass Value:\n def __init__(self,label): self.label=label\n def __hash__(self): raise AssertionError(\"common value was hashed\")\n def __eq__(self,other): print(\"equal\",self.label,other.label); return Truth()\na={1:Value(\"a\"),2:5}.items()\nb={1:Value(\"b\"),3:7}.items()\nprint(sorted(a^b), sorted(a.__rxor__(b)))\n",
+      "stdout": "equal a b\ntruth\nequal b a\ntruth\n[(2, 5), (3, 7)] [(2, 5), (3, 7)]\n"
+    },
+    {
+      "id": "dict-view-xor-dict-subtype-hash",
+      "stage": "LA-262",
+      "source": "class Key:\n def __hash__(self): print(\"hash\"); return 9\nclass D(dict): pass\nkey=Key()\nd=D()\nd[key]=1\nprint(next(iter(d.keys()^[])) is key)\n",
+      "stdout": "hash\nhash\nTrue\n"
+    },
+    {
+      "id": "dict-view-owned-set-subtype-length",
+      "stage": "LA-263",
+      "source": "class Bag(set):\n def __len__(self): print(\"len\"); return 1\n def __contains__(self, key): print(\"contains\",key); return key==1\n def __iter__(self): print(\"iter\"); yield 1\nbag=Bag([9])\nv={1:2}.keys()\nprint(v==bag, bag<=v, v>bag)\n",
+      "stdout": "len\ncontains 1\nlen\niter\nlen\nTrue True False\n"
+    },
+    {
+      "id": "dict-view-set-subtype-algebra-fallback",
+      "stage": "LA-263",
+      "source": "class Bag(set): pass\nbag=Bag([8,1])\nv={1:2,3:4}.keys()\nprint(sorted(bag|v), sorted(bag&v), sorted(bag-v), sorted(bag^v))\noriginal=bag\nbag|=v\nprint(sorted(bag), sorted(original))\n",
+      "stdout": "[1, 3, 8] [1] [8] [3, 8]\n[1, 3, 8] [1, 8]\n"
+    },
+    {
+      "id": "dict-view-owned-exact-set-intersection",
+      "stage": "LA-263",
+      "source": "class Key:\n def __init__(self,name): self.name=name\n def __hash__(self): print(\"hash\",self.name); return 7\n def __eq__(self,other): print(\"equal\",self.name,other.name); return True\na=Key(\"a\")\nb=Key(\"b\")\nv={a:1}.keys()\ns={b}\nf=frozenset(s)\nprint(next(iter(v&s)) is a)\nprint(next(iter(f&v)) is b)\n",
+      "stdout": "hash a\nhash b\nhash a\nequal b a\nTrue\nhash b\nequal a b\nhash b\nTrue\n"
+    },
+    {
+      "id": "dict-view-composed-live-workflow",
+      "stage": "LA-264",
+      "source": "records={\"queued\":1,\"running\":2}\nprevious={\"queued\":1,\"done\":3}\nkeys=records.keys()\nitems=records.items()\nprint(keys>={\"queued\"}, items==previous.items())\nprint(sorted(keys&previous), sorted(keys|previous), sorted(keys-previous))\nprint(sorted(items^previous.items()))\nrecords[\"queued\"]=9\nrecords[\"done\"]=3\nprint(items>previous.items(), sorted(items^previous.items()))\nprint(sorted(keys-previous), keys=={\"done\",\"queued\",\"running\"})\n",
+      "stdout": "True False\n['queued'] ['done', 'queued', 'running'] ['running']\n[('done', 3), ('running', 2)]\nFalse [('queued', 1), ('queued', 9), ('running', 2)]\n['running'] True\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "dict-view-union-proxy-operand-order",
+      "stage": "LA-265",
+      "source": "class Key:\n def __hash__(self): print(\"hash\"); return 5\nkey=Key()\nd={key:1}\nproxy=d.keys().mapping\nview={}.keys()\nprint(next(iter(view|proxy)) is key)\nprint(next(iter(proxy|view)) is key)\nprint(next(iter(view.__ror__(proxy))) is key)\n",
+      "stdout": "hash\nhash\nTrue\nTrue\nhash\nTrue\n"
     }
   ]
 }

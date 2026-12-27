@@ -123,6 +123,38 @@ print(make(0)<make(1))
   await callbackLifetime(source, 'entered\nTrue\nTrue\n');
 });
 
+test('view algebra roots partial sets and callback values through parking and teardown', async () => {
+  const source = `
+class Key:
+ def __init__(self): self.link=self
+ def __hash__(self):
+  print("entered")
+  print(self.link is self)
+  return 9
+def source():
+ yield 3
+ yield Key()
+print(len({1:7}.keys() | source()))
+`;
+  await callbackLifetime(source, 'entered\nTrue\n3\n');
+});
+
+test('item symmetric difference roots private storage through owned truth and teardown', async () => {
+  const source = `
+class Truth:
+ def __bool__(self):
+  print("entered")
+  return True
+class Value:
+ def __eq__(self, other): return Truth()
+ def __hash__(self): raise AssertionError("common item was hashed")
+def items(key):
+ return {1:Value(),key:key}.items()
+print(sorted(items(2) ^ items(3)))
+`;
+  await callbackLifetime(source, 'entered\n[(2, 2), (3, 3)]\n');
+});
+
 test('view isdisjoint retains a detached dictionary and generator across collection', async () => {
   const source = `
 class Items(dict): pass
