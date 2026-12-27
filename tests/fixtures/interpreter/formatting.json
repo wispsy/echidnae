@@ -15,7 +15,8 @@
     "LA318",
     "LA319",
     "LA320",
-    "LA321"
+    "LA321",
+    "LA322"
   ],
   "cases": [
     {
@@ -1855,6 +1856,22 @@
       "stage": "LA321",
       "source": "print(len(format(0,\"065535,d\")))\nprint(len(format(0,\"65536d\")))\n",
       "stdout": "65535\n65536\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-integer-composed-installed-report",
+      "stage": "LA322",
+      "source": "class Record:\n    def __init__(self, name, count, flags):\n        self.name=name\n        self.count=count\n        self.flags=flags\n    def __format__(self,spec):\n        return format(self.name,\"\u00b7<7s\")+\" \"+format(self.count,spec)+\" \"+format(self.flags,\"#010_X\")\nfor record in [Record(\"caf\u00e9\",12345,255), Record(\"\u03a9\",-1234,256)]:\n    print(format(record,\"+012,d\"))\n",
+      "stdout": "caf\u00e9\u00b7\u00b7\u00b7 +000,012,345 0X000_00FF\n\u03a9\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7 -000,001,234 0X000_0100\n"
+    },
+    {
+      "id": "format-integer-core-summary",
+      "stage": "LA322",
+      "source": "line={\"count\":-1234,\"flags\":255}\nrender=format\nprint(render(line[\"count\"],\"012,d\"),render(line[\"flags\"],\"#010_X\"))\n",
+      "stdout": "-000,001,234 0X000_00FF\n",
       "profiles": [
         "core-source/1",
         "classes-source/1"
