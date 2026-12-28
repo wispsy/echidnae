@@ -306,8 +306,7 @@ The capitalized form uses `E`, `INF` and `NAN`.
 
 The general presentation uses the same sign, signed-zero, grouping,
 alignment and integer conversion rules as the other adopted real
-presentations. Locale-aware `n` and nonempty complex specifications remain
-under #127.
+presentations. Locale-aware `n` remains under #127.
 
 ## Implicit float presentation
 
@@ -333,3 +332,21 @@ positional `print`, an empty `format` specification, and nested native
 containers. Classes-source/1 preserves owned representation overrides and
 exposes the native descriptor through `complex.__repr__`. The inherited
 `object.__str__` still dispatches to the receiver's actual repr slot.
+
+## Native complex specifications
+
+Both source profiles admit nonempty specifications for complex values.
+Explicit `e/E/f/F/g/G` formats both components with the selected real
+presentation, inserts the imaginary sign and appends `j`. With no presentation
+code, the native complex layout uses parentheses and omits a positive-zero
+real component. Without precision it uses shortest decimals. With precision
+it uses significant-digit rounding and the general presentation threshold.
+Integral and fractional digit grouping apply to each component. Sign and
+`z` affect signed zero independently for both components.
+
+Width and fill align the complete value by Unicode code point. Zero fill
+and `=` alignment raise `ValueError`. The total result must fit the
+65,536-code-point budget. Owned `__format__` overrides and direct native
+descriptor calls use the existing classes-source/1 paths. Locale-aware
+`n`, broader representations, `str.format` and f/t-string syntax remain
+under #127.
