@@ -145,7 +145,7 @@ jobs:
     needs: [plan, build-npm]
     if: inputs.publish && !cancelled() && needs.build-npm.result == 'success'
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 20
     environment:
       name: npm
       url: https://www.npmjs.com/package/@echidnae/python
