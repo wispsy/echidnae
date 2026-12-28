@@ -40,6 +40,7 @@ class Parser {
     this.comprehensionClauseFields = true;
     this.operandFields = true;
     this.conditionalTest = false;
+    this.formattedField = false;
     this.controlError = null;
     this.keywordErrors = [];
     this.handlerErrors = [];
@@ -1442,13 +1443,23 @@ class Parser {
       }
       else if (this.eat("(")) {
         const {args, keywords, repeated} = this.arguments();
-        this.expect(")"); value = this.node("Call", value, {callable: value, args, keywords});
+        const last = keywords.at(-1)?.value ?? args.at(-1);
+        this.formattedGroupEnd(")", last?.kind === "StarredArgument" ? last.value : last);
+        value = this.node("Call", value, {callable: value, args, keywords});
         if (repeated) this.keywordErrors.push({node: value, site: repeated});
       } else if (this.eat("[")) {
-        const start = this.peek(), items = [this.subscript()]; let tuple = false;
+        const start = this.peek();
+        if (this.formattedField && this.at("]") && [",", ")", "]", "}", "!", ":", "="].includes(this.peek(1).value)) {
+          const site = {span: [this.previous.span[0], this.previous.span[1], start.span[2], start.span[3]]};
+          this.fail("An empty subscript requires an index.", start, "SYNTAX", undefined,
+            this.formattedAdjacentExpression(value, site));
+        }
+        const items = [this.subscript()]; let tuple = false;
         while (this.eat(",")) { tuple = true; if (this.at("]")) break; items.push(this.subscript()); }
         const index = tuple ? this.node("Tuple", start, {items}) : items[0];
-        this.expect("]"); value = this.node("Subscript", value, {value, index});
+        const last = items.at(-1);
+        this.formattedGroupEnd("]", last.kind === "Slice" ? last.step ?? last.stop ?? last.start : last);
+        value = this.node("Subscript", value, {value, index});
       } else break;
     }
     return value;
@@ -1648,7 +1659,8 @@ class Parser {
     this.fail("Unclosed formatted string conversion.", site, "SYNTAX", undefined, syntax);
   }
   formattedExpression() {
-    const start = this.index;
+    const start = this.index, before = this.formattedField;
+    this.formattedField = true;
     try {
       return this.at("yield") ? this.expression(true) : this.expressionList();
     } catch (error) {
@@ -1656,18 +1668,50 @@ class Parser {
       const attribute = error.message === "Expected an attribute identifier.";
       const missing = error.message === "Expected an expression." ||
         error.message === "Expected an iterable unpacking expression." || error.message === "Expected 'in'.";
+      const grouped = attribute || missing || error.message === "Expected a comprehension expression.";
+      if (grouped && (!error.syntax || error.syntax.msg === "invalid syntax") &&
+          [")", "]", "}", ",", "else", "."].some(value => this.at(value))) {
+        const index = this.formattedUnclosedGroup(start);
+        const opening = this.tokens[index], previous = this.tokens[index - 1];
+        if (opening?.kind === "op") {
+          if (index === start) this.formattedOperandFailure(error.message, FORMATTED_START_MESSAGE, opening);
+          const postfix = ["(", "["].includes(opening.value) &&
+            (["name", "number", "string", "f-end"].includes(previous.kind) ||
+              ["None", "True", "False", ")", "]", "}"].includes(previous.value));
+          if (postfix || previous.kind === "op" && previous.value === ",")
+            this.formattedOperandFailure(error.message, FORMATTED_SUFFIX_MESSAGE, opening);
+        }
+      }
       const boundary = [",", "}", "!", ":", "=", "else", "."].some(value => this.at(value));
       if (attribute || missing && boundary) {
         const operator = this.formattedIncompleteOperator(start);
         if (operator) {
           const message = operator === this.tokens[start] ? FORMATTED_START_MESSAGE : FORMATTED_SUFFIX_MESSAGE;
-          const syntax = this.tokenDiagnostic(message, operator);
-          if (operator.span[0] !== this.peek().span[0]) syntax.text = syntax.text.replace(/\n$/, "");
-          this.fail(error.message, this.peek(), "SYNTAX", undefined, syntax);
+          this.formattedOperandFailure(error.message, message, operator);
         }
       }
       throw error;
+    } finally {
+      this.formattedField = before;
     }
+  }
+  formattedOperandFailure(message, nativeMessage, token) {
+    const syntax = this.tokenDiagnostic(nativeMessage, token);
+    if (token.span[0] !== this.peek().span[0]) syntax.text = syntax.text.replace(/\n$/, "");
+    this.fail(message, this.peek(), "SYNTAX", undefined, syntax);
+  }
+  formattedUnclosedGroup(start) {
+    const groups = [];
+    for (let cursor = start; cursor < this.index; cursor++) {
+      this.charge();
+      const token = this.tokens[cursor];
+      if (token.kind === "f-start" || token.kind === "op" && ["(", "[", "{"].includes(token.value)) {
+        groups.push(cursor);
+      } else if (token.kind === "f-end" || token.kind === "op" && [")", "]", "}"].includes(token.value)) {
+        groups.pop();
+      }
+    }
+    return groups[0];
   }
   formattedIncompleteOperator(start) {
     // Only a top-level operator can end the longest parsed prefix of this field.
@@ -1692,10 +1736,9 @@ class Parser {
   }
   formattedSuffix(value, debug, bang) {
     const token = this.peek();
-    const adjacent = ["name", "number"].includes(token.kind) || ["True", "False", "None", "..."].some(item => this.at(item));
     let syntax;
-    if (!debug && !bang && adjacent) {
-      const last = value.kind === "Tuple" && !this.grouped.has(value) ? value.items.at(-1) : value;
+    if (!debug && !bang && this.adjacentOperand()) {
+      const last = this.lastExpressionItem(value);
       if (last.kind === "Starred") syntax = this.tokenDiagnostic(FORMATTED_SUFFIX_MESSAGE, token);
       else if (FORMATTED_FIELD_MARKERS.has(this.peek(1).value) || this.peek(1).value === ",") {
         syntax = this.formattedAdjacentExpression(last, token);
@@ -1705,6 +1748,20 @@ class Parser {
       syntax = this.tokenDiagnostic("f-string: expecting " + suffix, token);
     }
     this.fail("Expected '}'.", token, "SYNTAX", undefined, syntax);
+  }
+  adjacentOperand() {
+    return this.kind("name") || this.kind("number") || ["True", "False", "None", "..."].some(item => this.at(item));
+  }
+  lastExpressionItem(value) {
+    return value.kind === "Tuple" && !this.grouped.has(value) ? value.items.at(-1) : value;
+  }
+  formattedGroupEnd(delimiter, last) {
+    if (this.formattedField && last && last.kind !== "Starred" && this.adjacentOperand() &&
+        [delimiter, ","].includes(this.peek(1).value)) {
+      const syntax = this.formattedAdjacentExpression(last, this.peek());
+      this.fail("Expected '" + delimiter + "'.", this.peek(), "SYNTAX", undefined, syntax);
+    }
+    this.expect(delimiter);
   }
   formattedAdjacentExpression(left, right) {
     while (left.kind === "Conditional" && !this.grouped.has(left)) {
@@ -1752,7 +1809,7 @@ class Parser {
         value = this.comprehension(start, "generator", value);
       }
       if (value.kind === "Comprehension" && !this.grouped.has(value)) this.comprehensionEnd(")");
-      else this.expect(")");
+      else this.formattedGroupEnd(")", this.lastExpressionItem(value));
       if (value.kind === "Tuple" && !this.grouped.has(value)) value = this.node("Tuple", start, {items: value.items});
       if (value.kind === "Comprehension" && value.form === "generator" && !this.grouped.has(value)) this.closeComprehension(value);
       this.groupRanges.set(value, [start.span[0], start.span[1], this.previous.span[2], this.previous.span[3]]);
@@ -1769,7 +1826,7 @@ class Parser {
         }
         if (!(comma = this.eat(","))) break;
       }
-      this.expect("]"); return this.node("List", start, {items});
+      this.formattedGroupEnd("]", items.at(-1)); return this.node("List", start, {items});
     }
     if (this.eat("{")) {
       const entries = [], items = []; let form = null, comma = null, unpacking = null;
@@ -1840,7 +1897,8 @@ class Parser {
         }
         if (!(comma = this.eat(","))) break;
       }
-      this.expect("}"); return this.node(form === "set" ? "Set" : "Dict", start, form === "set" ? {items} : {entries});
+      this.formattedGroupEnd("}", form === "set" ? items.at(-1) : entries.at(-1)?.[1]);
+      return this.node(form === "set" ? "Set" : "Dict", start, form === "set" ? {items} : {entries});
     }
     if (this.at("...")) this.unsupported("Ellipsis is not adopted.");
     const line = this.lexed.source.split("\n")[start.span[0] - 1] ?? "";
