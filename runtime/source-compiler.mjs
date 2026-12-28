@@ -411,6 +411,7 @@ class Compiler {
           emit(value, "build-string", value.parts.length);
         } else if (value.kind === "FormattedValue") {
           expr(value.value);
+          if (value.conversion) emit(value, "convert-value", value.conversion);
           emit(value, "format-value");
         }
         else if (value.kind === "Yield") { value.value ? expr(value.value) : pushNone(value); emit(value, value.delegate ? "yield-from" : "yield"); }

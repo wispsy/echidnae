@@ -253,8 +253,14 @@ class Scanner {
     while (this.peek()) {
       const char = this.peek(), top = this.delimiters.at(-1) === field;
       if ([" ", "\t", "\f"].includes(char)) { this.take(); continue; }
-      if (top && (char === ":" || ["!", "="].includes(char) && this.source[this.offset + 1] !== "="))
-        this.fail("UNSUPPORTED", "Formatted string conversions, specifications and debug fields are outside this source profile.", this.point());
+      if (top && (char === ":" || char === "=" && this.source[this.offset + 1] !== "="))
+        this.fail("UNSUPPORTED", "Formatted string specifications and debug fields are outside this source profile.", this.point());
+      if (top && char === "!" && this.source[this.offset + 1] !== "=") {
+        const site = this.point(), offset = this.offset;
+        this.take();
+        this.token("op", "!", site, offset);
+        continue;
+      }
       this.codeToken(this.point(), this.offset, char);
       if (top && char === "}") return;
     }

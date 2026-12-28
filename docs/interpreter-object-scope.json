@@ -791,7 +791,7 @@
     },
     {
       "path": "runtime/source-tokens.mjs",
-      "site": "this.fail(\"UNSUPPORTED\", \"Formatted string conversions, specifications and debug fields are outside this source profile.\", this.point());",
+      "site": "this.fail(\"UNSUPPORTED\", \"Formatted string specifications and debug fields are outside this source profile.\", this.point());",
       "owner": "#127",
       "boundary": "Expanded text/default/container display and formatting."
     },

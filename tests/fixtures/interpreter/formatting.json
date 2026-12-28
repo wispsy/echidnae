@@ -35,7 +35,8 @@
     "LA338",
     "LA339",
     "LA340",
-    "LA343"
+    "LA343",
+    "LA344"
   ],
   "cases": [
     {
@@ -2265,6 +2266,28 @@
       "stage": "LA343",
       "source": "try: compile(\"f'{}'\", \"empty.py\", \"eval\")\nexcept SyntaxError: print(\"empty\")\ntry: compile(\"f'}'\", \"brace.py\", \"eval\")\nexcept SyntaxError: print(\"brace\")\ntry: compile(\"f'x' b'y'\", \"mixed.py\", \"eval\")\nexcept SyntaxError: print(\"mixed\")\n",
       "stdout": "empty\nbrace\nmixed\n"
+    },
+    {
+      "id": "fstring-conversion-flags",
+      "stage": "LA344",
+      "source": "s='\u00e9\ud83d\ude00'\nformat=str=repr=ascii=None\nprint(f\"{s!s}|{s!r}|{s!a}|{1,!r}\")\n",
+      "stdout": "\u00e9\ud83d\ude00|'\u00e9\ud83d\ude00'|'\\xe9\\U0001f600'|(1,)\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "fstring-conversion-hooks",
+      "stage": "LA344",
+      "source": "class Text(str):\n def __format__(self, spec): return 'wrapped:'+spec\nclass Display:\n def __repr__(self):\n  print('repr')\n  return Text('\u00e9')\n def __str__(self):\n  print('str')\n  return Text('plain')\n def __format__(self, spec): return 'ordinary'\nvalue=Display()\nprint(f\"{value}|{value!s}|{value!r}|{value!a}\")\n",
+      "stdout": "str\nrepr\nrepr\nordinary|wrapped:|wrapped:|\\xe9\n"
+    },
+    {
+      "id": "fstring-conversion-errors",
+      "stage": "LA344",
+      "source": "class Bad:\n def __repr__(self): return 1\ntry: print(f'{Bad()!r}')\nexcept TypeError as error: print(str(error))\nfor source in (\"f'{1!x}'\", \"f'{1! r}'\", \"f'{1!!r}'\"):\n try: compile(source, 'conversion.py', 'eval')\n except SyntaxError: print('invalid conversion')\n",
+      "stdout": "__repr__ returned non-string (type int)\ninvalid conversion\ninvalid conversion\ninvalid conversion\n"
     }
   ]
 }

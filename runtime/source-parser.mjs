@@ -1175,7 +1175,7 @@ class Parser {
     const start = this.peek(), items = [expression()]; let tuple = false;
     while (this.eat(",")) {
       tuple = true;
-      if (this.ending() || [")", "]", "}", ":", "="].some(value => this.at(value)) || target && this.at("in")) break;
+      if (this.ending() || [")", "]", "}", ":", "=", "!"].some(value => this.at(value)) || target && this.at("in")) break;
       items.push(expression());
     }
     if (!tuple && items[0].kind === "Starred" && !this.at("=") && !(target && this.at("in")) && !(named && this.at("for")))
@@ -1545,8 +1545,16 @@ class Parser {
         if (!this.at("{")) this.fail("Expected formatted string text or a replacement field.");
         flush();
         const opening = this.take(), value = this.expressionList();
+        const bang = this.eat("!");
+        let conversion = null;
+        if (bang) {
+          const flag = this.peek();
+          if (flag.kind !== "name" || flag.start !== bang.end || !["s", "r", "a"].includes(this.lexed.source.slice(flag.start, flag.end)))
+            this.fail("Invalid formatted string conversion.", flag);
+          conversion = this.take().value;
+        }
         this.expect("}");
-        parts.push(this.node("FormattedValue", opening, {value}));
+        parts.push(this.node("FormattedValue", opening, {value, conversion}));
       }
       this.take();
     }
