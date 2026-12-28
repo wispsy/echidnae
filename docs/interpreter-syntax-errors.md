@@ -911,7 +911,7 @@ statement starts and adjacent expression tails select their distinct physical
 newline behavior. Punctuation tails retain the newline; assignment-expression
 grammar keeps its native-field boundary rather than publishing a generic range.
 
-The current fixed generated-syntax corpus contains 9,592 cases: 8,940 supported
+The current fixed generated-syntax corpus contains 9,757 cases: 9,105 supported
 semantic/error comparisons and 652 explicit native-field refusals. The ordinary
 exception corpus retains its separate 2,443 cases and seven host/crash/cache
 qualifications. Finite observations do not measure overall Python completion;
@@ -1041,3 +1041,9 @@ when a later lexical error occurs in the same formatted literal. The
 scanner retains only the complete field prefix for this decision, and
 reuses the original lexical error when the prefix has no qualified parser
 error. The original source provides native text and metadata in either case.
+
+LA-385 exercises these ranges through compile, eval and exec in isolated npm
+and offline wheel installations under their usual execution limits. The
+lifetime check retains the filename and diagnostic snapshot through collection,
+interruption and close. The static source checks preserve host byte spans,
+the tokenizer diagnostic, and the compilation budget boundary.

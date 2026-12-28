@@ -172,7 +172,8 @@
     "LA381",
     "LA382",
     "LA383",
-    "LA384"
+    "LA384",
+    "LA385"
   ],
   "cases": [
     {
@@ -61160,6 +61161,30 @@
       "stage": "LA384",
       "source": "try: compile('print(f\"{x+} then }\")', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
       "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 11, 'print(f\"{x+} then }\")\\n', 1, 12))\nfstring-payload.py 1 11 1 12 'print(f\"{x+} then }\")\\n'\n(0, 0, 'print(f\"{x+} then }\")\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-grouped-installed-report",
+      "stage": "LA385",
+      "source": "def report(action, source):\n try: action(source)\n except SyntaxError as error: print(error.msg,error.offset,error.end_offset)\ndef compiled(source): return compile(source,'grouped.py','single')\nreport(compiled, 'f\"{func(a b)}\"')\nreport(eval, 'f\"{data[a+]}\"')\nprint(f\"{(lambda n: n+1)(2):04d}\")\n",
+      "stdout": "invalid syntax. Perhaps you forgot a comma? 9 12\nf-string: expecting '=', or '!', or ':', or '}' 8 9\n0003\n"
+    },
+    {
+      "id": "fstring-diagnostic-conditional-installed-report",
+      "stage": "LA385",
+      "source": "def report(action, source):\n try: action(source)\n except SyntaxError as error: print(error.msg,error.offset,error.end_offset)\nreport(eval, 'f\"{x if y+!r}\"')\nreport(exec, 'f\"{lambda name=}\"')\nprint(f\"{4 if 1 else 6:02d}\")\n",
+      "stdout": "expected 'else' after 'if' expression 4 10\nf-string: expecting a valid expression after '{' 4 10\n04\n"
+    },
+    {
+      "id": "fstring-diagnostic-precedence-installed-report",
+      "stage": "LA385",
+      "source": "def report(action, source):\n try: action(source)\n except SyntaxError as error: print(error.msg,error.offset,error.end_offset)\nreport(exec, 'f\"{x+} then }\"')\nreport(exec, 'f\"{x} then }\"')\nprint(f\"literal $ ? ` {7:>3}\")\n",
+      "stdout": "f-string: expecting '=', or '!', or ':', or '}' 5 6\nf-string: single '}' is not allowed 12 12\nliteral $ ? `   7\n"
+    },
+    {
+      "id": "fstring-diagnostic-precedence-owner-cycle",
+      "stage": "LA385",
+      "source": "class Filename(str): pass\nfilename=Filename('selected/grouped-雪.py')\ntry: compile('f\"{x:{(w+)}} then }\"',filename,'exec')\nexcept SyntaxError as raised: error=raised\nfilename.error=error\nsaved=error.args\nerror.args=()\nfilename=None\nprint('entered')\nprint(error.filename.error is error,saved[1][0] is error.filename)\nprint(error.msg,error.offset,repr(error.text),repr(error._metadata[2]))\n",
+      "stdout": "entered\nTrue True\nf-string: expecting a valid expression after '{' 7 'f\"{x:{(w+)}} then }\"\\n' 'f\"{x:{(w+)}} then }\"\\n'\n"
     }
   ]
 }
