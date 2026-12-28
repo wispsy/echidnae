@@ -105,11 +105,11 @@ class Scanner {
     if (char === "\n") { this.line++; this.column = 1; } else this.column += width(char.codePointAt(0));
     return char;
   }
-  token(kind, value, start, offset, literal) {
+  token(kind, value, start, offset, literal, fields) {
     this.charge();
     if (this.tokens.length >= this.limits.maxTokens) this.fail("COMPILE_BUDGET", "Source token budget exceeded.", start);
     this.tokens.push(Object.freeze({kind, value, span: Object.freeze([...start, this.line, this.column]),
-      start: offset, end: this.offset, ...(literal === undefined ? {} : {literal})}));
+      start: offset, end: this.offset, ...(literal === undefined ? {} : {literal}), ...fields}));
   }
   indentation() {
     const start = this.point(), offset = this.offset;
@@ -302,7 +302,7 @@ class Scanner {
       if (top && char === ":") {
         const site = this.point(), offset = this.offset;
         this.take();
-        this.token("op", ":", site, offset);
+        this.token("op", ":", site, offset, undefined, {formatSpecifier: true});
         if (!this.formattedText(context, start, depth)) {
           this.delimiters.pop();
           return false;
