@@ -27,7 +27,8 @@
     "LA330",
     "LA331",
     "LA332",
-    "LA333"
+    "LA333",
+    "LA334"
   ],
   "cases": [
     {
@@ -2141,6 +2142,16 @@
       "stage": "LA333",
       "source": "for spec in [\".\", \"z+9\", \"_,\", \".2147483648\"]:\n    try: print(format(12.5, spec))\n    except ValueError as error: print(str(error))\n",
       "stdout": "Format specifier missing precision\nInvalid format specifier 'z+9' for object of type 'float'\nCannot specify both ',' and '_'.\nprecision too big\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-implicit-float-installed-report",
+      "stage": "LA334",
+      "source": "for label, value in [(\"pressure\", 999.95), (\"drift\", -0.0), (\"signal\", 1.23456789e-5)]:\n    print(format(label, \"\u00b7<10\"), format(value, \"+z#14.4\"), format(value, \"\ud83e\udd89^17,._\"))\n",
+      "stdout": "pressure\u00b7\u00b7     +1.000e+03 \ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89999.95\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ndrift\u00b7\u00b7\u00b7\u00b7\u00b7         +0.000 \ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89-0.0\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\nsignal\u00b7\u00b7\u00b7\u00b7     +1.235e-05 1.234_567_89e-05\ud83e\udd89\n",
       "profiles": [
         "core-source/1",
         "classes-source/1"
