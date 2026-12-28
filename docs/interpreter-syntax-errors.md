@@ -916,3 +916,13 @@ semantic/error comparisons and 655 explicit native-field refusals. The ordinary
 exception corpus retains its separate 2,443 cases and seven host/crash/cache
 qualifications. Finite observations do not measure overall Python completion;
 #124, #600/A2, #759 and library/package/candidate/release gates remain open.
+
+## Formatted-string lexer diagnostics
+
+LA-359–LA-361 qualify single closing braces in literal text, unterminated
+short and triple-quoted f-strings, and excessive nesting of replacement
+fields inside format specifications. The native location is measured in
+characters. A nesting error uses the character offset immediately before the excess
+opening brace. The host span identifies the opening brace itself.
+The lexical text field omits its trailing line break. The source metadata
+retains physical newlines and the implicit newline added in `exec` mode.
