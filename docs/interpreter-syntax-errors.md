@@ -931,5 +931,16 @@ LA-362–LA-364 qualify missing field expressions, conversion errors, and
 unexpected tokens after a parsed expression, debug marker or conversion.
 A separated conversion identifier contributes its full native range, even
 across lines. Identifier normalization applies to conversion names.
-Adjacent simple expressions have a qualified missing-comma diagnostic.
+Selected adjacent names and scalar literals have a qualified missing-comma
+diagnostic.
 More complex malformed embedded expressions retain their prior boundaries.
+
+LA-365–LA-367 qualify EOF with an open replacement field or embedded
+delimiter, selected mismatched closers, early quotes, and short format
+specifications with a forbidden newline. Embedded strings may reuse the
+outer quote spelling. Short specifications at EOF distinguish compile
+modes and physical newlines. The offline wheel and isolated npm checks
+exercise composed dynamic diagnostics. The two source profiles retain
+their existing dynamic compilation boundaries. Remaining cases include
+compound failures, malformed embedded expressions, and unqualified
+truncated conversion sequences.
