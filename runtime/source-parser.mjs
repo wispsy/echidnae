@@ -954,7 +954,8 @@ class Parser {
     if (negative && !this.kind("number")) this.fail("Expected a signed numeric pattern.");
     let value = this.atom();
     if (negative) value = this.node("Unary", start, {operator: "negative", value});
-    const real = (negative ? value.value : value).literal.type;
+    const real = (negative ? value.value : value).literal?.type;
+    if (!real) this.fail("Formatted strings cannot be used as patterns.", start);
     if (["int", "float"].includes(real) && (this.at("+") || this.at("-")) && this.peek(1).literal?.type === "complex") {
       const operator = this.take().value === "+" ? "add" : "subtract";
       value = this.node("Binary", start, {operator, left: value, right: this.atom()});
@@ -1515,6 +1516,44 @@ class Parser {
     }
     this.fail("A comprehension requires one element.", first, "SYNTAX", undefined, syntax);
   }
+  stringExpression() {
+    const start = this.peek(), type = start.literal?.type ?? "str", field = type === "bytes" ? "bytes" : "codepoints";
+    let points = [], textStart = start, length = 0, formatted = false;
+    const parts = [];
+    const append = token => {
+      if (!points.length) textStart = token;
+      length += token.literal[field].length;
+      if (length > SOURCE_LIMITS.text) this.fail("Adjacent string literal budget exceeded.", start, "COMPILE_BUDGET");
+      for (const point of token.literal[field]) points.push(point);
+    };
+    const flush = () => {
+      if (points.length) parts.push(this.node("Literal", textStart, {literal: {type, [field]: points}}));
+      points = [];
+    };
+    while (this.kind("string") || this.kind("f-start")) {
+      if (this.kind("string")) {
+        const token = this.take();
+        if (token.literal.type !== type) this.fail("Cannot mix bytes and nonbytes literals.", token);
+        append(token);
+        continue;
+      }
+      if (type === "bytes") this.fail("Cannot mix bytes and nonbytes literals.");
+      formatted = true;
+      this.take();
+      while (!this.kind("f-end")) {
+        if (this.kind("f-text")) { append(this.take()); continue; }
+        if (!this.at("{")) this.fail("Expected formatted string text or a replacement field.");
+        flush();
+        const opening = this.take(), value = this.expressionList();
+        this.expect("}");
+        parts.push(this.node("FormattedValue", opening, {value}));
+      }
+      this.take();
+    }
+    if (!formatted) return this.node("Literal", start, {literal: {type, [field]: points}});
+    flush();
+    return this.node("FormattedString", start, {parts});
+  }
   atom() {
     const start = this.peek();
     if (this.kind("name")) { this.take(); return this.node("Name", start, {name: start.value}); }
@@ -1522,16 +1561,7 @@ class Parser {
       this.take(); return this.node("Literal", start, {literal: start.value === "None" ? {type: "none"} : {type: "bool", value: start.value === "True"}});
     }
     if (this.kind("number")) { this.take(); return this.node("Literal", start, {literal: start.literal}); }
-    if (this.kind("string")) {
-      const points = [], type = start.literal.type, field = type === "bytes" ? "bytes" : "codepoints";
-      while (this.kind("string")) {
-        const token = this.take();
-        if (token.literal.type !== type) this.fail("Cannot mix bytes and nonbytes literals.", token);
-        if (points.length + token.literal[field].length > SOURCE_LIMITS.text) this.fail("Adjacent string literal budget exceeded.", start, "COMPILE_BUDGET");
-        for (const point of token.literal[field]) points.push(point);
-      }
-      return this.node("Literal", start, {literal: {type, [field]: points}});
-    }
+    if (this.kind("string") || this.kind("f-start")) return this.stringExpression();
     if (this.eat("(")) {
       if (this.eat(")")) {
         const value = this.node("Tuple", start, {items: []});

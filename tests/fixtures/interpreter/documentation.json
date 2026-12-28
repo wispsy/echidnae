@@ -8,7 +8,8 @@
     "O42",
     "O71",
     "O72",
-    "O87"
+    "O87",
+    "LA343"
   ],
   "cases": [
     {
@@ -31,11 +32,9 @@
     },
     {
       "id": "function-fstring-is-not-document",
-      "stage": "Future",
+      "stage": "LA343",
       "source": "def f():\n f\"text\"\n return 7\nprint(f.__doc__,f())\n",
-      "stdout": "None 7\n",
-      "owner": "#127",
-      "boundary": "Formatted/template string grammar and evaluation."
+      "stdout": "None 7\n"
     },
     {
       "id": "function-empty-document",

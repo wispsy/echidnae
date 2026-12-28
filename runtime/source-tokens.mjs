@@ -145,7 +145,8 @@ class Scanner {
     }
   }
   string(prefix, start, offset) {
-    if (/[^rub]/i.test(prefix)) this.fail("UNSUPPORTED", "Formatted and template strings are outside this source profile.", start);
+    if (/t/i.test(prefix)) this.fail("UNSUPPORTED", "Template strings are outside this source profile.", start);
+    if (/f/i.test(prefix)) return this.formattedString(prefix, start, offset);
     const quote = this.take(), triple = this.source.startsWith(quote + quote, this.offset);
     if (triple) { this.take(); this.take(); }
     const closing = quote.repeat(triple ? 3 : 1), raw = /r/i.test(prefix), bytes = /b/i.test(prefix), points = [];
@@ -159,16 +160,6 @@ class Scanner {
       if (points.length >= SOURCE_LIMITS.text) this.fail("COMPILE_BUDGET", "String literal budget exceeded.", start);
       points.push(bytes ? point & 255 : point);
     };
-    const hex = count => {
-      let value = "";
-      for (let i = 0; i < count; i++) {
-        if (!/^[0-9a-f]$/i.test(this.peek())) this.fail("SYNTAX", "Truncated Unicode/hexadecimal escape.", start);
-        value += this.take();
-      }
-      const point = Number.parseInt(value, 16);
-      if (point > 0x10ffff) this.fail("SYNTAX", "Unicode escape is outside the Unicode range.", start);
-      return point;
-    };
     while (this.peek()) {
       if (this.source.startsWith(closing, this.offset)) {
         for (let i = 0; i < closing.length; i++) this.take();
@@ -180,23 +171,94 @@ class Scanner {
       if (char === "\n" && !triple) unterminated();
       if (char !== "\\") { add(char.codePointAt(0)); continue; }
       if (!this.peek()) break;
-      const next = this.take();
-      if (bytes && next.codePointAt(0) > 127) this.fail("SYNTAX", "Bytes literals can only contain ASCII literal characters.", start);
-      if (raw) { add(92); add(next.codePointAt(0)); continue; }
-      const escapes = {a: 7, b: 8, f: 12, n: 10, r: 13, t: 9, v: 11, "\\": 92, "'": 39, '"': 34};
-      if (Object.hasOwn(escapes, next)) add(escapes[next]);
-      else if (next === "\n") { /* Explicit physical continuation contributes no point. */ }
-      else if (next === "x") add(hex(2));
-      else if (next === "u" && !bytes) add(hex(4));
-      else if (next === "U" && !bytes) add(hex(8));
-      else if (next === "N" && !bytes) this.fail("UNSUPPORTED", "Named Unicode escapes require a separately adopted name database.", start);
-      else if (/^[0-7]$/.test(next)) {
-        let octal = next;
-        while (octal.length < 3 && /^[0-7]$/.test(this.peek())) octal += this.take();
-        add(Number.parseInt(octal, 8));
-      } else { add(92); add(next.codePointAt(0)); }
+      this.stringEscape(raw, bytes, start, add);
     }
     unterminated();
+  }
+  stringEscape(raw, bytes, start, add) {
+    const hex = count => {
+      let value = "";
+      for (let i = 0; i < count; i++) {
+        if (!/^[0-9a-f]$/i.test(this.peek())) this.fail("SYNTAX", "Truncated Unicode/hexadecimal escape.", start);
+        value += this.take();
+      }
+      const point = Number.parseInt(value, 16);
+      if (point > 0x10ffff) this.fail("SYNTAX", "Unicode escape is outside the Unicode range.", start);
+      return point;
+    };
+    const next = this.take();
+    if (bytes && next.codePointAt(0) > 127) this.fail("SYNTAX", "Bytes literals can only contain ASCII literal characters.", start);
+    if (raw) { add(92); add(next.codePointAt(0)); return; }
+    const escapes = {a: 7, b: 8, f: 12, n: 10, r: 13, t: 9, v: 11, "\\": 92, "'": 39, '"': 34};
+    if (Object.hasOwn(escapes, next)) add(escapes[next]);
+    else if (next === "\n") { /* Explicit physical continuation contributes no point. */ }
+    else if (next === "x") add(hex(2));
+    else if (next === "u" && !bytes) add(hex(4));
+    else if (next === "U" && !bytes) add(hex(8));
+    else if (next === "N" && !bytes) this.fail("UNSUPPORTED", "Named Unicode escapes require a separately adopted name database.", start);
+    else if (/^[0-7]$/.test(next)) {
+      let octal = next;
+      while (octal.length < 3 && /^[0-7]$/.test(this.peek())) octal += this.take();
+      add(Number.parseInt(octal, 8));
+    } else { add(92); add(next.codePointAt(0)); }
+  }
+  formattedString(prefix, start, offset) {
+    const quote = this.take();
+    const triple = this.source.startsWith(quote.repeat(2), this.offset);
+    if (triple) { this.take(); this.take(); }
+    const closing = quote.repeat(triple ? 3 : 1), raw = /r/i.test(prefix);
+    this.token("f-start", this.source.slice(offset, this.offset), start, offset);
+    this.formattedText({closing, triple, raw}, start);
+    const end = this.point(), endOffset = this.offset;
+    for (const char of closing) this.take();
+    this.token("f-end", closing, end, endOffset);
+  }
+  formattedText(context, start) {
+    let textStart = this.point(), textOffset = this.offset, points = [];
+    const add = point => {
+      if (points.length >= SOURCE_LIMITS.text) this.fail("COMPILE_BUDGET", "String literal budget exceeded.", textStart);
+      points.push(point);
+    };
+    const flush = () => {
+      if (points.length) this.token("f-text", "", textStart, textOffset,
+        Object.freeze({type: "str", codepoints: Object.freeze(points)}));
+      points = [];
+    };
+    while (this.peek()) {
+      if (this.source.startsWith(context.closing, this.offset)) { flush(); return; }
+      const char = this.peek();
+      if (char === "\n" && !context.triple) break;
+      if (char === "{" || char === "}") {
+        const braceStart = this.point(), braceOffset = this.offset;
+        if (this.source[this.offset + 1] === char) { this.take(); this.take(); add(char.codePointAt(0)); continue; }
+        if (char === "}") this.fail("SYNTAX", "Single closing brace in formatted string.", braceStart);
+        flush();
+        this.take();
+        this.token("op", "{", braceStart, braceOffset);
+        this.formattedField(braceStart);
+        textStart = this.point();
+        textOffset = this.offset;
+      } else if (this.take() === "\\") {
+        if (!this.peek()) break;
+        if (["{", "}"].includes(this.peek())) add(92);
+        else this.stringEscape(context.raw, false, textStart, add);
+      } else add(char.codePointAt(0));
+    }
+    this.fail("SYNTAX", "Unterminated formatted string literal.", start);
+  }
+  formattedField(start) {
+    if (this.delimiters.length >= this.limits.maxDepth) this.fail("COMPILE_BUDGET", "Delimiter depth budget exceeded.", start);
+    const field = {op: "{", start};
+    this.delimiters.push(field);
+    while (this.peek()) {
+      const char = this.peek(), top = this.delimiters.at(-1) === field;
+      if ([" ", "\t", "\f"].includes(char)) { this.take(); continue; }
+      if (top && (char === ":" || ["!", "="].includes(char) && this.source[this.offset + 1] !== "="))
+        this.fail("UNSUPPORTED", "Formatted string conversions, specifications and debug fields are outside this source profile.", this.point());
+      this.codeToken(this.point(), this.offset, char);
+      if (top && char === "}") return;
+    }
+    this.fail("SYNTAX", "Unclosed formatted string replacement field.", start);
   }
   number(start, offset) {
     const tail = this.source.slice(this.offset);
@@ -231,6 +293,34 @@ class Scanner {
     }
     this.token("number", raw, start, offset, Object.freeze(literal));
   }
+  codeToken(start, offset, char) {
+    if (char === "'" || char === '"') { this.string("", start, offset); return; }
+    if (startsIdentifier(char)) {
+      let raw = this.take(); while (continuesIdentifier(this.peek())) raw += this.take();
+      if (/^(?:r|u|b|f|t|br|rb|fr|rf|tr|rt)$/i.test(raw) && ["'", '"'].includes(this.peek())) { this.string(raw, start, offset); return; }
+      this.charge(raw.length); const value = raw.normalize("NFKC");
+      if (!isIdentifier(value)) this.fail("UNSUPPORTED", "Identifier is outside the normalized 64-code-point source profile.", start);
+      this.token(KEYWORDS.has(raw) ? "keyword" : "name", value, start, offset); return;
+    }
+    if (/^[0-9]$/.test(char) || (char === "." && /^[0-9]$/.test(this.source[this.offset + 1] || ""))) { this.number(start, offset); return; }
+    const op = OPERATORS.find(value => this.source.startsWith(value, this.offset));
+    if (!op) this.fail("SYNTAX", "Invalid source character.", start);
+    if (["(", "[", "{"].includes(op)) {
+      if (this.delimiters.length >= this.limits.maxDepth) this.fail("COMPILE_BUDGET", "Delimiter depth budget exceeded.", start);
+      this.delimiters.push({op, start});
+    } else if ([")", "]", "}"].includes(op)) {
+      const opening = this.delimiters.pop();
+      if (!opening || {"(": ")", "[": "]", "{": "}"}[opening.op] !== op) {
+        const message = !opening ? "unmatched '" + op + "'" : "closing parenthesis '" + op + "' does not match opening parenthesis '" + opening.op + "'" +
+          (opening.start[0] !== start[0] ? " on line " + opening.start[0] : "");
+        const replacement = opening ? {"(": ")", "[": "]", "{": "}"}[opening.op] : "0";
+        this.fail("SYNTAX", "Mismatched closing delimiter.", start, undefined,
+          this.diagnostic(message, start, this.source.slice(0, offset) + replacement + this.source.slice(offset + 1), {stripNewline: true}));
+      }
+    }
+    for (let i = 0; i < op.length; i++) this.take();
+    this.token("op", op, start, offset);
+  }
   run() {
     while (this.peek()) {
       if (this.lineStart) this.indentation();
@@ -251,32 +341,7 @@ class Scanner {
         continue;
       }
       this.hasCode = true;
-      if (char === "'" || char === '"') { this.string("", start, offset); continue; }
-      if (startsIdentifier(char)) {
-        let raw = this.take(); while (continuesIdentifier(this.peek())) raw += this.take();
-        if (/^(?:r|u|b|f|t|br|rb|fr|rf|tr|rt)$/i.test(raw) && ["'", '"'].includes(this.peek())) { this.string(raw, start, offset); continue; }
-        this.charge(raw.length); const value = raw.normalize("NFKC");
-        if (!isIdentifier(value)) this.fail("UNSUPPORTED", "Identifier is outside the normalized 64-code-point source profile.", start);
-        this.token(KEYWORDS.has(raw) ? "keyword" : "name", value, start, offset); continue;
-      }
-      if (/^[0-9]$/.test(char) || (char === "." && /^[0-9]$/.test(this.source[this.offset + 1] || ""))) { this.number(start, offset); continue; }
-      const op = OPERATORS.find(value => this.source.startsWith(value, this.offset));
-      if (!op) this.fail("SYNTAX", "Invalid source character.", start);
-      if (["(", "[", "{"].includes(op)) {
-        if (this.delimiters.length >= this.limits.maxDepth) this.fail("COMPILE_BUDGET", "Delimiter depth budget exceeded.", start);
-        this.delimiters.push({op, start});
-      } else if ([")", "]", "}"].includes(op)) {
-        const opening = this.delimiters.pop();
-        if (!opening || {"(": ")", "[": "]", "{": "}"}[opening.op] !== op) {
-          const message = !opening ? "unmatched '" + op + "'" : "closing parenthesis '" + op + "' does not match opening parenthesis '" + opening.op + "'" +
-            (opening.start[0] !== start[0] ? " on line " + opening.start[0] : "");
-          const replacement = opening ? {"(": ")", "[": "]", "{": "}"}[opening.op] : "0";
-          this.fail("SYNTAX", "Mismatched closing delimiter.", start, undefined,
-            this.diagnostic(message, start, this.source.slice(0, offset) + replacement + this.source.slice(offset + 1), {stripNewline: true}));
-        }
-      }
-      for (let i = 0; i < op.length; i++) this.take();
-      this.token("op", op, start, offset);
+      this.codeToken(start, offset, char);
     }
     if (this.delimiters.length) {
       const opening = this.delimiters.at(-1), closing = this.delimiters.toReversed().map(item => ({"(": ")", "[": "]", "{": "}"}[item.op])).join("");

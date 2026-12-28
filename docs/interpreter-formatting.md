@@ -350,3 +350,18 @@ and `=` alignment raise `ValueError`. The total result must fit the
 descriptor calls use the existing classes-source/1 paths. Locale-aware
 `n`, broader representations, `str.format` and f/t-string syntax remain
 under #127.
+
+## Basic formatted string literals
+
+Both source profiles admit `f` and `rf` literals, including triple quotes,
+ordinary escapes, doubled braces and implicit concatenation with adjacent
+text literals. The compiler keeps f-strings as expressions even when they
+contain only text. They never become docstrings.
+
+Replacement expressions run left to right in their enclosing Python scope.
+Each result uses the adopted empty-specification format protocol before the
+next field is evaluated. An owned `__format__` may pause or raise at the
+field. The remaining parts stay on the owned execution stack. String
+assembly checks the aggregate code-point budget before allocating the result.
+
+[Python 3.14 formatted string grammar](https://docs.python.org/3.14/reference/lexical_analysis.html#f-strings)
