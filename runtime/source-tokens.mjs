@@ -213,7 +213,7 @@ class Scanner {
     for (const char of closing) this.take();
     this.token("f-end", closing, end, endOffset);
   }
-  formattedText(context, start) {
+  formattedText(context, start, specification = false) {
     let textStart = this.point(), textOffset = this.offset, points = [];
     const add = point => {
       if (points.length >= SOURCE_LIMITS.text) this.fail("COMPILE_BUDGET", "String literal budget exceeded.", textStart);
@@ -225,17 +225,22 @@ class Scanner {
       points = [];
     };
     while (this.peek()) {
-      if (this.source.startsWith(context.closing, this.offset)) { flush(); return; }
+      if (this.source.startsWith(context.closing, this.offset)) {
+        if (specification) break;
+        flush(); return;
+      }
       const char = this.peek();
       if (char === "\n" && !context.triple) break;
       if (char === "{" || char === "}") {
         const braceStart = this.point(), braceOffset = this.offset;
+        if (specification && char === "}") { flush(); return; }
+        if (specification) this.fail("UNSUPPORTED", "Nested formatted string specifications are outside this source profile.", braceStart);
         if (this.source[this.offset + 1] === char) { this.take(); this.take(); add(char.codePointAt(0)); continue; }
         if (char === "}") this.fail("SYNTAX", "Single closing brace in formatted string.", braceStart);
         flush();
         this.take();
         this.token("op", "{", braceStart, braceOffset);
-        this.formattedField(braceStart);
+        this.formattedField(context, braceStart);
         textStart = this.point();
         textOffset = this.offset;
       } else if (this.take() === "\\") {
@@ -246,15 +251,21 @@ class Scanner {
     }
     this.fail("SYNTAX", "Unterminated formatted string literal.", start);
   }
-  formattedField(start) {
+  formattedField(context, start) {
     if (this.delimiters.length >= this.limits.maxDepth) this.fail("COMPILE_BUDGET", "Delimiter depth budget exceeded.", start);
     const field = {op: "{", start};
     this.delimiters.push(field);
     while (this.peek()) {
       const char = this.peek(), top = this.delimiters.at(-1) === field;
       if ([" ", "\t", "\f"].includes(char)) { this.take(); continue; }
-      if (top && (char === ":" || char === "=" && this.source[this.offset + 1] !== "="))
-        this.fail("UNSUPPORTED", "Formatted string specifications and debug fields are outside this source profile.", this.point());
+      if (top && char === ":") {
+        const site = this.point(), offset = this.offset;
+        this.take();
+        this.token("op", ":", site, offset);
+        this.formattedText(context, start, true);
+        this.codeToken(this.point(), this.offset, "}");
+        return;
+      }
       if (top && char === "!" && this.source[this.offset + 1] !== "=") {
         const site = this.point(), offset = this.offset;
         this.take();

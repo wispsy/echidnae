@@ -791,9 +791,9 @@
     },
     {
       "path": "runtime/source-tokens.mjs",
-      "site": "this.fail(\"UNSUPPORTED\", \"Formatted string specifications and debug fields are outside this source profile.\", this.point());",
+      "site": "if (specification) this.fail(\"UNSUPPORTED\", \"Nested formatted string specifications are outside this source profile.\", braceStart);",
       "owner": "#127",
-      "boundary": "Expanded text/default/container display and formatting."
+      "boundary": "Replacement fields nested inside a format specification."
     },
     {
       "path": "runtime/source-tokens.mjs",

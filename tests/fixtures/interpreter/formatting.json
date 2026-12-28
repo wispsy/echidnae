@@ -36,7 +36,9 @@
     "LA339",
     "LA340",
     "LA343",
-    "LA344"
+    "LA344",
+    "LA345",
+    "LA346"
   ],
   "cases": [
     {
@@ -2288,6 +2290,48 @@
       "stage": "LA344",
       "source": "class Bad:\n def __repr__(self): return 1\ntry: print(f'{Bad()!r}')\nexcept TypeError as error: print(str(error))\nfor source in (\"f'{1!x}'\", \"f'{1! r}'\", \"f'{1!!r}'\"):\n try: compile(source, 'conversion.py', 'eval')\n except SyntaxError: print('invalid conversion')\n",
       "stdout": "__repr__ returned non-string (type int)\ninvalid conversion\ninvalid conversion\ninvalid conversion\n"
+    },
+    {
+      "id": "fstring-literal-specifications",
+      "stage": "LA345",
+      "source": "n=-42\nw='\ud83d\ude00'\nprint(f\"{n:0=7d}|{4.25:+.1f}|{1+2j:^14.2g}|{w:\ud83d\ude00^4}\")\nprint(f\"{w!r:>6}|{w:}|{3:}}}\")\nprint(f\"{n:=5}\")\n",
+      "stdout": "-000042|+4.2|     1+2j     |\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00\n   '\ud83d\ude00'|\ud83d\ude00|3}\n-  42\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "fstring-owned-specification",
+      "stage": "LA345",
+      "source": "class Report:\n def __format__(self, spec):\n  print('got', repr(spec))\n  return spec\nprint(f\"before:{Report():\ud83d\udfe6<9}:after\")\nprint(f\"{Report():}|{Report()}\")\n",
+      "stdout": "got '\ud83d\udfe6<9'\nbefore:\ud83d\udfe6<9:after\ngot ''\ngot ''\n|\n"
+    },
+    {
+      "id": "fstring-invalid-specification",
+      "stage": "LA345",
+      "source": "try: print(f'{12:.2d}')\nexcept ValueError as error: print(str(error))\ntry: print(f'{\"text\"!a:+s}')\nexcept ValueError as error: print(str(error))\n",
+      "stdout": "Precision not allowed in integer format specifier\nSign not allowed in string format specifier\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "fstring-debug-source-label",
+      "stage": "LA346",
+      "source": "\u03c0 = '\u00e9'\nprint(f\"<{ \u03c0 = }>|{\u03c0=!a}|{\u03c0 = :>4}|{\u03c0=:}\")\nprint(f\"{(\u03c0 + '\ud83d\ude42') = }|{\u03c0 == '\u00e9'}\")\nprint(f\"first {1, = }\" \" end\")\n",
+      "stdout": "< \u03c0 = '\u00e9'>|\u03c0='\\xe9'|\u03c0 =    \u00e9|\u03c0=\u00e9\n(\u03c0 + '\ud83d\ude42') = '\u00e9\ud83d\ude42'|True\nfirst 1, = (1,) end\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "fstring-debug-conversion-choices",
+      "stage": "LA346",
+      "source": "class Value:\n def __repr__(self):\n  print(\"repr\")\n  return '\u00e9'\n def __str__(self):\n  print(\"str\")\n  return 'text'\n def __format__(self, spec):\n  print('format', repr(spec))\n  return 'custom'\nx=Value()\nprint(f\"{x=}|{x=!s}|{x=!a}|{x=:}|{x = :value}\")\n",
+      "stdout": "repr\nstr\nrepr\nformat ''\nformat 'value'\nx=\u00e9|x=text|x=\\xe9|x=custom|x = custom\n"
     }
   ]
 }
