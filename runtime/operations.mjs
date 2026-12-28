@@ -151,6 +151,8 @@ export function completion(kind, fields = {}) {
     case "text-split-count": record = {kind, receiver: fields.receiver, separator: fields.separator, after}; break;
     case "text-join-iter": case "text-join-values":
       record = {kind, receiver: fields.receiver, depth: fields.depth, after}; depthCheck(record.depth); break;
+    case "text-format-field":
+      record = {kind, state: fields.state, depth: fields.depth, after}; depthCheck(record.depth); break;
     case "text-join-invalid": record = {kind, after}; break;
     case "sequence-scan-equal": case "sequence-scan-truth":
       record = {kind, receiver: fields.receiver, key: fields.key, name: fields.name, position: fields.position,
@@ -553,6 +555,7 @@ function visit(record) {
     case "text-replace-count": return [record.receiver, record.oldText, record.newText, ...completionRoots(record.after)];
     case "text-split-count": return [record.receiver, record.separator, ...completionRoots(record.after)];
     case "text-join-iter": case "text-join-values": return [record.receiver, ...completionRoots(record.after)];
+    case "text-format-field": return [record.state.original, ...record.state.args, ...completionRoots(record.after)];
     case "text-join-invalid": return completionRoots(record.after);
     case "sequence-scan-equal": case "sequence-scan-truth": return [record.receiver, record.key, record.candidate, record.stop, ...completionRoots(record.after)];
     case "native-bytes-init": return [record.receiver, ...completionRoots(record.after)];

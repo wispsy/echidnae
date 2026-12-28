@@ -41,7 +41,8 @@
     "LA346",
     "LA347",
     "LA348",
-    "LA349"
+    "LA349",
+    "LA350"
   ],
   "cases": [
     {
@@ -2403,6 +2404,22 @@
       "stage": "LA349",
       "source": "class Record:\n def __init__(self, label, amount):\n  self.label=label\n  self.amount=amount\n def __format__(self, width):\n  return f\"{self.label!s:>{int(width)}} {self.amount:+.2f}\"\n def __repr__(self):\n  return f\"<{self.label}>\"\nentries=[Record('Caf\u00e9', 7.25), Record('\u8a66\u9a13', -0.5)]\nfor width, item in enumerate(entries, 7):\n print(f\"{item:{width}} | {item=!a}\")\n",
       "stdout": "   Caf\u00e9 +7.25 | item=<Caf\\xe9>\n      \u8a66\u9a13 -0.50 | item=<\\u8a66\\u9a13>\n"
+    },
+    {
+      "id": "str-format-positional",
+      "stage": "LA350",
+      "source": "print('\ud83e\udd89{{{}}} {{}} {}'.format('\u00e9', 7))\nprint('{\u0661} {0} {\u0660}'.format('A', 'B'))\nprint('[{}]'.format(None))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "\ud83e\udd89{\u00e9} {} 7\nB A A\n[None]\n"
+    },
+    {
+      "id": "str-format-positional-owned",
+      "stage": "LA350",
+      "source": "class S(str): pass\nclass R:\n def __format__(self, spec): return '[' + spec + 'R]'\nprint(str.format(S('>{}<'),R()),type(S('x').format()) is str)\n",
+      "stdout": ">[R]< False\n"
     }
   ]
 }

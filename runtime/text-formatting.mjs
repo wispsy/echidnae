@@ -1,0 +1,86 @@
+import {decimalDigit} from "./numeric.mjs";
+import {completion, callTask, valueTask} from "./operations.mjs";
+import {VALUE_LIMITS} from "./values.mjs";
+
+const OPEN = 123, CLOSE = 125;
+const MAX_INDEX = (1n << 63n) - 1n;
+
+export function textFormatting({values, classes, charge, python, hard}) {
+  const append = (output, points) => {
+    if (output.length + points.length > VALUE_LIMITS.text)
+      hard("BUDGET", "ExecutionLimitError", "String format result length budget exceeded.");
+    charge(points.length);
+    for (const point of points) output.push(point);
+  };
+
+  const decimalIndex = (points, start, end) => {
+    let index = 0n;
+    for (let offset = start; offset < end; offset++) {
+      charge(1);
+      const digit = decimalDigit(points[offset]);
+      if (digit === null) return null;
+      index = index * 10n + BigInt(digit);
+      if (index > MAX_INDEX) python("ValueError", "Too many decimal digits in format string");
+    }
+    return index;
+  };
+
+  const select = (state, start, end) => {
+    const automatic = start === end;
+    const index = automatic ? state.nextIndex : decimalIndex(state.source.points, start, end);
+    if (automatic) {
+      if (index === null) python("ValueError", "cannot switch from manual field specification to automatic field numbering");
+      state.nextIndex += 1n;
+    } else {
+      if (index === null) hard("UNSUPPORTED", "UnsupportedOperationError", "Named string format fields require a later formatting stage.");
+      if (state.nextIndex > 0n) python("ValueError", "cannot switch from automatic field numbering to manual field specification");
+      state.nextIndex = null;
+    }
+    if (index >= BigInt(state.args.length)) python("IndexError", "Replacement index " + index + " out of range for positional args tuple");
+    return state.args[Number(index)];
+  };
+
+  const next = (state, site, after, depth) => {
+    const {source, output} = state, {points} = source;
+    while (state.position < points.length) {
+      charge(1);
+      const point = points[state.position++];
+      if (point !== OPEN && point !== CLOSE) {
+        append(output, [point]);
+        continue;
+      }
+      state.changed = true;
+      if (points[state.position] === point) {
+        state.position++;
+        append(output, [point]);
+        continue;
+      }
+      if (point === CLOSE) python("ValueError", "Single '}' encountered in format string");
+      const start = state.position;
+      if (start === points.length) python("ValueError", "Single '{' encountered in format string");
+      while (state.position < points.length && points[state.position] !== CLOSE) {
+        charge(1);
+        const fieldPoint = points[state.position++];
+        if (fieldPoint === OPEN) python("ValueError", "unexpected '{' in field name");
+        if ([33, 46, 58, 91].includes(fieldPoint))
+          hard("UNSUPPORTED", "UnsupportedOperationError", "String format field traversal, conversions and specifications require a later formatting stage.");
+      }
+      if (state.position === points.length) python("ValueError", "expected '}' before end of string");
+      const receiver = select(state, start, state.position++);
+      return callTask(classes.builtin("format"), [receiver], [], [], site,
+        completion("text-format-field", {state, depth, after}), depth);
+    }
+    return valueTask(state.changed ? values.string(output) : state.original, site, after);
+  };
+
+  return Object.freeze({
+    start(original, args, site, after, depth) {
+      const source = classes.payload(original);
+      return next({original, source, args, output: [], nextIndex: 0n, position: 0, changed: false}, site, after, depth);
+    },
+    resume(value, {state, depth, after}, site) {
+      append(state.output, classes.payload(value).points);
+      return next(state, site, after, depth);
+    }
+  });
+}
