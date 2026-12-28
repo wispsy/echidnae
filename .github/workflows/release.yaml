@@ -15,6 +15,11 @@ on:
         type: boolean
         default: false
 
+      npm_latest:
+        description: Also point npm latest at the qualified version
+        type: boolean
+        default: false
+
 permissions:
   contents: read
 
@@ -165,8 +170,38 @@ jobs:
         run: python scripts/publication_state.py --package npm-python --directory dist/npm
       - name: Publish through npm trusted publishing
         if: steps.registry.outputs.publish == 'true'
-        run: npm publish dist/npm/*.tgz --access public --tag '${{ needs.plan.outputs.npm-tag }}'
-      - run: python scripts/publication_state.py --package npm-python --directory dist/npm --require-published --attempts 40
+        env:
+          RELEASE_TAG: ${{ needs.plan.outputs.npm-tag }}
+        run: |
+          archive=(dist/npm/*.tgz)
+          test "${#archive[@]}" -eq 1
+          staging="$(mktemp -d)"
+          trap 'rm -rf "$staging"' EXIT
+          tar -xzf "${archive[0]}" -C "$staging"
+          test -s "$staging/package/README.md"
+          npm pack "$staging/package" --ignore-scripts --pack-destination "$staging"
+          cmp "${archive[0]}" "$staging/$(basename "${archive[0]}")"
+          npm publish "$staging/package" --ignore-scripts --access public --tag "$RELEASE_TAG"
+      - run: python scripts/publication_state.py --package npm-python --directory dist/npm --require-published --attempts 60
+      - name: Promote the verified npm artifact to latest
+        if: inputs.npm_latest && needs.plan.outputs.npm-tag != 'latest'
+        run: |
+          version="$(node -p "require('./dist/npm/package-receipt.json').version")"
+          current="$(npm view '@echidnae/python@latest' version)"
+          if [ "$current" != "$version" ]; then
+            npm exec --yes --package=npm@11.21.0 -- npm dist-tag add "@echidnae/python@$version" latest
+          fi
+      - name: Verify npm README and distribution tags
+        env:
+          RELEASE_TAG: ${{ needs.plan.outputs.npm-tag }}
+          REQUIRE_LATEST: ${{ inputs.npm_latest }}
+        run: |
+          tags=(--npm-tag "$RELEASE_TAG")
+          if [ "$REQUIRE_LATEST" = true ] && [ "$RELEASE_TAG" != latest ]; then
+            tags+=(--npm-tag latest)
+          fi
+          python scripts/publication_state.py --package npm-python --directory dist/npm \
+            --require-published --attempts 60 --npm-readme "${tags[@]}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: npm-release
