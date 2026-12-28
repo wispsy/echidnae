@@ -213,7 +213,8 @@ class Scanner {
     for (const char of closing) this.take();
     this.token("f-end", closing, end, endOffset);
   }
-  formattedText(context, start, specification = false) {
+  formattedText(context, start, specDepth = null) {
+    const specification = specDepth !== null;
     let textStart = this.point(), textOffset = this.offset, points = [];
     const add = point => {
       if (points.length >= SOURCE_LIMITS.text) this.fail("COMPILE_BUDGET", "String literal budget exceeded.", textStart);
@@ -234,13 +235,12 @@ class Scanner {
       if (char === "{" || char === "}") {
         const braceStart = this.point(), braceOffset = this.offset;
         if (specification && char === "}") { flush(); return; }
-        if (specification) this.fail("UNSUPPORTED", "Nested formatted string specifications are outside this source profile.", braceStart);
-        if (this.source[this.offset + 1] === char) { this.take(); this.take(); add(char.codePointAt(0)); continue; }
+        if (!specification && this.source[this.offset + 1] === char) { this.take(); this.take(); add(char.codePointAt(0)); continue; }
         if (char === "}") this.fail("SYNTAX", "Single closing brace in formatted string.", braceStart);
         flush();
         this.take();
         this.token("op", "{", braceStart, braceOffset);
-        this.formattedField(context, braceStart);
+        this.formattedField(context, braceStart, specification ? specDepth + 1 : 0);
         textStart = this.point();
         textOffset = this.offset;
       } else if (this.take() === "\\") {
@@ -251,7 +251,8 @@ class Scanner {
     }
     this.fail("SYNTAX", "Unterminated formatted string literal.", start);
   }
-  formattedField(context, start) {
+  formattedField(context, start, depth) {
+    if (depth > 2) this.fail("SYNTAX", "Formatted string expressions nested too deeply.", start);
     if (this.delimiters.length >= this.limits.maxDepth) this.fail("COMPILE_BUDGET", "Delimiter depth budget exceeded.", start);
     const field = {op: "{", start};
     this.delimiters.push(field);
@@ -262,7 +263,7 @@ class Scanner {
         const site = this.point(), offset = this.offset;
         this.take();
         this.token("op", ":", site, offset);
-        this.formattedText(context, start, true);
+        this.formattedText(context, start, depth);
         this.codeToken(this.point(), this.offset, "}");
         return;
       }

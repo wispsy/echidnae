@@ -38,7 +38,8 @@
     "LA343",
     "LA344",
     "LA345",
-    "LA346"
+    "LA346",
+    "LA347"
   ],
   "cases": [
     {
@@ -2332,6 +2333,28 @@
       "stage": "LA346",
       "source": "class Value:\n def __repr__(self):\n  print(\"repr\")\n  return '\u00e9'\n def __str__(self):\n  print(\"str\")\n  return 'text'\n def __format__(self, spec):\n  print('format', repr(spec))\n  return 'custom'\nx=Value()\nprint(f\"{x=}|{x=!s}|{x=!a}|{x=:}|{x = :value}\")\n",
       "stdout": "repr\nstr\nrepr\nformat ''\nformat 'value'\nx=\u00e9|x=text|x=\\xe9|x=custom|x = custom\n"
+    },
+    {
+      "id": "fstring-nested-specification",
+      "stage": "LA347",
+      "source": "x=7\nwidth=8\nprecision=2\nprint(f\"{x:0{width}d}|{2.75:{width}.{precision}f}|{x:{width:{''}}}\")\nprint(f\"{'\u00e9'!a:>{width}}\")\n",
+      "stdout": "00000007|    2.75|       7\n  '\\xe9'\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "fstring-nested-specification-callbacks",
+      "stage": "LA347",
+      "source": "class Text(str):\n def __format__(self, spec):\n  print(\"outer\", repr(spec))\n  return 'done'\nclass Output:\n def __repr__(self):\n  print(\"conversion\")\n  return Text('x')\nclass Width:\n def __format__(self, spec):\n  print(\"inner\", repr(spec))\n  return '6'\ndef width():\n print('width')\n return Width()\nprint(f\"{Output()!r:>{width():s}}\")\n",
+      "stdout": "conversion\nwidth\ninner 's'\nouter '>6'\ndone\n"
+    },
+    {
+      "id": "fstring-nested-specification-failures",
+      "stage": "LA347",
+      "source": "class Outer:\n def __repr__(self): raise ValueError('conversion')\n def __format__(self, spec):\n  print('must not format')\n  return ''\ndef bad_width():\n print('width')\n raise TypeError('width')\ntry: print(f\"{Outer()!r:{bad_width()}}\")\nexcept ValueError as e: print(str(e))\ntry: print(f\"{Outer():{bad_width()}}\")\nexcept TypeError as e: print(str(e))\ntry: compile(\"f'{1:{2:{3:{4}}}}'\", \"nested.py\", \"eval\")\nexcept SyntaxError: print(\"too deep\")\n",
+      "stdout": "conversion\nwidth\nwidth\ntoo deep\n"
     }
   ]
 }
