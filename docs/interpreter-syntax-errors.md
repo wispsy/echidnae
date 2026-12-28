@@ -962,3 +962,9 @@ parenthesized lambda. After admitted lambda parameters, the format colon
 gives the native unparenthesized-lambda range. Existing parameter errors
 take precedence. The native field diagnostic for a lambda colon immediately
 followed by a nested replacement field remains outside this slice.
+
+LA-371 qualifies invalid line continuations inside a replacement expression.
+The native offset selects the unexpected character, or the backslash at
+EOF in eval and single modes. Exec mode treats EOF after the backslash as
+an implicit newline and selects the still-open delimiter. A physical
+continuation remains valid.

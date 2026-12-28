@@ -295,7 +295,13 @@ class Scanner {
       if (char === "\\") {
         const site = this.point();
         this.take();
-        if (this.peek() !== "\n") this.fail("SYNTAX", "Expected a newline after a continuation character.", site);
+        const next = this.peek();
+        if (!next && this.mode === "exec") break;
+        if (next !== "\n") {
+          const syntax = this.diagnostic("unexpected character after line continuation character",
+            next ? this.point() : site, undefined, {newline: this.mode === "exec", endOffset: 0});
+          this.fail("SYNTAX", "Expected a newline after a continuation character.", site, undefined, syntax);
+        }
         this.take();
         continue;
       }
