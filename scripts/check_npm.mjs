@@ -107,7 +107,13 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
     return item;
   });
   const syntaxCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/syntax-errors.json"), "utf8"));
-  const syntaxCases = ["fstring-diagnostic-installed-report", "fstring-diagnostic-grammar-installed-report"].map(id => {
+  const syntaxCases = [
+    "fstring-diagnostic-installed-report",
+    "fstring-diagnostic-grammar-installed-report",
+    "fstring-diagnostic-unicode-installed-report",
+    "fstring-diagnostic-lexer-installed-report",
+    "fstring-diagnostic-literals-installed-report",
+  ].map(id => {
     const item = syntaxCorpus.cases.find(candidate => candidate.id === id);
     assert.ok(item, "Installed formatted-string diagnostic fixture is missing: " + id);
     return item;

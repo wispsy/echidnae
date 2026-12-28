@@ -911,7 +911,7 @@ statement starts and adjacent expression tails select their distinct physical
 newline behavior. Punctuation tails retain the newline; assignment-expression
 grammar keeps its native-field boundary rather than publishing a generic range.
 
-The current fixed generated-syntax corpus contains 9,589 cases: 8,937 supported
+The current fixed generated-syntax corpus contains 9,592 cases: 8,940 supported
 semantic/error comparisons and 652 explicit native-field refusals. The ordinary
 exception corpus retains its separate 2,443 cases and seven host/crash/cache
 qualifications. Finite observations do not measure overall Python completion;
@@ -992,8 +992,8 @@ the relevant expression. Starred tuple tails keep the field-suffix message.
 Multi-token adjacent expressions retain their native-field boundary.
 
 LA-376 composes these diagnostics through compile, eval and exec. The npm
-installation and offline wheel console exercise a fresh program with
-both malformed and valid formatting. The lifetime test retains the
+installation and offline wheel console exercise independent programs with
+malformed and valid formatting under the ordinary execution budget. The lifetime test retains the
 original filename and argument snapshot through collection, interruption
 and close. Static checks cover both source profiles. Remaining compound
 diagnostic priority and general malformed embedded expressions stay
