@@ -1533,7 +1533,7 @@ class Parser {
   }
   stringExpression() {
     const start = this.peek(), type = start.literal?.type ?? "str", field = type === "bytes" ? "bytes" : "codepoints";
-    let points = [], textStart = start, length = 0, formatted = false;
+    let points = [], textStart = start, length = 0, formatted = false, mixed = false;
     const parts = [];
     const append = (token, added = token.literal[field]) => {
       if (!points.length) textStart = token;
@@ -1548,22 +1548,33 @@ class Parser {
     while (this.kind("string") || this.kind("f-start")) {
       if (this.kind("string")) {
         const token = this.take();
-        if (token.literal.type !== type) this.fail("Cannot mix bytes and nonbytes literals.", token);
-        append(token);
+        mixed ||= token.literal.type !== type;
+        if (!mixed) append(token);
         continue;
       }
-      if (type === "bytes") this.fail("Cannot mix bytes and nonbytes literals.");
+      mixed ||= type === "bytes";
       formatted = true;
       this.take();
-      for (const part of this.formattedParts(false)) {
+      const fields = this.formattedParts(false);
+      if (!mixed) for (const part of fields) {
         if (part.kind === "Literal") append(part);
         else { flush(); parts.push(part); }
       }
       this.take();
     }
+    if (mixed) this.mixedStringLiterals();
     if (!formatted) return this.node("Literal", start, {literal: {type, [field]: points}});
     flush();
     return this.node("FormattedString", start, {parts});
+  }
+  mixedStringLiterals() {
+    const next = this.peek();
+    const syntax = this.tokenDiagnostic("cannot mix bytes and nonbytes literals", next);
+    if (next.kind === "newline" && syntax.offset === 0 && syntax.end_offset === 0) {
+      syntax.offset = this.diagnostic(syntax.msg, this.previous.span).end_offset - 1;
+      syntax.end_offset = -1;
+    }
+    this.fail("Cannot mix bytes and nonbytes literals.", next, "SYNTAX", undefined, syntax);
   }
   formattedParts(specification) {
     const parts = [];
@@ -1583,7 +1594,8 @@ class Parser {
         const syntax = this.tokenDiagnostic("f-string: valid expression required before '" + marker.value + "'", marker);
         this.fail("Expected a formatted string replacement expression.", marker, "SYNTAX", undefined, syntax);
       }
-      if (INVALID_FORMATTED_START.has(marker.value) || AUGMENT.has(marker.value)) {
+      if ((marker.kind === "op" || marker.kind === "keyword") &&
+          (INVALID_FORMATTED_START.has(marker.value) || AUGMENT.has(marker.value))) {
         const syntax = this.tokenDiagnostic(FORMATTED_START_MESSAGE, marker);
         this.fail("Expected a formatted string replacement expression.", marker, "SYNTAX", undefined, syntax);
       }
@@ -1659,18 +1671,20 @@ class Parser {
   }
   formattedIncompleteOperator(start) {
     // Only a top-level operator can end the longest parsed prefix of this field.
-    let index = this.index - 1;
-    while (index >= start && FORMATTED_OPERATORS.has(this.tokens[index].value)) {
+    let index = this.index;
+    while (index > start) {
+      const token = this.tokens[index - 1];
+      if ((token.kind !== "op" && token.kind !== "keyword") || !FORMATTED_OPERATORS.has(token.value)) break;
       this.charge();
       index--;
     }
-    const operator = this.tokens[index + 1];
-    if (operator === this.peek()) return null;
+    if (index === this.index) return null;
+    const operator = this.tokens[index];
     let depth = 0;
-    for (let cursor = start; cursor <= index; cursor++) {
+    for (let cursor = start; cursor < index; cursor++) {
       this.charge();
       const token = this.tokens[cursor];
-      if (!depth && ["if", "lambda", "yield"].includes(token.value)) return null;
+      if (!depth && token.kind === "keyword" && ["if", "lambda", "yield"].includes(token.value)) return null;
       if (token.kind === "f-start" || ["(", "[", "{"].includes(token.value)) depth++;
       if (token.kind === "f-end" || [")", "]", "}"].includes(token.value)) depth--;
     }
@@ -1681,15 +1695,31 @@ class Parser {
     const adjacent = ["name", "number"].includes(token.kind) || ["True", "False", "None", "..."].some(item => this.at(item));
     let syntax;
     if (!debug && !bang && adjacent) {
-      if (value.kind !== "Tuple" && ["}", "=", "!", ":"].includes(this.peek(1).value)) {
-        syntax = this.diagnostic("invalid syntax. Perhaps you forgot a comma?",
-          [value.span[0], value.span[1], token.span[2], token.span[3]]);
+      const last = value.kind === "Tuple" && !this.grouped.has(value) ? value.items.at(-1) : value;
+      if (last.kind === "Starred") syntax = this.tokenDiagnostic(FORMATTED_SUFFIX_MESSAGE, token);
+      else if (FORMATTED_FIELD_MARKERS.has(this.peek(1).value) || this.peek(1).value === ",") {
+        syntax = this.formattedAdjacentExpression(last, token);
       }
     } else {
       const suffix = bang ? "':' or '}'" : debug ? "'!', or ':', or '}'" : "'=', or '!', or ':', or '}'";
       syntax = this.tokenDiagnostic("f-string: expecting " + suffix, token);
     }
     this.fail("Expected '}'.", token, "SYNTAX", undefined, syntax);
+  }
+  formattedAdjacentExpression(left, right) {
+    while (left.kind === "Conditional" && !this.grouped.has(left)) {
+      this.charge();
+      left = left.otherwise;
+    }
+    const start = this.nativeRanges.get(left) ?? left.span;
+    const syntax = this.diagnostic("invalid syntax. Perhaps you forgot a comma?",
+      [start[0], start[1], right.span[2], right.span[3]]);
+    if (start[0] !== this.peek(1).span[0]) syntax.text = syntax.text.replace(/\n$/, "");
+    if (start[0] !== right.span[2]) {
+      const bytes = new TextEncoder().encode(syntax.text + "\0");
+      syntax.end_offset = Array.from(new TextDecoder().decode(bytes.subarray(0, right.span[3] - 1))).length + 1;
+    }
+    return syntax;
   }
   formattedDebugLabel(opening) {
     const end = this.peek().start, source = this.lexed.source;
