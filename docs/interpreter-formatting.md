@@ -422,3 +422,11 @@ classes-source/1 frames.
 subscription. Repeated fields repeat the lookup and can observe mutations.
 Dictionary subtype `__missing__` and owned `__getitem__` run through the
 same path as explicit subscription. Positional fields raise `ValueError`.
+
+Conversion flags `!s`, `!r` and `!a` run after field lookup. A literal or
+nested specification then uses the same native and owned format machinery
+as `format()`. One nested specification level is admitted. Nested fields
+share argument numbering and mapping lookup with the enclosing string.
+The outer conversion runs before the nested fields, and the outer format
+callback runs after their specification is complete. The accumulated string
+respects the engine's code-point and memory budgets across suspended callbacks.
