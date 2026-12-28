@@ -410,3 +410,15 @@ and can appear alongside either positional numbering mode. Fields execute
 left to right through the adopted empty-specification format protocol.
 Classes-source/1 also admits the unbound descriptor and owned callbacks.
 A brace-free string is returned by identity.
+
+A field can follow its argument with dotted attributes and bracketed
+subscriptions. Decimal bracket contents select integer indices. All other
+nonempty bracket contents select the exact string key, including literal
+punctuation. Each attribute or item lookup runs before the next component
+is read. Owned descriptors and subscription methods run in the ordinary
+classes-source/1 frames.
+
+`str.format_map(mapping, /)` retrieves named fields directly by
+subscription. Repeated fields repeat the lookup and can observe mutations.
+Dictionary subtype `__missing__` and owned `__getitem__` run through the
+same path as explicit subscription. Positional fields raise `ValueError`.
