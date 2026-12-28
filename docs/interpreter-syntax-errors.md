@@ -968,3 +968,9 @@ The native offset selects the unexpected character, or the backslash at
 EOF in eval and single modes. Exec mode treats EOF after the backslash as
 an implicit newline and selects the still-open delimiter. A physical
 continuation remains valid.
+
+LA-372 qualifies unpaired outer quotes after a conversion marker or flag.
+The parser can still select an earlier expression or invalid conversion
+diagnostic. A complete embedded string token keeps its ordinary meaning.
+The native range starts at an unpaired literal prefix or at the outer quote.
+A normalized conversion name keeps its ordinary conversion semantics.

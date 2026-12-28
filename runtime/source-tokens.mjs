@@ -327,9 +327,22 @@ class Scanner {
       try {
         this.codeToken(site, offset, char);
       } catch (error) {
-        const closing = this.source.startsWith(context.closing, offset) &&
-          (context.triple || !this.source.startsWith(context.closing.repeat(3), offset));
-        if (conversion || !closing || !(error instanceof SourceError) || error.message !== "Unterminated string literal.") throw error;
+        if (!(error instanceof SourceError) || error.message !== "Unterminated string literal.") throw error;
+        const prefix = conversion && top ? /^(?:br|rb|r|u|b)(?=['"])/i.exec(this.source.slice(offset, offset + 3))?.[0] : undefined;
+        const quoteOffset = offset + (prefix?.length ?? 0);
+        const closing = this.source.startsWith(context.closing, quoteOffset) &&
+          (context.triple || !this.source.startsWith(context.closing.repeat(3), quoteOffset));
+        if (!closing) throw error;
+        if (conversion) {
+          if (!top) throw error;
+          // Let the parser see conversion and expression errors before the quote.
+          this.offset = quoteOffset;
+          this.line = site[0];
+          this.column = site[1] + quoteOffset - offset;
+          this.token("f-conversion-end", "", site, offset);
+          this.delimiters.pop();
+          return false;
+        }
         // A successful same-quote string is an ordinary embedded expression.
         // At an unpaired outer quote the repair closes the intervening fields.
         const missing = this.delimiters.slice(fieldDepth).toReversed().map(item => closingDelimiter(item.op)).join("");
