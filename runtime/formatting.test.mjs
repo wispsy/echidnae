@@ -320,6 +320,26 @@ test('significant-digit formatting bounds precision, exponent text and grouped o
   closed(exact);
 });
 
+test('complex formatting bounds the complete field and releases a failed result', async () => {
+  for (const [spec, expected] of [
+    ['65537.2g', /Complex format width/],
+    ['.32766f', /Complex format result length/],
+    ['.50000_f', /Complex format result length/],
+  ]) {
+    const result = await run('format(1+2j, "' + spec + '")\n');
+    assert.equal(result.error.code, 'BUDGET');
+    assert.match(result.error.message, expected);
+    closed(result);
+  }
+  const exact = await run('print(len(format(1+2j, ".32765f")))\n');
+  assert.equal(exact.error, undefined, JSON.stringify(exact.error));
+  assert.equal(exact.stdout, '65536\n');
+  closed(exact);
+  const oom = await run('format(1+2j, "50000.2g")\n', {}, {maxBytes: 90000});
+  assert.equal(oom.error.code, 'OOM');
+  closed(oom);
+});
+
 test('owned float conversion resumes or releases a parked numeric format', async () => {
   const source = `class Count(int):
  def __float__(self):

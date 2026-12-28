@@ -33,7 +33,8 @@
     "LA336",
     "LA337",
     "LA338",
-    "LA339"
+    "LA339",
+    "LA340"
   ],
   "cases": [
     {
@@ -2087,7 +2088,7 @@
       "stdout": "\u00b7\u00b7\u00b70.0001\u00b7\u00b7\u00b7 1.00E-04 0.0100%\n"
     },
     {
-      "id": "format-float-implicit-type-boundary",
+      "id": "format-float-implicit-width",
       "stage": "LA332",
       "source": "print(repr(format(12.5,\">8\")))\n",
       "stdout": "'    12.5'\n",
@@ -2107,7 +2108,7 @@
       ]
     },
     {
-      "id": "format-complex-nonempty-boundary",
+      "id": "format-complex-explicit-general",
       "stage": "LA338",
       "source": "print(format(1+2j,\".2g\"))\n",
       "stdout": "1+2j\n",
@@ -2229,6 +2230,12 @@
       "stage": "LA339",
       "source": "class Reading(complex):\n    def __format__(self, spec): return \"reading \" + complex.__format__(self, spec)\nclass Inherited(complex): pass\nreading=Reading(1,2)\nprint(format(reading, \"+.2f\"), complex.__format__(reading, \">13.2\"))\nprint(format(Inherited(1,2), \"+.2E\"))\n",
       "stdout": "reading +1.00+2.00j        (1+2j)\n+1.00E+00+2.00E+00j\n"
+    },
+    {
+      "id": "format-complex-installed-report",
+      "stage": "LA340",
+      "source": "class Reading(complex):\n    def __format__(self, spec): return complex.__format__(self, spec)\nfor label, value in [(\"signal\", Reading(1.25,-2.5)), (\"drift\", Reading(\"-0-0j\"))]:\n    print(format(label, \"\u00b7<7\"), format(value, \"+z.2f\"), format(value, \"\ud83e\udd89^21.2\"))\n",
+      "stdout": "signal\u00b7 +1.25-2.50j \ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89(1.2-2.5j)\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ndrift\u00b7\u00b7 +0.00+0.00j \ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89(-0-0j)\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\n"
     }
   ]
 }
