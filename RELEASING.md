@@ -66,6 +66,10 @@ The trusted-publisher command also requires the maintainer's authentication.
 Validate it with a subsequent version published by the GitHub workflow. Future
 npm releases use OIDC; no npm token is committed or required as a repository
 secret. Alpha npm versions use the `alpha` dist-tag; stable versions use `latest`.
+On an explicitly approved alpha promotion, set `npm_latest=true` when
+dispatching the release workflow. Promotion requires the trusted publisher's
+dist-tag permission. The workflow verifies the published README and tags
+against the qualified package.
 
 Original component repositories and `history/` branches preserve source
 history. The maintainer handles old PyPI project deletion manually after the

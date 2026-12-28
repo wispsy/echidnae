@@ -7,6 +7,7 @@ import json
 import os
 from pathlib import Path
 import shutil
+import tarfile
 import time
 import tomllib
 from urllib.error import HTTPError
@@ -20,15 +21,17 @@ def same_files(local, remote):
         raise ValueError("Registry artifacts conflict with the locally qualified artifacts")
 
 
-def check(name, directory, stage=None):
+def check(name, directory, stage=None, npm_readme=False, npm_tags=()):
     if name == "npm-python":
         receipt = json.loads((directory / "package-receipt.json").read_text(encoding="utf-8"))
         if receipt["name"] != "@echidnae/python":
             raise ValueError("Unexpected npm package identity")
-        integrity = "sha512-" + base64.b64encode(hashlib.sha512((directory / receipt["filename"]).read_bytes()).digest()).decode()
+        archive = directory / receipt["filename"]
+        integrity = "sha512-" + base64.b64encode(hashlib.sha512(archive.read_bytes()).digest()).decode()
         if integrity != receipt["integrity"]:
             raise ValueError("The local npm tarball changed after qualification")
-        url = f'https://registry.npmjs.org/@echidnae%2fpython/{receipt["version"]}'
+        package_url = "https://registry.npmjs.org/@echidnae%2fpython"
+        url = f'{package_url}/{receipt["version"]}'
     else:
         project = tomllib.loads((ROOT / "packages/python" / name / "pyproject.toml").read_text(encoding="utf-8"))["project"]
         prefix = name.replace("-", "_") + "-" + project["version"]
@@ -49,6 +52,17 @@ def check(name, directory, stage=None):
     if name == "npm-python":
         if remote["name"] != receipt["name"] or remote["dist"]["integrity"] != receipt["integrity"]:
             raise ValueError("Published npm tarball differs from the qualified tarball")
+        if npm_readme or npm_tags:
+            with urlopen(package_url, timeout=30) as response:
+                metadata = json.load(response)
+            if npm_readme:
+                with tarfile.open(archive) as package, package.extractfile("package/README.md") as readme:
+                    expected = readme.read().decode()
+                published = remote.get("readme") or metadata.get("readme")
+                if not expected or published != expected:
+                    return False
+            if any(metadata["dist-tags"].get(tag) != receipt["version"] for tag in npm_tags):
+                return False
     else:
         same_files(local, {item["filename"]: item["digests"]["sha256"] for item in remote["urls"]})
     return True
@@ -61,17 +75,23 @@ def main():
     parser.add_argument("--stage", type=Path)
     parser.add_argument("--require-published", action="store_true")
     parser.add_argument("--attempts", type=int, default=1)
+    parser.add_argument("--npm-readme", action="store_true")
+    parser.add_argument("--npm-tag", action="append", choices=("alpha", "latest"), default=[])
     args = parser.parse_args()
     from release_plan import ENVIRONMENTS
     if args.package not in {*ENVIRONMENTS, "npm-python"} or not 1 <= args.attempts <= 60:
         parser.error("Unknown package or invalid attempt count")
+    if (args.npm_readme or args.npm_tag) and (args.package != "npm-python" or not args.require_published):
+        parser.error("npm README and tag verification require --package npm-python --require-published")
     for attempt in range(args.attempts):
-        present = check(args.package, args.directory, args.stage if attempt == 0 else None)
+        present = check(args.package, args.directory, args.stage if attempt == 0 else None, args.npm_readme, args.npm_tag)
         if present or not args.require_published:
             break
         if attempt + 1 < args.attempts:
             time.sleep(3)
     if args.require_published and not present:
+        if args.npm_readme or args.npm_tag:
+            raise SystemExit("The qualified npm version, README, or requested tags are not visible in the registry")
         raise SystemExit("The qualified release is not present in the registry")
     print(args.package + (": exact registry artifacts verified" if present else ": ready for initial publication"))
     if os.environ.get("GITHUB_OUTPUT"):
