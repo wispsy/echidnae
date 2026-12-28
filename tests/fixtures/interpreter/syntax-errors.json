@@ -165,7 +165,9 @@
     "LA374",
     "LA375",
     "LA376",
-    "LA377"
+    "LA377",
+    "LA378",
+    "LA379"
   ],
   "cases": [
     {
@@ -60283,6 +60285,258 @@
       "stage": "LA377",
       "source": "try: compile('f\"{[x+] + 1}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
       "stdout": "SyntaxError (\"f-string: expecting a valid expression after '{'\", ('fstring-payload.py', 1, 4, 'f\"{[x+] + 1}\"\\n', 1, 5))\nfstring-payload.py 1 4 1 5 'f\"{[x+] + 1}\"\\n'\n(0, 0, 'f\"{[x+] + 1}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-postfix-call",
+      "stage": "LA378",
+      "source": "try: compile('f\"{g(x+)}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 5, 'f\"{g(x+)}\"\\n', 1, 6))\nfstring-payload.py 1 5 1 6 'f\"{g(x+)}\"\\n'\n(0, 0, 'f\"{g(x+)}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-postfix-call-comma",
+      "stage": "LA378",
+      "source": "try: compile('f\"{g(x+,)}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 5, 'f\"{g(x+,)}\"\\n', 1, 6))\nfstring-payload.py 1 5 1 6 'f\"{g(x+,)}\"\\n'\n(0, 0, 'f\"{g(x+,)}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-postfix-call-empty-first",
+      "stage": "LA378",
+      "source": "try: compile('f\"{g(,)}\"', \"fstring-payload.py\", 'eval')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 5, 'f\"{g(,)}\"', 1, 6))\nfstring-payload.py 1 5 1 6 'f\"{g(,)}\"'\n(0, 0, 'f\"{g(,)}\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-postfix-mapping-unpack",
+      "stage": "LA378",
+      "source": "try: compile('f\"{g(**)}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 5, 'f\"{g(**)}\"\\n', 1, 6))\nfstring-payload.py 1 5 1 6 'f\"{g(**)}\"\\n'\n(0, 0, 'f\"{g(**)}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-postfix-star-control",
+      "stage": "LA378",
+      "source": "try: compile('f\"{g(*)}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('Invalid star expression', ('fstring-payload.py', 1, 7, 'f\"{g(*)}\"\\n', 1, 8))\nfstring-payload.py 1 7 1 8 'f\"{g(*)}\"\\n'\n(0, 0, 'f\"{g(*)}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-postfix-grouped-star-control",
+      "stage": "LA378",
+      "source": "try: compile('f\"{(g(*))}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('Invalid star expression', ('fstring-payload.py', 1, 8, 'f\"{(g(*))}\"\\n', 1, 9))\nfstring-payload.py 1 8 1 9 'f\"{(g(*))}\"\\n'\n(0, 0, 'f\"{(g(*))}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-postfix-title-specific",
+      "stage": "LA378",
+      "source": "try: compile('f\"{g(x=)}\"', \"fstring-payload.py\", 'single')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('expected argument value expression', ('fstring-payload.py', 1, 6, 'f\"{g(x=)}\"', 1, 8))\nfstring-payload.py 1 6 1 8 'f\"{g(x=)}\"'\n(0, 0, 'f\"{g(x=)}\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-postfix-subscript",
+      "stage": "LA378",
+      "source": "try: compile('f\"{x[y+]}\"', \"fstring-payload.py\", 'eval')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 5, 'f\"{x[y+]}\"', 1, 6))\nfstring-payload.py 1 5 1 6 'f\"{x[y+]}\"'\n(0, 0, 'f\"{x[y+]}\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-postfix-slice",
+      "stage": "LA378",
+      "source": "try: compile('f\"{x[a:b+]}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 5, 'f\"{x[a:b+]}\"\\n', 1, 6))\nfstring-payload.py 1 5 1 6 'f\"{x[a:b+]}\"\\n'\n(0, 0, 'f\"{x[a:b+]}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-postfix-nested-postfix",
+      "stage": "LA378",
+      "source": "try: compile('f\"{x[g(y+)]}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 5, 'f\"{x[g(y+)]}\"\\n', 1, 6))\nfstring-payload.py 1 5 1 6 'f\"{x[g(y+)]}\"\\n'\n(0, 0, 'f\"{x[g(y+)]}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-postfix-after-call",
+      "stage": "LA378",
+      "source": "try: compile('f\"{g(1) (x+)}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 9, 'f\"{g(1) (x+)}\"\\n', 1, 10))\nfstring-payload.py 1 9 1 10 'f\"{g(1) (x+)}\"\\n'\n(0, 0, 'f\"{g(1) (x+)}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-postfix-after-attribute",
+      "stage": "LA378",
+      "source": "try: compile('f\"{a.b(x+)}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 7, 'f\"{a.b(x+)}\"\\n', 1, 8))\nfstring-payload.py 1 7 1 8 'f\"{a.b(x+)}\"\\n'\n(0, 0, 'f\"{a.b(x+)}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-postfix-in-tuple",
+      "stage": "LA378",
+      "source": "try: compile('f\"{x,g(y+)}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 7, 'f\"{x,g(y+)}\"\\n', 1, 8))\nfstring-payload.py 1 7 1 8 'f\"{x,g(y+)}\"\\n'\n(0, 0, 'f\"{x,g(y+)}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-postfix-grouped-tuple-tail",
+      "stage": "LA378",
+      "source": "try: compile('f\"{x,(g(y+))}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 6, 'f\"{x,(g(y+))}\"\\n', 1, 7))\nfstring-payload.py 1 6 1 7 'f\"{x,(g(y+))}\"\\n'\n(0, 0, 'f\"{x,(g(y+))}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-postfix-after-binary",
+      "stage": "LA378",
+      "source": "try: compile('f\"{x + g(y+)}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 9, 'f\"{x + g(y+)}\"\\n', 1, 10))\nfstring-payload.py 1 9 1 10 'f\"{x + g(y+)}\"\\n'\n(0, 0, 'f\"{x + g(y+)}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-postfix-generator",
+      "stage": "LA378",
+      "source": "try: compile('f\"{g(x for x in)}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 5, 'f\"{g(x for x in)}\"\\n', 1, 6))\nfstring-payload.py 1 5 1 6 'f\"{g(x for x in)}\"\\n'\n(0, 0, 'f\"{g(x for x in)}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-postfix-multiline",
+      "stage": "LA378",
+      "source": "try: compile('f\"\"\"{x[y +\\n]}\"\"\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 7, 'f\"\"\"{x[y +', 1, 8))\nfstring-payload.py 1 7 1 8 'f\"\"\"{x[y +'\n(0, 0, 'f\"\"\"{x[y +\\n]}\"\"\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-grouped-adjacency-group",
+      "stage": "LA379",
+      "source": "try: compile('f\"{(x y)}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('invalid syntax. Perhaps you forgot a comma?', ('fstring-payload.py', 1, 5, 'f\"{(x y)}\"\\n', 1, 8))\nfstring-payload.py 1 5 1 8 'f\"{(x y)}\"\\n'\n(0, 0, 'f\"{(x y)}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-grouped-adjacency-tuple",
+      "stage": "LA379",
+      "source": "try: compile('f\"{(x,y z)}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('invalid syntax. Perhaps you forgot a comma?', ('fstring-payload.py', 1, 7, 'f\"{(x,y z)}\"\\n', 1, 10))\nfstring-payload.py 1 7 1 10 'f\"{(x,y z)}\"\\n'\n(0, 0, 'f\"{(x,y z)}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-grouped-adjacency-list",
+      "stage": "LA379",
+      "source": "try: compile('f\"{[x y]}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('invalid syntax. Perhaps you forgot a comma?', ('fstring-payload.py', 1, 5, 'f\"{[x y]}\"\\n', 1, 8))\nfstring-payload.py 1 5 1 8 'f\"{[x y]}\"\\n'\n(0, 0, 'f\"{[x y]}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-grouped-adjacency-list-last",
+      "stage": "LA379",
+      "source": "try: compile('f\"{[x,y z,]}\"', \"fstring-payload.py\", 'single')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('invalid syntax. Perhaps you forgot a comma?', ('fstring-payload.py', 1, 7, 'f\"{[x,y z,]}\"', 1, 10))\nfstring-payload.py 1 7 1 10 'f\"{[x,y z,]}\"'\n(0, 0, 'f\"{[x,y z,]}\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-grouped-adjacency-call",
+      "stage": "LA379",
+      "source": "try: compile('f\"{g(x y)}\"', \"fstring-payload.py\", 'eval')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('invalid syntax. Perhaps you forgot a comma?', ('fstring-payload.py', 1, 6, 'f\"{g(x y)}\"', 1, 9))\nfstring-payload.py 1 6 1 9 'f\"{g(x y)}\"'\n(0, 0, 'f\"{g(x y)}\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-grouped-adjacency-call-last",
+      "stage": "LA379",
+      "source": "try: compile('f\"{g(x,y z)}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('invalid syntax. Perhaps you forgot a comma?', ('fstring-payload.py', 1, 8, 'f\"{g(x,y z)}\"\\n', 1, 11))\nfstring-payload.py 1 8 1 11 'f\"{g(x,y z)}\"\\n'\n(0, 0, 'f\"{g(x,y z)}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-grouped-adjacency-subscript",
+      "stage": "LA379",
+      "source": "try: compile('f\"{x[y z]}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('invalid syntax. Perhaps you forgot a comma?', ('fstring-payload.py', 1, 6, 'f\"{x[y z]}\"\\n', 1, 9))\nfstring-payload.py 1 6 1 9 'f\"{x[y z]}\"\\n'\n(0, 0, 'f\"{x[y z]}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-grouped-adjacency-subscript-last",
+      "stage": "LA379",
+      "source": "try: compile('f\"{x[a,b c]}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('invalid syntax. Perhaps you forgot a comma?', ('fstring-payload.py', 1, 8, 'f\"{x[a,b c]}\"\\n', 1, 11))\nfstring-payload.py 1 8 1 11 'f\"{x[a,b c]}\"\\n'\n(0, 0, 'f\"{x[a,b c]}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-grouped-adjacency-set",
+      "stage": "LA379",
+      "source": "try: compile('f\"{ {x y}}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('invalid syntax. Perhaps you forgot a comma?', ('fstring-payload.py', 1, 6, 'f\"{ {x y}}\"\\n', 1, 9))\nfstring-payload.py 1 6 1 9 'f\"{ {x y}}\"\\n'\n(0, 0, 'f\"{ {x y}}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-grouped-adjacency-dict",
+      "stage": "LA379",
+      "source": "try: compile('f\"{ {x: y z}}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('invalid syntax. Perhaps you forgot a comma?', ('fstring-payload.py', 1, 9, 'f\"{ {x: y z}}\"\\n', 1, 12))\nfstring-payload.py 1 9 1 12 'f\"{ {x: y z}}\"\\n'\n(0, 0, 'f\"{ {x: y z}}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-grouped-adjacency-dict-last",
+      "stage": "LA379",
+      "source": "try: compile('f\"{ {x: y, p: q z}}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('invalid syntax. Perhaps you forgot a comma?', ('fstring-payload.py', 1, 15, 'f\"{ {x: y, p: q z}}\"\\n', 1, 18))\nfstring-payload.py 1 15 1 18 'f\"{ {x: y, p: q z}}\"\\n'\n(0, 0, 'f\"{ {x: y, p: q z}}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-grouped-adjacency-empty-subscript",
+      "stage": "LA379",
+      "source": "try: compile('f\"{x[]}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('invalid syntax. Perhaps you forgot a comma?', ('fstring-payload.py', 1, 4, 'f\"{x[]}\"\\n', 1, 7))\nfstring-payload.py 1 4 1 7 'f\"{x[]}\"\\n'\n(0, 0, 'f\"{x[]}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-grouped-adjacency-empty-subscript-group",
+      "stage": "LA379",
+      "source": "try: compile('f\"{(x[])}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('invalid syntax. Perhaps you forgot a comma?', ('fstring-payload.py', 1, 5, 'f\"{(x[])}\"\\n', 1, 8))\nfstring-payload.py 1 5 1 8 'f\"{(x[])}\"\\n'\n(0, 0, 'f\"{(x[])}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-grouped-adjacency-empty-subscript-list",
+      "stage": "LA379",
+      "source": "try: compile('f\"{[x[]]}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('invalid syntax. Perhaps you forgot a comma?', ('fstring-payload.py', 1, 5, 'f\"{[x[]]}\"\\n', 1, 8))\nfstring-payload.py 1 5 1 8 'f\"{[x[]]}\"\\n'\n(0, 0, 'f\"{[x[]]}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-grouped-adjacency-empty-subscript-call",
+      "stage": "LA379",
+      "source": "try: compile('f\"{g(x[])}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('invalid syntax. Perhaps you forgot a comma?', ('fstring-payload.py', 1, 6, 'f\"{g(x[])}\"\\n', 1, 9))\nfstring-payload.py 1 6 1 9 'f\"{g(x[])}\"\\n'\n(0, 0, 'f\"{g(x[])}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-grouped-adjacency-empty-subscript-attribute",
+      "stage": "LA379",
+      "source": "try: compile('f\"{x.y[]}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('invalid syntax. Perhaps you forgot a comma?', ('fstring-payload.py', 1, 4, 'f\"{x.y[]}\"\\n', 1, 9))\nfstring-payload.py 1 4 1 9 'f\"{x.y[]}\"\\n'\n(0, 0, 'f\"{x.y[]}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-grouped-adjacency-empty-subscript-grouped-value",
+      "stage": "LA379",
+      "source": "try: compile('f\"{(x)[]}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('invalid syntax. Perhaps you forgot a comma?', ('fstring-payload.py', 1, 5, 'f\"{(x)[]}\"\\n', 1, 9))\nfstring-payload.py 1 5 1 9 'f\"{(x)[]}\"\\n'\n(0, 0, 'f\"{(x)[]}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-grouped-adjacency-empty-subscript-indexed-value",
+      "stage": "LA379",
+      "source": "try: compile('f\"{x[0][]}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('invalid syntax. Perhaps you forgot a comma?', ('fstring-payload.py', 1, 4, 'f\"{x[0][]}\"\\n', 1, 10))\nfstring-payload.py 1 4 1 10 'f\"{x[0][]}\"\\n'\n(0, 0, 'f\"{x[0][]}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-grouped-adjacency-slice",
+      "stage": "LA379",
+      "source": "try: compile('f\"{x[a:b c]}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('invalid syntax. Perhaps you forgot a comma?', ('fstring-payload.py', 1, 8, 'f\"{x[a:b c]}\"\\n', 1, 11))\nfstring-payload.py 1 8 1 11 'f\"{x[a:b c]}\"\\n'\n(0, 0, 'f\"{x[a:b c]}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-grouped-adjacency-unicode-multiline",
+      "stage": "LA379",
+      "source": "try: compile('f\"\"\"{[x, 雪\\n ñ]}\"\"\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('invalid syntax. Perhaps you forgot a comma?', ('fstring-payload.py', 1, 10, 'f\"\"\"{[x, 雪', 2, 4))\nfstring-payload.py 1 10 2 4 'f\"\"\"{[x, 雪'\n(0, 0, 'f\"\"\"{[x, 雪\\n ñ]}\"\"\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-grouped-adjacency-nested-spec",
+      "stage": "LA379",
+      "source": "try: compile('f\"{x:{(a b)}}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('invalid syntax. Perhaps you forgot a comma?', ('fstring-payload.py', 1, 8, 'f\"{x:{(a b)}}\"\\n', 1, 11))\nfstring-payload.py 1 8 1 11 'f\"{x:{(a b)}}\"\\n'\n(0, 0, 'f\"{x:{(a b)}}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-grouped-adjacency-constant",
+      "stage": "LA379",
+      "source": "try: compile('f\"{[x True]}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('invalid syntax. Perhaps you forgot a comma?', ('fstring-payload.py', 1, 5, 'f\"{[x True]}\"\\n', 1, 11))\nfstring-payload.py 1 5 1 11 'f\"{[x True]}\"\\n'\n(0, 0, 'f\"{[x True]}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-grouped-adjacency-star-call",
+      "stage": "LA379",
+      "source": "try: compile('f\"{g(*x y)}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('invalid syntax. Perhaps you forgot a comma?', ('fstring-payload.py', 1, 7, 'f\"{g(*x y)}\"\\n', 1, 10))\nfstring-payload.py 1 7 1 10 'f\"{g(*x y)}\"\\n'\n(0, 0, 'f\"{g(*x y)}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-grouped-adjacency-keyword-call",
+      "stage": "LA379",
+      "source": "try: compile('f\"{g(a=x y)}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('invalid syntax. Perhaps you forgot a comma?', ('fstring-payload.py', 1, 8, 'f\"{g(a=x y)}\"\\n', 1, 11))\nfstring-payload.py 1 8 1 11 'f\"{g(a=x y)}\"\\n'\n(0, 0, 'f\"{g(a=x y)}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-grouped-adjacency-before-binary",
+      "stage": "LA379",
+      "source": "try: compile('f\"{(x y)+a}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('invalid syntax. Perhaps you forgot a comma?', ('fstring-payload.py', 1, 5, 'f\"{(x y)+a}\"\\n', 1, 8))\nfstring-payload.py 1 5 1 8 'f\"{(x y)+a}\"\\n'\n(0, 0, 'f\"{(x y)+a}\"\\n')\n"
     }
   ]
 }
