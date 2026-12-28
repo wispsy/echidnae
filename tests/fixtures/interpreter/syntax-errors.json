@@ -163,7 +163,8 @@
     "LA372",
     "LA373",
     "LA374",
-    "LA375"
+    "LA375",
+    "LA376"
   ],
   "cases": [
     {
@@ -60155,6 +60156,36 @@
       "stage": "LA375",
       "source": "try: compile('f\"{x,y z!r\\n}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
       "stdout": "SyntaxError ('invalid syntax. Perhaps you forgot a comma?', ('fstring-payload.py', 1, 6, 'f\"{x,y z!r\\n', 1, 9))\nfstring-payload.py 1 6 1 9 'f\"{x,y z!r\\n'\n(0, 0, 'f\"{x,y z!r\\n}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-grammar-installed-report",
+      "stage": "LA376",
+      "source": "def report(action, source):\n try: action(source)\n except SyntaxError as error:\n  print(error.msg, error.filename, error.lineno, error.offset, error.end_lineno, error.end_offset, repr(error.text))\nreport(eval, 'f\"雪{x+}\"')\nreport(exec, 'value = f\"{lambda n: n}\"')\n",
+      "stdout": "f-string: expecting '=', or '!', or ':', or '}' <string> 1 6 1 7 'f\"雪{x+}\"'\nf-string: lambda expressions are not allowed without parentheses <string> 1 12 1 21 'value = f\"{lambda n: n}\"\\n'\n"
+    },
+    {
+      "id": "fstring-diagnostic-unicode-installed-report",
+      "stage": "LA376",
+      "source": "def compiled(source): return compile(source, 'field.py', 'single')\ndef report(action, source):\n try: action(source)\n except SyntaxError as error:\n  print(error.msg, error.filename, error.lineno, error.offset, error.end_lineno, error.end_offset, repr(error.text))\nreport(compiled, 'f\"{x, ñ\\n 雪}\"')\nｅｌｓｅ=5\nprint(f\"{ｅｌｓｅ}\")\nreport(eval, 'f\"{ｎｏｔ+}\"')\n",
+      "stdout": "invalid syntax. Perhaps you forgot a comma? field.py 1 7 2 5 'f\"{x, ñ'\n5\nf-string: expecting '=', or '!', or ':', or '}' <string> 1 7 1 8 'f\"{ｎｏｔ+}\"'\n"
+    },
+    {
+      "id": "fstring-diagnostic-lexer-installed-report",
+      "stage": "LA376",
+      "source": "def compiled(source): return compile(source, 'field.py', 'single')\ndef report(action, source):\n try: action(source)\n except SyntaxError as error:\n  print(error.msg, error.filename, error.lineno, error.offset, error.end_lineno, error.end_offset, repr(error.text))\nreport(compiled, 'f\"{x\\\\ rest}\"')\nreport(eval, 'f\"{x!r\"')\nreport(exec, 'value = f\"{x:\\\\')\n",
+      "stdout": "unexpected character after line continuation character field.py 1 6 1 0 'f\"{x\\\\ rest}\"'\nf-string: expecting '}' <string> 1 6 1 6 'f\"{x!r\"'\nunterminated f-string literal (detected at line 1) <string> 1 9 1 9 'value = f\"{x:\\\\'\n"
+    },
+    {
+      "id": "fstring-diagnostic-literals-installed-report",
+      "stage": "LA376",
+      "source": "def report(action, source):\n try: action(source)\n except SyntaxError as error:\n  print(error.msg, error.filename, error.lineno, error.offset, error.end_lineno, error.end_offset, repr(error.text))\nreport(exec, 'b\"x\" f\"{value}\"')\nwidth=4\nprint(f\"{(lambda n: n+1)(2):0{width}d}\" \"!\", b\"a\" b\"b\")\n",
+      "stdout": "cannot mix bytes and nonbytes literals <string> 1 16 1 17 'b\"x\" f\"{value}\"\\n'\n0003! b'ab'\n"
+    },
+    {
+      "id": "fstring-diagnostic-grammar-owner-cycle",
+      "stage": "LA376",
+      "source": "class Filename(str): pass\nfilename=Filename('selected/embedded-雪.py')\ntry: compile('f\"{value, café 雪}\"',filename,'exec')\nexcept SyntaxError as caught: error=caught\nfilename.link=error\noriginal=error.args\nerror.args=()\nfilename=None\nprint('entered')\nprint(error.filename.link is error,original[1][0] is error.filename)\nprint(error.msg,error.offset,error.end_offset,repr(error.text),repr(error._metadata[2]))\n",
+      "stdout": "entered\nTrue True\ninvalid syntax. Perhaps you forgot a comma? 11 17 'f\"{value, café 雪}\"\\n' 'f\"{value, café 雪}\"\\n'\n"
     }
   ]
 }

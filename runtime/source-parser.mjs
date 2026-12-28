@@ -1594,7 +1594,8 @@ class Parser {
         const syntax = this.tokenDiagnostic("f-string: valid expression required before '" + marker.value + "'", marker);
         this.fail("Expected a formatted string replacement expression.", marker, "SYNTAX", undefined, syntax);
       }
-      if (INVALID_FORMATTED_START.has(marker.value) || AUGMENT.has(marker.value)) {
+      if ((marker.kind === "op" || marker.kind === "keyword") &&
+          (INVALID_FORMATTED_START.has(marker.value) || AUGMENT.has(marker.value))) {
         const syntax = this.tokenDiagnostic(FORMATTED_START_MESSAGE, marker);
         this.fail("Expected a formatted string replacement expression.", marker, "SYNTAX", undefined, syntax);
       }
@@ -1670,18 +1671,20 @@ class Parser {
   }
   formattedIncompleteOperator(start) {
     // Only a top-level operator can end the longest parsed prefix of this field.
-    let index = this.index - 1;
-    while (index >= start && FORMATTED_OPERATORS.has(this.tokens[index].value)) {
+    let index = this.index;
+    while (index > start) {
+      const token = this.tokens[index - 1];
+      if ((token.kind !== "op" && token.kind !== "keyword") || !FORMATTED_OPERATORS.has(token.value)) break;
       this.charge();
       index--;
     }
-    const operator = this.tokens[index + 1];
-    if (operator === this.peek()) return null;
+    if (index === this.index) return null;
+    const operator = this.tokens[index];
     let depth = 0;
-    for (let cursor = start; cursor <= index; cursor++) {
+    for (let cursor = start; cursor < index; cursor++) {
       this.charge();
       const token = this.tokens[cursor];
-      if (!depth && ["if", "lambda", "yield"].includes(token.value)) return null;
+      if (!depth && token.kind === "keyword" && ["if", "lambda", "yield"].includes(token.value)) return null;
       if (token.kind === "f-start" || ["(", "[", "{"].includes(token.value)) depth++;
       if (token.kind === "f-end" || [")", "]", "}"].includes(token.value)) depth--;
     }
