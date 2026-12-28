@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
+import {compileSource} from './source-compiler.mjs';
 import {runSourceRequest} from './source-request.mjs';
 import {compileSourceModules} from './source-modules.mjs';
 import {ModuleSession} from './module-session.mjs';
@@ -187,4 +188,28 @@ test(id + ' keeps the original dynamic call frames', async () => {
   assert.deepEqual(result.error.traceback.map(frame => [frame.function, frame.location.filename, frame.location.span[0]]),
     [['<module>', 'sources/app.py', 1], ['<module>', filename, 6], ['fail', filename, 2]]);
   closed(result.closed);
+});
+
+test('fstring-diagnostic native character positions are independent of host byte columns', () => {
+  for (const languageProfile of ['core-source/1', 'classes-source/1']) {
+    const options = {filename: 'selected.py', languageProfile};
+    assert.throws(() => compileSource('f"雪}"', options), error => {
+      assert.equal(error.code, 'SYNTAX');
+      assert.equal(error.phase, 'tokenize');
+      assert.deepEqual(error.location.span, [1, 6, 1, 6]);
+      assert.equal(error.syntax.msg, "f-string: single '}' is not allowed");
+      assert.equal(error.syntax.offset, 4);
+      assert.equal(error.syntax.end_offset, 4);
+      return true;
+    });
+    assert.throws(() => compileSource('f"雪{!s}"', options), error => {
+      assert.equal(error.code, 'SYNTAX');
+      assert.equal(error.phase, 'parse');
+      assert.deepEqual(error.location.span, [1, 7, 1, 8]);
+      assert.equal(error.syntax.msg, "f-string: valid expression required before '!'");
+      assert.equal(error.syntax.offset, 5);
+      assert.equal(error.syntax.end_offset, 6);
+      return true;
+    });
+  }
 });

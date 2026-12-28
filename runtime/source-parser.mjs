@@ -1554,6 +1554,10 @@ class Parser {
   formattedParts(specification) {
     const parts = [];
     while (specification ? !this.at("}") : !this.kind("f-end")) {
+      if (this.kind("f-end")) {
+        const syntax = this.tokenDiagnostic("f-string: expecting '}', or format specs");
+        this.fail("Unterminated formatted string literal.", this.peek(), "SYNTAX", undefined, syntax);
+      }
       if (this.kind("f-text")) {
         const text = this.take();
         parts.push(this.node("Literal", text, {literal: text.literal}));

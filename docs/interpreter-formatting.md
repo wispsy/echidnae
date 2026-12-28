@@ -226,7 +226,7 @@ exercise composed report formatting, with browser Stop/Restart and fresh
 offline source execution.
 
 Locale-aware specifications, broader default representations, t-strings and
-malformed f-string diagnostic parity remain under #127.
+broader malformed f-string diagnostic parity remain under #127.
 
 ## Native integer specifications
 
@@ -395,9 +395,10 @@ callback spans, and may pause or raise through the normal execution machine.
 The pinned corpus covers both source profiles. Isolated npm installation
 and the offline wheel console exercise composed reports, and the wheel
 console exercises stopping inside a nested format callback and restarting
-with fresh source. Exact malformed f-string diagnostics, named Unicode
-escapes, t-strings and structured template APIs retain their existing
-ownership.
+with fresh source. The [native syntax contract](interpreter-syntax-errors.md)
+records the qualified malformed f-string diagnostics. Broader embedded
+expression diagnostics, named Unicode escapes, t-strings and structured
+template APIs remain open.
 
 ## String format fields
 
