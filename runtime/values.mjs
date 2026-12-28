@@ -633,6 +633,9 @@ export class ValueRuntime {
     return this.formatReal(this.number(value), format);
   }
   formatReal(value, format) {
+    return this.formatNumericField(format, this.realFormatParts(value, format), "Float");
+  }
+  realFormatParts(value, format, minimumFraction = true) {
     const {code, sign, coerceZero, alternate, width, precision} = format;
     if (precision !== null && precision > 0x7fffffffn) this.fail("ValueError", "precision too big");
     this.limit(width <= BigInt(VALUE_LIMITS.text), "Float format width budget exceeded.");
@@ -652,8 +655,8 @@ export class ValueRuntime {
       const absolute = Math.abs(value);
       if (code === "\0") {
         parts = precision === null ? shortestRealDigits(absolute, charge) :
-          generalRealDigits(absolute, count, alternate, "e", charge, true);
-        if (!parts.suffix && !parts.fraction) parts.fraction = "0";
+          generalRealDigits(absolute, count, alternate, "e", charge, minimumFraction);
+        if (minimumFraction && !parts.suffix && !parts.fraction) parts.fraction = "0";
       } else if (general) {
         parts = generalRealDigits(absolute, count, alternate, code === "G" ? "E" : "e", charge);
       } else {
@@ -665,9 +668,12 @@ export class ValueRuntime {
       if (coerceZero && parts.zero) negative = false;
     }
     const head = negative ? "-" : sign === 43 ? "+" : sign === 32 ? " " : "";
-    return this.formatNumericField(format, {...parts, head, suffix: (parts.suffix ?? "") + percent}, "Float");
+    return {...parts, head, suffix: (parts.suffix ?? "") + percent};
   }
-  formatNumericField(format, {head, digits, decimal = false, fraction = "", suffix = "", groupSize = 3}, kind) {
+  formatNumericField(format, parts, kind) {
+    return this.string(this.numericFieldPoints(format, parts, kind));
+  }
+  numericFieldPoints(format, {head, digits, decimal = false, fraction = "", suffix = "", groupSize = 3}, kind) {
     const {alignment, fill, zeroFill, width, grouping, fractionGrouping} = format;
     const align = alignment ?? (zeroFill ? "sign" : "right");
     const fractionSeparators = fractionGrouping && fraction.length > 0 ? Math.floor((fraction.length - 1) / 3) : 0;
@@ -700,6 +706,38 @@ export class ValueRuntime {
       points[position++] = fraction.charCodeAt(index);
     }
     for (let index = 0; index < suffix.length; index++) points[position++] = suffix.charCodeAt(index);
+    return points;
+  }
+  formatComplex(value, spec, typeName) {
+    const format = this.parseFormatSpec(spec, typeName, 0);
+    const {code, alignment, fill, width} = format;
+    if (code !== "\0" && code !== "n" && (!REAL_FORMAT_PRESENTATIONS.includes(code) || code === "%"))
+      this.fail("ValueError", "Unknown format code '" + formatCode(code.codePointAt(0)) + "' for object of type '" + typeName + "'");
+    if (fill === 48) this.fail("ValueError", "Zero padding is not allowed in complex format specifier");
+    if (alignment === "sign") this.fail("ValueError", "'=' alignment flag is not allowed in complex format specifier");
+    if (code === "n")
+      this.fail("UnsupportedOperationError", "This complex format specification is outside the adopted profile.", "UNSUPPORTED");
+    this.limit(width <= BigInt(VALUE_LIMITS.text), "Complex format width budget exceeded.");
+    const component = {...format, alignment: null, fill: null, width: 0n};
+    const implicit = code === "\0";
+    const imaginaryOnly = implicit && Object.is(value.real, 0);
+    const parentheses = implicit && !imaginaryOnly;
+    const real = imaginaryOnly ? [] :
+      this.numericFieldPoints(component, this.realFormatParts(value.real, component, false), "Complex");
+    const imaginarySpec = imaginaryOnly ? component : {...component, sign: 43};
+    const imag = this.numericFieldPoints(component, this.realFormatParts(value.imag, imaginarySpec, false), "Complex");
+    const length = real.length + imag.length + 1 + (parentheses ? 2 : 0);
+    const size = Math.max(Number(width), length);
+    this.limit(size <= VALUE_LIMITS.text, "Complex format result length budget exceeded.");
+    this.charge(size);
+    const padding = size - length;
+    let position = alignment === "left" ? 0 : alignment === "center" ? Math.floor(padding / 2) : padding;
+    const points = new Array(size).fill(fill ?? 32);
+    if (parentheses) points[position++] = 40;
+    for (const point of real) points[position++] = point;
+    for (const point of imag) points[position++] = point;
+    points[position++] = 106;
+    if (parentheses) points[position] = 41;
     return this.string(points);
   }
   isSlice(value) { return value instanceof SliceValue; }

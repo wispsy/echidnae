@@ -93,7 +93,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return valueTask(values.formatInteger(classes.payload(receiver), format, typeName), site, after);
     }
     if (owner === "float") return valueTask(values.formatFloat(classes.payload(receiver), spec, classes.typeOf(receiver).name), site, after);
-    hard("UNSUPPORTED", "UnsupportedOperationError", "This native format specification is outside the adopted profile.");
+    return valueTask(values.formatComplex(classes.payload(receiver), spec, classes.typeOf(receiver).name), site, after);
   };
   const display = value => {
     if (value instanceof NotImplementedValue) return "NotImplemented";

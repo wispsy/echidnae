@@ -31,7 +31,10 @@
     "LA334",
     "LA335",
     "LA336",
-    "LA337"
+    "LA337",
+    "LA338",
+    "LA339",
+    "LA340"
   ],
   "cases": [
     {
@@ -2085,7 +2088,7 @@
       "stdout": "\u00b7\u00b7\u00b70.0001\u00b7\u00b7\u00b7 1.00E-04 0.0100%\n"
     },
     {
-      "id": "format-float-implicit-type-boundary",
+      "id": "format-float-implicit-width",
       "stage": "LA332",
       "source": "print(repr(format(12.5,\">8\")))\n",
       "stdout": "'    12.5'\n",
@@ -2105,8 +2108,8 @@
       ]
     },
     {
-      "id": "format-complex-nonempty-boundary",
-      "stage": "R2",
+      "id": "format-complex-explicit-general",
+      "stage": "LA338",
       "source": "print(format(1+2j,\".2g\"))\n",
       "stdout": "1+2j\n",
       "profiles": [
@@ -2191,6 +2194,48 @@
       "stage": "LA337",
       "source": "class Reading(complex):\n    def __repr__(self):\n        return \"reading \" + complex.__repr__(self)\nrecord={\"reading\": Reading(1.25,-2.5), \"noise\": complex(\"-0+infj\")}\nprint(record)\nprint(format(record[\"noise\"]), str(record[\"reading\"]), ascii(record[\"reading\"]))\n",
       "stdout": "{'reading': reading (1.25-2.5j), 'noise': (-0+infj)}\n(-0+infj) reading (1.25-2.5j) reading (1.25-2.5j)\n"
+    },
+    {
+      "id": "format-complex-explicit",
+      "stage": "LA338",
+      "source": "for value in [complex(\"0-0j\"), complex(\"-0-0j\"), complex(\"1234.56789-7654.32109j\"), complex(\"inf+nanj\"), complex(\"-inf-infj\")]:\n    for spec in [\"+.2f\", \"+z.2f\", \" .2E\", \"#.3G\", \"\ud83e\udd89^27,.5_F\", \"*>018.2g\"]:\n        print(repr(format(value, spec)))\n",
+      "stdout": "'+0.00-0.00j'\n'+0.00+0.00j'\n' 0.00E+00-0.00E+00j'\n'0.00-0.00j'\n'\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd890.000_00-0.000_00j\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89'\n'**************0-0j'\n'-0.00-0.00j'\n'+0.00+0.00j'\n'-0.00E+00-0.00E+00j'\n'-0.00-0.00j'\n'\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89-0.000_00-0.000_00j\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89'\n'*************-0-0j'\n'+1234.57-7654.32j'\n'+1234.57-7654.32j'\n' 1.23E+03-7.65E+03j'\n'1.23E+03-7.65E+03j'\n'1,234.567_89-7,654.321_09j\ud83e\udd89'\n'**1.2e+03-7.7e+03j'\n'+inf+nanj'\n'+inf+nanj'\n' INF+NANj'\n'INF+NANj'\n'\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89INF+NANj\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89'\n'**********inf+nanj'\n'-inf-infj'\n'-inf-infj'\n'-INF-INFj'\n'-INF-INFj'\n'\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89-INF-INFj\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89'\n'*********-inf-infj'\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-complex-diagnostics",
+      "stage": "LA338",
+      "source": "for spec in [\"08.1f\", \"=12.1g\", \"0=12.1f\", \"d\", \"%\", \",n\"]:\n    try: print(format(1+2j, spec))\n    except ValueError as error: print(str(error))\n",
+      "stdout": "Zero padding is not allowed in complex format specifier\n'=' alignment flag is not allowed in complex format specifier\nZero padding is not allowed in complex format specifier\nUnknown format code 'd' for object of type 'complex'\nUnknown format code '%' for object of type 'complex'\nCannot specify ',' with 'n'.\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-complex-implicit",
+      "stage": "LA339",
+      "source": "for value in [complex(\"0-0j\"), complex(\"-0-0j\"), complex(\"-0+2j\"), complex(\"1e16+1e-5j\"), complex(\"1234.56789-7654.32109j\"), complex(\"0-infj\"), complex(\"0+nanj\")]:\n    for spec in [\"+z\", \">12\", \" #.2\", \"\ud83e\udd89^27,._\", \".0\"]:\n        print(repr(format(value, spec)))\n",
+      "stdout": "'+0j'\n'         -0j'\n'-0.0j'\n'\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89-0j\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89'\n'-0j'\n'(+0+0j)'\n'     (-0-0j)'\n'(-0.0-0.0j)'\n'\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89(-0-0j)\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89'\n'(-0-0j)'\n'(+0+2j)'\n'     (-0+2j)'\n'(-0.0+2.0j)'\n'\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89(-0+2j)\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89'\n'(-0+2j)'\n'(+1e+16+1e-05j)'\n'(1e+16+1e-05j)'\n'( 1.0e+16+1.0e-05j)'\n'\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89(1e+16+1e-05j)\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89'\n'(1e+16+1e-05j)'\n'(+1234.56789-7654.32109j)'\n'(1234.56789-7654.32109j)'\n'( 1.2e+03-7.7e+03j)'\n'(1,234.567_89-7,654.321_09j)'\n'(1e+03-8e+03j)'\n'-infj'\n'       -infj'\n'-infj'\n'\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89-infj\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89'\n'-infj'\n'+nanj'\n'        nanj'\n' nanj'\n'\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89nanj\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89'\n'nanj'\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-complex-descriptor",
+      "stage": "LA339",
+      "source": "class Reading(complex):\n    def __format__(self, spec): return \"reading \" + complex.__format__(self, spec)\nclass Inherited(complex): pass\nreading=Reading(1,2)\nprint(format(reading, \"+.2f\"), complex.__format__(reading, \">13.2\"))\nprint(format(Inherited(1,2), \"+.2E\"))\n",
+      "stdout": "reading +1.00+2.00j        (1+2j)\n+1.00E+00+2.00E+00j\n"
+    },
+    {
+      "id": "format-complex-installed-report",
+      "stage": "LA340",
+      "source": "class Reading(complex):\n    def __format__(self, spec): return complex.__format__(self, spec)\nfor label, value in [(\"signal\", Reading(1.25,-2.5)), (\"drift\", Reading(\"-0-0j\"))]:\n    print(format(label, \"\u00b7<7\"), format(value, \"+z.2f\"), format(value, \"\ud83e\udd89^21.2\"))\n",
+      "stdout": "signal\u00b7 +1.25-2.50j \ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89(1.2-2.5j)\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ndrift\u00b7\u00b7 +0.00+0.00j \ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89(-0-0j)\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\n"
     }
   ]
 }
