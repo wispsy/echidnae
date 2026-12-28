@@ -39,7 +39,8 @@
     "LA344",
     "LA345",
     "LA346",
-    "LA347"
+    "LA347",
+    "LA348"
   ],
   "cases": [
     {
@@ -2355,6 +2356,36 @@
       "stage": "LA347",
       "source": "class Outer:\n def __repr__(self): raise ValueError('conversion')\n def __format__(self, spec):\n  print('must not format')\n  return ''\ndef bad_width():\n print('width')\n raise TypeError('width')\ntry: print(f\"{Outer()!r:{bad_width()}}\")\nexcept ValueError as e: print(str(e))\ntry: print(f\"{Outer():{bad_width()}}\")\nexcept TypeError as e: print(str(e))\ntry: compile(\"f'{1:{2:{3:{4}}}}'\", \"nested.py\", \"eval\")\nexcept SyntaxError: print(\"too deep\")\n",
       "stdout": "conversion\nwidth\nwidth\ntoo deep\n"
+    },
+    {
+      "id": "fstring-reused-quotes-and-nested-literals",
+      "stage": "LA348",
+      "source": "record={'key': 7}\nprint(f\"{record[\"key\"]}|{f\"{record[\"key\"] + 1}\"}|{('\\n', '#')!r}\")\nprint(f\"{(lambda text: text)('ok')}|{(value := 4)}|{value}\")\nprint(f\"{[x+1 for x in range(2)]}\")\n",
+      "stdout": "7|8|('\\n', '#')\nok|4|4\n[1, 2]\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "fstring-multiline-debug-comments",
+      "stage": "LA348",
+      "source": "n=3\nprint(f\"{(n + # ignored }\n 2) = }\")\nprint(f'{f\"{(n # keep this nested comment\n )}\"=}')\nprint(f\"{n # ignored\n = !s:>4}\")\nprint(f\"{n:{2+\n 3}}\")\nprint(f\"{n\\\n + 1=}\")\n",
+      "stdout": "(n + \n 2) = 5\nf\"{(n # keep this nested comment\n )}\"='3'\nn \n =    3\n    3\nn\\\n + 1=4\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "fstring-yield-and-resume",
+      "stage": "LA348",
+      "source": "def produce():\n yield f\"before:{yield 'ready'}:after\"\ndef bare():\n yield f'{yield:}'\nstream=produce()\nprint(next(stream), next(stream))\nstream=bare()\nprint(next(stream), next(stream))\n",
+      "stdout": "ready before:None:after\nNone None\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
     }
   ]
 }
