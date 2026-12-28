@@ -1598,6 +1598,7 @@ class Parser {
       let conversion = null;
       if (bang) {
         const flag = this.peek();
+        if (flag.kind === "f-conversion-end") this.formattedConversionEnd(flag);
         let syntax;
         if (flag.kind !== "name") {
           const missing = this.at(":") || this.at("}");
@@ -1612,6 +1613,7 @@ class Parser {
         }
         if (syntax) this.fail("Invalid formatted string conversion.", flag, "SYNTAX", undefined, syntax);
         conversion = this.take().value;
+        if (this.kind("f-conversion-end")) this.formattedConversionEnd(this.peek());
       }
       const colon = this.eat(":");
       let spec = null;
@@ -1626,6 +1628,12 @@ class Parser {
       parts.push(this.node("FormattedValue", opening, {value, conversion, spec}));
     }
     return parts;
+  }
+  formattedConversionEnd(site) {
+    const start = [site.span[0], site.span[1]];
+    const syntax = this.diagnostic("f-string: expecting '}'", [...start, ...start], {newline: false});
+    syntax.text = syntax.text.replace(/\n$/, "");
+    this.fail("Unclosed formatted string conversion.", site, "SYNTAX", undefined, syntax);
   }
   formattedExpression() {
     const start = this.index;
