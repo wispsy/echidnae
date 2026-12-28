@@ -1867,7 +1867,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       // CPython materializes the acquired iterator before checking item types.
       return consumeTask("list", value, site, continuation("text-join-values", completion), completion.depth);
     }
-    if (completion?.kind === "text-format-field") return textFormat.resume(value, completion, site);
+    if (completion?.kind.startsWith("text-format-")) return textFormat.resume(value, completion, site);
     if (completion?.kind === "text-join-values") return joinText(completion.receiver, value.items, site, completion.after);
     if (completion?.kind === "sequence-scan-equal") return unaryTask("truth", value, site, continuation("sequence-scan-truth", completion), completion.depth);
     if (completion?.kind === "sequence-scan-truth") {
@@ -3782,6 +3782,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (containerOwner === "str") {
               if (nativeName === "format") {
                 task = textFormat.start(original, rest, keywords, keywordValues, site, completion, depth); continue;
+              }
+              if (nativeName === "format_map") {
+                if (keywords.length) python("TypeError", "str.format_map() takes no keyword arguments");
+                if (rest.length !== 1) python("TypeError", "str.format_map() takes exactly one argument (" + rest.length + " given)");
+                task = textFormat.start(original, [], [], [], site, completion, depth, rest[0]); continue;
               }
               if (nativeName === "find") {
                 if (keywords.length || rest.length < 1 || rest.length > 3) python("TypeError", "Invalid find() arguments");
