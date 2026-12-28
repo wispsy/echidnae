@@ -60,7 +60,7 @@ test("string scanning preserves code points, raw escapes, triples and lone-surro
     Array.from("first\nsecond", c => c.codePointAt(0)), [92, 113], [97, 98]]);
   assert.deepEqual(significant("r'\\\"' \"\\\\\" '\\777'").map(t => t.literal.codepoints), [[92, 34], [92], [511]]);
   for (const source of ["'unterminated", "'line\nbreak'", "'\\x0'", "'\\u123'", "'\\U00110000'", "r'odd\\'"]) fails(source, "SYNTAX");
-  for (const source of ["f'{x}'", "rf'{x}'", "t'{x}'", "'\\N{LATIN CAPITAL LETTER A}'"]) fails(source, "UNSUPPORTED");
+  for (const source of ["t'{x}'", "'\\N{LATIN CAPITAL LETTER A}'"]) fails(source, "UNSUPPORTED");
 });
 
 test("accepts UTF-8 bytes and refuses malformed Unicode, nulls and illegal characters", () => {
@@ -100,4 +100,14 @@ test("seeded malformed inputs always produce bounded tokens or structured source
       assert.ok(result.stats.work <= 2048); assert.equal(result.tokens.at(-1).kind, "eof");
     } catch (error) { assert.ok(error instanceof SourceError, error.stack); }
   }
+});
+
+test("formatted literals keep decoded text and the original expression byte spans", () => {
+  const tokens = significant("rf'😀{{x}}\\n{é}'");
+  assert.deepEqual(tokens.map(t => [t.kind, t.value]), [
+    ["f-start", "rf'"], ["f-text", ""], ["op", "{"], ["name", "é"], ["op", "}"], ["f-end", "'"],
+  ]);
+  assert.deepEqual(tokens[1].literal.codepoints, Array.from("😀{x}\\n", c => c.codePointAt(0)));
+  assert.deepEqual(tokens[3].span, [1, 16, 1, 18]);
+  for (const source of ["f'}'", "f'no close", "f'{x"]) fails(source, "SYNTAX");
 });

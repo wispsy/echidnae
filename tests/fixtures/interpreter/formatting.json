@@ -34,7 +34,8 @@
     "LA337",
     "LA338",
     "LA339",
-    "LA340"
+    "LA340",
+    "LA343"
   ],
   "cases": [
     {
@@ -2236,6 +2237,34 @@
       "stage": "LA340",
       "source": "class Reading(complex):\n    def __format__(self, spec): return complex.__format__(self, spec)\nfor label, value in [(\"signal\", Reading(1.25,-2.5)), (\"drift\", Reading(\"-0-0j\"))]:\n    print(format(label, \"\u00b7<7\"), format(value, \"+z.2f\"), format(value, \"\ud83e\udd89^21.2\"))\n",
       "stdout": "signal\u00b7 +1.25-2.50j \ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89(1.2-2.5j)\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ndrift\u00b7\u00b7 +0.00+0.00j \ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89(-0-0j)\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\n"
+    },
+    {
+      "id": "fstring-basic-closure",
+      "stage": "LA343",
+      "source": "format = None\ndef outer(x):\n def inner():\n  return 'start:' f\"{{{x + 2}}}\" r'\\n' RF'{x}'\n return inner\nprint(outer(7)())\nprint(f\"{[1,2][0]}:{1,2}:{2 != 3}\")\nprint(f'''first\n{'\u00e9'}''')\n",
+      "stdout": "start:{9}\\n7\n1:(1, 2):True\nfirst\n\u00e9\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "fstring-basic-hook-order",
+      "stage": "LA343",
+      "source": "events=[]\nclass Display:\n def __init__(self, value): self.value=value\n def __format__(self, spec):\n  events.append(self.value)\n  print(\"hook\", repr(spec))\n  return self.value\ndef make(value):\n events.append(\"make \"+value)\n return Display(value)\nprint(f\"{make('a')}:{make('b')}\")\nprint(events)\n",
+      "stdout": "hook ''\nhook ''\na:b\n['make a', 'a', 'make b', 'b']\n"
+    },
+    {
+      "id": "fstring-basic-hook-errors",
+      "stage": "LA343",
+      "source": "class Bad:\n def __format__(self, spec): return 17\ndef later():\n print(\"must not run\")\n return 2\ntry: print(f\"{Bad()}{later()}\")\nexcept TypeError as error: print(str(error))\nprint(f\"{later()}\")\n",
+      "stdout": "__format__ must return a str, not int\nmust not run\n2\n"
+    },
+    {
+      "id": "fstring-basic-invalid-braces",
+      "stage": "LA343",
+      "source": "try: compile(\"f'{}'\", \"empty.py\", \"eval\")\nexcept SyntaxError: print(\"empty\")\ntry: compile(\"f'}'\", \"brace.py\", \"eval\")\nexcept SyntaxError: print(\"brace\")\ntry: compile(\"f'x' b'y'\", \"mixed.py\", \"eval\")\nexcept SyntaxError: print(\"mixed\")\n",
+      "stdout": "empty\nbrace\nmixed\n"
     }
   ]
 }

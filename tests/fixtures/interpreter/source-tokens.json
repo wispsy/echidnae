@@ -120,8 +120,7 @@
     },
     {
       "id": "formatted-string",
-      "source": "f'{x}'",
-      "code": "UNSUPPORTED"
+      "source": "f\"label: {\u00e9}\""
     },
     {
       "id": "byte-string",
