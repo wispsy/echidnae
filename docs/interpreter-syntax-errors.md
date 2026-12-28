@@ -944,3 +944,8 @@ exercise composed dynamic diagnostics. The two source profiles retain
 their existing dynamic compilation boundaries. Remaining cases include
 compound failures, malformed embedded expressions, and unqualified
 truncated conversion sequences.
+
+LA-368 qualifies selected punctuation and reserved keywords that cannot
+start a replacement expression. It reports the first token's native range,
+including in a nested specification. Empty expressions before field
+markers keep their specific missing-expression messages.

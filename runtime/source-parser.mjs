@@ -5,6 +5,9 @@ const BINARY = new Map([["+", "add"], ["-", "subtract"], ["*", "multiply"], ["/"
   ["**", "power"], ["@", "matmul"], ["&", "bit-and"], ["|", "bit-or"], ["^", "bit-xor"], ["<<", "left-shift"], [">>", "right-shift"]]);
 const COMPARISONS = new Map([["==", "equal"], ["!=", "not-equal"], ["<", "less"], ["<=", "less-equal"], [">", "greater"], [">=", "greater-equal"], ["is", "is"], ["in", "contains"]]);
 const AUGMENT = new Set(["+=", "-=", "*=", "/=", "//=", "%=", "**=", "@=", "&=", "|=", "^=", "<<=", ">>="]);
+const FORMATTED_FIELD_MARKERS = new Set(["}", ":", "!", "="]);
+const INVALID_FORMATTED_START = new Set([",", ";", ".", "/", "//", "%", "@", "**", "&", "|", "^", "<<", ">>",
+  "<", ">", "<=", ">=", "==", "!=", "and", "or", "as", "else", "for", "if", "in", "is", "return", "pass"]);
 const EXPRESSION_BOUNDARIES = new Set((": , ; ) ] } and as assert break class continue def del elif else " +
   "except finally for from global if import in is nonlocal or pass raise return try while with").split(" "));
 
@@ -1565,8 +1568,12 @@ class Parser {
       }
       const opening = this.expect("{");
       const marker = this.peek();
-      if (marker.kind === "op" && ["}", ":", "!", "="].includes(marker.value)) {
+      if (marker.kind === "op" && FORMATTED_FIELD_MARKERS.has(marker.value)) {
         const syntax = this.tokenDiagnostic("f-string: valid expression required before '" + marker.value + "'", marker);
+        this.fail("Expected a formatted string replacement expression.", marker, "SYNTAX", undefined, syntax);
+      }
+      if (INVALID_FORMATTED_START.has(marker.value) || AUGMENT.has(marker.value)) {
+        const syntax = this.tokenDiagnostic("f-string: expecting a valid expression after '{'", marker);
         this.fail("Expected a formatted string replacement expression.", marker, "SYNTAX", undefined, syntax);
       }
       const value = this.at("yield") ? this.expression(true) : this.expressionList();
