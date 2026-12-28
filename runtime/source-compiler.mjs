@@ -405,6 +405,14 @@ class Compiler {
       const expr = value => {
         this.charge(value);
         if (value.kind === "Literal") emit(value, "const", this.constant(value.literal, value));
+        else if (value.kind === "FormattedString") {
+          if (value.parts.length > 256) this.fail("Formatted string part budget exceeded.", value, "COMPILE_BUDGET");
+          value.parts.forEach(expr);
+          emit(value, "build-string", value.parts.length);
+        } else if (value.kind === "FormattedValue") {
+          expr(value.value);
+          emit(value, "format-value");
+        }
         else if (value.kind === "Yield") { value.value ? expr(value.value) : pushNone(value); emit(value, value.delegate ? "yield-from" : "yield"); }
         else if (value.kind === "NamedExpression") { expr(value.value); emit(value, "dup"); emit(value, "store", value.name); }
         else if (value.kind === "Lambda") makeFunction(value);

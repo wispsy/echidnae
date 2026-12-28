@@ -791,7 +791,13 @@
     },
     {
       "path": "runtime/source-tokens.mjs",
-      "site": "if (/[^rub]/i.test(prefix)) this.fail(\"UNSUPPORTED\", \"Formatted and template strings are outside this source profile.\", start);",
+      "site": "if (/t/i.test(prefix)) this.fail(\"UNSUPPORTED\", \"Template strings are outside this source profile.\", start);",
+      "owner": "#127",
+      "boundary": "Expanded text/default/container display and formatting."
+    },
+    {
+      "path": "runtime/source-tokens.mjs",
+      "site": "this.fail(\"UNSUPPORTED\", \"Formatted string conversions, specifications and debug fields are outside this source profile.\", this.point());",
       "owner": "#127",
       "boundary": "Expanded text/default/container display and formatting."
     },
