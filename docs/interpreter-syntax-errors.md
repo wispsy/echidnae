@@ -911,8 +911,8 @@ statement starts and adjacent expression tails select their distinct physical
 newline behavior. Punctuation tails retain the newline; assignment-expression
 grammar keeps its native-field boundary rather than publishing a generic range.
 
-The current fixed generated-syntax corpus contains 9,379 cases: 8,724 supported
-semantic/error comparisons and 655 explicit native-field refusals. The ordinary
+The current fixed generated-syntax corpus contains 9,592 cases: 8,940 supported
+semantic/error comparisons and 652 explicit native-field refusals. The ordinary
 exception corpus retains its separate 2,443 cases and seven host/crash/cache
 qualifications. Finite observations do not measure overall Python completion;
 #124, #600/A2, #759 and library/package/candidate/release gates remain open.
@@ -984,3 +984,17 @@ LA-374 qualifies adjacent bytes and text literals, including formatted
 literals. The diagnostic selects the next token after the literal run.
 Parsed replacement fields can supply an earlier diagnostic. Comments,
 physical newlines and implicit EOF retain their distinct native ranges.
+
+LA-375 qualifies the missing-comma range when an adjacent name or scalar
+follows a tuple item, a grouped expression or a completed conditional branch.
+The range begins at the last tuple item or conditional branch when that is
+the relevant expression. Starred tuple tails keep the field-suffix message.
+Multi-token adjacent expressions retain their native-field boundary.
+
+LA-376 composes these diagnostics through compile, eval and exec. The npm
+installation and offline wheel console exercise independent programs with
+malformed and valid formatting under the ordinary execution budget. The lifetime test retains the
+original filename and argument snapshot through collection, interruption
+and close. Static checks cover both source profiles. Remaining compound
+diagnostic priority and general malformed embedded expressions stay
+under #127.
