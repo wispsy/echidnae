@@ -557,7 +557,7 @@ function visit(record) {
     case "text-replace-count": return [record.receiver, record.oldText, record.newText, ...completionRoots(record.after)];
     case "text-split-count": return [record.receiver, record.separator, ...completionRoots(record.after)];
     case "text-join-iter": case "text-join-values": return [record.receiver, ...completionRoots(record.after)];
-    case "text-format-field": case "text-format-lookup": return [record.state.original, record.state.output, ...record.state.args, ...record.state.named.values(), ...completionRoots(record.after)];
+    case "text-format-field": case "text-format-lookup": return [record.state.original, record.state.output, record.state.mapping ?? null, ...record.state.args, ...record.state.named.values(), ...completionRoots(record.after)];
     case "text-join-invalid": return completionRoots(record.after);
     case "sequence-scan-equal": case "sequence-scan-truth": return [record.receiver, record.key, record.candidate, record.stop, ...completionRoots(record.after)];
     case "native-bytes-init": return [record.receiver, ...completionRoots(record.after)];

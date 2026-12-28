@@ -45,7 +45,9 @@
     "LA350",
     "LA351",
     "LA352",
-    "LA353"
+    "LA353",
+    "LA354",
+    "LA355"
   ],
   "cases": [
     {
@@ -2493,6 +2495,74 @@
       "stage": "LA353",
       "source": "class R:\n @property\n def x(self):\n  print('lookup')\n  return self\ntry: '{0.x.}'.format(R())\nexcept ValueError as err: print(str(err))\ntry: '{0.missing}'.format(R())\nexcept AttributeError: print('missing')\n",
       "stdout": "lookup\nEmpty attribute in format string\nmissing\n"
+    },
+    {
+      "id": "str-format-items",
+      "stage": "LA354",
+      "source": "print('{[\u0661][x:{}!]} {other[-1]}'.format([0,{'x:{}!':'ok'}],other={'-1':'literal'}))\nprint('{0[03]}'.format('abcd'))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "ok literal\nd\n"
+    },
+    {
+      "id": "str-format-item-traversal",
+      "stage": "LA354",
+      "source": "class R:\n @property\n def x(self):\n  print('attribute')\n  return self\n def __getitem__(self,key):\n  print('item',repr(key))\n  return self\n def __format__(self,spec): return 'done'\nprint('{0[}].x[1]}'.format(R()))\ntry: '{0[0]bad}'.format(R())\nexcept ValueError as err: print(str(err))\n",
+      "stdout": "item '}'\nattribute\nitem 1\ndone\nitem 0\nOnly '.' or '[' may follow ']' in format field specifier\n"
+    },
+    {
+      "id": "str-format-item-errors",
+      "stage": "LA354",
+      "source": "for pat in ['{0[]}', '{0[missing}', '{0[9223372036854775808]}']:\n try: pat.format({})\n except ValueError as err: print(str(err))\ntry: '{0[item]}'.format({})\nexcept KeyError as err: print(err.args[0])\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "Empty attribute in format string\nexpected '}' before end of string\nToo many decimal digits in format string\nitem\n"
+    },
+    {
+      "id": "str-format-map-native",
+      "stage": "LA355",
+      "source": "print('{{{name}}} {data[1]}'.format_map({'name':'A','data':[0,'B']}))\nprint('plain'.format_map(None))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "{A} B\nplain\n"
+    },
+    {
+      "id": "str-format-map-owned",
+      "stage": "LA355",
+      "source": "class D(dict):\n def __missing__(self,key):\n  print('missing',key)\n  return key\nclass M:\n def __getitem__(self,key):\n  print('lookup',key)\n  return D()\nprint(str.format_map('{record[first]} {record[second]}', M()))\n",
+      "stdout": "lookup record\nmissing first\nlookup record\nmissing second\nfirst second\n"
+    },
+    {
+      "id": "str-format-map-mutations",
+      "stage": "LA355",
+      "source": "class D(dict):\n def __getitem__(self,key):\n  print('getitem',key)\n  self['next']='new'\n  return dict.__getitem__(self,key)\nprint('{first} {next}'.format_map(D(first='ok')))\n",
+      "stdout": "getitem first\ngetitem next\nok new\n"
+    },
+    {
+      "id": "str-format-map-positional",
+      "stage": "LA355",
+      "source": "d={'x':1}\nfor s in ['{}','{0}','{\u0660}','{[x]}','{.x}', '{x} {}']:\n try: print(s.format_map(d))\n except ValueError as err: print(str(err))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "Format string contains positional fields\nFormat string contains positional fields\nFormat string contains positional fields\nFormat string contains positional fields\nFormat string contains positional fields\nFormat string contains positional fields\n"
+    },
+    {
+      "id": "str-format-map-signature",
+      "stage": "LA355",
+      "source": "try: ''.format_map()\nexcept TypeError as e: print(str(e))\ntry: ''.format_map({}, {})\nexcept TypeError as e: print(str(e))\ntry: ''.format_map(mapping={})\nexcept TypeError as e: print(str(e))\ntry: '{key}'.format_map({})\nexcept KeyError as e: print(e.args[0])\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "str.format_map() takes exactly one argument (0 given)\nstr.format_map() takes exactly one argument (2 given)\nstr.format_map() takes no keyword arguments\nkey\n"
     }
   ]
 }
