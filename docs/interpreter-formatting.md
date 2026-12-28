@@ -248,5 +248,64 @@ a separator can take the output past the requested minimum width. The hard
 result. Integer precision and negative zero coercion raise `ValueError` for
 the adopted presentations.
 
-Character and locale-aware presentations, float-backed integer presentations,
-and nonempty float and complex format specifications remain under #127.
+Locale-aware presentations, other float presentations and nonempty complex
+format specifications remain under #127.
+
+## Integer character presentation
+
+The `c` presentation converts integer and boolean payloads into a single
+Unicode code point in either source profile. The original payload supplies the
+ordinal, including for inherited `int.__format__`. The accepted range is
+U+0000 through U+10FFFF, including surrogate code points. Width, fill and
+alignment count code points. The usual 65,536-code-point text limit applies.
+
+Signs, alternate form, grouping, explicit precision and negative zero
+coercion raise `ValueError`. Out-of-range integers raise `OverflowError`.
+The native-long diagnostic uses the interpreter's signed 64-bit boundary.
+
+[Pinned CPython formatter](https://github.com/python/cpython/blob/v3.14.7/Python/formatter_unicode.c)
+
+## Native fixed-point specifications
+
+Both source profiles admit `f` and `F` for native floats. Exact binary64
+ratios determine the rounded value with ties to even. The default precision
+is six decimal places. The alternate form retains a decimal point at zero
+precision, and `z` clears the sign of a rounded negative zero before sign
+selection. `F` capitalizes infinity and NaN.
+
+The layout uses the integer sign, fill and alignment rules with separate
+comma or underscore grouping for integral and fractional digits. Fractional
+groups count from the decimal point. Sign-aware zero padding participates in
+integral grouping. Precision and output length are bounded before large
+allocations. Classes-source/1 exposes the native descriptor and preserves
+owned overrides.
+
+Percentage presentation scales by 100 in binary64 before fixed-point rounding
+and appends `%`, including for infinity and NaN. Integers and booleans also
+admit `f`, `F` and `%`. Native integer conversion rounds the payload to binary64 and raises
+`OverflowError` when it cannot produce a finite value. Integer subtypes
+can supply `__float__` through the existing owned numeric protocol. Spec
+parsing precedes the callback and rendering follows its result.
+
+## Native scientific specifications
+
+The `e` and `E` presentations round to the requested number of fractional
+digits before rendering one leading digit and a signed decimal exponent. A
+rounding carry adjusts the exponent. Exponents have at least two digits.
+The default precision is six. Signs, alternate form, fractional grouping
+and bounded field layout follow the fixed-point rules. Integer subtypes
+use the same owned float conversion as for `f` and `%`.
+
+## Native general specifications
+
+The `g` and `G` presentations round to a number of significant digits.
+Precision defaults to six and an explicit zero means one significant digit.
+After rounding, exponents below −4 or at least the precision use scientific
+notation. The fixed layout applies at other exponents. Trailing fractional
+zeros and a bare decimal point are omitted unless the alternate form is set.
+The capitalized form uses `E`, `INF` and `NAN`.
+
+The general presentation uses the same sign, signed-zero, grouping,
+alignment and integer conversion rules as the other adopted real
+presentations. Locale-aware `n`, implicit float type with a nonempty
+specification, and nonempty complex specifications remain under #127.
