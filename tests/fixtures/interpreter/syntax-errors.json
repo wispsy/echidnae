@@ -153,7 +153,8 @@
     "LA362",
     "LA363",
     "LA364",
-    "LA365"
+    "LA365",
+    "LA366"
   ],
   "cases": [
     {
@@ -59209,6 +59210,78 @@
       "stage": "LA365",
       "source": "try: compile('f\"{values[0}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
       "stdout": "SyntaxError (\"closing parenthesis '}' does not match opening parenthesis '['\", ('fstring-payload.py', 1, 12, 'f\"{values[0}\"', 1, 12))\nfstring-payload.py 1 12 1 12 'f\"{values[0}\"'\n(0, 0, 'f\"{values[0}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-spec-short-exec-eof",
+      "stage": "LA366",
+      "source": "try: compile('f\"{x:🦉', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('f-string: newlines are not allowed in format specifiers for single quoted f-strings', ('fstring-payload.py', 1, 7, 'f\"{x:🦉', 1, 7))\nfstring-payload.py 1 7 1 7 'f\"{x:🦉'\n(0, 0, 'f\"{x:🦉\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-spec-short-single-eof",
+      "stage": "LA366",
+      "source": "try: compile('f\"{x:🦉', \"fstring-payload.py\", 'single')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('unterminated f-string literal (detected at line 1)', ('fstring-payload.py', 1, 1, 'f\"{x:🦉', 1, 1))\nfstring-payload.py 1 1 1 1 'f\"{x:🦉'\n(0, 0, 'f\"{x:🦉')\n"
+    },
+    {
+      "id": "fstring-diagnostic-spec-short-physical-newline",
+      "stage": "LA366",
+      "source": "try: compile('f\"{x:🦉\\n}\"', \"fstring-payload.py\", 'eval')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('f-string: newlines are not allowed in format specifiers for single quoted f-strings', ('fstring-payload.py', 1, 7, 'f\"{x:🦉', 1, 7))\nfstring-payload.py 1 7 1 7 'f\"{x:🦉'\n(0, 0, 'f\"{x:🦉\\n}\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-spec-triple-eof",
+      "stage": "LA366",
+      "source": "try: compile('f\"\"\"{x:a\\nb', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('unterminated triple-quoted f-string literal (detected at line 2)', ('fstring-payload.py', 1, 1, 'f\"\"\"{x:a', 1, 1))\nfstring-payload.py 1 1 1 1 'f\"\"\"{x:a'\n(0, 0, 'f\"\"\"{x:a\\nb\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-spec-premature-quote-exec",
+      "stage": "LA366",
+      "source": "try: compile('f\"{x:abc\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '}', or format specs\", ('fstring-payload.py', 1, 9, 'f\"{x:abc\"\\n', 1, 10))\nfstring-payload.py 1 9 1 10 'f\"{x:abc\"\\n'\n(0, 0, 'f\"{x:abc\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-spec-premature-quote-nested",
+      "stage": "LA366",
+      "source": "try: compile('f\"\"\"{x:{y:abc\"\"\"', \"fstring-payload.py\", 'eval')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '}', or format specs\", ('fstring-payload.py', 1, 14, 'f\"\"\"{x:{y:abc\"\"\"', 1, 17))\nfstring-payload.py 1 14 1 17 'f\"\"\"{x:{y:abc\"\"\"'\n(0, 0, 'f\"\"\"{x:{y:abc\"\"\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-spec-premature-quote-multiline",
+      "stage": "LA366",
+      "source": "try: compile('f\"\"\"{x:a\\nb\"\"\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"'{' was never closed\", ('fstring-payload.py', 1, 5, 'f\"\"\"{x:a', 1, 0))\nfstring-payload.py 1 5 1 0 'f\"\"\"{x:a'\n(0, 0, 'f\"\"\"{x:a\\nb\"\"\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-spec-premature-quote-after-field-newline",
+      "stage": "LA366",
+      "source": "try: compile('f\"\"\"{x\\n:abc\"\"\"', \"fstring-payload.py\", 'single')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"'{' was never closed\", ('fstring-payload.py', 1, 5, 'f\"\"\"{x', 1, 0))\nfstring-payload.py 1 5 1 0 'f\"\"\"{x'\n(0, 0, 'f\"\"\"{x\\n:abc\"\"\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-spec-prior-conversion",
+      "stage": "LA366",
+      "source": "try: compile('f\"{x!:abc\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('f-string: missing conversion character', ('fstring-payload.py', 1, 6, 'f\"{x!:abc\"\\n', 1, 7))\nfstring-payload.py 1 6 1 7 'f\"{x!:abc\"\\n'\n(0, 0, 'f\"{x!:abc\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-field-premature-quote",
+      "stage": "LA366",
+      "source": "try: compile('f\"é{x\"', \"fstring-payload.py\", 'eval')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '}'\", ('fstring-payload.py', 1, 6, 'f\"é{x\"', 1, 6))\nfstring-payload.py 1 6 1 6 'f\"é{x\"'\n(0, 0, 'f\"é{x\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-field-premature-triple-quote",
+      "stage": "LA366",
+      "source": "try: compile('f\"\"\"{x\\n\"\"\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '}'\", ('fstring-payload.py', 2, 1, '\"\"\"', 2, 1))\nfstring-payload.py 2 1 2 1 '\"\"\"'\n(0, 0, 'f\"\"\"{x\\n\"\"\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-field-premature-open-delimiter",
+      "stage": "LA366",
+      "source": "try: compile('f\"{(x\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '}'\", ('fstring-payload.py', 1, 6, 'f\"{(x\"', 1, 6))\nfstring-payload.py 1 6 1 6 'f\"{(x\"'\n(0, 0, 'f\"{(x\"\\n')\n"
     }
   ]
 }
