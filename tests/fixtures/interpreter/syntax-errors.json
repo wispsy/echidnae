@@ -170,7 +170,8 @@
     "LA379",
     "LA380",
     "LA381",
-    "LA382"
+    "LA382",
+    "LA383"
   ],
   "cases": [
     {
@@ -60912,6 +60913,120 @@
       "stage": "LA382",
       "source": "try: compile('f\"{lambda x @}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
       "stdout": "SyntaxError (\"f-string: expecting a valid expression after '{'\", ('fstring-payload.py', 1, 4, 'f\"{lambda x @}\"\\n', 1, 10))\nfstring-payload.py 1 4 1 10 'f\"{lambda x @}\"\\n'\n(0, 0, 'f\"{lambda x @}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-ascii-punctuation-start-dollar",
+      "stage": "LA383",
+      "source": "try: compile('f\"{$ y}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting a valid expression after '{'\", ('fstring-payload.py', 1, 4, 'f\"{$ y}\"\\n', 1, 5))\nfstring-payload.py 1 4 1 5 'f\"{$ y}\"\\n'\n(0, 0, 'f\"{$ y}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-ascii-punctuation-start-question",
+      "stage": "LA383",
+      "source": "try: compile('f\"{?}\"', \"fstring-payload.py\", 'eval')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting a valid expression after '{'\", ('fstring-payload.py', 1, 4, 'f\"{?}\"', 1, 5))\nfstring-payload.py 1 4 1 5 'f\"{?}\"'\n(0, 0, 'f\"{?}\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-ascii-punctuation-start-backtick",
+      "stage": "LA383",
+      "source": "try: compile('f\"{`name}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting a valid expression after '{'\", ('fstring-payload.py', 1, 4, 'f\"{`name}\"\\n', 1, 5))\nfstring-payload.py 1 4 1 5 'f\"{`name}\"\\n'\n(0, 0, 'f\"{`name}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-ascii-punctuation-suffix-dollar",
+      "stage": "LA383",
+      "source": "try: compile('f\"{x $ y}\"', \"fstring-payload.py\", 'single')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 6, 'f\"{x $ y}\"', 1, 7))\nfstring-payload.py 1 6 1 7 'f\"{x $ y}\"'\n(0, 0, 'f\"{x $ y}\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-ascii-punctuation-suffix-question",
+      "stage": "LA383",
+      "source": "try: compile('f\"{x?}\"', \"fstring-payload.py\", 'eval')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 5, 'f\"{x?}\"', 1, 6))\nfstring-payload.py 1 5 1 6 'f\"{x?}\"'\n(0, 0, 'f\"{x?}\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-ascii-punctuation-suffix-backtick",
+      "stage": "LA383",
+      "source": "try: compile('f\"{x `y}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 6, 'f\"{x `y}\"\\n', 1, 7))\nfstring-payload.py 1 6 1 7 'f\"{x `y}\"\\n'\n(0, 0, 'f\"{x `y}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-ascii-punctuation-operand",
+      "stage": "LA383",
+      "source": "try: compile('f\"{x+?}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 5, 'f\"{x+?}\"\\n', 1, 6))\nfstring-payload.py 1 5 1 6 'f\"{x+?}\"\\n'\n(0, 0, 'f\"{x+?}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-ascii-punctuation-conditional-alternative",
+      "stage": "LA383",
+      "source": "try: compile('f\"{x if y else ?}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"expected expression after 'else', but statement is given\", ('fstring-payload.py', 1, 16, 'f\"{x if y else ?}\"\\n', 1, 17))\nfstring-payload.py 1 16 1 17 'f\"{x if y else ?}\"\\n'\n(0, 0, 'f\"{x if y else ?}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-ascii-punctuation-conditional-test",
+      "stage": "LA383",
+      "source": "try: compile('f\"{x if ?}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 6, 'f\"{x if ?}\"\\n', 1, 8))\nfstring-payload.py 1 6 1 8 'f\"{x if ?}\"\\n'\n(0, 0, 'f\"{x if ?}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-ascii-punctuation-conversion",
+      "stage": "LA383",
+      "source": "try: compile('f\"{x!?}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('f-string: invalid conversion character', ('fstring-payload.py', 1, 6, 'f\"{x!?}\"\\n', 1, 7))\nfstring-payload.py 1 6 1 7 'f\"{x!?}\"\\n'\n(0, 0, 'f\"{x!?}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-ascii-punctuation-debug",
+      "stage": "LA383",
+      "source": "try: compile('f\"{x=?}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '!', or ':', or '}'\", ('fstring-payload.py', 1, 6, 'f\"{x=?}\"\\n', 1, 7))\nfstring-payload.py 1 6 1 7 'f\"{x=?}\"\\n'\n(0, 0, 'f\"{x=?}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-ascii-punctuation-group-tail",
+      "stage": "LA383",
+      "source": "try: compile('f\"{(x?)}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting a valid expression after '{'\", ('fstring-payload.py', 1, 4, 'f\"{(x?)}\"\\n', 1, 5))\nfstring-payload.py 1 4 1 5 'f\"{(x?)}\"\\n'\n(0, 0, 'f\"{(x?)}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-ascii-punctuation-group-start",
+      "stage": "LA383",
+      "source": "try: compile('f\"{(?)}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting a valid expression after '{'\", ('fstring-payload.py', 1, 4, 'f\"{(?)}\"\\n', 1, 5))\nfstring-payload.py 1 4 1 5 'f\"{(?)}\"\\n'\n(0, 0, 'f\"{(?)}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-ascii-punctuation-list-tail",
+      "stage": "LA383",
+      "source": "try: compile('f\"{[x?]}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting a valid expression after '{'\", ('fstring-payload.py', 1, 4, 'f\"{[x?]}\"\\n', 1, 5))\nfstring-payload.py 1 4 1 5 'f\"{[x?]}\"\\n'\n(0, 0, 'f\"{[x?]}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-ascii-punctuation-call-tail",
+      "stage": "LA383",
+      "source": "try: compile('f\"{g(x?)}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 5, 'f\"{g(x?)}\"\\n', 1, 6))\nfstring-payload.py 1 5 1 6 'f\"{g(x?)}\"\\n'\n(0, 0, 'f\"{g(x?)}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-ascii-punctuation-nested-spec",
+      "stage": "LA383",
+      "source": "try: compile('f\"{x:{?}}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting a valid expression after '{'\", ('fstring-payload.py', 1, 7, 'f\"{x:{?}}\"\\n', 1, 8))\nfstring-payload.py 1 7 1 8 'f\"{x:{?}}\"\\n'\n(0, 0, 'f\"{x:{?}}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-ascii-punctuation-multiline",
+      "stage": "LA383",
+      "source": "try: compile('f\"\"\"{x+\\n?}\"\"\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 7, 'f\"\"\"{x+', 1, 8))\nfstring-payload.py 1 7 1 8 'f\"\"\"{x+'\n(0, 0, 'f\"\"\"{x+\\n?}\"\"\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-ascii-punctuation-astral-text",
+      "stage": "LA383",
+      "source": "try: compile('f\"🪶{x?}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 6, 'f\"🪶{x?}\"\\n', 1, 7))\nfstring-payload.py 1 6 1 7 'f\"🪶{x?}\"\\n'\n(0, 0, 'f\"🪶{x?}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-ascii-punctuation-before-comma",
+      "stage": "LA383",
+      "source": "try: compile('f\"{x?,}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 5, 'f\"{x?,}\"\\n', 1, 6))\nfstring-payload.py 1 5 1 6 'f\"{x?,}\"\\n'\n(0, 0, 'f\"{x?,}\"\\n')\n"
     }
   ]
 }

@@ -1030,3 +1030,8 @@ LA-382 qualifies incomplete lambda parameters at the field boundary.
 A bare lambda, a lambda after a complete tuple item, and a lambda in the
 alternative of a conditional expression select distinct native messages.
 Specific default-order and parameter diagnostics retain their priority.
+
+LA-383 makes a dollar sign, question mark or backtick inside a replacement
+expression available to the grammar. The parser selects the native field
+start, suffix, operand, conditional or conversion error as appropriate.
+Format text and ordinary literal text still accept those characters.

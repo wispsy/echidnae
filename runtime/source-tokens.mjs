@@ -328,6 +328,11 @@ class Scanner {
         continue;
       }
       const site = this.point(), offset = this.offset;
+      if (["$", "?", "`"].includes(char)) {
+        this.take();
+        this.token("f-invalid", char, site, offset);
+        continue;
+      }
       try {
         this.codeToken(site, offset, char);
       } catch (error) {
