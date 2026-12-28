@@ -397,11 +397,55 @@ test('str.format bounds cumulative output and releases owned format arguments', 
   assert.match(result.error.message, /String format result length/);
   closed(result);
 
-  const parked = await run(`class Field:
+  const oom = await run('text="x"*10000\n"{}{}".format(text,text)\n', {}, {maxBytes: 90000});
+  assert.equal(oom.error.code, 'OOM');
+  closed(oom);
+
+  const composed = await run(`class Field:
  def __format__(self, spec): return "owned"
 print("left={value};right={}".format(Field(),value=Field()))
 `, {maxWork: 10000000});
-  assert.equal(parked.error, undefined);
-  assert.equal(parked.stdout, 'left=owned;right=owned\n');
-  closed(parked);
+  assert.equal(composed.error, undefined);
+  assert.equal(composed.stdout, 'left=owned;right=owned\n');
+  closed(composed);
+});
+
+test('nested format_map lookups keep the outer value and buffer live until completion or cancellation', async () => {
+  const source = `class Fields:
+ def __getitem__(self, name):
+  if name == "width":
+   print("entered")
+   return 5
+  return "é"
+print("prefix {name:·^{width}}".format_map(Fields()))
+`;
+  const {registry} = await compileSourceModules([unit(source)], profile);
+  try {
+    for (const mode of ['finish', 'close', 'cancel']) {
+      const session = new ModuleSession(registry);
+      let cancelled = false, output = '', parked = false;
+      session.context.begin({shouldCancel: () => cancelled}, text => { output += text; });
+      const execution = Execution.modules(session.context);
+      try {
+        while (execution.state !== 'completed') {
+          execution.advance();
+          if (execution.state === 'paused') session.memory.collect([], {cleanup: true});
+          if (output !== 'entered\n') continue;
+          parked = true;
+          if (mode === 'cancel') {
+            cancelled = true;
+            assert.throws(() => execution.advance(), {code: 'CANCELLED'});
+          }
+          if (mode !== 'finish') break;
+        }
+        assert.ok(parked);
+        assert.equal(output, mode === 'finish' ? 'entered\nprefix ··é··\n' : 'entered\n');
+      } finally {
+        execution.close();
+        session.context.finish();
+        session.close();
+      }
+      closed({closed: session.stats()});
+    }
+  } finally { registry.close(); }
 });
