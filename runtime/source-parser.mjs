@@ -1656,11 +1656,19 @@ class Parser {
       const attribute = error.message === "Expected an attribute identifier.";
       const missing = error.message === "Expected an expression." ||
         error.message === "Expected an iterable unpacking expression." || error.message === "Expected 'in'.";
-      const grouped = missing || error.message === "Expected a comprehension expression.";
-      if (grouped && [")", "]", "}", ",", "else", "."].some(value => this.at(value))) {
-        const opening = this.formattedUnclosedGroup(start);
-        if (opening === this.tokens[start] && opening.kind === "op")
-          this.formattedOperandFailure(error.message, FORMATTED_START_MESSAGE, opening);
+      const grouped = attribute || missing || error.message === "Expected a comprehension expression.";
+      if (grouped && (!error.syntax || error.syntax.msg === "invalid syntax") &&
+          [")", "]", "}", ",", "else", "."].some(value => this.at(value))) {
+        const index = this.formattedUnclosedGroup(start);
+        const opening = this.tokens[index], previous = this.tokens[index - 1];
+        if (opening?.kind === "op") {
+          if (index === start) this.formattedOperandFailure(error.message, FORMATTED_START_MESSAGE, opening);
+          const postfix = ["(", "["].includes(opening.value) &&
+            (["name", "number", "string", "f-end"].includes(previous.kind) ||
+              ["None", "True", "False", ")", "]", "}"].includes(previous.value));
+          if (postfix || previous.kind === "op" && previous.value === ",")
+            this.formattedOperandFailure(error.message, FORMATTED_SUFFIX_MESSAGE, opening);
+        }
       }
       const boundary = [",", "}", "!", ":", "=", "else", "."].some(value => this.at(value));
       if (attribute || missing && boundary) {
@@ -1684,7 +1692,7 @@ class Parser {
       this.charge();
       const token = this.tokens[cursor];
       if (token.kind === "f-start" || token.kind === "op" && ["(", "[", "{"].includes(token.value)) {
-        groups.push(token);
+        groups.push(cursor);
       } else if (token.kind === "f-end" || token.kind === "op" && [")", "]", "}"].includes(token.value)) {
         groups.pop();
       }

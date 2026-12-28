@@ -165,7 +165,8 @@
     "LA374",
     "LA375",
     "LA376",
-    "LA377"
+    "LA377",
+    "LA378"
   ],
   "cases": [
     {
@@ -60283,6 +60284,108 @@
       "stage": "LA377",
       "source": "try: compile('f\"{[x+] + 1}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
       "stdout": "SyntaxError (\"f-string: expecting a valid expression after '{'\", ('fstring-payload.py', 1, 4, 'f\"{[x+] + 1}\"\\n', 1, 5))\nfstring-payload.py 1 4 1 5 'f\"{[x+] + 1}\"\\n'\n(0, 0, 'f\"{[x+] + 1}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-postfix-call",
+      "stage": "LA378",
+      "source": "try: compile('f\"{g(x+)}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 5, 'f\"{g(x+)}\"\\n', 1, 6))\nfstring-payload.py 1 5 1 6 'f\"{g(x+)}\"\\n'\n(0, 0, 'f\"{g(x+)}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-postfix-call-comma",
+      "stage": "LA378",
+      "source": "try: compile('f\"{g(x+,)}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 5, 'f\"{g(x+,)}\"\\n', 1, 6))\nfstring-payload.py 1 5 1 6 'f\"{g(x+,)}\"\\n'\n(0, 0, 'f\"{g(x+,)}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-postfix-call-empty-first",
+      "stage": "LA378",
+      "source": "try: compile('f\"{g(,)}\"', \"fstring-payload.py\", 'eval')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 5, 'f\"{g(,)}\"', 1, 6))\nfstring-payload.py 1 5 1 6 'f\"{g(,)}\"'\n(0, 0, 'f\"{g(,)}\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-postfix-mapping-unpack",
+      "stage": "LA378",
+      "source": "try: compile('f\"{g(**)}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 5, 'f\"{g(**)}\"\\n', 1, 6))\nfstring-payload.py 1 5 1 6 'f\"{g(**)}\"\\n'\n(0, 0, 'f\"{g(**)}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-postfix-star-control",
+      "stage": "LA378",
+      "source": "try: compile('f\"{g(*)}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('Invalid star expression', ('fstring-payload.py', 1, 7, 'f\"{g(*)}\"\\n', 1, 8))\nfstring-payload.py 1 7 1 8 'f\"{g(*)}\"\\n'\n(0, 0, 'f\"{g(*)}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-postfix-grouped-star-control",
+      "stage": "LA378",
+      "source": "try: compile('f\"{(g(*))}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('Invalid star expression', ('fstring-payload.py', 1, 8, 'f\"{(g(*))}\"\\n', 1, 9))\nfstring-payload.py 1 8 1 9 'f\"{(g(*))}\"\\n'\n(0, 0, 'f\"{(g(*))}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-postfix-title-specific",
+      "stage": "LA378",
+      "source": "try: compile('f\"{g(x=)}\"', \"fstring-payload.py\", 'single')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('expected argument value expression', ('fstring-payload.py', 1, 6, 'f\"{g(x=)}\"', 1, 8))\nfstring-payload.py 1 6 1 8 'f\"{g(x=)}\"'\n(0, 0, 'f\"{g(x=)}\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-postfix-subscript",
+      "stage": "LA378",
+      "source": "try: compile('f\"{x[y+]}\"', \"fstring-payload.py\", 'eval')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 5, 'f\"{x[y+]}\"', 1, 6))\nfstring-payload.py 1 5 1 6 'f\"{x[y+]}\"'\n(0, 0, 'f\"{x[y+]}\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-postfix-slice",
+      "stage": "LA378",
+      "source": "try: compile('f\"{x[a:b+]}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 5, 'f\"{x[a:b+]}\"\\n', 1, 6))\nfstring-payload.py 1 5 1 6 'f\"{x[a:b+]}\"\\n'\n(0, 0, 'f\"{x[a:b+]}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-postfix-nested-postfix",
+      "stage": "LA378",
+      "source": "try: compile('f\"{x[g(y+)]}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 5, 'f\"{x[g(y+)]}\"\\n', 1, 6))\nfstring-payload.py 1 5 1 6 'f\"{x[g(y+)]}\"\\n'\n(0, 0, 'f\"{x[g(y+)]}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-postfix-after-call",
+      "stage": "LA378",
+      "source": "try: compile('f\"{g(1) (x+)}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 9, 'f\"{g(1) (x+)}\"\\n', 1, 10))\nfstring-payload.py 1 9 1 10 'f\"{g(1) (x+)}\"\\n'\n(0, 0, 'f\"{g(1) (x+)}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-postfix-after-attribute",
+      "stage": "LA378",
+      "source": "try: compile('f\"{a.b(x+)}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 7, 'f\"{a.b(x+)}\"\\n', 1, 8))\nfstring-payload.py 1 7 1 8 'f\"{a.b(x+)}\"\\n'\n(0, 0, 'f\"{a.b(x+)}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-postfix-in-tuple",
+      "stage": "LA378",
+      "source": "try: compile('f\"{x,g(y+)}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 7, 'f\"{x,g(y+)}\"\\n', 1, 8))\nfstring-payload.py 1 7 1 8 'f\"{x,g(y+)}\"\\n'\n(0, 0, 'f\"{x,g(y+)}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-postfix-grouped-tuple-tail",
+      "stage": "LA378",
+      "source": "try: compile('f\"{x,(g(y+))}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 6, 'f\"{x,(g(y+))}\"\\n', 1, 7))\nfstring-payload.py 1 6 1 7 'f\"{x,(g(y+))}\"\\n'\n(0, 0, 'f\"{x,(g(y+))}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-postfix-after-binary",
+      "stage": "LA378",
+      "source": "try: compile('f\"{x + g(y+)}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 9, 'f\"{x + g(y+)}\"\\n', 1, 10))\nfstring-payload.py 1 9 1 10 'f\"{x + g(y+)}\"\\n'\n(0, 0, 'f\"{x + g(y+)}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-postfix-generator",
+      "stage": "LA378",
+      "source": "try: compile('f\"{g(x for x in)}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 5, 'f\"{g(x for x in)}\"\\n', 1, 6))\nfstring-payload.py 1 5 1 6 'f\"{g(x for x in)}\"\\n'\n(0, 0, 'f\"{g(x for x in)}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-postfix-multiline",
+      "stage": "LA378",
+      "source": "try: compile('f\"\"\"{x[y +\\n]}\"\"\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 7, 'f\"\"\"{x[y +', 1, 8))\nfstring-payload.py 1 7 1 8 'f\"\"\"{x[y +'\n(0, 0, 'f\"\"\"{x[y +\\n]}\"\"\"\\n')\n"
     }
   ]
 }

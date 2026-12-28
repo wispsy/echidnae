@@ -1004,3 +1004,8 @@ with a group or display. The native range identifies the unmatched opening
 token while the host span still identifies the failed operand. Specific
 diagnostics for missing dictionary values, keyword arguments and conditional
 alternatives keep their existing ranges.
+
+LA-378 qualifies malformed call arguments and subscriptions inside
+replacement expressions. After an accepted prefix the native diagnostic
+selects the first incomplete postfix delimiter. Specific keyword-argument
+and star-unpacking diagnostics retain their own ranges.
