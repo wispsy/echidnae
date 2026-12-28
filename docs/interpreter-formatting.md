@@ -365,3 +365,16 @@ field. The remaining parts stay on the owned execution stack. String
 assembly checks the aggregate code-point budget before allocating the result.
 
 [Python 3.14 formatted string grammar](https://docs.python.org/3.14/reference/lexical_analysis.html#f-strings)
+
+## Formatted string conversions, specifications and debug fields
+
+`!s`, `!r` and `!a` call the adopted string, representation and ASCII
+protocols before formatting. The literal syntax resolves these operations
+independently of Python bindings with those names. A literal format
+specification uses the same grammar and owned dispatch as `format()`.
+
+Debug fields include the expression's original source and whitespace
+through the debug equals sign and up to the next field delimiter. A debug
+field defaults to `!r` when it has neither an explicit conversion nor a
+format specification. An explicit empty specification still uses the
+normal empty-specification format protocol.

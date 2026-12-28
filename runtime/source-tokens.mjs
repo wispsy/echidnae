@@ -266,8 +266,6 @@ class Scanner {
         this.codeToken(this.point(), this.offset, "}");
         return;
       }
-      if (top && char === "=" && this.source[this.offset + 1] !== "=")
-        this.fail("UNSUPPORTED", "Formatted string debug fields are outside this source profile.", this.point());
       if (top && char === "!" && this.source[this.offset + 1] !== "=") {
         const site = this.point(), offset = this.offset;
         this.take();

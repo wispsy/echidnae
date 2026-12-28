@@ -37,7 +37,8 @@
     "LA340",
     "LA343",
     "LA344",
-    "LA345"
+    "LA345",
+    "LA346"
   ],
   "cases": [
     {
@@ -2315,6 +2316,22 @@
         "core-source/1",
         "classes-source/1"
       ]
+    },
+    {
+      "id": "fstring-debug-source-label",
+      "stage": "LA346",
+      "source": "\u03c0 = '\u00e9'\nprint(f\"<{ \u03c0 = }>|{\u03c0=!a}|{\u03c0 = :>4}|{\u03c0=:}\")\nprint(f\"{(\u03c0 + '\ud83d\ude42') = }|{\u03c0 == '\u00e9'}\")\nprint(f\"first {1, = }\" \" end\")\n",
+      "stdout": "< \u03c0 = '\u00e9'>|\u03c0='\\xe9'|\u03c0 =    \u00e9|\u03c0=\u00e9\n(\u03c0 + '\ud83d\ude42') = '\u00e9\ud83d\ude42'|True\nfirst 1, = (1,) end\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "fstring-debug-conversion-choices",
+      "stage": "LA346",
+      "source": "class Value:\n def __repr__(self):\n  print(\"repr\")\n  return '\u00e9'\n def __str__(self):\n  print(\"str\")\n  return 'text'\n def __format__(self, spec):\n  print('format', repr(spec))\n  return 'custom'\nx=Value()\nprint(f\"{x=}|{x=!s}|{x=!a}|{x=:}|{x = :value}\")\n",
+      "stdout": "repr\nstr\nrepr\nformat ''\nformat 'value'\nx=\u00e9|x=text|x=\\xe9|x=custom|x = custom\n"
     }
   ]
 }
