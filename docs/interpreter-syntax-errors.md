@@ -1014,3 +1014,19 @@ LA-379 qualifies an adjacent scalar at the end of a group, display, call
 argument or subscript component. An empty subscript inside a field can
 also select the missing-comma diagnostic. The range uses the relevant
 expression's native coordinates and follows the joined-line text rules.
+
+LA-380 qualifies a conditional expression with no test immediately before
+an adopted field marker. The native range starts at the `if` token or at
+the opening delimiter of a malformed leading group. A format colon before
+the required `else` also selects the field-suffix diagnostic.
+
+LA-381 qualifies the missing-`else` range when a conditional test contains
+a complete prefix followed by an unfinished operator. A missing alternative
+with a lone operator selects the expected-expression diagnostic at that
+operator. A complete alternative followed by a dangling operator uses the
+outer field suffix or its enclosing group's diagnostic.
+
+LA-382 qualifies incomplete lambda parameters at the field boundary.
+A bare lambda, a lambda after a complete tuple item, and a lambda in the
+alternative of a conditional expression select distinct native messages.
+Specific default-order and parameter diagnostics retain their priority.
