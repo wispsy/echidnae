@@ -20,7 +20,12 @@
     "LA323",
     "LA324",
     "LA325",
-    "LA326"
+    "LA326",
+    "LA327",
+    "LA328",
+    "LA329",
+    "LA330",
+    "LA331"
   ],
   "cases": [
     {
@@ -1712,7 +1717,7 @@
     },
     {
       "id": "format-native-real-specification-boundary",
-      "stage": "R2",
+      "stage": "LA326",
       "source": "print(format(1.25,\".2f\"))\n",
       "stdout": "1.25\n",
       "profiles": [
@@ -1827,7 +1832,7 @@
     },
     {
       "id": "format-integer-f-boundary",
-      "stage": "R2",
+      "stage": "LA327",
       "source": "print(repr(format(65,\"f\")))\n",
       "stdout": "'65.000000'\n",
       "profiles": [
@@ -1948,6 +1953,156 @@
       "stage": "LA326",
       "source": "for spec in [\"_,f\", \".,_f\", \".f\", \"abc\", \"d\", \"_x\", \".2147483648f\"]:\n    try: print(format(2.5,spec))\n    except ValueError as error: print(str(error))\n",
       "stdout": "Cannot specify both ',' and '_'.\nCannot specify both ',' and '_'.\nFormat specifier missing precision\nInvalid format specifier 'abc' for object of type 'float'\nUnknown format code 'd' for object of type 'float'\nUnknown format code 'x' for object of type 'float'\nprecision too big\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-percent-scaling-and-layout",
+      "stage": "LA327",
+      "source": "for value in [0.0125, 0.02675, -0.000008, 1.375, 1e308, -float(\"inf\"), -float(\"nan\")]:\n    for spec in [\"%\", \"+z.2%\", \"#.0%\", \"+014,.4_%\", \"\u00b7^16.1%\"]:\n        print(repr(format(value,spec)))\n",
+      "stdout": "'1.250000%'\n'+1.25%'\n'1.%'\n'+00,001.250_0%'\n'\u00b7\u00b7\u00b7\u00b7\u00b7\u00b71.2%\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7'\n'2.675000%'\n'+2.67%'\n'3.%'\n'+00,002.675_0%'\n'\u00b7\u00b7\u00b7\u00b7\u00b7\u00b72.7%\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7'\n'-0.000800%'\n'+0.00%'\n'-0.%'\n'-00,000.000_8%'\n'\u00b7\u00b7\u00b7\u00b7\u00b7-0.0%\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7'\n'137.500000%'\n'+137.50%'\n'138.%'\n'+00,137.500_0%'\n'\u00b7\u00b7\u00b7\u00b7\u00b7137.5%\u00b7\u00b7\u00b7\u00b7\u00b7'\n'inf%'\n'+inf%'\n'inf%'\n'+000000000inf%'\n'\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7inf%\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7'\n'-inf%'\n'-inf%'\n'-inf%'\n'-000000000inf%'\n'\u00b7\u00b7\u00b7\u00b7\u00b7-inf%\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7'\n'nan%'\n'+nan%'\n'nan%'\n'+000000000nan%'\n'\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7nan%\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7'\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-fixed-integer-binary64-conversion",
+      "stage": "LA327",
+      "source": "for value in [True, False, 9007199254740993, -9007199254740995, 10**308]:\n    for spec in [\".0f\", \".2F\", \"+020,.2%\"]:\n        print(format(value,spec))\nfor spec in [\"f\", \"F\", \"%\", \".2147483648f\"]:\n    try: print(format(10**400,spec))\n    except OverflowError as error: print(str(error))\n",
+      "stdout": "1\n1.00\n+000,000,000,100.00%\n0\n0.00\n+000,000,000,000.00%\n9007199254740992\n9007199254740992.00\n+900,719,925,474,099,200.00%\n-9007199254740996\n-9007199254740996.00\n-900,719,925,474,099,584.00%\n100000000000000001097906362944045541740492309677311846336810682903157585404911491537163328978494688899061249669721172515611590283743140088328307009198146046031271664502933027185697489699588559043338384466165001178426897626212945177628091195786707458122783970171784415105291802893207873272974885715430223118336\n100000000000000001097906362944045541740492309677311846336810682903157585404911491537163328978494688899061249669721172515611590283743140088328307009198146046031271664502933027185697489699588559043338384466165001178426897626212945177628091195786707458122783970171784415105291802893207873272974885715430223118336.00\n+000000000000000inf%\nint too large to convert to float\nint too large to convert to float\nint too large to convert to float\nint too large to convert to float\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-fixed-integer-descriptor-conversion",
+      "stage": "LA327",
+      "source": "class Code(int):\n    def __float__(self):\n        print(\"convert\")\n        return 2.0\n    def __int__(self): return 3\n    def __index__(self): return 4\nclass Own(Code):\n    def __format__(self, spec): return \"owned:\"+spec\nprint(format(Code(15),\".1f\"),format(Own(15),\".1f\"),int.__format__(Own(15),\".1%\"))\n",
+      "stdout": "convert\nconvert\n2.0 owned:.1f 200.0%\n"
+    },
+    {
+      "id": "format-fixed-integer-callback-errors",
+      "stage": "LA327",
+      "source": "class Binding:\n    def __get__(self, instance, typ):\n        print(\"bind\")\n        return instance.to_float\nclass Count(int):\n    __float__=Binding()\n    def to_float(self):\n        print(\"call\")\n        return 5.25\nclass Bad(int):\n    def __float__(self): return 1\nclass Fails(int):\n    def __float__(self): raise KeyError(\"conversion failed\")\nprint(int.__format__(Count(1),\".1f\"))\nfor value,spec in [(Count(1),\",_f\"),(Count(1),\".2147483648f\"),(Bad(1),\"f\"),(Fails(1),\".2147483648f\")]:\n    try: print(format(value,spec))\n    except (TypeError,ValueError,KeyError) as error: print(str(error))\n",
+      "stdout": "bind\ncall\n5.2\nCannot specify both ',' and '_'.\nbind\ncall\nprecision too big\nBad.__float__ returned non-float (type int)\n'conversion failed'\n"
+    },
+    {
+      "id": "format-fixed-core-installed-report",
+      "stage": "LA328",
+      "source": "for name, amount, goal in [(\"caf\u00e9\", 1234.125, 0.875), (\"\u03a9\", 7.375, 0.0625)]:\n    print(format(name,\"\u00b7<6s\"), format(amount,\"+012,.2f\"), format(goal,\".1%\"))\n",
+      "stdout": "caf\u00e9\u00b7\u00b7 +0,001,234.12 87.5%\n\u03a9\u00b7\u00b7\u00b7\u00b7\u00b7 +0,000,007.38 6.2%\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-fixed-composed-installed-report",
+      "stage": "LA328",
+      "source": "class Estimate(int):\n    def __float__(self): return 2.625\nclass Entry:\n    def __format__(self, spec):\n        return format(Estimate(4),spec)+\" \"+format(0.125,\".1%\")\nrequest=\"\ud83e\udd89\"+\">8.2f\"\nprint(format(Entry(), request))\n",
+      "stdout": "\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd892.62 12.5%\n"
+    },
+    {
+      "id": "format-scientific-exponent-and-rounding",
+      "stage": "LA329",
+      "source": "for value in [0.0, -0.0, 0.125, 0.375, 9.999, 99.99, 9.876e-99, 9.9999e99, 5e-324, 1.7976931348623157e308]:\n    for spec in [\"e\", \".0e\", \"#.0E\", \".2e\", \"+z.3E\"]:\n        print(format(value,spec))\n",
+      "stdout": "0.000000e+00\n0e+00\n0.E+00\n0.00e+00\n+0.000E+00\n-0.000000e+00\n-0e+00\n-0.E+00\n-0.00e+00\n+0.000E+00\n1.250000e-01\n1e-01\n1.E-01\n1.25e-01\n+1.250E-01\n3.750000e-01\n4e-01\n4.E-01\n3.75e-01\n+3.750E-01\n9.999000e+00\n1e+01\n1.E+01\n1.00e+01\n+9.999E+00\n9.999000e+01\n1e+02\n1.E+02\n1.00e+02\n+9.999E+01\n9.876000e-99\n1e-98\n1.E-98\n9.88e-99\n+9.876E-99\n9.999900e+99\n1e+100\n1.E+100\n1.00e+100\n+1.000E+100\n4.940656e-324\n5e-324\n5.E-324\n4.94e-324\n+4.941E-324\n1.797693e+308\n2e+308\n2.E+308\n1.80e+308\n+1.798E+308\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-scientific-layout-and-specials",
+      "stage": "LA329",
+      "source": "for value in [12.3456789, -0.0, float(\"inf\"), -float(\"inf\"), -float(\"nan\"), 9007199254740993, True]:\n    for spec in [\"+019,.7_E\", \"\u00b7^18.4e\", \"0>12.2E\", \"0=15_.6,e\"]:\n        print(repr(format(value,spec)))\n",
+      "stdout": "'+0,001.234_567_9E+01'\n'\u00b7\u00b7\u00b7\u00b71.2346e+01\u00b7\u00b7\u00b7\u00b7'\n'00001.23E+01'\n'001.234,568e+01'\n'-0,000.000_000_0E+00'\n'\u00b7\u00b7\u00b7-0.0000e+00\u00b7\u00b7\u00b7\u00b7'\n'000-0.00E+00'\n'-00.000,000e+00'\n'+000000000000000INF'\n'\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7inf\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7'\n'000000000INF'\n'000000000000inf'\n'-000000000000000INF'\n'\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7-inf\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7'\n'00000000-INF'\n'-00000000000inf'\n'+000000000000000NAN'\n'\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7nan\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7'\n'000000000NAN'\n'000000000000nan'\n'+0,009.007_199_3E+15'\n'\u00b7\u00b7\u00b7\u00b79.0072e+15\u00b7\u00b7\u00b7\u00b7'\n'00009.01E+15'\n'009.007,199e+15'\n'+0,001.000_000_0E+00'\n'\u00b7\u00b7\u00b7\u00b71.0000e+00\u00b7\u00b7\u00b7\u00b7'\n'00001.00E+00'\n'001.000,000e+00'\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-scientific-native-descriptors",
+      "stage": "LA329",
+      "source": "class Real(float): pass\nclass Count(int):\n    def __float__(self):\n        print(\"convert\")\n        return 999.0\nprint(Real(123.0).__format__(\".1E\"),float.__format__(Real(1.5),\".1e\"))\nprint(format(Count(5),\".1E\"),int.__format__(Count(7),\".1e\"))\n",
+      "stdout": "1.2E+02 1.5e+00\nconvert\nconvert\n1.0E+03 1.0e+03\n"
+    },
+    {
+      "id": "format-general-thresholds-and-alternate",
+      "stage": "LA330",
+      "source": "for value in [0.0, -0.0, 0.0000099999, 0.000099999, 0.0001, 1.0, 9.999, 99.999, 999.9, 1000.0, 1000000.0]:\n    for spec in [\"g\", \".0g\", \"#.0g\", \".3g\", \"#.3G\", \"+z.6G\"]:\n        print(repr(format(value,spec)))\n",
+      "stdout": "'0'\n'0'\n'0.'\n'0'\n'0.00'\n'+0'\n'-0'\n'-0'\n'-0.'\n'-0'\n'-0.00'\n'+0'\n'9.9999e-06'\n'1e-05'\n'1.e-05'\n'1e-05'\n'1.00E-05'\n'+9.9999E-06'\n'9.9999e-05'\n'0.0001'\n'0.0001'\n'0.0001'\n'0.000100'\n'+9.9999E-05'\n'0.0001'\n'0.0001'\n'0.0001'\n'0.0001'\n'0.000100'\n'+0.0001'\n'1'\n'1'\n'1.'\n'1'\n'1.00'\n'+1'\n'9.999'\n'1e+01'\n'1.e+01'\n'10'\n'10.0'\n'+9.999'\n'99.999'\n'1e+02'\n'1.e+02'\n'100'\n'100.'\n'+99.999'\n'999.9'\n'1e+03'\n'1.e+03'\n'1e+03'\n'1.00E+03'\n'+999.9'\n'1000'\n'1e+03'\n'1.e+03'\n'1e+03'\n'1.00E+03'\n'+1000'\n'1e+06'\n'1e+06'\n'1.e+06'\n'1e+06'\n'1.00E+06'\n'+1E+06'\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-general-grouping-and-precision",
+      "stage": "LA330",
+      "source": "for value in [-12345.125, 12345.125, 1.234567e-12, -5e-324, -float(\"nan\"), -float(\"inf\"), 9007199254740993]:\n    for spec in [\"+020,.10_g\", \"\u00b7^20_.8,G\", \"0=18.6g\", \" >16.6G\"]:\n        print(repr(format(value,spec)))\nprint(format(0.1, \".2000g\"), len(format(1.0, \"#.2048g\")))\n",
+      "stdout": "'-000,000,012,345.125'\n'\u00b7\u00b7\u00b7\u00b7-12_345.125\u00b7\u00b7\u00b7\u00b7\u00b7'\n'-000000000012345.1'\n'        -12345.1'\n'+000,000,012,345.125'\n'\u00b7\u00b7\u00b7\u00b7\u00b712_345.125\u00b7\u00b7\u00b7\u00b7\u00b7'\n'0000000000012345.1'\n'         12345.1'\n'+000,001.234_567e-12'\n'\u00b7\u00b7\u00b71.234,567E-12\u00b7\u00b7\u00b7\u00b7'\n'00000001.23457e-12'\n'     1.23457E-12'\n'-04.940_656_458e-324'\n'\u00b7-4.940,656,5E-324\u00b7\u00b7'\n'-000004.94066e-324'\n'   -4.94066E-324'\n'+0000000000000000nan'\n'\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7NAN\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7'\n'000000000000000nan'\n'             NAN'\n'-0000000000000000inf'\n'\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7-INF\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7'\n'-00000000000000inf'\n'            -INF'\n'+009.007_199_255e+15'\n'\u00b7\u00b79.007,199,3E+15\u00b7\u00b7\u00b7'\n'000000009.0072e+15'\n'      9.0072E+15'\n0.1000000000000000055511151231257827021181583404541015625 2049\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-general-retained-boundaries",
+      "stage": "LA330",
+      "source": "for value, spec in [(2.5,\"d\"),(1,\"s\"),(2.5,\",n\"),(2.5,\"._n\"),(1.0,\".2147483648g\")]:\n    try: print(format(value,spec))\n    except ValueError as error: print(str(error))\n",
+      "stdout": "Unknown format code 'd' for object of type 'float'\nUnknown format code 's' for object of type 'int'\nCannot specify ',' with 'n'.\nCannot specify '_' with 'n'.\nprecision too big\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-general-core-installed-report",
+      "stage": "LA331",
+      "source": "for label, value in [(\"signal\",1.234567e-5),(\"count\",999.9),(\"rate\",0.125)]:\n    print(format(label,\"\u00b7<7s\"),format(value,\".3g\"),format(value,\".2E\"),format(value,\".1f\"))\n",
+      "stdout": "signal\u00b7 1.23e-05 1.23E-05 0.0\ncount\u00b7\u00b7 1e+03 1.00E+03 999.9\nrate\u00b7\u00b7\u00b7 0.125 1.25E-01 0.1\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-general-composed-installed-report",
+      "stage": "LA331",
+      "source": "class Measurement(int):\n    def __float__(self): return 9.9999e-5\nclass Row:\n    def __format__(self, spec):\n        point=Measurement(7)\n        return format(point,spec)+\" \"+format(point,\".2E\")+\" \"+format(point,\".4%\")\nprint(format(Row(),\"\u00b7^12.3g\"))\n",
+      "stdout": "\u00b7\u00b7\u00b70.0001\u00b7\u00b7\u00b7 1.00E-04 0.0100%\n"
+    },
+    {
+      "id": "format-float-implicit-type-boundary",
+      "stage": "R2",
+      "source": "print(repr(format(12.5,\">8\")))\n",
+      "stdout": "'    12.5'\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-float-locale-boundary",
+      "stage": "R2",
+      "source": "print(format(12.5,\"n\"))\n",
+      "stdout": "12.5\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-complex-nonempty-boundary",
+      "stage": "R2",
+      "source": "print(format(1+2j,\".2g\"))\n",
+      "stdout": "1+2j\n",
       "profiles": [
         "core-source/1",
         "classes-source/1"
