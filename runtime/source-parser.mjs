@@ -5,6 +5,9 @@ const BINARY = new Map([["+", "add"], ["-", "subtract"], ["*", "multiply"], ["/"
   ["**", "power"], ["@", "matmul"], ["&", "bit-and"], ["|", "bit-or"], ["^", "bit-xor"], ["<<", "left-shift"], [">>", "right-shift"]]);
 const COMPARISONS = new Map([["==", "equal"], ["!=", "not-equal"], ["<", "less"], ["<=", "less-equal"], [">", "greater"], [">=", "greater-equal"], ["is", "is"], ["in", "contains"]]);
 const AUGMENT = new Set(["+=", "-=", "*=", "/=", "//=", "%=", "**=", "@=", "&=", "|=", "^=", "<<=", ">>="]);
+const FORMATTED_SUFFIX_MESSAGE = "f-string: expecting '=', or '!', or ':', or '}'";
+const FORMATTED_START_MESSAGE = "f-string: expecting a valid expression after '{'";
+const FORMATTED_OPERATORS = new Set([...BINARY.keys(), ...COMPARISONS.keys(), "and", "or", "not", "~", "."]);
 const FORMATTED_FIELD_MARKERS = new Set(["}", ":", "!", "="]);
 const INVALID_FORMATTED_START = new Set([",", ";", ".", "/", "//", "%", "@", "**", "&", "|", "^", "<<", ">>",
   "<", ">", "<=", ">=", "==", "!=", "and", "or", "as", "else", "for", "if", "in", "is", "return", "pass"]);
@@ -1573,10 +1576,10 @@ class Parser {
         this.fail("Expected a formatted string replacement expression.", marker, "SYNTAX", undefined, syntax);
       }
       if (INVALID_FORMATTED_START.has(marker.value) || AUGMENT.has(marker.value)) {
-        const syntax = this.tokenDiagnostic("f-string: expecting a valid expression after '{'", marker);
+        const syntax = this.tokenDiagnostic(FORMATTED_START_MESSAGE, marker);
         this.fail("Expected a formatted string replacement expression.", marker, "SYNTAX", undefined, syntax);
       }
-      const value = this.at("yield") ? this.expression(true) : this.expressionList();
+      const value = this.formattedExpression();
       const debug = this.eat("=");
       if (debug) {
         const label = this.formattedDebugLabel(opening);
@@ -1615,6 +1618,47 @@ class Parser {
       parts.push(this.node("FormattedValue", opening, {value, conversion, spec}));
     }
     return parts;
+  }
+  formattedExpression() {
+    const start = this.index;
+    try {
+      return this.at("yield") ? this.expression(true) : this.expressionList();
+    } catch (error) {
+      if (!(error instanceof SourceError) || error.code !== "SYNTAX") throw error;
+      const attribute = error.message === "Expected an attribute identifier.";
+      const missing = error.message === "Expected an expression." ||
+        error.message === "Expected an iterable unpacking expression." || error.message === "Expected 'in'.";
+      const boundary = [",", "}", "!", ":", "=", "else", "."].some(value => this.at(value));
+      if (attribute || missing && boundary) {
+        const operator = this.formattedIncompleteOperator(start);
+        if (operator) {
+          const message = operator === this.tokens[start] ? FORMATTED_START_MESSAGE : FORMATTED_SUFFIX_MESSAGE;
+          const syntax = this.tokenDiagnostic(message, operator);
+          if (operator.span[0] !== this.peek().span[0]) syntax.text = syntax.text.replace(/\n$/, "");
+          this.fail(error.message, this.peek(), "SYNTAX", undefined, syntax);
+        }
+      }
+      throw error;
+    }
+  }
+  formattedIncompleteOperator(start) {
+    // Only a top-level operator can end the longest parsed prefix of this field.
+    let index = this.index - 1;
+    while (index >= start && FORMATTED_OPERATORS.has(this.tokens[index].value)) {
+      this.charge();
+      index--;
+    }
+    const operator = this.tokens[index + 1];
+    if (operator === this.peek()) return null;
+    let depth = 0;
+    for (let cursor = start; cursor <= index; cursor++) {
+      this.charge();
+      const token = this.tokens[cursor];
+      if (!depth && ["if", "lambda", "yield"].includes(token.value)) return null;
+      if (token.kind === "f-start" || ["(", "[", "{"].includes(token.value)) depth++;
+      if (token.kind === "f-end" || [")", "]", "}"].includes(token.value)) depth--;
+    }
+    return depth ? null : operator;
   }
   formattedSuffix(value, debug, bang) {
     const token = this.peek();

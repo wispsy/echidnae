@@ -949,3 +949,10 @@ LA-368 qualifies selected punctuation and reserved keywords that cannot
 start a replacement expression. It reports the first token's native range,
 including in a nested specification. Empty expressions before field
 markers keep their specific missing-expression messages.
+
+LA-369 qualifies incomplete top-level operators and attribute access in a
+replacement expression. A leading operator with no operand selects the
+invalid-expression message. An incomplete operator following an expression
+selects the field-suffix message at that operator. A terminator on a later
+line can change the native text independently of the host span. Malformed
+conditional and grouped expressions retain their existing diagnostics.
