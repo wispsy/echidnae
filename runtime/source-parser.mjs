@@ -1576,8 +1576,19 @@ class Parser {
       let conversion = null;
       if (bang) {
         const flag = this.peek();
-        if (flag.kind !== "name" || flag.start !== bang.end || !["s", "r", "a"].includes(this.lexed.source.slice(flag.start, flag.end)))
-          this.fail("Invalid formatted string conversion.", flag);
+        let syntax;
+        if (flag.kind !== "name") {
+          const missing = this.at(":") || this.at("}");
+          syntax = this.tokenDiagnostic("f-string: " + (missing ? "missing" : "invalid") + " conversion character", flag);
+        } else if (flag.start !== bang.end) {
+          syntax = this.diagnostic("f-string: conversion type must come right after the exclamation mark",
+            [bang.span[0], bang.span[1], flag.span[2], flag.span[3]]);
+          if (syntax.lineno !== syntax.end_lineno) syntax.text = syntax.text.replace(/\n$/, "");
+        } else if (!["s", "r", "a"].includes(flag.value)) {
+          syntax = this.tokenDiagnostic("f-string: invalid conversion character '" + flag.value +
+            "': expected 's', 'r', or 'a'", flag);
+        }
+        if (syntax) this.fail("Invalid formatted string conversion.", flag, "SYNTAX", undefined, syntax);
         conversion = this.take().value;
       }
       const colon = this.eat(":");
