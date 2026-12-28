@@ -210,7 +210,7 @@ class Scanner {
     if (triple) { this.take(); this.take(); }
     const closing = quote.repeat(triple ? 3 : 1), raw = /r/i.test(prefix);
     this.token("f-start", this.source.slice(offset, this.offset), start, offset);
-    this.formattedText({closing, triple, raw, offset}, start);
+    this.formattedText({closing, triple, raw, offset, start}, start);
     const end = this.point(), endOffset = this.offset;
     for (const char of closing) this.take();
     this.token("f-end", closing, end, endOffset);
@@ -229,14 +229,20 @@ class Scanner {
     };
     while (this.peek()) {
       if (this.source.startsWith(context.closing, this.offset)) {
-        if (specification) break;
-        flush(); return;
+        if (specification && this.line !== start[0]) {
+          const missing = "}".repeat(this.delimiters.filter(item => item.formatted === context).length);
+          const repaired = this.source.slice(0, this.offset) + missing + this.source.slice(this.offset);
+          const syntax = this.diagnostic("'{' was never closed", start, repaired, {stripNewline: true, endOffset: 0});
+          this.fail("SYNTAX", "Unclosed formatted string replacement field.", start, undefined, syntax);
+        }
+        flush();
+        return !specification;
       }
       const char = this.peek();
       if (char === "\n" && !context.triple) break;
       if (char === "{" || char === "}") {
         const braceStart = this.point(), braceOffset = this.offset;
-        if (specification && char === "}") { flush(); return; }
+        if (specification && char === "}") { flush(); return true; }
         if (!specification && this.source[this.offset + 1] === char) { this.take(); this.take(); add(char.codePointAt(0)); continue; }
         if (char === "}") {
           const repaired = this.source.slice(0, braceOffset) + "}" + this.source.slice(braceOffset);
@@ -251,7 +257,7 @@ class Scanner {
           syntax.end_offset = --syntax.offset;
           this.fail("SYNTAX", "Formatted string expressions nested too deeply.", braceStart, undefined, syntax);
         }
-        this.formattedField(context, braceStart, braceOffset, specification ? specDepth + 1 : 0);
+        if (!this.formattedField(context, braceStart, braceOffset, specification ? specDepth + 1 : 0)) return false;
         textStart = this.point();
         textOffset = this.offset;
       } else if (this.take() === "\\") {
@@ -260,20 +266,23 @@ class Scanner {
         else this.stringEscape(context.raw, false, textStart, add);
       } else add(char.codePointAt(0));
     }
-    let syntax;
-    if (!specification) {
-      const detected = this.line - Number(!this.peek() && this.source[this.offset - 1] === "\n");
-      const message = "unterminated " + (context.triple ? "triple-quoted " : "") +
-        "f-string literal (detected at line " + detected + ")";
-      const repaired = this.source.slice(0, context.offset) + "''" + this.source.slice(this.offset);
-      syntax = this.diagnostic(message, start, repaired, {stripNewline: true});
+    if (specification && !context.triple && (this.peek() === "\n" || this.mode === "exec")) {
+      const message = "f-string: newlines are not allowed in format specifiers for single quoted f-strings";
+      const syntax = this.diagnostic(message, this.point(), undefined, {stripNewline: true});
+      this.fail("SYNTAX", "Unterminated formatted string literal.", start, undefined, syntax);
     }
+    const detected = this.line - Number(!this.peek() && this.source[this.offset - 1] === "\n");
+    const message = "unterminated " + (context.triple ? "triple-quoted " : "") +
+      "f-string literal (detected at line " + detected + ")";
+    const repaired = this.source.slice(0, context.offset) + "''" + this.source.slice(this.offset);
+    const syntax = this.diagnostic(message, context.start, repaired, {stripNewline: true});
     this.fail("SYNTAX", "Unterminated formatted string literal.", start, undefined, syntax);
   }
   formattedField(context, start, opening, depth) {
     if (this.delimiters.length >= this.limits.maxDepth) this.fail("COMPILE_BUDGET", "Delimiter depth budget exceeded.", start);
-    const field = {op: "{", start, formatted: context};
+    const field = {op: "{", start, formatted: context}, fieldDepth = this.delimiters.length;
     this.delimiters.push(field);
+    let conversion = false;
     while (this.peek()) {
       const char = this.peek(), top = this.delimiters.at(-1) === field;
       if ([" ", "\t", "\f", "\n"].includes(char)) { this.take(); continue; }
@@ -294,18 +303,35 @@ class Scanner {
         const site = this.point(), offset = this.offset;
         this.take();
         this.token("op", ":", site, offset);
-        this.formattedText(context, start, depth);
+        if (!this.formattedText(context, start, depth)) {
+          this.delimiters.pop();
+          return false;
+        }
         this.codeToken(this.point(), this.offset, "}");
-        return;
+        return true;
       }
       if (top && char === "!" && this.source[this.offset + 1] !== "=") {
         const site = this.point(), offset = this.offset;
         this.take();
         this.token("op", "!", site, offset);
+        conversion = true;
         continue;
       }
-      this.codeToken(this.point(), this.offset, char);
-      if (top && char === "}") return;
+      const site = this.point(), offset = this.offset;
+      try {
+        this.codeToken(site, offset, char);
+      } catch (error) {
+        const closing = this.source.startsWith(context.closing, offset) &&
+          (context.triple || !this.source.startsWith(context.closing.repeat(3), offset));
+        if (conversion || !closing || !(error instanceof SourceError) || error.message !== "Unterminated string literal.") throw error;
+        // A successful same-quote string is an ordinary embedded expression.
+        // At an unpaired outer quote the repair closes the intervening fields.
+        const missing = this.delimiters.slice(fieldDepth).toReversed().map(item => closingDelimiter(item.op)).join("");
+        const repaired = this.source.slice(0, offset) + missing + this.source.slice(offset);
+        const syntax = this.diagnostic("f-string: expecting '}'", site, repaired, {stripNewline: true});
+        this.fail("SYNTAX", error.message, site, undefined, syntax);
+      }
+      if (top && char === "}") return true;
     }
     this.unclosedDelimiter("Unclosed formatted string replacement field.", start);
   }

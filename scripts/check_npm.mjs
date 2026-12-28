@@ -106,6 +106,9 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
     assert.ok(item, "Installed formatting fixture is missing: " + id);
     return item;
   });
+  const syntaxCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/syntax-errors.json"), "utf8"));
+  const syntaxCase = syntaxCorpus.cases.find(item => item.id === "fstring-diagnostic-installed-report");
+  assert.ok(syntaxCase, "Installed formatted-string diagnostic fixture is missing");
   const abcCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/pattern-abcs.json"), "utf8"));
   const abcCase = abcCorpus.cases.find(item => item.id === "abc-pattern-composed-installed-report");
   assert.ok(abcCase, "Installed pattern ABC fixture is missing");
@@ -162,7 +165,7 @@ for (const languageProfile of ['core-source/1', 'classes-source/1']) {
   assert.equal(nativeViews.stdout, ${JSON.stringify(nativeViewCase.stdout)});
   for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(nativeViews.closed[key], 0, key);
 }
-for (const {id, source, stdout, profiles = ['classes-source/1']} of ${JSON.stringify([frameCase, ...patternCases, ...formattingCases])}) {
+for (const {id, source, stdout, profiles = ['classes-source/1']} of ${JSON.stringify([frameCase, ...patternCases, ...formattingCases, syntaxCase])}) {
   for (const languageProfile of profiles) {
     const observation = await runSourceRequest({
       modules: [{name:'app', package:false, imports:[], notice:'Installed source fixture', source}],
