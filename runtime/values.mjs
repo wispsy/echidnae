@@ -1,7 +1,7 @@
 // Independent Python values. Native Number is used only inside explicit floats.
 import {GeneratorValue, FrameValue, FrameLocalsValue, generatorRoots, Cell, Environment, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, ClassValue, HierarchyTransaction, ListSortStorage, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, IntegerIdentityRecord, TracebackValue} from "./function-objects.mjs";
 import {isPrintable} from "./string-printability.mjs";
-import {divideIntegers, powerIntegers, powerReals, modularPower, roundInteger, roundReal, reprReal, fixedRealDigits, scientificRealDigits, generalRealDigits, decimalDigit, parseInteger, parseReal, parseComplex, complexArithmetic, complexPower} from "./numeric.mjs";
+import {divideIntegers, powerIntegers, powerReals, modularPower, roundInteger, roundReal, reprReal, fixedRealDigits, scientificRealDigits, generalRealDigits, shortestRealDigits, decimalDigit, parseInteger, parseReal, parseComplex, complexArithmetic, complexPower} from "./numeric.mjs";
 export const VALUE_LIMITS = Object.freeze({digits: 4096, text: 65536, items: 1024, depth: 32});
 export const REAL_FORMAT_PRESENTATIONS = "eEfFgG%";
 const FORMAT_ALIGNMENTS = new Map([[60, "left"], [62, "right"], [94, "center"], [61, "sign"]]);
@@ -624,9 +624,9 @@ export class ValueRuntime {
   }
   formatFloat(value, spec, typeName) {
     const format = this.parseFormatSpec(spec, typeName, 0);
-    if (format.code === "\0" || format.code === "n")
+    if (format.code === "n")
       this.fail("UnsupportedOperationError", "This native format specification is outside the adopted profile.", "UNSUPPORTED");
-    if (!REAL_FORMAT_PRESENTATIONS.includes(format.code))
+    if (format.code !== "\0" && !REAL_FORMAT_PRESENTATIONS.includes(format.code))
       this.fail("ValueError", "Unknown format code '" + formatCode(format.code.codePointAt(0)) + "' for object of type '" + typeName + "'");
     return this.formatReal(this.number(value), format);
   }
@@ -648,7 +648,11 @@ export class ValueRuntime {
       this.limit(count < VALUE_LIMITS.text, "Float format precision budget exceeded.");
       const charge = amount => this.charge(amount);
       const absolute = Math.abs(value);
-      if (general) {
+      if (code === "\0") {
+        parts = precision === null ? shortestRealDigits(absolute, charge) :
+          generalRealDigits(absolute, count, alternate, "e", charge, true);
+        if (!parts.suffix && !parts.fraction) parts.fraction = "0";
+      } else if (general) {
         parts = generalRealDigits(absolute, count, alternate, code === "G" ? "E" : "e", charge);
       } else {
         const minimumLength = count + 1 + Number(count !== 0 || alternate) + percent.length + (scientific ? 4 : 0);

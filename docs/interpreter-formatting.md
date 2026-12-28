@@ -307,5 +307,16 @@ The capitalized form uses `E`, `INF` and `NAN`.
 
 The general presentation uses the same sign, signed-zero, grouping,
 alignment and integer conversion rules as the other adopted real
-presentations. Locale-aware `n`, implicit float type with a nonempty
-specification, and nonempty complex specifications remain under #127.
+presentations. Locale-aware `n` and nonempty complex specifications remain
+under #127.
+
+## Implicit float presentation
+
+Both source profiles accept a nonempty float specification with the
+presentation omitted. Without precision the formatter uses the same
+shortest decimal and exponent thresholds as `repr`. An explicit precision
+counts significant digits, with zero treated as one. Scientific notation
+starts at the rounded exponent `precision - 1` or below exponent −4.
+Fixed output always includes a decimal point and at least one fractional
+digit. The shared numeric layout handles signs, `z`, alternate form,
+Unicode fill, and integral and fractional grouping.
