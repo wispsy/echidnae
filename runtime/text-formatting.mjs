@@ -5,7 +5,7 @@ import {TextFormatBuffer, VALUE_LIMITS} from "./values.mjs";
 const OPEN = 123, CLOSE = 125, DOT = 46, LEFT = 91, RIGHT = 93, BANG = 33, COLON = 58;
 const MAX_INDEX = (1n << 63n) - 1n;
 
-export function textFormatting({state: execution, values, classes, charge, python, hard}) {
+export function textFormatting({state: execution, values, classes, charge, python}) {
   const append = (output, points) => {
     if (!points.length) return;
     const size = output.points.length + points.length;
@@ -33,7 +33,7 @@ export function textFormatting({state: execution, values, classes, charge, pytho
   const select = (start, record, site) => {
     const {state, position: end, depth} = record;
     const automatic = start === end;
-    const index = automatic ? state.nextIndex : decimalIndex(state.source.points, start, end);
+    const index = automatic ? state.numbering.nextIndex : decimalIndex(state.source.points, start, end);
     if (state.mapping !== undefined) {
       if (automatic || index !== null) python("ValueError", "Format string contains positional fields");
       const key = values.string(state.source.points.slice(start, end));
@@ -41,7 +41,7 @@ export function textFormatting({state: execution, values, classes, charge, pytho
     }
     if (automatic) {
       if (index === null) python("ValueError", "cannot switch from manual field specification to automatic field numbering");
-      state.nextIndex += 1n;
+      state.numbering.nextIndex += 1n;
     } else {
       if (index === null) {
         const points = state.source.points.slice(start, end);
@@ -52,20 +52,52 @@ export function textFormatting({state: execution, values, classes, charge, pytho
         }
         return resolve(state.named.get(name), record, site);
       }
-      if (state.nextIndex > 0n) python("ValueError", "cannot switch from automatic field numbering to manual field specification");
-      state.nextIndex = null;
+      if (state.numbering.nextIndex > 0n) python("ValueError", "cannot switch from automatic field numbering to manual field specification");
+      state.numbering.nextIndex = null;
     }
     if (index >= BigInt(state.args.length)) python("IndexError", "Replacement index " + index + " out of range for positional args tuple");
     return resolve(state.args[Number(index)], record, site);
   };
 
-  const format = (receiver, {state, depth, after}, site) =>
-    callTask(classes.builtin("format"), [receiver], [], [], site,
+  const buffer = () => {
+    const output = values.make(64, [], () => new TextFormatBuffer());
+    execution.temporaries.push(output);
+    return output;
+  };
+
+  const format = (receiver, spec, {state, depth, after}, site) =>
+    callTask(classes.builtin("format"), spec === null ? [receiver] : [receiver, spec], [], [], site,
       completion("text-format-field", {state, depth, after}), depth);
+
+  const renderSpec = (receiver, record, site) => {
+    const {state, spec, depth} = record;
+    if (spec === null) return format(receiver, null, record, site);
+    execution.temporaries.push(receiver);
+    if (!spec.nested)
+      return format(receiver, values.string(state.source.points.slice(spec.start, spec.end)), record, site);
+    if (state.nested) python("ValueError", "Max string recursion exceeded");
+    return next({...state, nested: true, position: spec.start, limit: spec.end, output: buffer()},
+      site, completion("text-format-spec", {...record, receiver}), depth);
+  };
+
+  const scanSpec = (points, start, limit) => {
+    let balance = 0, nested = false;
+    for (let end = start; end < limit; end++) {
+      charge(1);
+      if (points[end] === OPEN) {
+        balance++;
+        nested = true;
+      } else if (points[end] === CLOSE) {
+        if (!balance) return {start, end, nested};
+        balance--;
+      }
+    }
+    python("ValueError", "unmatched '{' in format spec");
+  };
 
   const convert = (receiver, record, site) => {
     const {conversion, depth} = record;
-    if (conversion === null) return format(receiver, record, site);
+    if (conversion === null) return renderSpec(receiver, record, site);
     const finish = completion("text-format-converted", record);
     if (conversion === 115) return unaryTask("str", receiver, site, finish, depth);
     if (conversion === 114) return unaryTask("repr", receiver, site, finish, depth);
@@ -102,53 +134,53 @@ export function textFormatting({state: execution, values, classes, charge, pytho
   };
 
   const next = (state, site, after, depth) => {
-    const {source, output} = state, {points} = source;
-    while (state.position < points.length) {
+    const {source, output, limit} = state, {points} = source;
+    while (state.position < limit) {
       const literal = state.position;
-      while (state.position < points.length && points[state.position] !== OPEN && points[state.position] !== CLOSE) {
+      while (state.position < limit && points[state.position] !== OPEN && points[state.position] !== CLOSE) {
         charge(1);
         state.position++;
       }
-      if (!state.changed && state.position === points.length) return valueTask(state.original, site, after);
+      if (!state.changed && state.position === limit) return valueTask(state.original, site, after);
       append(output, points.slice(literal, state.position));
-      if (state.position === points.length) break;
+      if (state.position === limit) break;
       charge(1);
       const point = points[state.position++];
       state.changed = true;
-      if (points[state.position] === point) {
+      if (state.position < limit && points[state.position] === point) {
         state.position++;
         append(output, [point]);
         continue;
       }
       if (point === CLOSE) python("ValueError", "Single '}' encountered in format string");
       const start = state.position;
-      if (start === points.length) python("ValueError", "Single '{' encountered in format string");
+      if (start === limit) python("ValueError", "Single '{' encountered in format string");
       let separator = null;
-      while (state.position < points.length && ![BANG, COLON, CLOSE].includes(points[state.position])) {
+      while (state.position < limit && ![BANG, COLON, CLOSE].includes(points[state.position])) {
         charge(1);
         const fieldPoint = points[state.position++];
         if (fieldPoint === OPEN) python("ValueError", "unexpected '{' in field name");
         if (pathSeparator(fieldPoint) && separator === null) separator = state.position - 1;
         if (fieldPoint === LEFT) {
-          while (state.position < points.length && points[state.position] !== RIGHT) { charge(1); state.position++; }
-          if (state.position < points.length) state.position++;
+          while (state.position < limit && points[state.position] !== RIGHT) { charge(1); state.position++; }
+          if (state.position < limit) state.position++;
         }
       }
-      if (state.position === points.length) python("ValueError", "expected '}' before end of string");
+      if (state.position === limit) python("ValueError", "expected '}' before end of string");
       const end = state.position, position = separator ?? end;
       let conversion = null;
       if (points[state.position] === BANG) {
-        conversion = points[++state.position];
-        if (conversion === undefined) python("ValueError", "end of string while looking for conversion specifier");
+        if (++state.position === limit) python("ValueError", "end of string while looking for conversion specifier");
+        // CPython treats a null conversion character as an omitted conversion.
+        conversion = points[state.position] || null;
         state.position++;
-        if (state.position === points.length) python("ValueError", "unmatched '{' in format spec");
+        if (state.position === limit) python("ValueError", "unmatched '{' in format spec");
         if (points[state.position] !== CLOSE && points[state.position] !== COLON)
           python("ValueError", "expected ':' after conversion specifier");
       }
-      if (points[state.position] === COLON)
-        hard("UNSUPPORTED", "UnsupportedOperationError", "String format specifications require a later formatting stage.");
-      state.position++;
-      return select(start, {state, position, end, conversion, depth, after}, site);
+      const spec = points[state.position] === COLON ? scanSpec(points, state.position + 1, limit) : null;
+      state.position = (spec?.end ?? state.position) + 1;
+      return select(start, {state, position, end, conversion, spec, depth, after}, site);
     }
     return valueTask(state.changed ? values.string(output.points) : state.original, site, after);
   };
@@ -157,13 +189,13 @@ export function textFormatting({state: execution, values, classes, charge, pytho
     start(original, args, keywords, keywordValues, site, after, depth, mapping = undefined) {
       const source = classes.payload(original);
       const named = new Map(keywords.map((name, index) => [name, keywordValues[index]]));
-      const output = values.make(64, [], () => new TextFormatBuffer());
-      execution.temporaries.push(output);
-      return next({original, source, args, named, mapping, output, nextIndex: 0n, position: 0, changed: false}, site, after, depth);
+      return next({original, source, args, named, mapping, output: buffer(), numbering: {nextIndex: 0n},
+        position: 0, limit: source.points.length, changed: false, nested: false}, site, after, depth);
     },
     resume(value, record, site) {
       if (record.kind === "text-format-lookup") return resolve(value, record, site);
-      if (record.kind === "text-format-converted") return format(value, record, site);
+      if (record.kind === "text-format-converted") return renderSpec(value, record, site);
+      if (record.kind === "text-format-spec") return format(record.receiver, value, record, site);
       const {state, depth, after} = record;
       append(state.output, classes.payload(value).points);
       return next(state, site, after, depth);

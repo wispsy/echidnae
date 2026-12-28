@@ -225,9 +225,8 @@ descriptor behavior and suspended callbacks. Installed npm and wheel checks
 exercise composed report formatting, with browser Stop/Restart and fresh
 offline source execution.
 
-Further numeric format specifications and default representations,
-`str.format`, `str.format_map`, f-string syntax and t-string syntax remain
-under #127.
+Locale-aware specifications, broader default representations, t-strings and
+malformed f-string diagnostic parity remain under #127.
 
 ## Native integer specifications
 
@@ -348,8 +347,7 @@ Width and fill align the complete value by Unicode code point. Zero fill
 and `=` alignment raise `ValueError`. The total result must fit the
 65,536-code-point budget. Owned `__format__` overrides and direct native
 descriptor calls use the existing classes-source/1 paths. Locale-aware
-`n`, broader representations, `str.format` and f/t-string syntax remain
-under #127.
+`n`, broader representations and t-strings remain under #127.
 
 ## Basic formatted string literals
 
@@ -422,3 +420,11 @@ classes-source/1 frames.
 subscription. Repeated fields repeat the lookup and can observe mutations.
 Dictionary subtype `__missing__` and owned `__getitem__` run through the
 same path as explicit subscription. Positional fields raise `ValueError`.
+
+Conversion flags `!s`, `!r` and `!a` run after field lookup. A literal or
+nested specification then uses the same native and owned format machinery
+as `format()`. One nested specification level is admitted. Nested fields
+share argument numbering and mapping lookup with the enclosing string.
+The outer conversion runs before the nested fields, and the outer format
+callback runs after their specification is complete. The accumulated string
+respects the engine's code-point and memory budgets across suspended callbacks.
