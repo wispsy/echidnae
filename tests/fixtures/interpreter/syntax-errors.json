@@ -151,7 +151,8 @@
     "LA360",
     "LA361",
     "LA362",
-    "LA363"
+    "LA363",
+    "LA364"
   ],
   "cases": [
     {
@@ -59087,6 +59088,54 @@
       "stage": "LA363",
       "source": "try: compile('f\"{x!\\'s\\'}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
       "stdout": "SyntaxError ('f-string: invalid conversion character', ('fstring-payload.py', 1, 6, 'f\"{x!\\'s\\'}\"\\n', 1, 9))\nfstring-payload.py 1 6 1 9 'f\"{x!\\'s\\'}\"\\n'\n(0, 0, 'f\"{x!\\'s\\'}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-suffix-debug",
+      "stage": "LA364",
+      "source": "try: compile('f\"é{x=>}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '!', or ':', or '}'\", ('fstring-payload.py', 1, 7, 'f\"é{x=>}\"\\n', 1, 8))\nfstring-payload.py 1 7 1 8 'f\"é{x=>}\"\\n'\n(0, 0, 'f\"é{x=>}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-suffix-double-debug",
+      "stage": "LA364",
+      "source": "try: compile('f\"{ x = = }\"', \"fstring-payload.py\", 'eval')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '!', or ':', or '}'\", ('fstring-payload.py', 1, 9, 'f\"{ x = = }\"', 1, 10))\nfstring-payload.py 1 9 1 10 'f\"{ x = = }\"'\n(0, 0, 'f\"{ x = = }\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-suffix-conversion",
+      "stage": "LA364",
+      "source": "try: compile('f\"{x!r==1}\"', \"fstring-payload.py\", 'single')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting ':' or '}'\", ('fstring-payload.py', 1, 7, 'f\"{x!r==1}\"', 1, 9))\nfstring-payload.py 1 7 1 9 'f\"{x!r==1}\"'\n(0, 0, 'f\"{x!r==1}\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-suffix-conversion-next-line",
+      "stage": "LA364",
+      "source": "try: compile('f\"{x!r \\n y}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting ':' or '}'\", ('fstring-payload.py', 2, 2, ' y}\"\\n', 2, 3))\nfstring-payload.py 2 2 2 3 ' y}\"\\n'\n(0, 0, 'f\"{x!r \\n y}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-suffix-expression-keyword",
+      "stage": "LA364",
+      "source": "try: compile('f\"{x as y}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 6, 'f\"{x as y}\"\\n', 1, 8))\nfstring-payload.py 1 6 1 8 'f\"{x as y}\"\\n'\n(0, 0, 'f\"{x as y}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-suffix-expression-string",
+      "stage": "LA364",
+      "source": "try: compile('f\"{x \\'text\\'}\"', \"fstring-payload.py\", 'single')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 6, 'f\"{x \\'text\\'}\"', 1, 12))\nfstring-payload.py 1 6 1 12 'f\"{x \\'text\\'}\"'\n(0, 0, 'f\"{x \\'text\\'}\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-suffix-adjacent-identifier",
+      "stage": "LA364",
+      "source": "try: compile('f\"{(x) 雪=}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('invalid syntax. Perhaps you forgot a comma?', ('fstring-payload.py', 1, 5, 'f\"{(x) 雪=}\"\\n', 1, 9))\nfstring-payload.py 1 5 1 9 'f\"{(x) 雪=}\"\\n'\n(0, 0, 'f\"{(x) 雪=}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-suffix-adjacent-constant",
+      "stage": "LA364",
+      "source": "try: compile('f\"{x True}\"', \"fstring-payload.py\", 'eval')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('invalid syntax. Perhaps you forgot a comma?', ('fstring-payload.py', 1, 4, 'f\"{x True}\"', 1, 10))\nfstring-payload.py 1 4 1 10 'f\"{x True}\"'\n(0, 0, 'f\"{x True}\"')\n"
     }
   ]
 }

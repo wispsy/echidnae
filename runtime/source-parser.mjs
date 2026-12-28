@@ -1600,10 +1600,25 @@ class Parser {
         else spec = this.node("FormattedString", colon, {parts: fields});
       }
       if (debug && !bang && !colon) conversion = "r";
-      this.expect("}");
+      if (!this.eat("}")) this.formattedSuffix(value, debug, bang);
       parts.push(this.node("FormattedValue", opening, {value, conversion, spec}));
     }
     return parts;
+  }
+  formattedSuffix(value, debug, bang) {
+    const token = this.peek();
+    const adjacent = ["name", "number"].includes(token.kind) || ["True", "False", "None", "..."].some(item => this.at(item));
+    let syntax;
+    if (!debug && !bang && adjacent) {
+      if (value.kind !== "Tuple" && ["}", "=", "!", ":"].includes(this.peek(1).value)) {
+        syntax = this.diagnostic("invalid syntax. Perhaps you forgot a comma?",
+          [value.span[0], value.span[1], token.span[2], token.span[3]]);
+      }
+    } else {
+      const suffix = bang ? "':' or '}'" : debug ? "'!', or ':', or '}'" : "'=', or '!', or ':', or '}'";
+      syntax = this.tokenDiagnostic("f-string: expecting " + suffix, token);
+    }
+    this.fail("Expected '}'.", token, "SYNTAX", undefined, syntax);
   }
   formattedDebugLabel(opening) {
     const end = this.peek().start, source = this.lexed.source;
