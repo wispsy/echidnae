@@ -147,7 +147,8 @@
     "LA189",
     "LA185A",
     "LA192A",
-    "LA359"
+    "LA359",
+    "LA360"
   ],
   "cases": [
     {
@@ -58933,6 +58934,42 @@
       "stage": "LA359",
       "source": "try: compile('f\"{x}}}\" f\"{y}}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
       "stdout": "SyntaxError (\"f-string: single '}' is not allowed\", ('fstring-payload.py', 1, 15, 'f\"{x}}}\" f\"{y}}\"', 1, 15))\nfstring-payload.py 1 15 1 15 'f\"{x}}}\" f\"{y}}\"'\n(0, 0, 'f\"{x}}}\" f\"{y}}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-unterminated-short-eof",
+      "stage": "LA360",
+      "source": "try: compile('é = f\"🦉', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('unterminated f-string literal (detected at line 1)', ('fstring-payload.py', 1, 5, 'é = f\"🦉', 1, 5))\nfstring-payload.py 1 5 1 5 'é = f\"🦉'\n(0, 0, 'é = f\"🦉\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-unterminated-short-physical",
+      "stage": "LA360",
+      "source": "try: compile('(rf\"abc\\n)', \"fstring-payload.py\", 'eval')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('unterminated f-string literal (detected at line 1)', ('fstring-payload.py', 1, 2, '(rf\"abc', 1, 2))\nfstring-payload.py 1 2 1 2 '(rf\"abc'\n(0, 0, '(rf\"abc\\n)')\n"
+    },
+    {
+      "id": "fstring-diagnostic-unterminated-short-after-field",
+      "stage": "LA360",
+      "source": "try: compile('f\"{x}text', \"fstring-payload.py\", 'single')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('unterminated f-string literal (detected at line 1)', ('fstring-payload.py', 1, 1, 'f\"{x}text', 1, 1))\nfstring-payload.py 1 1 1 1 'f\"{x}text'\n(0, 0, 'f\"{x}text')\n"
+    },
+    {
+      "id": "fstring-diagnostic-unterminated-short-continuation",
+      "stage": "LA360",
+      "source": "try: compile('f\"abc\\\\\\n', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('unterminated f-string literal (detected at line 1)', ('fstring-payload.py', 1, 1, 'f\"abc\\\\', 1, 1))\nfstring-payload.py 1 1 1 1 'f\"abc\\\\'\n(0, 0, 'f\"abc\\\\\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-unterminated-triple-eof",
+      "stage": "LA360",
+      "source": "try: compile('f\"\"\"a\\n🦉', \"fstring-payload.py\", 'eval')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('unterminated triple-quoted f-string literal (detected at line 2)', ('fstring-payload.py', 1, 1, 'f\"\"\"a', 1, 1))\nfstring-payload.py 1 1 1 1 'f\"\"\"a'\n(0, 0, 'f\"\"\"a\\n🦉')\n"
+    },
+    {
+      "id": "fstring-diagnostic-unterminated-triple-last-newline",
+      "stage": "LA360",
+      "source": "try: compile(\"RF'''a\\n🦉\\n\\n\", \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('unterminated triple-quoted f-string literal (detected at line 3)', ('fstring-payload.py', 1, 1, \"RF'''a\", 1, 1))\nfstring-payload.py 1 1 1 1 \"RF'''a\"\n(0, 0, \"RF'''a\\n🦉\\n\\n\")\n"
     }
   ]
 }

@@ -209,7 +209,7 @@ class Scanner {
     if (triple) { this.take(); this.take(); }
     const closing = quote.repeat(triple ? 3 : 1), raw = /r/i.test(prefix);
     this.token("f-start", this.source.slice(offset, this.offset), start, offset);
-    this.formattedText({closing, triple, raw}, start);
+    this.formattedText({closing, triple, raw, offset}, start);
     const end = this.point(), endOffset = this.offset;
     for (const char of closing) this.take();
     this.token("f-end", closing, end, endOffset);
@@ -254,7 +254,15 @@ class Scanner {
         else this.stringEscape(context.raw, false, textStart, add);
       } else add(char.codePointAt(0));
     }
-    this.fail("SYNTAX", "Unterminated formatted string literal.", start);
+    let syntax;
+    if (!specification) {
+      const detected = this.line - Number(!this.peek() && this.source[this.offset - 1] === "\n");
+      const message = "unterminated " + (context.triple ? "triple-quoted " : "") +
+        "f-string literal (detected at line " + detected + ")";
+      const repaired = this.source.slice(0, context.offset) + "''" + this.source.slice(this.offset);
+      syntax = this.diagnostic(message, start, repaired, {stripNewline: true});
+    }
+    this.fail("SYNTAX", "Unterminated formatted string literal.", start, undefined, syntax);
   }
   formattedField(context, start, opening, depth) {
     if (depth > 2) this.fail("SYNTAX", "Formatted string expressions nested too deeply.", start);
