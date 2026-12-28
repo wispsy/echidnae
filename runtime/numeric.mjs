@@ -252,13 +252,20 @@ export function shortestRealDigits(value, charge) {
   throw new Error("Finite binary64 value has no 17-digit decimal round trip.");
 }
 
-export function reprReal(value, charge = () => {}) {
+export function reprReal(value, charge = () => {}, minimumFraction = true) {
   if (Number.isNaN(value)) return "nan";
   const sign = value < 0 || Object.is(value, -0) ? "-" : "";
   if (!Number.isFinite(value)) return sign + "inf";
   const {digits, fraction, suffix} = shortestRealDigits(Math.abs(value), charge);
-  const decimal = fraction ? "." + fraction : suffix ? "" : ".0";
+  const decimal = fraction ? "." + fraction : minimumFraction && !suffix ? ".0" : "";
   return sign + digits + decimal + (suffix ?? "");
+}
+
+export function reprComplex(real, imag, charge) {
+  const imagText = reprReal(imag, charge, false);
+  if (Object.is(real, 0)) return imagText + "j";
+  const sign = imagText.startsWith("-") ? "" : "+";
+  return "(" + reprReal(real, charge, false) + sign + imagText + "j)";
 }
 
 export function roundReal(value, ndigits, controls) {
