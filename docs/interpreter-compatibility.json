@@ -4456,8 +4456,8 @@
     {
       "id": "format",
       "status": "partial",
-      "scope": "Positional format(value, format_spec=\"\", /), adopted empty native displays, bounded string specifications and d/b/o/x/X/c integer formatting and e/E/f/F/g/G/% formatting for floats and integer payloads, and implicit float presentation and explicit and implicit complex specifications in both source profiles. Owned type-level __format__ runs in classes-source/1.",
-      "gaps": "Other numeric presentations, expanded native display, str.format and f/t-string syntax stay under #127.",
+      "scope": "Positional format(value, format_spec=\"\", /), adopted empty native displays, bounded string specifications and d/b/o/x/X/c integer formatting and e/E/f/F/g/G/% formatting for floats and integer payloads, and implicit float presentation and explicit and implicit complex specifications in both source profiles. Both profiles also admit bounded f-strings, str.format and str.format_map. Owned type-level __format__ runs in classes-source/1.",
+      "gaps": "Locale-aware numeric presentation, broader native displays, malformed f-string diagnostic parity and t-strings stay under #127.",
       "reference_version": "3.14.7",
       "targets": [
         "node",

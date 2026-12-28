@@ -47,7 +47,10 @@
     "LA352",
     "LA353",
     "LA354",
-    "LA355"
+    "LA355",
+    "LA356",
+    "LA357",
+    "LA358"
   ],
   "cases": [
     {
@@ -2563,6 +2566,86 @@
         "classes-source/1"
       ],
       "stdout": "str.format_map() takes exactly one argument (0 given)\nstr.format_map() takes exactly one argument (2 given)\nstr.format_map() takes no keyword arguments\nkey\n"
+    },
+    {
+      "id": "str-format-conversions",
+      "stage": "LA356",
+      "source": "s='\u00e9\ud83e\udd89'\nprint('{0!s}|{0!r}|{0!a}'.format(s))\nprint('{x!a}'.format_map({'x':['\u00e9']}))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "\u00e9\ud83e\udd89|'\u00e9\ud83e\udd89'|'\\xe9\\U0001f989'\n['\\xe9']\n"
+    },
+    {
+      "id": "str-format-owned-conversions",
+      "stage": "LA356",
+      "source": "class R:\n def __format__(self,s):\n  print('format',s)\n  return 'format'\n def __repr__(self):\n  print('repr')\n  return 'r\u00e9'\n def __str__(self):\n  print('str')\n  return 'st'\nr=R()\nprint('{0!s} {0!r} {0!a} {0}'.format(r))\n",
+      "stdout": "str\nrepr\nrepr\nformat \nst r\u00e9 r\\xe9 format\n"
+    },
+    {
+      "id": "str-format-conversion-errors",
+      "stage": "LA356",
+      "source": "for s in ['{0!}', '{0!', '{0!s', '{0!ss}', '{0!x}', '{0!\ud83e\udd89}', '{0! }']:\n try: print(s.format(5))\n except ValueError as err: print(str(err))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "unmatched '{' in format spec\nend of string while looking for conversion specifier\nunmatched '{' in format spec\nexpected ':' after conversion specifier\nUnknown conversion specifier x\nUnknown conversion specifier \\x1f989\nUnknown conversion specifier \\x20\n"
+    },
+    {
+      "id": "str-format-conversion-callback-failure",
+      "stage": "LA356",
+      "source": "class R:\n def __repr__(self): raise ValueError('bad representation')\ntry: '{0!a} {1}'.format(R())\nexcept ValueError as err: print(str(err))\n",
+      "stdout": "bad representation\n"
+    },
+    {
+      "id": "str-format-specifications",
+      "stage": "LA357",
+      "source": "print('{{{0:\ud83e\udd89^6s}}} | {1:08,d} | {2:.2f}'.format('\u00e9',1234,2.625))\nprint('{0!a:>8}'.format('\u00e9'))\nprint('{:{}} {}'.format('x','\u00b7^5s','tail'))\nprint('{x:0{width}d}'.format_map({'x':42,'width':5}))\nprint('{0!\\0:>3}'.format('x'))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "{\ud83e\udd89\ud83e\udd89\u00e9\ud83e\udd89\ud83e\udd89\ud83e\udd89} | 0,001,234 | 2.62\n  '\\xe9'\n\u00b7\u00b7x\u00b7\u00b7 tail\n00042\n  x\n"
+    },
+    {
+      "id": "str-format-nested-lookup-order",
+      "stage": "LA357",
+      "source": "class F:\n def __format__(self,s):\n  print('outer-format',repr(s))\n  return s\n def __str__(self):\n  print('outer-str')\n  return '\u00e9'\nclass N:\n def __format__(self,s):\n  print('inner-format',repr(s))\n  return '\u00b7^5s'\nclass M:\n def __getitem__(self,key):\n  print('lookup',key)\n  return F() if key=='outer' else N()\nprint('{outer!s:{width}}'.format_map(M()))\nprint('{outer:{width}}'.format_map(M()))\nprint('{0:{{}}}'.format(F()))\n",
+      "stdout": "lookup outer\nouter-str\nlookup width\ninner-format ''\n\u00b7\u00b7\u00e9\u00b7\u00b7\nlookup outer\nlookup width\ninner-format ''\nouter-format '\u00b7^5s'\n\u00b7^5s\nouter-format '{}'\n{}\n"
+    },
+    {
+      "id": "str-format-nested-errors",
+      "stage": "LA357",
+      "source": "for p in ['{0:{1:{2}}}', '{0:{1}', '{0:{}}', '{:{1}}', '{0!x:{1}}', '{0!x:{1}', '{0:{2}}', '{0:>d}']:\n try: print(p.format('x','4',2))\n except (ValueError,IndexError) as e: print(str(e))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "Max string recursion exceeded\nunmatched '{' in format spec\ncannot switch from manual field specification to automatic field numbering\ncannot switch from automatic field numbering to manual field specification\nUnknown conversion specifier x\nunmatched '{' in format spec\nx \nUnknown format code 'd' for object of type 'str'\n"
+    },
+    {
+      "id": "str-format-nested-format-failure",
+      "stage": "LA357",
+      "source": "class O:\n def __str__(self):\n  print('convert')\n  return 's'\nclass N:\n def __format__(self,s): raise ValueError('inner error')\ntry: '{0!s:{1}}'.format(O(),N())\nexcept ValueError as e: print(str(e))\n",
+      "stdout": "convert\ninner error\n"
+    },
+    {
+      "id": "str-format-core-installed-report",
+      "stage": "LA358",
+      "source": "values={'name':'\u00e9','count':1234,'width':5}\nprint('{{{name!s:\u00b7^{width}}}} {count:08,d}'.format_map(values))\nprint('{:{}} | {desc!a}'.format(2.625,'.2f',desc='\ud83e\udd89'))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "{\u00b7\u00b7\u00e9\u00b7\u00b7} 0,001,234\n2.62 | '\\U0001f989'\n"
+    },
+    {
+      "id": "str-format-owned-installed-report",
+      "stage": "LA358",
+      "source": "class Record:\n @property\n def value(self): return self\n def __format__(self,spec): return '<'+spec+'>'\nclass Fields:\n def __getitem__(self,key):\n  return Record() if key=='record' else '\u00e9'\nprint('{record.value:{fill!a}}'.format_map(Fields()))\nprint(str.format('{0[1].value:ready}', [0,Record()]))\n",
+      "stdout": "<'\\xe9'>\n<ready>\n"
     }
   ]
 }
