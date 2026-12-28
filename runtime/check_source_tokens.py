@@ -40,16 +40,17 @@ def reference(source):
         return [line, len(lines[line - 1][:column].encode("utf-8")) + 1]
     result = []
     for token in tokenize.generate_tokens(io.StringIO(source).readline):
-        if token.type in {tokenize.NL, tokenize.COMMENT, tokenize.ENCODING}:
+        if token.type in {tokenize.NL, tokenize.COMMENT, tokenize.ENCODING, tokenize.FSTRING_MIDDLE}:
             continue
         kinds = {tokenize.NAME: "keyword" if keyword.iskeyword(token.string) else "name",
                  tokenize.NUMBER: "number", tokenize.STRING: "string", tokenize.OP: "op",
+                 tokenize.FSTRING_START: "f-start", tokenize.FSTRING_END: "f-end",
                  tokenize.NEWLINE: "newline", tokenize.INDENT: "indent", tokenize.DEDENT: "dedent", tokenize.ENDMARKER: "eof"}
         kind = kinds.get(token.type)
         if kind is None:
             raise ValueError("Unexpected reference token " + repr(token))
         item = {"kind": kind}
-        if kind in {"keyword", "name", "op", "number", "string"}:
+        if kind in {"keyword", "name", "op", "number", "string", "f-start", "f-end"}:
             item.update(value=unicodedata.normalize("NFKC", token.string) if kind in {"name", "keyword"} else token.string,
                         span=span(token.start) + span(token.end))
         if kind in {"number", "string"}:
@@ -59,9 +60,11 @@ def reference(source):
 
 
 def canonical(tokens):
+    # CPython splits escaped-brace text into different token runs. Decoding
+    # and markup boundaries are compared through the source execution corpus.
     return [{key: value for key, value in item.items() if key in
-             ({"kind", "value", "span", "literal"} if item["kind"] in {"keyword", "name", "op", "number", "string"} else {"kind"})}
-            for item in tokens]
+             ({"kind", "value", "span", "literal"} if item["kind"] in {"keyword", "name", "op", "number", "string", "f-start", "f-end"} else {"kind"})}
+            for item in tokens if item["kind"] != "f-text"]
 
 
 def check(target, channel=None):

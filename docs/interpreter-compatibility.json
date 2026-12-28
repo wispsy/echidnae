@@ -1564,9 +1564,9 @@
     },
     {
       "id": "formatted-strings",
-      "status": "deferred",
+      "status": "partial",
       "scope": "f-string syntax and interpolation; t-strings, Template/Interpolation and string.templatelib APIs.",
-      "gaps": "Tokenizer rejects these literal forms. Server-side t-string use by a consumer does not establish browser interpreter support.",
+      "gaps": "Basic f-string fields are adopted in both source profiles. Conversions, format specs, debug fields and the broader expression grammar remain staged. Template literals and structured template values remain deferred.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -1581,7 +1581,10 @@
         "builtin-format",
         "builtin-ascii"
       ],
-      "evidence": []
+      "evidence": [
+        "tests/fixtures/interpreter/formatting.json:fstring-basic-closure",
+        "tests/fixtures/interpreter/formatting.json:fstring-basic-hook-order"
+      ]
     },
     {
       "id": "async-language",

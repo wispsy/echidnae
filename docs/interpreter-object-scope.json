@@ -104,12 +104,6 @@
       "boundary": "Serialization/reduction library protocol."
     },
     {
-      "corpus": "tests/fixtures/interpreter/documentation.json",
-      "case": "function-fstring-is-not-document",
-      "owner": "#127",
-      "boundary": "Formatted/template string grammar and evaluation."
-    },
-    {
       "corpus": "tests/fixtures/interpreter/function-dictionaries.json",
       "case": "deferred-__annotations__",
       "owner": "#125",
