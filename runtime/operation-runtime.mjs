@@ -3781,8 +3781,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             const receiver = classes.payload(original), rest = callable instanceof ValueMethod ? args : args.slice(1);
             if (containerOwner === "str") {
               if (nativeName === "format") {
-                if (keywords.length) hard("UNSUPPORTED", "UnsupportedOperationError", "Named string format arguments require a later formatting stage.");
-                task = textFormat.start(original, rest, site, completion, depth); continue;
+                task = textFormat.start(original, rest, keywords, keywordValues, site, completion, depth); continue;
               }
               if (nativeName === "find") {
                 if (keywords.length || rest.length < 1 || rest.length > 3) python("TypeError", "Invalid find() arguments");

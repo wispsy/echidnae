@@ -42,7 +42,8 @@
     "LA347",
     "LA348",
     "LA349",
-    "LA350"
+    "LA350",
+    "LA351"
   ],
   "cases": [
     {
@@ -2420,6 +2421,32 @@
       "stage": "LA350",
       "source": "class S(str): pass\nclass R:\n def __format__(self, spec): return '[' + spec + 'R]'\nprint(str.format(S('>{}<'),R()),type(S('x').format()) is str)\n",
       "stdout": ">[R]< False\n"
+    },
+    {
+      "id": "str-format-keywords",
+      "stage": "LA351",
+      "source": "print('{\u540d} {} {two} {}'.format(1, 2, \u540d='\u00e9', two='ok'))\nprint('{0} {left} {0}'.format(3, left='x', unused=True))\nprint('{not an identifier}'.format(**{'not an identifier': 4}))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "\u00e9 1 ok 2\n3 x 3\n4\n"
+    },
+    {
+      "id": "str-format-keywords-missing",
+      "stage": "LA351",
+      "source": "try:\n '{missing}'.format(present=1)\nexcept KeyError as err:\n print(err.args[0],str(err))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "missing 'missing'\n"
+    },
+    {
+      "id": "str-format-keywords-callback-order",
+      "stage": "LA351",
+      "source": "class R:\n def __init__(self, name): self.name=name\n def __format__(self, spec):\n  print(self.name)\n  return self.name\nprint('{b}{a}{b}'.format(a=R('a'), b=R('b')))\n",
+      "stdout": "b\na\nb\nbab\n"
     }
   ]
 }

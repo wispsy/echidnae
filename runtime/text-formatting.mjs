@@ -32,7 +32,15 @@ export function textFormatting({values, classes, charge, python, hard}) {
       if (index === null) python("ValueError", "cannot switch from manual field specification to automatic field numbering");
       state.nextIndex += 1n;
     } else {
-      if (index === null) hard("UNSUPPORTED", "UnsupportedOperationError", "Named string format fields require a later formatting stage.");
+      if (index === null) {
+        const points = state.source.points.slice(start, end);
+        const name = points.map(point => String.fromCodePoint(point)).join("");
+        if (!state.named.has(name)) {
+          const key = values.string(points);
+          python("KeyError", "String format field not found", [key]);
+        }
+        return state.named.get(name);
+      }
       if (state.nextIndex > 0n) python("ValueError", "cannot switch from automatic field numbering to manual field specification");
       state.nextIndex = null;
     }
@@ -74,9 +82,10 @@ export function textFormatting({values, classes, charge, python, hard}) {
   };
 
   return Object.freeze({
-    start(original, args, site, after, depth) {
+    start(original, args, keywords, keywordValues, site, after, depth) {
       const source = classes.payload(original);
-      return next({original, source, args, output: [], nextIndex: 0n, position: 0, changed: false}, site, after, depth);
+      const named = new Map(keywords.map((name, index) => [name, keywordValues[index]]));
+      return next({original, source, args, named, output: [], nextIndex: 0n, position: 0, changed: false}, site, after, depth);
     },
     resume(value, {state, depth, after}, site) {
       append(state.output, classes.payload(value).points);
