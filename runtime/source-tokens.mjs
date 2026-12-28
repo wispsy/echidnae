@@ -245,6 +245,11 @@ class Scanner {
         flush();
         this.take();
         this.token("op", "{", braceStart, braceOffset);
+        if (specDepth === 2) {
+          const syntax = this.diagnostic("f-string: expressions nested too deeply", braceStart, undefined, {stripNewline: true});
+          syntax.end_offset = --syntax.offset;
+          this.fail("SYNTAX", "Formatted string expressions nested too deeply.", braceStart, undefined, syntax);
+        }
         this.formattedField(context, braceStart, braceOffset, specification ? specDepth + 1 : 0);
         textStart = this.point();
         textOffset = this.offset;
@@ -265,7 +270,6 @@ class Scanner {
     this.fail("SYNTAX", "Unterminated formatted string literal.", start, undefined, syntax);
   }
   formattedField(context, start, opening, depth) {
-    if (depth > 2) this.fail("SYNTAX", "Formatted string expressions nested too deeply.", start);
     if (this.delimiters.length >= this.limits.maxDepth) this.fail("COMPILE_BUDGET", "Delimiter depth budget exceeded.", start);
     const field = {op: "{", start};
     this.delimiters.push(field);
