@@ -114,8 +114,9 @@ Print/str retain the None/bool/int/str/exception-message subset; str() is empty
 and str(s) preserves identity. repr(x) covers None/bool/int/str. The explicit class
 profile adds the [bounded repr/str protocols](interpreter-formatting.md).
 Binary repr/str use the [value-family contract](interpreter-value-families.md).
-Float/container/default-object formatting and full format specifications remain
-deferred. Numeric constructors and finite range/list/tuple/all/any APIs use their
+Both source profiles admit bounded native formatting, f-strings and the adopted
+`str.format` and `str.format_map` methods. Numeric constructors and finite
+range/list/tuple/all/any APIs use their
 [adopted contracts](interpreter-sequences.md). Unlisted names retain the profile's
 lookup error.
 Numeric behavior follows the [numeric contract](interpreter-numeric.md). Ordinary
@@ -124,7 +125,7 @@ not imply full Python builtin/stdlib coverage.
 
 Classes/descriptors/decorators, async/await, generators/comprehensions,
 annotations, future directives, pattern matching, context managers,
-exception groups, formatted/template strings, named Unicode escapes, dynamic imports and implicit host
+exception groups, template strings, named Unicode escapes, dynamic imports and implicit host
 capabilities remain outside this profile. Function/module reflection and
 unlisted implicit metadata are not adopted. Assertions, assignment expressions, lambda functions and finite unpacking/display forms
 are adopted through the [ordinary syntax contract](interpreter-ordinary-syntax.md).
