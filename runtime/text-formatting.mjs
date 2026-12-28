@@ -1,8 +1,8 @@
 import {decimalDigit} from "./numeric.mjs";
-import {attributeTask, completion, callTask, itemTask, valueTask} from "./operations.mjs";
+import {attributeTask, completion, callTask, itemTask, unaryTask, valueTask} from "./operations.mjs";
 import {TextFormatBuffer, VALUE_LIMITS} from "./values.mjs";
 
-const OPEN = 123, CLOSE = 125, DOT = 46, LEFT = 91, RIGHT = 93;
+const OPEN = 123, CLOSE = 125, DOT = 46, LEFT = 91, RIGHT = 93, BANG = 33, COLON = 58;
 const MAX_INDEX = (1n << 63n) - 1n;
 
 export function textFormatting({state: execution, values, classes, charge, python, hard}) {
@@ -59,8 +59,23 @@ export function textFormatting({state: execution, values, classes, charge, pytho
     return resolve(state.args[Number(index)], record, site);
   };
 
+  const format = (receiver, {state, depth, after}, site) =>
+    callTask(classes.builtin("format"), [receiver], [], [], site,
+      completion("text-format-field", {state, depth, after}), depth);
+
+  const convert = (receiver, record, site) => {
+    const {conversion, depth} = record;
+    if (conversion === null) return format(receiver, record, site);
+    const finish = completion("text-format-converted", record);
+    if (conversion === 115) return unaryTask("str", receiver, site, finish, depth);
+    if (conversion === 114) return unaryTask("repr", receiver, site, finish, depth);
+    if (conversion === 97) return unaryTask("repr", receiver, site, completion("ascii-result", {after: finish}), depth);
+    const label = conversion > 32 && conversion < 127 ? String.fromCharCode(conversion) : "\\x" + conversion.toString(16);
+    python("ValueError", "Unknown conversion specifier " + label);
+  };
+
   const resolve = (receiver, record, site) => {
-    const {state, end, depth, after} = record;
+    const {state, end, depth} = record;
     const {points} = state.source;
     let {position} = record;
     if (position < end) {
@@ -83,8 +98,7 @@ export function textFormatting({state: execution, values, classes, charge, pytho
       return itemTask(receiver, key, site,
         completion("text-format-lookup", {...record, position: position + 1}), depth);
     }
-    return callTask(classes.builtin("format"), [receiver], [], [], site,
-      completion("text-format-field", {state, depth, after}), depth);
+    return convert(receiver, record, site);
   };
 
   const next = (state, site, after, depth) => {
@@ -110,7 +124,7 @@ export function textFormatting({state: execution, values, classes, charge, pytho
       const start = state.position;
       if (start === points.length) python("ValueError", "Single '{' encountered in format string");
       let separator = null;
-      while (state.position < points.length && points[state.position] !== CLOSE) {
+      while (state.position < points.length && ![BANG, COLON, CLOSE].includes(points[state.position])) {
         charge(1);
         const fieldPoint = points[state.position++];
         if (fieldPoint === OPEN) python("ValueError", "unexpected '{' in field name");
@@ -119,12 +133,22 @@ export function textFormatting({state: execution, values, classes, charge, pytho
           while (state.position < points.length && points[state.position] !== RIGHT) { charge(1); state.position++; }
           if (state.position < points.length) state.position++;
         }
-        if (fieldPoint === 33 || fieldPoint === 58)
-          hard("UNSUPPORTED", "UnsupportedOperationError", "String format conversions and specifications require a later formatting stage.");
       }
       if (state.position === points.length) python("ValueError", "expected '}' before end of string");
-      const end = state.position++, position = separator ?? end;
-      return select(start, {state, position, end, depth, after}, site);
+      const end = state.position, position = separator ?? end;
+      let conversion = null;
+      if (points[state.position] === BANG) {
+        conversion = points[++state.position];
+        if (conversion === undefined) python("ValueError", "end of string while looking for conversion specifier");
+        state.position++;
+        if (state.position === points.length) python("ValueError", "unmatched '{' in format spec");
+        if (points[state.position] !== CLOSE && points[state.position] !== COLON)
+          python("ValueError", "expected ':' after conversion specifier");
+      }
+      if (points[state.position] === COLON)
+        hard("UNSUPPORTED", "UnsupportedOperationError", "String format specifications require a later formatting stage.");
+      state.position++;
+      return select(start, {state, position, end, conversion, depth, after}, site);
     }
     return valueTask(state.changed ? values.string(output.points) : state.original, site, after);
   };
@@ -139,6 +163,7 @@ export function textFormatting({state: execution, values, classes, charge, pytho
     },
     resume(value, record, site) {
       if (record.kind === "text-format-lookup") return resolve(value, record, site);
+      if (record.kind === "text-format-converted") return format(value, record, site);
       const {state, depth, after} = record;
       append(state.output, classes.payload(value).points);
       return next(state, site, after, depth);

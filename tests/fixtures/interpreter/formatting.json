@@ -47,7 +47,8 @@
     "LA352",
     "LA353",
     "LA354",
-    "LA355"
+    "LA355",
+    "LA356"
   ],
   "cases": [
     {
@@ -2563,6 +2564,38 @@
         "classes-source/1"
       ],
       "stdout": "str.format_map() takes exactly one argument (0 given)\nstr.format_map() takes exactly one argument (2 given)\nstr.format_map() takes no keyword arguments\nkey\n"
+    },
+    {
+      "id": "str-format-conversions",
+      "stage": "LA356",
+      "source": "s='\u00e9\ud83e\udd89'\nprint('{0!s}|{0!r}|{0!a}'.format(s))\nprint('{x!a}'.format_map({'x':['\u00e9']}))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "\u00e9\ud83e\udd89|'\u00e9\ud83e\udd89'|'\\xe9\\U0001f989'\n['\\xe9']\n"
+    },
+    {
+      "id": "str-format-owned-conversions",
+      "stage": "LA356",
+      "source": "class R:\n def __format__(self,s):\n  print('format',s)\n  return 'format'\n def __repr__(self):\n  print('repr')\n  return 'r\u00e9'\n def __str__(self):\n  print('str')\n  return 'st'\nr=R()\nprint('{0!s} {0!r} {0!a} {0}'.format(r))\n",
+      "stdout": "str\nrepr\nrepr\nformat \nst r\u00e9 r\\xe9 format\n"
+    },
+    {
+      "id": "str-format-conversion-errors",
+      "stage": "LA356",
+      "source": "for s in ['{0!}', '{0!', '{0!s', '{0!ss}', '{0!x}', '{0!\ud83e\udd89}', '{0! }']:\n try: print(s.format(5))\n except ValueError as err: print(str(err))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "unmatched '{' in format spec\nend of string while looking for conversion specifier\nunmatched '{' in format spec\nexpected ':' after conversion specifier\nUnknown conversion specifier x\nUnknown conversion specifier \\x1f989\nUnknown conversion specifier \\x20\n"
+    },
+    {
+      "id": "str-format-conversion-callback-failure",
+      "stage": "LA356",
+      "source": "class R:\n def __repr__(self): raise ValueError('bad representation')\ntry: '{0!a} {1}'.format(R())\nexcept ValueError as err: print(str(err))\n",
+      "stdout": "bad representation\n"
     }
   ]
 }
