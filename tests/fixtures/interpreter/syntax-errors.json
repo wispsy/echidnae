@@ -146,7 +146,8 @@
     "LA188",
     "LA189",
     "LA185A",
-    "LA192A"
+    "LA192A",
+    "LA359"
   ],
   "cases": [
     {
@@ -58908,6 +58909,30 @@
       "stage": "LA192A",
       "source": "try: compile('{a:b,c:+ for x in y}','boundary.py','exec')\nexcept SyntaxError as e:\n print(e.args)\n print(e.msg,e.filename,e.lineno,e.offset,e.text,e.end_lineno,e.end_offset,e.print_file_and_line)\n print(e._metadata)\n",
       "stdout": "('invalid syntax', ('boundary.py', 1, 10, '{a:b,c:+ for x in y}\\n', 1, 13))\ninvalid syntax boundary.py 1 10 {a:b,c:+ for x in y}\n 1 13 None\n(0, 0, '{a:b,c:+ for x in y}\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-single-brace-exec",
+      "stage": "LA359",
+      "source": "try: compile('print(1)\\né=F\"🦉}}}\"\\nprint(2)\\n', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: single '}' is not allowed\", ('fstring-payload.py', 2, 8, 'é=F\"🦉}}}\"', 2, 8))\nfstring-payload.py 2 8 2 8 'é=F\"🦉}}}\"'\n(0, 0, 'print(1)\\né=F\"🦉}}}\"\\nprint(2)\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-single-brace-triple",
+      "stage": "LA359",
+      "source": "try: compile('f\"\"\"text\\n鳥}\"\"\"', \"fstring-payload.py\", 'eval')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: single '}' is not allowed\", ('fstring-payload.py', 2, 2, '鳥}\"\"\"', 2, 2))\nfstring-payload.py 2 2 2 2 '鳥}\"\"\"'\n(0, 0, 'f\"\"\"text\\n鳥}\"\"\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-single-brace-single",
+      "stage": "LA359",
+      "source": "try: compile(\"rf'\\\\}'\", \"fstring-payload.py\", 'single')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: single '}' is not allowed\", ('fstring-payload.py', 1, 5, \"rf'\\\\}'\", 1, 5))\nfstring-payload.py 1 5 1 5 \"rf'\\\\}'\"\n(0, 0, \"rf'\\\\}'\")\n"
+    },
+    {
+      "id": "fstring-diagnostic-single-brace-after-field",
+      "stage": "LA359",
+      "source": "try: compile('f\"{x}}}\" f\"{y}}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: single '}' is not allowed\", ('fstring-payload.py', 1, 15, 'f\"{x}}}\" f\"{y}}\"', 1, 15))\nfstring-payload.py 1 15 1 15 'f\"{x}}}\" f\"{y}}\"'\n(0, 0, 'f\"{x}}}\" f\"{y}}\"\\n')\n"
     }
   ]
 }

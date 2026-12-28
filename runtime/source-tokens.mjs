@@ -237,7 +237,11 @@ class Scanner {
         const braceStart = this.point(), braceOffset = this.offset;
         if (specification && char === "}") { flush(); return; }
         if (!specification && this.source[this.offset + 1] === char) { this.take(); this.take(); add(char.codePointAt(0)); continue; }
-        if (char === "}") this.fail("SYNTAX", "Single closing brace in formatted string.", braceStart);
+        if (char === "}") {
+          const repaired = this.source.slice(0, braceOffset) + "}" + this.source.slice(braceOffset);
+          const syntax = this.diagnostic("f-string: single '}' is not allowed", braceStart, repaired, {stripNewline: true});
+          this.fail("SYNTAX", "Single closing brace in formatted string.", braceStart, undefined, syntax);
+        }
         flush();
         this.take();
         this.token("op", "{", braceStart, braceOffset);
