@@ -1025,3 +1025,8 @@ a complete prefix followed by an unfinished operator. A missing alternative
 with a lone operator selects the expected-expression diagnostic at that
 operator. A complete alternative followed by a dangling operator uses the
 outer field suffix or its enclosing group's diagnostic.
+
+LA-382 qualifies incomplete lambda parameters at the field boundary.
+A bare lambda, a lambda after a complete tuple item, and a lambda in the
+alternative of a conditional expression select distinct native messages.
+Specific default-order and parameter diagnostics retain their priority.
