@@ -1,4 +1,5 @@
 import {dynamicImporter} from "./dynamic-imports.mjs";
+import {textFormatting} from "./text-formatting.mjs";
 import {stableSorting} from "./sorting.mjs";
 import {lazyIteration} from "./lazy-iteration.mjs";
 import {addCompensated, totalCompensated} from "./numeric.mjs";
@@ -29,6 +30,7 @@ const NATIVE_ARITIES = Object.freeze({
 export function operationRuntime({state, memory, values, classes, moduleContext, maxDepth,
   allocate, mutate, python, nameError, addTrace, registryException, hard, charge, enter, bind, block, store, onOutput, setCell, load, loadName, builtinLookup, reflectFrame, generatorFrame, visibleFrame, classNamespace, classFallback, classModule, beginClass, enterClass, classQualification, classFirstline, classEnd, handlerType, raiseException, settle, resumeGenerator, yieldGenerator, delegateResult, injectGenerator, withResult, exceptionTraceback}) {
   const compiler = dynamicCompiler({state, memory, values, classes, allocate, charge, python, hard});
+  const textFormat = textFormatting({state, values, classes, charge, python, hard});
   const sorting = stableSorting({state, values, allocate, mutate, charge, python});
   const lazy = lazyIteration({state, values, allocate, mutate, charge, python});
   const evaluator = dynamicEvaluator({state, values, classes, allocate, enter, bind, loadName, classModule, compiler, python});
@@ -1865,6 +1867,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       // CPython materializes the acquired iterator before checking item types.
       return consumeTask("list", value, site, continuation("text-join-values", completion), completion.depth);
     }
+    if (completion?.kind === "text-format-field") return textFormat.resume(value, completion, site);
     if (completion?.kind === "text-join-values") return joinText(completion.receiver, value.items, site, completion.after);
     if (completion?.kind === "sequence-scan-equal") return unaryTask("truth", value, site, continuation("sequence-scan-truth", completion), completion.depth);
     if (completion?.kind === "sequence-scan-truth") {
@@ -3777,6 +3780,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             const original = callable instanceof ValueMethod ? callable.receiver : args[0];
             const receiver = classes.payload(original), rest = callable instanceof ValueMethod ? args : args.slice(1);
             if (containerOwner === "str") {
+              if (nativeName === "format") {
+                task = textFormat.start(original, rest, keywords, keywordValues, site, completion, depth); continue;
+              }
               if (nativeName === "find") {
                 if (keywords.length || rest.length < 1 || rest.length > 3) python("TypeError", "Invalid find() arguments");
                 const key = classes.payload(rest[0]);
