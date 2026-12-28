@@ -376,3 +376,17 @@ print(render())
     }
   } finally { registry.close(); }
 });
+
+test('formatted strings bound aggregate output and preserve field callback source spans', async () => {
+  const extra = await run('text="a"*40000\nprint(f"{text}{text}")\n', {maxWork: 10000000});
+  assert.equal(extra.error.code, 'BUDGET');
+  assert.equal(extra.stdout, '');
+  closed(extra);
+
+  const source = 'class Broken:\n def __repr__(self):\n  raise ValueError("broken")\nprint(f"é{Broken()!r}")\n';
+  const broken = await run(source);
+  assert.equal(broken.error.type, 'ValueError');
+  assert.deepEqual(broken.error.traceback.map(frame => frame.function), ['<module>', '__repr__']);
+  assert.deepEqual(broken.error.traceback[0].location.span, [4, 11, 4, 23]);
+  closed(broken);
+});
