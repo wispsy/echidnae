@@ -213,3 +213,24 @@ test('fstring-diagnostic native character positions are independent of host byte
     });
   }
 });
+
+test('fstring-diagnostic grammar and continuation preserve host and native locations in both profiles', () => {
+  const cases = [
+    ['f"🦉{x+}"', 'parse', [1, 10, 1, 11], "f-string: expecting '=', or '!', or ':', or '}'", 6, 7],
+    ['f"🦉{x\\q}"', 'tokenize', [1, 9, 1, 10], 'unexpected character after line continuation character', 7, 0],
+    ['b"a" f"🦉{x}"', 'parse', [1, 16, 1, 16], 'cannot mix bytes and nonbytes literals', 13, 14],
+  ];
+  for (const languageProfile of ['core-source/1', 'classes-source/1']) {
+    for (const [source, phase, span, msg, offset, endOffset] of cases) {
+      assert.throws(() => compileSource(source, {filename: 'selected.py', languageProfile}), error => {
+        assert.equal(error.code, 'SYNTAX');
+        assert.equal(error.phase, phase);
+        assert.deepEqual(error.location.span, span);
+        assert.equal(error.syntax.msg, msg);
+        assert.equal(error.syntax.offset, offset);
+        assert.equal(error.syntax.end_offset, endOffset);
+        return true;
+      });
+    }
+  }
+});
