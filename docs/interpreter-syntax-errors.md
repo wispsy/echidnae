@@ -1014,3 +1014,8 @@ LA-379 qualifies an adjacent scalar at the end of a group, display, call
 argument or subscript component. An empty subscript inside a field can
 also select the missing-comma diagnostic. The range uses the relevant
 expression's native coordinates and follows the joined-line text rules.
+
+LA-380 qualifies a conditional expression with no test immediately before
+an adopted field marker. The native range starts at the `if` token or at
+the opening delimiter of a malformed leading group. A format colon before
+the required `else` also selects the field-suffix diagnostic.
