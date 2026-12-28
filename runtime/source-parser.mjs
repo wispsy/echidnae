@@ -1656,18 +1656,40 @@ class Parser {
       const attribute = error.message === "Expected an attribute identifier.";
       const missing = error.message === "Expected an expression." ||
         error.message === "Expected an iterable unpacking expression." || error.message === "Expected 'in'.";
+      const grouped = missing || error.message === "Expected a comprehension expression.";
+      if (grouped && [")", "]", "}", ",", "else", "."].some(value => this.at(value))) {
+        const opening = this.formattedUnclosedGroup(start);
+        if (opening === this.tokens[start] && opening.kind === "op")
+          this.formattedOperandFailure(error.message, FORMATTED_START_MESSAGE, opening);
+      }
       const boundary = [",", "}", "!", ":", "=", "else", "."].some(value => this.at(value));
       if (attribute || missing && boundary) {
         const operator = this.formattedIncompleteOperator(start);
         if (operator) {
           const message = operator === this.tokens[start] ? FORMATTED_START_MESSAGE : FORMATTED_SUFFIX_MESSAGE;
-          const syntax = this.tokenDiagnostic(message, operator);
-          if (operator.span[0] !== this.peek().span[0]) syntax.text = syntax.text.replace(/\n$/, "");
-          this.fail(error.message, this.peek(), "SYNTAX", undefined, syntax);
+          this.formattedOperandFailure(error.message, message, operator);
         }
       }
       throw error;
     }
+  }
+  formattedOperandFailure(message, nativeMessage, token) {
+    const syntax = this.tokenDiagnostic(nativeMessage, token);
+    if (token.span[0] !== this.peek().span[0]) syntax.text = syntax.text.replace(/\n$/, "");
+    this.fail(message, this.peek(), "SYNTAX", undefined, syntax);
+  }
+  formattedUnclosedGroup(start) {
+    const groups = [];
+    for (let cursor = start; cursor < this.index; cursor++) {
+      this.charge();
+      const token = this.tokens[cursor];
+      if (token.kind === "f-start" || token.kind === "op" && ["(", "[", "{"].includes(token.value)) {
+        groups.push(token);
+      } else if (token.kind === "f-end" || token.kind === "op" && [")", "]", "}"].includes(token.value)) {
+        groups.pop();
+      }
+    }
+    return groups[0];
   }
   formattedIncompleteOperator(start) {
     // Only a top-level operator can end the longest parsed prefix of this field.

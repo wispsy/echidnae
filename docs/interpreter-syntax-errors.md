@@ -998,3 +998,9 @@ original filename and argument snapshot through collection, interruption
 and close. Static checks cover both source profiles. Remaining compound
 diagnostic priority and general malformed embedded expressions stay
 under #127.
+
+LA-377 qualifies incomplete operands in a replacement expression that starts
+with a group or display. The native range identifies the unmatched opening
+token while the host span still identifies the failed operand. Specific
+diagnostics for missing dictionary values, keyword arguments and conditional
+alternatives keep their existing ranges.
