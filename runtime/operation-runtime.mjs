@@ -3783,6 +3783,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               if (nativeName === "format") {
                 task = textFormat.start(original, rest, keywords, keywordValues, site, completion, depth); continue;
               }
+              if (nativeName === "format_map") {
+                if (keywords.length) python("TypeError", "str.format_map() takes no keyword arguments");
+                if (rest.length !== 1) python("TypeError", "str.format_map() takes exactly one argument (" + rest.length + " given)");
+                task = textFormat.start(original, [], [], [], site, completion, depth, rest[0]); continue;
+              }
               if (nativeName === "find") {
                 if (keywords.length || rest.length < 1 || rest.length > 3) python("TypeError", "Invalid find() arguments");
                 const key = classes.payload(rest[0]);

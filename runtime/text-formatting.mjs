@@ -30,9 +30,15 @@ export function textFormatting({state: execution, values, classes, charge, pytho
   const pathSeparator = point => point === DOT || point === LEFT;
   const keyText = points => points.map(point => String.fromCodePoint(point)).join("");
 
-  const select = (state, start, end) => {
+  const select = (start, record, site) => {
+    const {state, position: end, depth} = record;
     const automatic = start === end;
     const index = automatic ? state.nextIndex : decimalIndex(state.source.points, start, end);
+    if (state.mapping !== undefined) {
+      if (automatic || index !== null) python("ValueError", "Format string contains positional fields");
+      const key = values.string(state.source.points.slice(start, end));
+      return itemTask(state.mapping, key, site, completion("text-format-lookup", record), depth);
+    }
     if (automatic) {
       if (index === null) python("ValueError", "cannot switch from manual field specification to automatic field numbering");
       state.nextIndex += 1n;
@@ -44,13 +50,13 @@ export function textFormatting({state: execution, values, classes, charge, pytho
           const key = values.string(points);
           python("KeyError", "String format field not found", [key]);
         }
-        return state.named.get(name);
+        return resolve(state.named.get(name), record, site);
       }
       if (state.nextIndex > 0n) python("ValueError", "cannot switch from automatic field numbering to manual field specification");
       state.nextIndex = null;
     }
     if (index >= BigInt(state.args.length)) python("IndexError", "Replacement index " + index + " out of range for positional args tuple");
-    return state.args[Number(index)];
+    return resolve(state.args[Number(index)], record, site);
   };
 
   const resolve = (receiver, record, site) => {
@@ -118,18 +124,18 @@ export function textFormatting({state: execution, values, classes, charge, pytho
       }
       if (state.position === points.length) python("ValueError", "expected '}' before end of string");
       const end = state.position++, position = separator ?? end;
-      return resolve(select(state, start, position), {state, position, end, depth, after}, site);
+      return select(start, {state, position, end, depth, after}, site);
     }
     return valueTask(state.changed ? values.string(output.points) : state.original, site, after);
   };
 
   return Object.freeze({
-    start(original, args, keywords, keywordValues, site, after, depth) {
+    start(original, args, keywords, keywordValues, site, after, depth, mapping = undefined) {
       const source = classes.payload(original);
       const named = new Map(keywords.map((name, index) => [name, keywordValues[index]]));
       const output = values.make(64, [], () => new TextFormatBuffer());
       execution.temporaries.push(output);
-      return next({original, source, args, named, output, nextIndex: 0n, position: 0, changed: false}, site, after, depth);
+      return next({original, source, args, named, mapping, output, nextIndex: 0n, position: 0, changed: false}, site, after, depth);
     },
     resume(value, record, site) {
       if (record.kind === "text-format-lookup") return resolve(value, record, site);

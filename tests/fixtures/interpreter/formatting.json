@@ -46,7 +46,8 @@
     "LA351",
     "LA352",
     "LA353",
-    "LA354"
+    "LA354",
+    "LA355"
   ],
   "cases": [
     {
@@ -2520,6 +2521,48 @@
         "classes-source/1"
       ],
       "stdout": "Empty attribute in format string\nexpected '}' before end of string\nToo many decimal digits in format string\nitem\n"
+    },
+    {
+      "id": "str-format-map-native",
+      "stage": "LA355",
+      "source": "print('{{{name}}} {data[1]}'.format_map({'name':'A','data':[0,'B']}))\nprint('plain'.format_map(None))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "{A} B\nplain\n"
+    },
+    {
+      "id": "str-format-map-owned",
+      "stage": "LA355",
+      "source": "class D(dict):\n def __missing__(self,key):\n  print('missing',key)\n  return key\nclass M:\n def __getitem__(self,key):\n  print('lookup',key)\n  return D()\nprint(str.format_map('{record[first]} {record[second]}', M()))\n",
+      "stdout": "lookup record\nmissing first\nlookup record\nmissing second\nfirst second\n"
+    },
+    {
+      "id": "str-format-map-mutations",
+      "stage": "LA355",
+      "source": "class D(dict):\n def __getitem__(self,key):\n  print('getitem',key)\n  self['next']='new'\n  return dict.__getitem__(self,key)\nprint('{first} {next}'.format_map(D(first='ok')))\n",
+      "stdout": "getitem first\ngetitem next\nok new\n"
+    },
+    {
+      "id": "str-format-map-positional",
+      "stage": "LA355",
+      "source": "d={'x':1}\nfor s in ['{}','{0}','{\u0660}','{[x]}','{.x}', '{x} {}']:\n try: print(s.format_map(d))\n except ValueError as err: print(str(err))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "Format string contains positional fields\nFormat string contains positional fields\nFormat string contains positional fields\nFormat string contains positional fields\nFormat string contains positional fields\nFormat string contains positional fields\n"
+    },
+    {
+      "id": "str-format-map-signature",
+      "stage": "LA355",
+      "source": "try: ''.format_map()\nexcept TypeError as e: print(str(e))\ntry: ''.format_map({}, {})\nexcept TypeError as e: print(str(e))\ntry: ''.format_map(mapping={})\nexcept TypeError as e: print(str(e))\ntry: '{key}'.format_map({})\nexcept KeyError as e: print(e.args[0])\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "str.format_map() takes exactly one argument (0 given)\nstr.format_map() takes exactly one argument (2 given)\nstr.format_map() takes no keyword arguments\nkey\n"
     }
   ]
 }
