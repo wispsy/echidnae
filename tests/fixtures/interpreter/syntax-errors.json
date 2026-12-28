@@ -152,7 +152,8 @@
     "LA361",
     "LA362",
     "LA363",
-    "LA364"
+    "LA364",
+    "LA365"
   ],
   "cases": [
     {
@@ -59136,6 +59137,78 @@
       "stage": "LA364",
       "source": "try: compile('f\"{x True}\"', \"fstring-payload.py\", 'eval')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
       "stdout": "SyntaxError ('invalid syntax. Perhaps you forgot a comma?', ('fstring-payload.py', 1, 4, 'f\"{x True}\"', 1, 10))\nfstring-payload.py 1 4 1 10 'f\"{x True}\"'\n(0, 0, 'f\"{x True}\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-unclosed-empty-exec",
+      "stage": "LA365",
+      "source": "try: compile('f\"{', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"'{' was never closed\", ('fstring-payload.py', 1, 3, 'f\"{\\n', 1, 0))\nfstring-payload.py 1 3 1 0 'f\"{\\n'\n(0, 0, 'f\"{\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-unclosed-field-eval",
+      "stage": "LA365",
+      "source": "try: compile('f\"é{x', \"fstring-payload.py\", 'eval')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"'{' was never closed\", ('fstring-payload.py', 1, 4, 'f\"é{x', 1, 0))\nfstring-payload.py 1 4 1 0 'f\"é{x'\n(0, 0, 'f\"é{x')\n"
+    },
+    {
+      "id": "fstring-diagnostic-unclosed-inner-bracket",
+      "stage": "LA365",
+      "source": "try: compile('(f\"{values[0', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"'[' was never closed\", ('fstring-payload.py', 1, 11, '(f\"{values[0\\n', 1, 0))\nfstring-payload.py 1 11 1 0 '(f\"{values[0\\n'\n(0, 0, '(f\"{values[0\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-unclosed-field-physical-final",
+      "stage": "LA365",
+      "source": "try: compile('f\"{x\\n', \"fstring-payload.py\", 'single')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"'{' was never closed\", ('fstring-payload.py', 1, 3, 'f\"{x\\n', 1, 0))\nfstring-payload.py 1 3 1 0 'f\"{x\\n'\n(0, 0, 'f\"{x\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-unclosed-field-later-line",
+      "stage": "LA365",
+      "source": "try: compile('f\"{(x\\ny', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"'(' was never closed\", ('fstring-payload.py', 1, 4, 'f\"{(x', 1, 0))\nfstring-payload.py 1 4 1 0 'f\"{(x'\n(0, 0, 'f\"{(x\\ny\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-unclosed-field-comment",
+      "stage": "LA365",
+      "source": "try: compile('f\"\"\"{x # comment', \"fstring-payload.py\", 'eval')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"'{' was never closed\", ('fstring-payload.py', 1, 5, 'f\"\"\"{x # comment', 1, 0))\nfstring-payload.py 1 5 1 0 'f\"\"\"{x # comment'\n(0, 0, 'f\"\"\"{x # comment')\n"
+    },
+    {
+      "id": "fstring-diagnostic-unclosed-nested-fstring",
+      "stage": "LA365",
+      "source": "try: compile('f\"{f\\'{x', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"'{' was never closed\", ('fstring-payload.py', 1, 6, 'f\"{f\\'{x\\n', 1, 0))\nfstring-payload.py 1 6 1 0 'f\"{f\\'{x\\n'\n(0, 0, 'f\"{f\\'{x\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-unclosed-nested-spec",
+      "stage": "LA365",
+      "source": "try: compile('f\"{x:{y', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"'{' was never closed\", ('fstring-payload.py', 1, 6, 'f\"{x:{y\\n', 1, 0))\nfstring-payload.py 1 6 1 0 'f\"{x:{y\\n'\n(0, 0, 'f\"{x:{y\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-unmatched-field-parenthesis",
+      "stage": "LA365",
+      "source": "try: compile('f\"{x)\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: unmatched ')'\", ('fstring-payload.py', 1, 5, 'f\"{x)\"', 1, 5))\nfstring-payload.py 1 5 1 5 'f\"{x)\"'\n(0, 0, 'f\"{x)\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-unmatched-field-bracket",
+      "stage": "LA365",
+      "source": "try: compile('f\"é{x]}\"', \"fstring-payload.py\", 'eval')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: unmatched ']'\", ('fstring-payload.py', 1, 6, 'f\"é{x]}\"', 1, 6))\nfstring-payload.py 1 6 1 6 'f\"é{x]}\"'\n(0, 0, 'f\"é{x]}\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-mismatched-field-delimiter",
+      "stage": "LA365",
+      "source": "try: compile('f\"{(x\\n}\"', \"fstring-payload.py\", 'single')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"closing parenthesis '}' does not match opening parenthesis '(' on line 1\", ('fstring-payload.py', 2, 1, '}\"', 2, 1))\nfstring-payload.py 2 1 2 1 '}\"'\n(0, 0, 'f\"{(x\\n}\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-mismatched-field-subscript",
+      "stage": "LA365",
+      "source": "try: compile('f\"{values[0}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"closing parenthesis '}' does not match opening parenthesis '['\", ('fstring-payload.py', 1, 12, 'f\"{values[0}\"', 1, 12))\nfstring-payload.py 1 12 1 12 'f\"{values[0}\"'\n(0, 0, 'f\"{values[0}\"\\n')\n"
     }
   ]
 }
