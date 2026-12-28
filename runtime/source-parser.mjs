@@ -26,7 +26,7 @@ export function freezeSourceTree(root) {
 
 class Parser {
   constructor(source, options) {
-    this.lexed = tokenize(source, options); this.options = options;
+    this.lexed = tokenize(source, options, true); this.options = options;
     this.languageProfile = options.languageProfile ?? "core-source/1";
     if (!["core-source/1", "classes-source/1"].includes(this.languageProfile))
       throw new SourceError("UNSUPPORTED", "Unknown source language profile.", {filename: this.lexed.filename, phase: "parse"});
@@ -41,6 +41,7 @@ class Parser {
     this.operandFields = true;
     this.conditionalTest = false;
     this.formattedFieldStart = null;
+    this.earlierFormattedError = null;
     this.controlError = null;
     this.keywordErrors = [];
     this.handlerErrors = [];
@@ -1635,8 +1636,16 @@ class Parser {
       }
       mixed ||= type === "bytes";
       formatted = true;
-      this.take();
-      const fields = this.formattedParts(false);
+      const opening = this.take();
+      let fields;
+      try {
+        fields = this.formattedParts(false);
+      } catch (error) {
+        if (opening.start === this.lexed.deferredFormatted?.start &&
+            error instanceof SourceError && error.code === "SYNTAX" && error.phase === "parse")
+          this.earlierFormattedError = error;
+        throw error;
+      }
       if (!mixed) for (const part of fields) {
         if (part.kind === "Literal") append(part);
         else { flush(); parts.push(part); }
@@ -1660,6 +1669,7 @@ class Parser {
   formattedParts(specification) {
     const parts = [];
     while (specification ? !this.at("}") : !this.kind("f-end")) {
+      if (this.kind("f-error")) throw this.lexed.deferredFormatted.error;
       if (this.kind("f-end")) {
         const syntax = this.tokenDiagnostic("f-string: expecting '}', or format specs");
         this.fail("Unterminated formatted string literal.", this.peek(), "SYNTAX", undefined, syntax);
@@ -1999,4 +2009,15 @@ class Parser {
   }
 }
 
-export function parseSource(source, options = {}) { return new Parser(source, options).file(); }
+export function parseSource(source, options = {}) {
+  const parser = new Parser(source, options);
+  const deferred = parser.lexed.deferredFormatted;
+  if (!deferred) return parser.file();
+  try {
+    parser.file();
+  } catch (error) {
+    if (!(error instanceof SourceError) || error === parser.earlierFormattedError ||
+        !["SYNTAX", "UNSUPPORTED"].includes(error.code)) throw error;
+  }
+  throw deferred.error;
+}

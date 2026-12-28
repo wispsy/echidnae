@@ -1035,3 +1035,9 @@ LA-383 makes a dollar sign, question mark or backtick inside a replacement
 expression available to the grammar. The parser selects the native field
 start, suffix, operand, conditional or conversion error as appropriate.
 Format text and ordinary literal text still accept those characters.
+
+LA-384 preserves the parser diagnostic in a complete replacement field
+when a later lexical error occurs in the same formatted literal. The
+scanner retains only the complete field prefix for this decision, and
+reuses the original lexical error when the prefix has no qualified parser
+error. The original source provides native text and metadata in either case.
