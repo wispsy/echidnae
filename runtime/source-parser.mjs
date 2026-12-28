@@ -1560,6 +1560,11 @@ class Parser {
         continue;
       }
       const opening = this.expect("{");
+      const marker = this.peek();
+      if (marker.kind === "op" && ["}", ":", "!", "="].includes(marker.value)) {
+        const syntax = this.tokenDiagnostic("f-string: valid expression required before '" + marker.value + "'", marker);
+        this.fail("Expected a formatted string replacement expression.", marker, "SYNTAX", undefined, syntax);
+      }
       const value = this.at("yield") ? this.expression(true) : this.expressionList();
       const debug = this.eat("=");
       if (debug) {
