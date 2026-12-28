@@ -1692,15 +1692,31 @@ class Parser {
     const adjacent = ["name", "number"].includes(token.kind) || ["True", "False", "None", "..."].some(item => this.at(item));
     let syntax;
     if (!debug && !bang && adjacent) {
-      if (value.kind !== "Tuple" && ["}", "=", "!", ":"].includes(this.peek(1).value)) {
-        syntax = this.diagnostic("invalid syntax. Perhaps you forgot a comma?",
-          [value.span[0], value.span[1], token.span[2], token.span[3]]);
+      const last = value.kind === "Tuple" && !this.grouped.has(value) ? value.items.at(-1) : value;
+      if (last.kind === "Starred") syntax = this.tokenDiagnostic(FORMATTED_SUFFIX_MESSAGE, token);
+      else if (FORMATTED_FIELD_MARKERS.has(this.peek(1).value) || this.peek(1).value === ",") {
+        syntax = this.formattedAdjacentExpression(last, token);
       }
     } else {
       const suffix = bang ? "':' or '}'" : debug ? "'!', or ':', or '}'" : "'=', or '!', or ':', or '}'";
       syntax = this.tokenDiagnostic("f-string: expecting " + suffix, token);
     }
     this.fail("Expected '}'.", token, "SYNTAX", undefined, syntax);
+  }
+  formattedAdjacentExpression(left, right) {
+    while (left.kind === "Conditional" && !this.grouped.has(left)) {
+      this.charge();
+      left = left.otherwise;
+    }
+    const start = this.nativeRanges.get(left) ?? left.span;
+    const syntax = this.diagnostic("invalid syntax. Perhaps you forgot a comma?",
+      [start[0], start[1], right.span[2], right.span[3]]);
+    if (start[0] !== this.peek(1).span[0]) syntax.text = syntax.text.replace(/\n$/, "");
+    if (start[0] !== right.span[2]) {
+      const bytes = new TextEncoder().encode(syntax.text + "\0");
+      syntax.end_offset = Array.from(new TextDecoder().decode(bytes.subarray(0, right.span[3] - 1))).length + 1;
+    }
+    return syntax;
   }
   formattedDebugLabel(opening) {
     const end = this.peek().start, source = this.lexed.source;

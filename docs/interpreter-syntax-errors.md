@@ -984,3 +984,9 @@ LA-374 qualifies adjacent bytes and text literals, including formatted
 literals. The diagnostic selects the next token after the literal run.
 Parsed replacement fields can supply an earlier diagnostic. Comments,
 physical newlines and implicit EOF retain their distinct native ranges.
+
+LA-375 qualifies the missing-comma range when an adjacent name or scalar
+follows a tuple item, a grouped expression or a completed conditional branch.
+The range begins at the last tuple item or conditional branch when that is
+the relevant expression. Starred tuple tails keep the field-suffix message.
+Multi-token adjacent expressions retain their native-field boundary.
