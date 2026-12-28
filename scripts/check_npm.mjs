@@ -94,6 +94,7 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
     "format-fixed-composed-installed-report",
     "format-general-core-installed-report",
     "format-general-composed-installed-report",
+    "format-implicit-float-installed-report",
   ].map(id => {
     const item = formattingCorpus.cases.find(candidate => candidate.id === id);
     assert.ok(item, "Installed formatting fixture is missing: " + id);

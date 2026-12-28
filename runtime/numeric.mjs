@@ -203,13 +203,13 @@ export function scientificRealDigits(value, precision, marker, charge) {
   };
 }
 
-export function generalRealDigits(value, precision, alternate, marker, charge) {
+export function generalRealDigits(value, precision, alternate, marker, charge, minimumFraction = false) {
   const count = Math.max(precision, 1);
   const rounded = significantRealDigits(value, count, charge);
   const {exponent} = rounded;
   charge(alternate ? count : rounded.digits.length);
   const digits = alternate ? rounded.digits.padEnd(count, "0") : rounded.digits.replace(/0+$/, "") || "0";
-  return decimalRealDigits(digits, exponent, count, marker, value === 0);
+  return decimalRealDigits(digits, exponent, count - Number(minimumFraction), marker, value === 0);
 }
 
 function decimalRealDigits(digits, exponent, threshold, marker, zero) {

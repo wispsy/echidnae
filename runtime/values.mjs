@@ -624,7 +624,7 @@ export class ValueRuntime {
   }
   formatFloat(value, spec, typeName) {
     const format = this.parseFormatSpec(spec, typeName, 0);
-    if (format.code === "n" || (format.code === "\0" && format.precision !== null))
+    if (format.code === "n")
       this.fail("UnsupportedOperationError", "This native format specification is outside the adopted profile.", "UNSUPPORTED");
     if (format.code !== "\0" && !REAL_FORMAT_PRESENTATIONS.includes(format.code))
       this.fail("ValueError", "Unknown format code '" + formatCode(format.code.codePointAt(0)) + "' for object of type '" + typeName + "'");
@@ -649,7 +649,8 @@ export class ValueRuntime {
       const charge = amount => this.charge(amount);
       const absolute = Math.abs(value);
       if (code === "\0") {
-        parts = shortestRealDigits(absolute, charge);
+        parts = precision === null ? shortestRealDigits(absolute, charge) :
+          generalRealDigits(absolute, count, alternate, "e", charge, true);
         if (!parts.suffix && !parts.fraction) parts.fraction = "0";
       } else if (general) {
         parts = generalRealDigits(absolute, count, alternate, code === "G" ? "E" : "e", charge);
