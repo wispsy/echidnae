@@ -1566,7 +1566,7 @@
       "id": "formatted-strings",
       "status": "partial",
       "scope": "f-string syntax and interpolation; t-strings, Template/Interpolation and string.templatelib APIs.",
-      "gaps": "Both source profiles admit f-string interpolation, conversions, literal format specifications and debug fields. Nested specifications and broader expression grammar remain staged. Template literals and structured template values remain deferred.",
+      "gaps": "F-strings with conversions, literal and nested specifications, debug fields and multiline expressions are adopted within the source and formatting limits below. Exact parser diagnostics for malformed f-strings, t-strings and structured template values remain under #127.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -1586,7 +1586,10 @@
         "tests/fixtures/interpreter/formatting.json:fstring-basic-hook-order",
         "tests/fixtures/interpreter/formatting.json:fstring-conversion-hooks",
         "tests/fixtures/interpreter/formatting.json:fstring-literal-specifications",
-        "tests/fixtures/interpreter/formatting.json:fstring-debug-source-label"
+        "tests/fixtures/interpreter/formatting.json:fstring-debug-source-label",
+        "tests/fixtures/interpreter/formatting.json:fstring-multiline-debug-comments",
+        "tests/fixtures/interpreter/formatting.json:fstring-core-installed-report",
+        "tests/fixtures/interpreter/formatting.json:fstring-owned-installed-report"
       ]
     },
     {

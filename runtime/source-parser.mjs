@@ -1194,13 +1194,14 @@ class Parser {
     if (this.at(":=")) this.fail("An assignment expression requires a bare identifier target.");
     return value;
   }
-  expression() {
+  expression(formattedField = false) {
     return this.guard(() => {
       if (this.at("yield")) {
         const start = this.take();
         if (!this.functionDepth) this.fail("Yield outside a function.", start);
         const delegate = !!this.eat("from");
-        const value = !delegate && (this.ending() || this.at(")")) ? null : this.expressionList();
+        const bare = this.ending() || this.at(")") || formattedField && ["}", ":", "!", "="].some(token => this.at(token));
+        const value = !delegate && bare ? null : this.expressionList();
         return this.node("Yield", start, {value, delegate});
       }
       if (this.at("lambda")) return this.lambda();
@@ -1558,10 +1559,11 @@ class Parser {
         parts.push(this.node("Literal", text, {literal: text.literal}));
         continue;
       }
-      const opening = this.expect("{"), value = this.expressionList();
+      const opening = this.expect("{");
+      const value = this.at("yield") ? this.expression(true) : this.expressionList();
       const debug = this.eat("=");
       if (debug) {
-        const label = this.lexed.source.slice(opening.end, this.peek().start);
+        const label = this.formattedDebugLabel(opening);
         const codepoints = Array.from(label, char => char.codePointAt(0));
         parts.push(this.node("Literal", opening, {literal: {type: "str", codepoints}}));
       }
@@ -1586,6 +1588,18 @@ class Parser {
       parts.push(this.node("FormattedValue", opening, {value, conversion, spec}));
     }
     return parts;
+  }
+  formattedDebugLabel(opening) {
+    const end = this.peek().start, source = this.lexed.source;
+    const chunks = [];
+    let start = opening.end;
+    for (const [commentStart, commentEnd] of this.lexed.formattedComments[opening.start] ?? []) {
+      if (commentStart >= end) break;
+      chunks.push(source.slice(start, commentStart));
+      start = commentEnd;
+    }
+    chunks.push(source.slice(start, end));
+    return chunks.join("");
   }
   atom() {
     const start = this.peek();
