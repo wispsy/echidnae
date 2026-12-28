@@ -1066,6 +1066,12 @@
       "boundary": "Adjacent-default payloads require independently parseable expressions and a compilable source-only repair; syntax or unsupported speculative expressions retain the native-field boundary, while budgets and cancellation propagate."
     },
     {
+      "path": "runtime/source-parser.mjs",
+      "site": "![\"SYNTAX\", \"UNSUPPORTED\"].includes(error.code)) throw error;",
+      "owner": "#127",
+      "boundary": "An unsupported earlier f-string field preserves the pending lexical diagnostic. Compilation budget and cancellation errors propagate."
+    },
+    {
       "path": "runtime/class-values.mjs",
       "site": "this.fail(\"UnsupportedOperationError\", \"Lazy iterator subclasses require the #116 layout contract\", \"UNSUPPORTED\");",
       "owner": "#116",

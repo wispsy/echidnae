@@ -113,6 +113,9 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
     "fstring-diagnostic-unicode-installed-report",
     "fstring-diagnostic-lexer-installed-report",
     "fstring-diagnostic-literals-installed-report",
+    "fstring-diagnostic-grouped-installed-report",
+    "fstring-diagnostic-conditional-installed-report",
+    "fstring-diagnostic-precedence-installed-report",
   ].map(id => {
     const item = syntaxCorpus.cases.find(candidate => candidate.id === id);
     assert.ok(item, "Installed formatted-string diagnostic fixture is missing: " + id);
