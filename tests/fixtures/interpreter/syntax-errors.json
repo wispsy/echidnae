@@ -154,7 +154,8 @@
     "LA363",
     "LA364",
     "LA365",
-    "LA366"
+    "LA366",
+    "LA367"
   ],
   "cases": [
     {
@@ -59282,6 +59283,24 @@
       "stage": "LA366",
       "source": "try: compile('f\"{(x\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
       "stdout": "SyntaxError (\"f-string: expecting '}'\", ('fstring-payload.py', 1, 6, 'f\"{(x\"', 1, 6))\nfstring-payload.py 1 6 1 6 'f\"{(x\"'\n(0, 0, 'f\"{(x\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-installed-report",
+      "stage": "LA367",
+      "source": "def report(action, source):\n try: action(source)\n except SyntaxError as error:\n  print(error.msg, error.filename, error.offset, repr(error.text))\nreport(eval, 'f\"{!r}\"')\nreport(exec, 'f\"{value:>8\"')\nvalue=7\nprint(f\"{value:04d}\")\n",
+      "stdout": "f-string: valid expression required before '!' <string> 4 'f\"{!r}\"'\nf-string: expecting '}', or format specs <string> 12 'f\"{value:>8\"\\n'\n0007\n"
+    },
+    {
+      "id": "fstring-diagnostic-owner-cycle",
+      "stage": "LA367",
+      "source": "class Filename(str): pass\nfilename=Filename('selected/fstring-雪.py')\ntry: compile('f\"雪{value!wrong}\"',filename,'exec')\nexcept SyntaxError as caught: error=caught\nfilename.link=error\noriginal=error.args\nerror.args=()\nfilename=None\nprint('entered')\nprint(error.filename.link is error,original[1][0] is error.filename)\nprint(error.msg,repr(error.text),repr(error._metadata[2]))\n",
+      "stdout": "entered\nTrue True\nf-string: invalid conversion character 'wrong': expected 's', 'r', or 'a' 'f\"雪{value!wrong}\"\\n' 'f\"雪{value!wrong}\"\\n'\n"
+    },
+    {
+      "id": "fstring-diagnostic-same-quote-control",
+      "stage": "LA367",
+      "source": "value={'name':'雪'}\nprint(f\"{value[\"name\"]!ｓ}\")\nprint(f\"{f\"{'x'}\"}\")\nprint(eval('f\"{2:{3}}\"'))\n",
+      "stdout": "雪\nx\n  2\n"
     }
   ]
 }

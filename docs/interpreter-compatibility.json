@@ -1566,7 +1566,7 @@
       "id": "formatted-strings",
       "status": "partial",
       "scope": "f-string syntax and interpolation; t-strings, Template/Interpolation and string.templatelib APIs.",
-      "gaps": "F-strings with conversions, literal and nested specifications, debug fields and multiline expressions are adopted within the source and formatting limits below. Exact parser diagnostics for malformed f-strings, t-strings and structured template values remain under #127.",
+      "gaps": "F-strings with conversions, literal and nested specifications, debug fields and multiline expressions are adopted within the source and formatting limits below. Selected malformed f-strings expose native diagnostic fields. Remaining malformed embedded-expression diagnostics, t-strings and structured template values stay under #127.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -4457,7 +4457,7 @@
       "id": "format",
       "status": "partial",
       "scope": "Positional format(value, format_spec=\"\", /), adopted empty native displays, bounded string specifications and d/b/o/x/X/c integer formatting and e/E/f/F/g/G/% formatting for floats and integer payloads, and implicit float presentation and explicit and implicit complex specifications in both source profiles. Both profiles also admit bounded f-strings, str.format and str.format_map. Owned type-level __format__ runs in classes-source/1.",
-      "gaps": "Locale-aware numeric presentation, broader native displays, malformed f-string diagnostic parity and t-strings stay under #127.",
+      "gaps": "Locale-aware numeric presentation, broader native displays, remaining malformed f-string diagnostics and t-strings stay under #127.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
