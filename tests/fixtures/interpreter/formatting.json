@@ -30,7 +30,8 @@
     "LA333",
     "LA334",
     "LA335",
-    "LA336"
+    "LA336",
+    "LA337"
   ],
   "cases": [
     {
@@ -2184,6 +2185,12 @@
       "stage": "LA336",
       "source": "class Sample(complex):\n    def __repr__(self): return \"sample\"\nclass Inherited(complex): pass\nvalue=Sample(1,2)\nprint(repr(value), str(value), complex.__repr__(value), complex.__str__(value))\nprint(str(Inherited(-2,3)), Inherited(0,4).__repr__(), format(Inherited(1,2)))\n",
       "stdout": "sample sample (1+2j) sample\n(-2+3j) 4j (1+2j)\n"
+    },
+    {
+      "id": "complex-display-installed-report",
+      "stage": "LA337",
+      "source": "class Reading(complex):\n    def __repr__(self):\n        return \"reading \" + complex.__repr__(self)\nrecord={\"reading\": Reading(1.25,-2.5), \"noise\": complex(\"-0+infj\")}\nprint(record)\nprint(format(record[\"noise\"]), str(record[\"reading\"]), ascii(record[\"reading\"]))\n",
+      "stdout": "{'reading': reading (1.25-2.5j), 'noise': (-0+infj)}\n(-0+infj) reading (1.25-2.5j) reading (1.25-2.5j)\n"
     }
   ]
 }
