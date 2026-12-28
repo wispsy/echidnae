@@ -44,7 +44,8 @@
     "LA349",
     "LA350",
     "LA351",
-    "LA352"
+    "LA352",
+    "LA353"
   ],
   "cases": [
     {
@@ -2480,6 +2481,18 @@
       "stage": "LA352",
       "source": "s='plain' + ' text'\nprint(s.format() is s)\nclass S(str): pass\nt=S(s)\nprint(t.format() is t, type(t.format()) is S, type(t.format('unused')) is S)\n",
       "stdout": "True\nTrue True True\n"
+    },
+    {
+      "id": "str-format-attributes",
+      "stage": "LA353",
+      "source": "class R:\n @property\n def inner(self):\n  print('property')\n  return self\n def __getattr__(self,key):\n  print('lookup',key)\n  return key\nr=R()\nprint('{record.inner.\u96ea} {.inner.a-b}'.format(r,record=r))\n",
+      "stdout": "property\nlookup \u96ea\nproperty\nlookup a-b\n\u96ea a-b\n"
+    },
+    {
+      "id": "str-format-attribute-errors",
+      "stage": "LA353",
+      "source": "class R:\n @property\n def x(self):\n  print('lookup')\n  return self\ntry: '{0.x.}'.format(R())\nexcept ValueError as err: print(str(err))\ntry: '{0.missing}'.format(R())\nexcept AttributeError: print('missing')\n",
+      "stdout": "lookup\nEmpty attribute in format string\nmissing\n"
     }
   ]
 }

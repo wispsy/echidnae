@@ -1867,7 +1867,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       // CPython materializes the acquired iterator before checking item types.
       return consumeTask("list", value, site, continuation("text-join-values", completion), completion.depth);
     }
-    if (completion?.kind === "text-format-field") return textFormat.resume(value, completion, site);
+    if (completion?.kind.startsWith("text-format-")) return textFormat.resume(value, completion, site);
     if (completion?.kind === "text-join-values") return joinText(completion.receiver, value.items, site, completion.after);
     if (completion?.kind === "sequence-scan-equal") return unaryTask("truth", value, site, continuation("sequence-scan-truth", completion), completion.depth);
     if (completion?.kind === "sequence-scan-truth") {
