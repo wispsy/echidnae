@@ -29,7 +29,9 @@
     "LA332",
     "LA333",
     "LA334",
-    "LA335"
+    "LA335",
+    "LA336",
+    "LA337"
   ],
   "cases": [
     {
@@ -2167,6 +2169,28 @@
         "core-source/1",
         "classes-source/1"
       ]
+    },
+    {
+      "id": "complex-display-protocols",
+      "stage": "LA336",
+      "source": "for value in [2j, complex(\"-0-0j\"), complex(\"1.25-2.5j\"), complex(\"0+nanj\")]:\n    print(value, str(value), ascii(value), format(value), [value])\n",
+      "stdout": "2j 2j 2j 2j [2j]\n(-0-0j) (-0-0j) (-0-0j) (-0-0j) [(-0-0j)]\n(1.25-2.5j) (1.25-2.5j) (1.25-2.5j) (1.25-2.5j) [(1.25-2.5j)]\nnanj nanj nanj nanj [nanj]\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "complex-display-descriptors",
+      "stage": "LA336",
+      "source": "class Sample(complex):\n    def __repr__(self): return \"sample\"\nclass Inherited(complex): pass\nvalue=Sample(1,2)\nprint(repr(value), str(value), complex.__repr__(value), complex.__str__(value))\nprint(str(Inherited(-2,3)), Inherited(0,4).__repr__(), format(Inherited(1,2)))\n",
+      "stdout": "sample sample (1+2j) sample\n(-2+3j) 4j (1+2j)\n"
+    },
+    {
+      "id": "complex-display-installed-report",
+      "stage": "LA337",
+      "source": "class Reading(complex):\n    def __repr__(self):\n        return \"reading \" + complex.__repr__(self)\nrecord={\"reading\": Reading(1.25,-2.5), \"noise\": complex(\"-0+infj\")}\nprint(record)\nprint(format(record[\"noise\"]), str(record[\"reading\"]), ascii(record[\"reading\"]))\n",
+      "stdout": "{'reading': reading (1.25-2.5j), 'noise': (-0+infj)}\n(-0+infj) reading (1.25-2.5j) reading (1.25-2.5j)\n"
     }
   ]
 }

@@ -145,8 +145,7 @@ limits. Existing profile and bytecode versions retain their meaning.
 
 The pinned corpus includes exponent boundaries and adjacent floats, subnormal and
 maximum finite values, deterministic binary64 samples and explicit native calls.
-Format specifications, complex displays and the remaining text families keep
-their separate #127/#184 boundaries.
+Format specifications and other display families are tracked under #127 and #184.
 
 ## Recursive container representations
 
@@ -165,7 +164,7 @@ collection, interruption and close naturally release it. Text, item, work and
 depth limits remain bounded. Primitive-only printing retains its original path.
 Callback-bearing property-name diagnostics now use the same container renderer;
 their original assertions and source frames are retained in the adopted cases.
-Set/view/range, complex and default address-bearing displays remain separate.
+Set, view, range and default address-bearing displays remain separate.
 
 LA-192 composes report records, retained callback fields, generator cleanup,
 registry modules and dynamic source. The runnable `examples/interpreter_display.py`
@@ -320,3 +319,17 @@ starts at the rounded exponent `precision - 1` or below exponent −4.
 Fixed output always includes a decimal point and at least one fractional
 digit. The shared numeric layout handles signs, `z`, alternate form,
 Unicode fill, and integral and fractional grouping.
+
+## Native complex representations
+
+Both source profiles use shortest round-trip decimals for the real and
+imaginary components. A positive-zero real component uses pure imaginary
+shorthand, such as `2j`. A negative-zero real component remains visible,
+as in `(-0+2j)`. Components omit the extra fractional zero used by float
+display, retain the sign of zero and infinity, and spell NaN as `nan`.
+
+The same representation is available through `repr`, `str`, `ascii`,
+positional `print`, an empty `format` specification, and nested native
+containers. Classes-source/1 preserves owned representation overrides and
+exposes the native descriptor through `complex.__repr__`. The inherited
+`object.__str__` still dispatches to the receiver's actual repr slot.
