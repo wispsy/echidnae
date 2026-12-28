@@ -28,7 +28,8 @@
     "LA331",
     "LA332",
     "LA333",
-    "LA334"
+    "LA334",
+    "LA335"
   ],
   "cases": [
     {
@@ -2152,6 +2153,16 @@
       "stage": "LA334",
       "source": "for label, value in [(\"pressure\", 999.95), (\"drift\", -0.0), (\"signal\", 1.23456789e-5)]:\n    print(format(label, \"\u00b7<10\"), format(value, \"+z#14.4\"), format(value, \"\ud83e\udd89^17,._\"))\n",
       "stdout": "pressure\u00b7\u00b7     +1.000e+03 \ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89999.95\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ndrift\u00b7\u00b7\u00b7\u00b7\u00b7         +0.000 \ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89-0.0\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\nsignal\u00b7\u00b7\u00b7\u00b7     +1.235e-05 1.234_567_89e-05\ud83e\udd89\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "complex-display-native-representation",
+      "stage": "LA335",
+      "source": "for text in [\"0+0j\", \"-0-0j\", \"-0+2j\", \"0-2j\", \"5e-324-5e-324j\", \"1e15+1e16j\", \"inf-infj\", \"nan+nanj\", \"0-infj\", \"0+nanj\"]:\n    print(repr(complex(text)))\n",
+      "stdout": "0j\n(-0-0j)\n(-0+2j)\n-2j\n(5e-324-5e-324j)\n(1000000000000000+1e+16j)\n(inf-infj)\n(nan+nanj)\n-infj\nnanj\n",
       "profiles": [
         "core-source/1",
         "classes-source/1"

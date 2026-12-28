@@ -3578,7 +3578,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             }
             if (!userProtocol(value)) {
               if (containerDisplay(value)) { task = representContainer(value, site, completion, depth); continue; }
-              if (values.isFloat(value) && !sourceDisplay()) display(value);
+              if ((values.isFloat(value) || values.isComplex(value)) && !sourceDisplay()) display(value);
               const result = operation === "repr" ? values.repr(value) :
                 values.text(value) !== null ? value : values.string(Array.from(display(value), char => char.codePointAt(0)));
               task = deliver(result, completion, site); continue;
