@@ -209,8 +209,11 @@ export function generalRealDigits(value, precision, alternate, marker, charge) {
   const {exponent} = rounded;
   charge(alternate ? count : rounded.digits.length);
   const digits = alternate ? rounded.digits.padEnd(count, "0") : rounded.digits.replace(/0+$/, "") || "0";
-  const zero = value === 0;
-  if (exponent < -4 || exponent >= count)
+  return decimalRealDigits(digits, exponent, count, marker, value === 0);
+}
+
+function decimalRealDigits(digits, exponent, threshold, marker, zero) {
+  if (exponent < -4 || exponent >= threshold)
     return {digits: digits[0], fraction: digits.slice(1), suffix: exponentText(marker, exponent), zero};
   const point = exponent + 1;
   if (point <= 0) return {digits: "0", fraction: "0".repeat(-point) + digits, zero};
@@ -219,13 +222,10 @@ export function generalRealDigits(value, precision, alternate, marker, charge) {
 
 // Shortest decimal round trip, choosing the closest decimal and even ties.
 // Exact ratios avoid inheriting the host's display thresholds or digit choice.
-export function reprReal(value, charge = () => {}) {
-  if (Number.isNaN(value)) return "nan";
-  const sign = value < 0 || Object.is(value, -0) ? "-" : "";
-  if (!Number.isFinite(value)) return sign + "inf";
-  if (value === 0) return sign + "0.0";
-  const absolute = Math.abs(value), {numerator, denominator} = floatRatio(absolute);
-  const exponent = decimalExponent(absolute, numerator, denominator, charge);
+export function shortestRealDigits(value, charge) {
+  if (value === 0) return {digits: "0", fraction: "", zero: true};
+  const {numerator, denominator} = floatRatio(value);
+  const exponent = decimalExponent(value, numerator, denominator, charge);
   for (let precision = 1; precision <= 17; precision++) {
     let scale = exponent - precision + 1;
     charge(1075 + 4 * Math.abs(scale) + 4 * precision);
@@ -238,7 +238,7 @@ export function reprReal(value, charge = () => {}) {
     // decimal may round trip even when the closest unconstrained decimal fails.
     for (const candidate of [nearest - 1n, nearest, nearest + 1n]) {
       if (candidate <= 0n || candidate.toString().replace(/0+$/, "").length > precision ||
-          Number(candidate.toString() + "e" + scale) !== absolute) continue;
+          Number(candidate.toString() + "e" + scale) !== value) continue;
       const delta = top - candidate * bottom, error = delta < 0n ? -delta : delta;
       if (distance === null || error < distance || error === distance && !(candidate & 1n)) {
         coefficient = candidate; distance = error;
@@ -246,15 +246,19 @@ export function reprReal(value, charge = () => {}) {
     }
     if (coefficient === null) continue;
     while (coefficient % 10n === 0n) { coefficient /= 10n; scale++; }
-    const digits = coefficient.toString(), scientific = digits.length + scale - 1;
-    if (scientific < -4 || scientific >= 16) return sign + digits[0] +
-      (digits.length > 1 ? "." + digits.slice(1) : "") + exponentText("e", scientific);
-    const point = digits.length + scale;
-    return sign + (point <= 0 ? "0." + "0".repeat(-point) + digits :
-      point >= digits.length ? digits + "0".repeat(point - digits.length) + ".0" :
-        digits.slice(0, point) + "." + digits.slice(point));
+    const digits = coefficient.toString();
+    return decimalRealDigits(digits, digits.length + scale - 1, 16, "e", false);
   }
   throw new Error("Finite binary64 value has no 17-digit decimal round trip.");
+}
+
+export function reprReal(value, charge = () => {}) {
+  if (Number.isNaN(value)) return "nan";
+  const sign = value < 0 || Object.is(value, -0) ? "-" : "";
+  if (!Number.isFinite(value)) return sign + "inf";
+  const {digits, fraction, suffix} = shortestRealDigits(Math.abs(value), charge);
+  const decimal = fraction ? "." + fraction : suffix ? "" : ".0";
+  return sign + digits + decimal + (suffix ?? "");
 }
 
 export function roundReal(value, ndigits, controls) {
