@@ -148,7 +148,8 @@
     "LA185A",
     "LA192A",
     "LA359",
-    "LA360"
+    "LA360",
+    "LA361"
   ],
   "cases": [
     {
@@ -58970,6 +58971,30 @@
       "stage": "LA360",
       "source": "try: compile(\"RF'''a\\n🦉\\n\\n\", \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
       "stdout": "SyntaxError ('unterminated triple-quoted f-string literal (detected at line 3)', ('fstring-payload.py', 1, 1, \"RF'''a\", 1, 1))\nfstring-payload.py 1 1 1 1 \"RF'''a\"\n(0, 0, \"RF'''a\\n🦉\\n\\n\")\n"
+    },
+    {
+      "id": "fstring-diagnostic-nested-depth-exec",
+      "stage": "LA361",
+      "source": "try: compile('f\"é{x:{y:{z : {w}}}}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('f-string: expressions nested too deeply', ('fstring-payload.py', 1, 14, 'f\"é{x:{y:{z : {w}}}}\"', 1, 14))\nfstring-payload.py 1 14 1 14 'f\"é{x:{y:{z : {w}}}}\"'\n(0, 0, 'f\"é{x:{y:{z : {w}}}}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-nested-depth-physical",
+      "stage": "LA361",
+      "source": "try: compile('f\"\"\"{x:{y:{z\\n:{w}}}}\"\"\"', \"fstring-payload.py\", 'single')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('f-string: expressions nested too deeply', ('fstring-payload.py', 2, 1, ':{w}}}}\"\"\"', 2, 1))\nfstring-payload.py 2 1 2 1 ':{w}}}}\"\"\"'\n(0, 0, 'f\"\"\"{x:{y:{z\\n:{w}}}}\"\"\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-nested-depth-eval",
+      "stage": "LA361",
+      "source": "try: compile(\"f'{x:{y:{z:{w}}}}'\", \"fstring-payload.py\", 'eval')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('f-string: expressions nested too deeply', ('fstring-payload.py', 1, 11, \"f'{x:{y:{z:{w}}}}'\", 1, 11))\nfstring-payload.py 1 11 1 11 \"f'{x:{y:{z:{w}}}}'\"\n(0, 0, \"f'{x:{y:{z:{w}}}}'\")\n"
+    },
+    {
+      "id": "fstring-diagnostic-nested-depth-column-zero",
+      "stage": "LA361",
+      "source": "try: compile('f\"\"\"{x:{y:{z:\\n{w}}}}\"\"\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('f-string: expressions nested too deeply', ('fstring-payload.py', 2, 0, '{w}}}}\"\"\"', 2, 0))\nfstring-payload.py 2 0 2 0 '{w}}}}\"\"\"'\n(0, 0, 'f\"\"\"{x:{y:{z:\\n{w}}}}\"\"\"\\n')\n"
     }
   ]
 }
