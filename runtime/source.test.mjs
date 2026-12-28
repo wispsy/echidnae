@@ -157,3 +157,22 @@ test("recognized deferred forms validate syntax, UTF-8 spans and profile boundar
   error("print((x:=7))", "COMPILE_BUDGET", {maxNodes: 2});
   error("type A[T] = list[T]", "COMPILE_BUDGET", {maxWork: tokenize("type A[T] = list[T]").stats.work});
 });
+
+test("formatted-string instructions verify operands, stack effects and profile version", () => {
+  const program = compileSource("1").program;
+  const make = (instructions, version = program.version) => {
+    const copy = structuredClone(program), block = copy.functions[0].blocks[0];
+    copy.version = version;
+    block.instructions = instructions;
+    block.source.spans = instructions.map(() => [1, 1, 1, 2]);
+    return copy;
+  };
+  const valid = [["const", 0], ["format-value"], ["build-string", 1], ["pop"], ["end"]];
+  assert.doesNotThrow(() => verifyFunctions(make(valid)));
+  assert.throws(() => verifyFunctions(make(valid, 3)));
+  for (const instruction of [["format-value", 1], ["build-string", -1], ["build-string", 257], ["build-string", 2]]) {
+    const code = make([valid[0], instruction, ...valid.slice(-2)]);
+    assert.throws(() => verifyFunctions(code));
+  }
+  assert.throws(() => verifyFunctions(make([["format-value"], ["pop"], ["end"]])), /stack underflow/);
+});

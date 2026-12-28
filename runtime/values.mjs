@@ -201,6 +201,14 @@ export class ValueRuntime {
     this.limit(points.length <= VALUE_LIMITS.text, "String length budget exceeded.");
     this.charge(points.length + 1); return this.make(64 + 4 * points.length, [], () => new StringValue(points));
   }
+  joinStringParts(parts) {
+    const length = parts.reduce((total, part) => total + part.points.length, 0);
+    this.limit(length <= VALUE_LIMITS.text, "String length budget exceeded.");
+    this.charge(length);
+    const points = [];
+    for (const part of parts) for (const point of part.points) points.push(point);
+    return this.string(points);
+  }
   text(value) {
     if (!(value instanceof StringValue)) return null;
     this.charge(value.points.length + 1);
