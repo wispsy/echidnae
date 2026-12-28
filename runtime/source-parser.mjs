@@ -1520,11 +1520,11 @@ class Parser {
     const start = this.peek(), type = start.literal?.type ?? "str", field = type === "bytes" ? "bytes" : "codepoints";
     let points = [], textStart = start, length = 0, formatted = false;
     const parts = [];
-    const append = token => {
+    const append = (token, added = token.literal[field]) => {
       if (!points.length) textStart = token;
-      length += token.literal[field].length;
+      length += added.length;
       if (length > SOURCE_LIMITS.text) this.fail("Adjacent string literal budget exceeded.", start, "COMPILE_BUDGET");
-      for (const point of token.literal[field]) points.push(point);
+      for (const point of added) points.push(point);
     };
     const flush = () => {
       if (points.length) parts.push(this.node("Literal", textStart, {literal: {type, [field]: points}}));
@@ -1543,8 +1543,13 @@ class Parser {
       while (!this.kind("f-end")) {
         if (this.kind("f-text")) { append(this.take()); continue; }
         if (!this.at("{")) this.fail("Expected formatted string text or a replacement field.");
-        flush();
         const opening = this.take(), value = this.expressionList();
+        const debug = this.eat("=");
+        if (debug) {
+          const label = this.lexed.source.slice(opening.end, this.peek().start);
+          append(opening, Array.from(label, char => char.codePointAt(0)));
+        }
+        flush();
         const bang = this.eat("!");
         let conversion = null;
         if (bang) {
@@ -1559,6 +1564,7 @@ class Parser {
           const text = this.kind("f-text") ? this.take() : null;
           spec = this.node("Literal", text ?? colon, {literal: text?.literal ?? {type: "str", codepoints: []}});
         }
+        if (debug && !bang && !colon) conversion = "r";
         this.expect("}");
         parts.push(this.node("FormattedValue", opening, {value, conversion, spec}));
       }
