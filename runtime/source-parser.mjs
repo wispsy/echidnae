@@ -1533,7 +1533,7 @@ class Parser {
   }
   stringExpression() {
     const start = this.peek(), type = start.literal?.type ?? "str", field = type === "bytes" ? "bytes" : "codepoints";
-    let points = [], textStart = start, length = 0, formatted = false;
+    let points = [], textStart = start, length = 0, formatted = false, mixed = false;
     const parts = [];
     const append = (token, added = token.literal[field]) => {
       if (!points.length) textStart = token;
@@ -1548,22 +1548,33 @@ class Parser {
     while (this.kind("string") || this.kind("f-start")) {
       if (this.kind("string")) {
         const token = this.take();
-        if (token.literal.type !== type) this.fail("Cannot mix bytes and nonbytes literals.", token);
-        append(token);
+        mixed ||= token.literal.type !== type;
+        if (!mixed) append(token);
         continue;
       }
-      if (type === "bytes") this.fail("Cannot mix bytes and nonbytes literals.");
+      mixed ||= type === "bytes";
       formatted = true;
       this.take();
-      for (const part of this.formattedParts(false)) {
+      const fields = this.formattedParts(false);
+      if (!mixed) for (const part of fields) {
         if (part.kind === "Literal") append(part);
         else { flush(); parts.push(part); }
       }
       this.take();
     }
+    if (mixed) this.mixedStringLiterals();
     if (!formatted) return this.node("Literal", start, {literal: {type, [field]: points}});
     flush();
     return this.node("FormattedString", start, {parts});
+  }
+  mixedStringLiterals() {
+    const next = this.peek();
+    const syntax = this.tokenDiagnostic("cannot mix bytes and nonbytes literals", next);
+    if (next.kind === "newline" && syntax.offset === 0 && syntax.end_offset === 0) {
+      syntax.offset = this.diagnostic(syntax.msg, this.previous.span).end_offset - 1;
+      syntax.end_offset = -1;
+    }
+    this.fail("Cannot mix bytes and nonbytes literals.", next, "SYNTAX", undefined, syntax);
   }
   formattedParts(specification) {
     const parts = [];

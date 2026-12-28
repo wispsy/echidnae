@@ -161,7 +161,8 @@
     "LA370",
     "LA371",
     "LA372",
-    "LA373"
+    "LA373",
+    "LA374"
   ],
   "cases": [
     {
@@ -59841,6 +59842,156 @@
       "stage": "LA373",
       "source": "try: compile('f\"é{x:\\\\', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
       "stdout": "SyntaxError ('unterminated f-string literal (detected at line 1)', ('fstring-payload.py', 1, 1, 'f\"é{x:\\\\', 1, 1))\nfstring-payload.py 1 1 1 1 'f\"é{x:\\\\'\n(0, 0, 'f\"é{x:\\\\\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-mixed-literals-bytes-first",
+      "stage": "LA374",
+      "source": "try: compile(\"b'a' f'{x}'\", \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('cannot mix bytes and nonbytes literals', ('fstring-payload.py', 1, 12, \"b'a' f'{x}'\\n\", 1, 13))\nfstring-payload.py 1 12 1 13 \"b'a' f'{x}'\\n\"\n(0, 0, \"b'a' f'{x}'\\n\")\n"
+    },
+    {
+      "id": "fstring-diagnostic-mixed-literals-fstring-first-eval",
+      "stage": "LA374",
+      "source": "try: compile(\"f'{x}' b'a'\", \"fstring-payload.py\", 'eval')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('cannot mix bytes and nonbytes literals', ('fstring-payload.py', 1, 11, \"f'{x}' b'a'\", 1, -1))\nfstring-payload.py 1 11 1 -1 \"f'{x}' b'a'\"\n(0, 0, \"f'{x}' b'a'\")\n"
+    },
+    {
+      "id": "fstring-diagnostic-mixed-literals-plain-single",
+      "stage": "LA374",
+      "source": "try: compile(\"b'a' 'x'\", \"fstring-payload.py\", 'single')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('cannot mix bytes and nonbytes literals', ('fstring-payload.py', 1, 8, \"b'a' 'x'\", 1, -1))\nfstring-payload.py 1 8 1 -1 \"b'a' 'x'\"\n(0, 0, \"b'a' 'x'\")\n"
+    },
+    {
+      "id": "fstring-diagnostic-mixed-literals-plain-exec",
+      "stage": "LA374",
+      "source": "try: compile(\"'a' b'x'\", \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('cannot mix bytes and nonbytes literals', ('fstring-payload.py', 1, 9, \"'a' b'x'\\n\", 1, 10))\nfstring-payload.py 1 9 1 10 \"'a' b'x'\\n\"\n(0, 0, \"'a' b'x'\\n\")\n"
+    },
+    {
+      "id": "fstring-diagnostic-mixed-literals-ending-in-text",
+      "stage": "LA374",
+      "source": "try: compile(\"b'a' f'{x}' 'b'\", \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('cannot mix bytes and nonbytes literals', ('fstring-payload.py', 1, 16, \"b'a' f'{x}' 'b'\\n\", 1, 17))\nfstring-payload.py 1 16 1 17 \"b'a' f'{x}' 'b'\\n\"\n(0, 0, \"b'a' f'{x}' 'b'\\n\")\n"
+    },
+    {
+      "id": "fstring-diagnostic-mixed-literals-ending-in-field",
+      "stage": "LA374",
+      "source": "try: compile(\"f'{x}' b'a' f'{y}'\", \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('cannot mix bytes and nonbytes literals', ('fstring-payload.py', 1, 19, \"f'{x}' b'a' f'{y}'\\n\", 1, 20))\nfstring-payload.py 1 19 1 20 \"f'{x}' b'a' f'{y}'\\n\"\n(0, 0, \"f'{x}' b'a' f'{y}'\\n\")\n"
+    },
+    {
+      "id": "fstring-diagnostic-mixed-literals-ending-in-bytes",
+      "stage": "LA374",
+      "source": "try: compile(\"b'a' f'{x}' b'bee'\", \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('cannot mix bytes and nonbytes literals', ('fstring-payload.py', 1, 19, \"b'a' f'{x}' b'bee'\\n\", 1, 20))\nfstring-payload.py 1 19 1 20 \"b'a' f'{x}' b'bee'\\n\"\n(0, 0, \"b'a' f'{x}' b'bee'\\n\")\n"
+    },
+    {
+      "id": "fstring-diagnostic-mixed-literals-before-operator",
+      "stage": "LA374",
+      "source": "try: compile(\"f'{x}' b'long' + str(y)\", \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('cannot mix bytes and nonbytes literals', ('fstring-payload.py', 1, 16, \"f'{x}' b'long' + str(y)\\n\", 1, 17))\nfstring-payload.py 1 16 1 17 \"f'{x}' b'long' + str(y)\\n\"\n(0, 0, \"f'{x}' b'long' + str(y)\\n\")\n"
+    },
+    {
+      "id": "fstring-diagnostic-mixed-literals-call",
+      "stage": "LA374",
+      "source": "try: compile(\"print(b'a' f'{x}')\", \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('cannot mix bytes and nonbytes literals', ('fstring-payload.py', 1, 18, \"print(b'a' f'{x}')\\n\", 1, 19))\nfstring-payload.py 1 18 1 19 \"print(b'a' f'{x}')\\n\"\n(0, 0, \"print(b'a' f'{x}')\\n\")\n"
+    },
+    {
+      "id": "fstring-diagnostic-mixed-literals-joined-bytes-first",
+      "stage": "LA374",
+      "source": "try: compile(\"(b'a'\\n f'{x}')\", \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('cannot mix bytes and nonbytes literals', ('fstring-payload.py', 2, 8, \" f'{x}')\\n\", 2, 9))\nfstring-payload.py 2 8 2 9 \" f'{x}')\\n\"\n(0, 0, \"(b'a'\\n f'{x}')\\n\")\n"
+    },
+    {
+      "id": "fstring-diagnostic-mixed-literals-joined-fstring-first",
+      "stage": "LA374",
+      "source": "try: compile(\"(f'{x}'\\n b'a')\", \"fstring-payload.py\", 'single')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('cannot mix bytes and nonbytes literals', ('fstring-payload.py', 2, 6, \" b'a')\", 2, 7))\nfstring-payload.py 2 6 2 7 \" b'a')\"\n(0, 0, \"(f'{x}'\\n b'a')\")\n"
+    },
+    {
+      "id": "fstring-diagnostic-mixed-literals-field",
+      "stage": "LA374",
+      "source": "try: compile('f\"{b\\'a\\' \\'b\\'}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('cannot mix bytes and nonbytes literals', ('fstring-payload.py', 1, 12, 'f\"{b\\'a\\' \\'b\\'}\"\\n', 1, 13))\nfstring-payload.py 1 12 1 13 'f\"{b\\'a\\' \\'b\\'}\"\\n'\n(0, 0, 'f\"{b\\'a\\' \\'b\\'}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-mixed-literals-field-three-tokens",
+      "stage": "LA374",
+      "source": "try: compile('f\"{b\\'a\\' \\'b\\' b\\'c\\'}\"', \"fstring-payload.py\", 'single')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('cannot mix bytes and nonbytes literals', ('fstring-payload.py', 1, 17, 'f\"{b\\'a\\' \\'b\\' b\\'c\\'}\"', 1, 18))\nfstring-payload.py 1 17 1 18 'f\"{b\\'a\\' \\'b\\' b\\'c\\'}\"'\n(0, 0, 'f\"{b\\'a\\' \\'b\\' b\\'c\\'}\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-mixed-literals-astral-text-first",
+      "stage": "LA374",
+      "source": "try: compile(\"f'🦉{x}' b'a'\", \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('cannot mix bytes and nonbytes literals', ('fstring-payload.py', 1, 13, \"f'🦉{x}' b'a'\\n\", 1, 14))\nfstring-payload.py 1 13 1 14 \"f'🦉{x}' b'a'\\n\"\n(0, 0, \"f'🦉{x}' b'a'\\n\")\n"
+    },
+    {
+      "id": "fstring-diagnostic-mixed-literals-astral-text-second",
+      "stage": "LA374",
+      "source": "try: compile(\"b'a' f'🦉{x}'\", \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('cannot mix bytes and nonbytes literals', ('fstring-payload.py', 1, 13, \"b'a' f'🦉{x}'\\n\", 1, 14))\nfstring-payload.py 1 13 1 14 \"b'a' f'🦉{x}'\\n\"\n(0, 0, \"b'a' f'🦉{x}'\\n\")\n"
+    },
+    {
+      "id": "fstring-diagnostic-mixed-literals-invalid-first-field",
+      "stage": "LA374",
+      "source": "try: compile(\"b'a' f'{x+}'\", \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 10, \"b'a' f'{x+}'\\n\", 1, 11))\nfstring-payload.py 1 10 1 11 \"b'a' f'{x+}'\\n\"\n(0, 0, \"b'a' f'{x+}'\\n\")\n"
+    },
+    {
+      "id": "fstring-diagnostic-mixed-literals-invalid-conversion",
+      "stage": "LA374",
+      "source": "try: compile(\"b'a' f'{x!q}'\", \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: invalid conversion character 'q': expected 's', 'r', or 'a'\", ('fstring-payload.py', 1, 11, \"b'a' f'{x!q}'\\n\", 1, 12))\nfstring-payload.py 1 11 1 12 \"b'a' f'{x!q}'\\n\"\n(0, 0, \"b'a' f'{x!q}'\\n\")\n"
+    },
+    {
+      "id": "fstring-diagnostic-mixed-literals-invalid-later-conversion",
+      "stage": "LA374",
+      "source": "try: compile(\"f'{x}' b'a' f'{y!q}'\", \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: invalid conversion character 'q': expected 's', 'r', or 'a'\", ('fstring-payload.py', 1, 18, \"f'{x}' b'a' f'{y!q}'\\n\", 1, 19))\nfstring-payload.py 1 18 1 19 \"f'{x}' b'a' f'{y!q}'\\n\"\n(0, 0, \"f'{x}' b'a' f'{y!q}'\\n\")\n"
+    },
+    {
+      "id": "fstring-diagnostic-mixed-literals-comment",
+      "stage": "LA374",
+      "source": "try: compile(\"b'a' f'{x}' # comment\", \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('cannot mix bytes and nonbytes literals', ('fstring-payload.py', 1, 13, \"b'a' f'{x}' # comment\\n\", 1, 23))\nfstring-payload.py 1 13 1 23 \"b'a' f'{x}' # comment\\n\"\n(0, 0, \"b'a' f'{x}' # comment\\n\")\n"
+    },
+    {
+      "id": "fstring-diagnostic-mixed-literals-semicolon",
+      "stage": "LA374",
+      "source": "try: compile(\"f'{x}' b'a'; pass\", \"fstring-payload.py\", 'single')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('cannot mix bytes and nonbytes literals', ('fstring-payload.py', 1, 12, \"f'{x}' b'a'; pass\", 1, 13))\nfstring-payload.py 1 12 1 13 \"f'{x}' b'a'; pass\"\n(0, 0, \"f'{x}' b'a'; pass\")\n"
+    },
+    {
+      "id": "fstring-diagnostic-mixed-literals-physical-newline",
+      "stage": "LA374",
+      "source": "try: compile(\"f'{x}' b'a'\\n\", \"fstring-payload.py\", 'eval')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('cannot mix bytes and nonbytes literals', ('fstring-payload.py', 1, 12, \"f'{x}' b'a'\\n\", 1, 13))\nfstring-payload.py 1 12 1 13 \"f'{x}' b'a'\\n\"\n(0, 0, \"f'{x}' b'a'\\n\")\n"
+    },
+    {
+      "id": "fstring-diagnostic-mixed-literals-triple-fstring",
+      "stage": "LA374",
+      "source": "try: compile(\"(b'a' f'''{x}\\ny''')\", \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('cannot mix bytes and nonbytes literals', ('fstring-payload.py', 2, 5, \"y''')\\n\", 2, 6))\nfstring-payload.py 2 5 2 6 \"y''')\\n\"\n(0, 0, \"(b'a' f'''{x}\\ny''')\\n\")\n"
+    },
+    {
+      "id": "fstring-diagnostic-mixed-literals-triple-bytes",
+      "stage": "LA374",
+      "source": "try: compile(\"(f'{x}' b'''aa\\nbb''')\", \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('cannot mix bytes and nonbytes literals', ('fstring-payload.py', 2, 6, \"bb''')\\n\", 2, 7))\nfstring-payload.py 2 6 2 7 \"bb''')\\n\"\n(0, 0, \"(f'{x}' b'''aa\\nbb''')\\n\")\n"
+    },
+    {
+      "id": "fstring-diagnostic-mixed-literals-nested-fstring",
+      "stage": "LA374",
+      "source": "try: compile('f\\'{(b\"a\" f\"{y}\")}\\'', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('cannot mix bytes and nonbytes literals', ('fstring-payload.py', 1, 16, 'f\\'{(b\"a\" f\"{y}\")}\\'\\n', 1, 17))\nfstring-payload.py 1 16 1 17 'f\\'{(b\"a\" f\"{y}\")}\\'\\n'\n(0, 0, 'f\\'{(b\"a\" f\"{y}\")}\\'\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-mixed-literals-nested-spec",
+      "stage": "LA374",
+      "source": "try: compile('f\"{x:{b\\'a\\' f\\'{y}\\'}}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('cannot mix bytes and nonbytes literals', ('fstring-payload.py', 1, 18, 'f\"{x:{b\\'a\\' f\\'{y}\\'}}\"\\n', 1, 19))\nfstring-payload.py 1 18 1 19 'f\"{x:{b\\'a\\' f\\'{y}\\'}}\"\\n'\n(0, 0, 'f\"{x:{b\\'a\\' f\\'{y}\\'}}\"\\n')\n"
     }
   ]
 }

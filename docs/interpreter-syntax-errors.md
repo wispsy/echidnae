@@ -979,3 +979,8 @@ LA-373 distinguishes a final backslash or escaped final physical newline in
 a format specification from a bare newline. The escaped end reports the
 unterminated outer f-string at its opening location. Further format text
 and unescaped newlines preserve their usual diagnostics.
+
+LA-374 qualifies adjacent bytes and text literals, including formatted
+literals. The diagnostic selects the next token after the literal run.
+Parsed replacement fields can supply an earlier diagnostic. Comments,
+physical newlines and implicit EOF retain their distinct native ranges.
