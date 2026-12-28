@@ -1019,3 +1019,9 @@ LA-380 qualifies a conditional expression with no test immediately before
 an adopted field marker. The native range starts at the `if` token or at
 the opening delimiter of a malformed leading group. A format colon before
 the required `else` also selects the field-suffix diagnostic.
+
+LA-381 qualifies the missing-`else` range when a conditional test contains
+a complete prefix followed by an unfinished operator. A missing alternative
+with a lone operator selects the expected-expression diagnostic at that
+operator. A complete alternative followed by a dangling operator uses the
+outer field suffix or its enclosing group's diagnostic.

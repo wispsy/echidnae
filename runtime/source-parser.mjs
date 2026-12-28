@@ -1231,21 +1231,31 @@ class Parser {
       }
       if (this.expressionBoundary()) this.fail("Expected a conditional-expression test.", this.peek(), "SYNTAX", undefined,
         this.comprehensionClauseFields ? this.tokenDiagnostic("invalid syntax") : undefined);
-      const before = this.conditionalTest; this.conditionalTest = true;
+      const before = this.conditionalTest, testStart = this.index;
+      this.conditionalTest = true;
       let test;
-      try { test = this.disjunction(); } finally { this.conditionalTest = before; }
+      try {
+        test = this.disjunction();
+      } catch (error) {
+        if (this.formattedField !== null && this.formattedOperandError(error) && this.formattedOperandBoundary()) {
+          const operator = this.formattedIncompleteOperator(testStart);
+          const last = this.tokens[operator - 1];
+          if (operator > testStart && last.value !== ")") {
+            const syntax = this.conditionalElseDiagnostic(body, last);
+            this.fail("Expected 'else' after 'if' expression.", this.peek(), "SYNTAX", undefined, syntax);
+          }
+          if (this.formattedUnclosedGroup(testStart) === testStart && testStart > this.formattedField &&
+              this.formattedUnclosedGroup(this.formattedField) === testStart)
+            this.formattedOperandFailure(error.message, FORMATTED_SUFFIX_MESSAGE, conditional);
+        }
+        throw error;
+      } finally {
+        this.conditionalTest = before;
+      }
       if (!this.at("else")) {
         if (this.peek().formatSpecifier)
           this.formattedOperandFailure("Expected 'else' after 'if' expression.", FORMATTED_SUFFIX_MESSAGE, conditional);
-        const first = this.nativeRanges.get(body) ?? body.span, last = this.nativeRanges.get(test) ?? test.span;
-        const syntax = this.comprehensionClauseFields && !this.at(":") ? this.diagnostic("expected 'else' after 'if' expression",
-          [first[0], first[1], last[2], last[3]]) : undefined;
-        if (syntax && this.peek().span[0] !== first[0]) syntax.text = syntax.text.replace(/\n$/, "");
-        if (syntax && first[0] !== last[2]) {
-          syntax.text = syntax.text.replace(/\n$/, "");
-          const bytes = new TextEncoder().encode(syntax.text + "\0");
-          syntax.end_offset = Array.from(new TextDecoder().decode(bytes.subarray(0, last[3]))).length;
-        }
+        const syntax = this.comprehensionClauseFields && !this.at(":") ? this.conditionalElseDiagnostic(body, test) : undefined;
         this.fail("Expected 'else' after 'if' expression.", this.peek(), "SYNTAX", undefined, syntax);
       }
       this.expect("else");
@@ -1259,9 +1269,36 @@ class Parser {
         }
         this.fail("Expected an expression after 'else'.", this.peek(), "SYNTAX", undefined, syntax);
       }
-      const otherwise = this.expression();
+      const start = this.index;
+      let otherwise;
+      try {
+        otherwise = this.expression();
+      } catch (error) {
+        if (this.formattedField !== null && this.formattedOperandError(error)) {
+          const first = this.tokens[start];
+          const bareStar = this.index === start && this.at("*") && this.formattedOperandBoundary(1);
+          if (bareStar || this.formattedOperandBoundary()) {
+            const operator = this.formattedIncompleteOperator(start);
+            if (bareStar || operator === start)
+              this.formattedOperandFailure(error.message, "expected expression after 'else', but statement is given", first);
+            if (operator !== null && this.formattedUnclosedGroup(this.formattedField) === undefined)
+              this.formattedOperandFailure(error.message, FORMATTED_SUFFIX_MESSAGE, this.tokens[operator]);
+          }
+        }
+        throw error;
+      }
       return this.node("Conditional", body, {body, test, otherwise}, otherwise);
     });
+  }
+  conditionalElseDiagnostic(body, test) {
+    const first = this.nativeRanges.get(body) ?? body.span, last = this.nativeRanges.get(test) ?? test.span;
+    const syntax = this.diagnostic("expected 'else' after 'if' expression", [first[0], first[1], last[2], last[3]]);
+    if (this.peek().span[0] !== first[0] || first[0] !== last[2]) syntax.text = syntax.text.replace(/\n$/, "");
+    if (first[0] !== last[2]) {
+      const bytes = new TextEncoder().encode(syntax.text + "\0");
+      syntax.end_offset = Array.from(new TextDecoder().decode(bytes.subarray(0, last[3]))).length;
+    }
+    return syntax;
   }
   disjunction() {
     let value = this.conjunction();
@@ -1693,7 +1730,7 @@ class Parser {
       }
       const boundary = [",", "}", "!", ":", "=", "else", "."].some(value => this.at(value));
       if (attribute || missing && boundary) {
-        const operator = this.formattedIncompleteOperator(start);
+        const operator = this.tokens[this.formattedIncompleteOperator(start)];
         if (operator) {
           const message = operator === this.tokens[start] ? FORMATTED_START_MESSAGE : FORMATTED_SUFFIX_MESSAGE;
           this.formattedOperandFailure(error.message, message, operator);
@@ -1703,6 +1740,15 @@ class Parser {
     } finally {
       this.formattedField = before;
     }
+  }
+  formattedOperandError(error) {
+    return error instanceof SourceError && error.code === "SYNTAX" &&
+      ["Expected an expression.", "Expected 'in'."].includes(error.message);
+  }
+  formattedOperandBoundary(ahead = 0) {
+    const token = this.peek(ahead);
+    return (token.kind === "op" || token.kind === "keyword") &&
+      [",", ")", "]", "}", "!", ":", "=", "else", "."].includes(token.value);
   }
   formattedOperandFailure(message, nativeMessage, token) {
     const syntax = this.tokenDiagnostic(nativeMessage, token);
@@ -1732,7 +1778,6 @@ class Parser {
       index--;
     }
     if (index === this.index) return null;
-    const operator = this.tokens[index];
     let depth = 0;
     for (let cursor = start; cursor < index; cursor++) {
       this.charge();
@@ -1741,7 +1786,7 @@ class Parser {
       if (token.kind === "f-start" || ["(", "[", "{"].includes(token.value)) depth++;
       if (token.kind === "f-end" || [")", "]", "}"].includes(token.value)) depth--;
     }
-    return depth ? null : operator;
+    return depth ? null : index;
   }
   formattedSuffix(value, debug, bang) {
     const token = this.peek();

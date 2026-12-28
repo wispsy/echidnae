@@ -168,7 +168,8 @@
     "LA377",
     "LA378",
     "LA379",
-    "LA380"
+    "LA380",
+    "LA381"
   ],
   "cases": [
     {
@@ -60628,6 +60629,150 @@
       "stage": "LA380",
       "source": "try: compile('f\"{x if y!r}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
       "stdout": "SyntaxError (\"expected 'else' after 'if' expression\", ('fstring-payload.py', 1, 4, 'f\"{x if y!r}\"\\n', 1, 10))\nfstring-payload.py 1 4 1 10 'f\"{x if y!r}\"\\n'\n(0, 0, 'f\"{x if y!r}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-conditional-operand-binary",
+      "stage": "LA381",
+      "source": "try: compile('f\"{x if y+}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"expected 'else' after 'if' expression\", ('fstring-payload.py', 1, 4, 'f\"{x if y+}\"\\n', 1, 10))\nfstring-payload.py 1 4 1 10 'f\"{x if y+}\"\\n'\n(0, 0, 'f\"{x if y+}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-conditional-operand-before-else",
+      "stage": "LA381",
+      "source": "try: compile('f\"{x if y + else z}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"expected 'else' after 'if' expression\", ('fstring-payload.py', 1, 4, 'f\"{x if y + else z}\"\\n', 1, 10))\nfstring-payload.py 1 4 1 10 'f\"{x if y + else z}\"\\n'\n(0, 0, 'f\"{x if y + else z}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-conditional-operand-boolean",
+      "stage": "LA381",
+      "source": "try: compile('f\"{x if y and}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"expected 'else' after 'if' expression\", ('fstring-payload.py', 1, 4, 'f\"{x if y and}\"\\n', 1, 10))\nfstring-payload.py 1 4 1 10 'f\"{x if y and}\"\\n'\n(0, 0, 'f\"{x if y and}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-conditional-operand-comparison",
+      "stage": "LA381",
+      "source": "try: compile('f\"{x if y is not}\"', \"fstring-payload.py\", 'single')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"expected 'else' after 'if' expression\", ('fstring-payload.py', 1, 4, 'f\"{x if y is not}\"', 1, 10))\nfstring-payload.py 1 4 1 10 'f\"{x if y is not}\"'\n(0, 0, 'f\"{x if y is not}\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-conditional-operand-format",
+      "stage": "LA381",
+      "source": "try: compile('f\"{x if y+:>4}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"expected 'else' after 'if' expression\", ('fstring-payload.py', 1, 4, 'f\"{x if y+:>4}\"\\n', 1, 10))\nfstring-payload.py 1 4 1 10 'f\"{x if y+:>4}\"\\n'\n(0, 0, 'f\"{x if y+:>4}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-conditional-operand-conversion",
+      "stage": "LA381",
+      "source": "try: compile('f\"{x if y+!r}\"', \"fstring-payload.py\", 'eval')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"expected 'else' after 'if' expression\", ('fstring-payload.py', 1, 4, 'f\"{x if y+!r}\"', 1, 10))\nfstring-payload.py 1 4 1 10 'f\"{x if y+!r}\"'\n(0, 0, 'f\"{x if y+!r}\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-conditional-operand-group",
+      "stage": "LA381",
+      "source": "try: compile('f\"{(x if y+)}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"expected 'else' after 'if' expression\", ('fstring-payload.py', 1, 5, 'f\"{(x if y+)}\"\\n', 1, 11))\nfstring-payload.py 1 5 1 11 'f\"{(x if y+)}\"\\n'\n(0, 0, 'f\"{(x if y+)}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-conditional-operand-list",
+      "stage": "LA381",
+      "source": "try: compile('f\"{[x if y+]}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"expected 'else' after 'if' expression\", ('fstring-payload.py', 1, 5, 'f\"{[x if y+]}\"\\n', 1, 11))\nfstring-payload.py 1 5 1 11 'f\"{[x if y+]}\"\\n'\n(0, 0, 'f\"{[x if y+]}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-conditional-operand-multiline",
+      "stage": "LA381",
+      "source": "try: compile('f\"\"\"{x if y+\\n}\"\"\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"expected 'else' after 'if' expression\", ('fstring-payload.py', 1, 6, 'f\"\"\"{x if y+', 1, 12))\nfstring-payload.py 1 6 1 12 'f\"\"\"{x if y+'\n(0, 0, 'f\"\"\"{x if y+\\n}\"\"\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-conditional-operand-constant",
+      "stage": "LA381",
+      "source": "try: compile('f\"{x if False+}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"expected 'else' after 'if' expression\", ('fstring-payload.py', 1, 4, 'f\"{x if False+}\"\\n', 1, 14))\nfstring-payload.py 1 4 1 14 'f\"{x if False+}\"\\n'\n(0, 0, 'f\"{x if False+}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-conditional-operand-integer",
+      "stage": "LA381",
+      "source": "try: compile('f\"{x if 99+}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"expected 'else' after 'if' expression\", ('fstring-payload.py', 1, 4, 'f\"{x if 99+}\"\\n', 1, 11))\nfstring-payload.py 1 4 1 11 'f\"{x if 99+}\"\\n'\n(0, 0, 'f\"{x if 99+}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-conditional-operand-alternative-binary",
+      "stage": "LA381",
+      "source": "try: compile('f\"{x if y else z+}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 17, 'f\"{x if y else z+}\"\\n', 1, 18))\nfstring-payload.py 1 17 1 18 'f\"{x if y else z+}\"\\n'\n(0, 0, 'f\"{x if y else z+}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-conditional-operand-alternative-unary",
+      "stage": "LA381",
+      "source": "try: compile('f\"{x if y else +}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"expected expression after 'else', but statement is given\", ('fstring-payload.py', 1, 16, 'f\"{x if y else +}\"\\n', 1, 17))\nfstring-payload.py 1 16 1 17 'f\"{x if y else +}\"\\n'\n(0, 0, 'f\"{x if y else +}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-conditional-operand-alternative-not",
+      "stage": "LA381",
+      "source": "try: compile('f\"{x if y else not}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"expected expression after 'else', but statement is given\", ('fstring-payload.py', 1, 16, 'f\"{x if y else not}\"\\n', 1, 19))\nfstring-payload.py 1 16 1 19 'f\"{x if y else not}\"\\n'\n(0, 0, 'f\"{x if y else not}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-conditional-operand-alternative-star",
+      "stage": "LA381",
+      "source": "try: compile('f\"{x if y else *}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"expected expression after 'else', but statement is given\", ('fstring-payload.py', 1, 16, 'f\"{x if y else *}\"\\n', 1, 17))\nfstring-payload.py 1 16 1 17 'f\"{x if y else *}\"\\n'\n(0, 0, 'f\"{x if y else *}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-conditional-operand-alternative-conversion",
+      "stage": "LA381",
+      "source": "try: compile('f\"{x if y else +!r}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"expected expression after 'else', but statement is given\", ('fstring-payload.py', 1, 16, 'f\"{x if y else +!r}\"\\n', 1, 17))\nfstring-payload.py 1 16 1 17 'f\"{x if y else +!r}\"\\n'\n(0, 0, 'f\"{x if y else +!r}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-conditional-operand-alternative-unary-format",
+      "stage": "LA381",
+      "source": "try: compile('f\"{x if y else +:4}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"expected expression after 'else', but statement is given\", ('fstring-payload.py', 1, 16, 'f\"{x if y else +:4}\"\\n', 1, 17))\nfstring-payload.py 1 16 1 17 'f\"{x if y else +:4}\"\\n'\n(0, 0, 'f\"{x if y else +:4}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-conditional-operand-alternative-binary-format",
+      "stage": "LA381",
+      "source": "try: compile('f\"{x if y else z+:4}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 17, 'f\"{x if y else z+:4}\"\\n', 1, 18))\nfstring-payload.py 1 17 1 18 'f\"{x if y else z+:4}\"\\n'\n(0, 0, 'f\"{x if y else z+:4}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-conditional-operand-compound-test",
+      "stage": "LA381",
+      "source": "try: compile('f\"{x if y and z+}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"expected 'else' after 'if' expression\", ('fstring-payload.py', 1, 4, 'f\"{x if y and z+}\"\\n', 1, 16))\nfstring-payload.py 1 4 1 16 'f\"{x if y and z+}\"\\n'\n(0, 0, 'f\"{x if y and z+}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-conditional-operand-list-alternative",
+      "stage": "LA381",
+      "source": "try: compile('f\"{[x if y else +]}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"expected expression after 'else', but statement is given\", ('fstring-payload.py', 1, 17, 'f\"{[x if y else +]}\"\\n', 1, 18))\nfstring-payload.py 1 17 1 18 'f\"{[x if y else +]}\"\\n'\n(0, 0, 'f\"{[x if y else +]}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-conditional-operand-binary-chain",
+      "stage": "LA381",
+      "source": "try: compile('f\"{x if y+z+}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"expected 'else' after 'if' expression\", ('fstring-payload.py', 1, 4, 'f\"{x if y+z+}\"\\n', 1, 12))\nfstring-payload.py 1 4 1 12 'f\"{x if y+z+}\"\\n'\n(0, 0, 'f\"{x if y+z+}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-conditional-operand-unary-tail",
+      "stage": "LA381",
+      "source": "try: compile('f\"{x if y+ +}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"expected 'else' after 'if' expression\", ('fstring-payload.py', 1, 4, 'f\"{x if y+ +}\"\\n', 1, 10))\nfstring-payload.py 1 4 1 10 'f\"{x if y+ +}\"\\n'\n(0, 0, 'f\"{x if y+ +}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-conditional-operand-bad-attribute",
+      "stage": "LA381",
+      "source": "try: compile('f\"{x if y+.}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"expected 'else' after 'if' expression\", ('fstring-payload.py', 1, 4, 'f\"{x if y+.}\"\\n', 1, 10))\nfstring-payload.py 1 4 1 10 'f\"{x if y+.}\"\\n'\n(0, 0, 'f\"{x if y+.}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-conditional-operand-group-tail",
+      "stage": "LA381",
+      "source": "try: compile('f\"{x if (y+) }\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 6, 'f\"{x if (y+) }\"\\n', 1, 8))\nfstring-payload.py 1 6 1 8 'f\"{x if (y+) }\"\\n'\n(0, 0, 'f\"{x if (y+) }\"\\n')\n"
     }
   ]
 }
