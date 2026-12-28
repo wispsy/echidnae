@@ -149,7 +149,10 @@
     "LA192A",
     "LA359",
     "LA360",
-    "LA361"
+    "LA361",
+    "LA362",
+    "LA363",
+    "LA364"
   ],
   "cases": [
     {
@@ -58995,6 +58998,144 @@
       "stage": "LA361",
       "source": "try: compile('f\"\"\"{x:{y:{z:\\n{w}}}}\"\"\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
       "stdout": "SyntaxError ('f-string: expressions nested too deeply', ('fstring-payload.py', 2, 0, '{w}}}}\"\"\"', 2, 0))\nfstring-payload.py 2 0 2 0 '{w}}}}\"\"\"'\n(0, 0, 'f\"\"\"{x:{y:{z:\\n{w}}}}\"\"\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-empty-close-exec",
+      "stage": "LA362",
+      "source": "try: compile('value=f\"🦉{ }\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: valid expression required before '}'\", ('fstring-payload.py', 1, 12, 'value=f\"🦉{ }\"\\n', 1, 13))\nfstring-payload.py 1 12 1 13 'value=f\"🦉{ }\"\\n'\n(0, 0, 'value=f\"🦉{ }\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-empty-colon-eval",
+      "stage": "LA362",
+      "source": "try: compile('f\"{:>5}\"', \"fstring-payload.py\", 'eval')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: valid expression required before ':'\", ('fstring-payload.py', 1, 4, 'f\"{:>5}\"', 1, 5))\nfstring-payload.py 1 4 1 5 'f\"{:>5}\"'\n(0, 0, 'f\"{:>5}\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-empty-conversion-single",
+      "stage": "LA362",
+      "source": "try: compile('f\"{!r}\"', \"fstring-payload.py\", 'single')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: valid expression required before '!'\", ('fstring-payload.py', 1, 4, 'f\"{!r}\"', 1, 5))\nfstring-payload.py 1 4 1 5 'f\"{!r}\"'\n(0, 0, 'f\"{!r}\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-empty-debug-exec",
+      "stage": "LA362",
+      "source": "try: compile('f\"{=x}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: valid expression required before '='\", ('fstring-payload.py', 1, 4, 'f\"{=x}\"\\n', 1, 5))\nfstring-payload.py 1 4 1 5 'f\"{=x}\"\\n'\n(0, 0, 'f\"{=x}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-empty-after-comment",
+      "stage": "LA362",
+      "source": "try: compile('f\"{# field\\n}\"', \"fstring-payload.py\", 'eval')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: valid expression required before '}'\", ('fstring-payload.py', 2, 1, '}\"', 2, 2))\nfstring-payload.py 2 1 2 2 '}\"'\n(0, 0, 'f\"{# field\\n}\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-empty-nested",
+      "stage": "LA362",
+      "source": "try: compile('f\"{3:{}}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: valid expression required before '}'\", ('fstring-payload.py', 1, 7, 'f\"{3:{}}\"\\n', 1, 8))\nfstring-payload.py 1 7 1 8 'f\"{3:{}}\"\\n'\n(0, 0, 'f\"{3:{}}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-conversion-invalid-identifier",
+      "stage": "LA363",
+      "source": "try: compile('f\"{x!éxyz}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: invalid conversion character 'éxyz': expected 's', 'r', or 'a'\", ('fstring-payload.py', 1, 6, 'f\"{x!éxyz}\"\\n', 1, 10))\nfstring-payload.py 1 6 1 10 'f\"{x!éxyz}\"\\n'\n(0, 0, 'f\"{x!éxyz}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-conversion-normalized-invalid",
+      "stage": "LA363",
+      "source": "try: compile('f\"{x!K}\"', \"fstring-payload.py\", 'eval')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: invalid conversion character 'K': expected 's', 'r', or 'a'\", ('fstring-payload.py', 1, 6, 'f\"{x!K}\"', 1, 7))\nfstring-payload.py 1 6 1 7 'f\"{x!K}\"'\n(0, 0, 'f\"{x!K}\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-conversion-missing-before-colon",
+      "stage": "LA363",
+      "source": "try: compile('f\"{x!   :}\"', \"fstring-payload.py\", 'single')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('f-string: missing conversion character', ('fstring-payload.py', 1, 9, 'f\"{x!   :}\"', 1, 10))\nfstring-payload.py 1 9 1 10 'f\"{x!   :}\"'\n(0, 0, 'f\"{x!   :}\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-conversion-missing-before-close",
+      "stage": "LA363",
+      "source": "try: compile('f\"{x!# comment\\n}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('f-string: missing conversion character', ('fstring-payload.py', 2, 1, '}\"\\n', 2, 2))\nfstring-payload.py 2 1 2 2 '}\"\\n'\n(0, 0, 'f\"{x!# comment\\n}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-conversion-invalid-operator",
+      "stage": "LA363",
+      "source": "try: compile('f\"{x! +}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('f-string: invalid conversion character', ('fstring-payload.py', 1, 7, 'f\"{x! +}\"\\n', 1, 8))\nfstring-payload.py 1 7 1 8 'f\"{x! +}\"\\n'\n(0, 0, 'f\"{x! +}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-conversion-invalid-keyword",
+      "stage": "LA363",
+      "source": "try: compile('f\"{x! True}\"', \"fstring-payload.py\", 'eval')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('f-string: invalid conversion character', ('fstring-payload.py', 1, 7, 'f\"{x! True}\"', 1, 11))\nfstring-payload.py 1 7 1 11 'f\"{x! True}\"'\n(0, 0, 'f\"{x! True}\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-conversion-separated",
+      "stage": "LA363",
+      "source": "try: compile('f\"é{x! q}\"', \"fstring-payload.py\", 'eval')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('f-string: conversion type must come right after the exclamation mark', ('fstring-payload.py', 1, 6, 'f\"é{x! q}\"', 1, 9))\nfstring-payload.py 1 6 1 9 'f\"é{x! q}\"'\n(0, 0, 'f\"é{x! q}\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-conversion-separated-multiline",
+      "stage": "LA363",
+      "source": "try: compile('f\"{é! # note\\nr}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('f-string: conversion type must come right after the exclamation mark', ('fstring-payload.py', 1, 5, 'f\"{é! # note', 2, 2))\nfstring-payload.py 1 5 2 2 'f\"{é! # note'\n(0, 0, 'f\"{é! # note\\nr}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-conversion-invalid-quoted",
+      "stage": "LA363",
+      "source": "try: compile('f\"{x!\\'s\\'}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('f-string: invalid conversion character', ('fstring-payload.py', 1, 6, 'f\"{x!\\'s\\'}\"\\n', 1, 9))\nfstring-payload.py 1 6 1 9 'f\"{x!\\'s\\'}\"\\n'\n(0, 0, 'f\"{x!\\'s\\'}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-suffix-debug",
+      "stage": "LA364",
+      "source": "try: compile('f\"é{x=>}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '!', or ':', or '}'\", ('fstring-payload.py', 1, 7, 'f\"é{x=>}\"\\n', 1, 8))\nfstring-payload.py 1 7 1 8 'f\"é{x=>}\"\\n'\n(0, 0, 'f\"é{x=>}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-suffix-double-debug",
+      "stage": "LA364",
+      "source": "try: compile('f\"{ x = = }\"', \"fstring-payload.py\", 'eval')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '!', or ':', or '}'\", ('fstring-payload.py', 1, 9, 'f\"{ x = = }\"', 1, 10))\nfstring-payload.py 1 9 1 10 'f\"{ x = = }\"'\n(0, 0, 'f\"{ x = = }\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-suffix-conversion",
+      "stage": "LA364",
+      "source": "try: compile('f\"{x!r==1}\"', \"fstring-payload.py\", 'single')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting ':' or '}'\", ('fstring-payload.py', 1, 7, 'f\"{x!r==1}\"', 1, 9))\nfstring-payload.py 1 7 1 9 'f\"{x!r==1}\"'\n(0, 0, 'f\"{x!r==1}\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-suffix-conversion-next-line",
+      "stage": "LA364",
+      "source": "try: compile('f\"{x!r \\n y}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting ':' or '}'\", ('fstring-payload.py', 2, 2, ' y}\"\\n', 2, 3))\nfstring-payload.py 2 2 2 3 ' y}\"\\n'\n(0, 0, 'f\"{x!r \\n y}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-suffix-expression-keyword",
+      "stage": "LA364",
+      "source": "try: compile('f\"{x as y}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 6, 'f\"{x as y}\"\\n', 1, 8))\nfstring-payload.py 1 6 1 8 'f\"{x as y}\"\\n'\n(0, 0, 'f\"{x as y}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-suffix-expression-string",
+      "stage": "LA364",
+      "source": "try: compile('f\"{x \\'text\\'}\"', \"fstring-payload.py\", 'single')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 1, 6, 'f\"{x \\'text\\'}\"', 1, 12))\nfstring-payload.py 1 6 1 12 'f\"{x \\'text\\'}\"'\n(0, 0, 'f\"{x \\'text\\'}\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-suffix-adjacent-identifier",
+      "stage": "LA364",
+      "source": "try: compile('f\"{(x) 雪=}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('invalid syntax. Perhaps you forgot a comma?', ('fstring-payload.py', 1, 5, 'f\"{(x) 雪=}\"\\n', 1, 9))\nfstring-payload.py 1 5 1 9 'f\"{(x) 雪=}\"\\n'\n(0, 0, 'f\"{(x) 雪=}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-suffix-adjacent-constant",
+      "stage": "LA364",
+      "source": "try: compile('f\"{x True}\"', \"fstring-payload.py\", 'eval')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('invalid syntax. Perhaps you forgot a comma?', ('fstring-payload.py', 1, 4, 'f\"{x True}\"', 1, 10))\nfstring-payload.py 1 4 1 10 'f\"{x True}\"'\n(0, 0, 'f\"{x True}\"')\n"
     }
   ]
 }

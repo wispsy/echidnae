@@ -50,7 +50,8 @@
     "LA355",
     "LA356",
     "LA357",
-    "LA358"
+    "LA358",
+    "LA363"
   ],
   "cases": [
     {
@@ -2646,6 +2647,16 @@
       "stage": "LA358",
       "source": "class Record:\n @property\n def value(self): return self\n def __format__(self,spec): return '<'+spec+'>'\nclass Fields:\n def __getitem__(self,key):\n  return Record() if key=='record' else '\u00e9'\nprint('{record.value:{fill!a}}'.format_map(Fields()))\nprint(str.format('{0[1].value:ready}', [0,Record()]))\n",
       "stdout": "<'\\xe9'>\n<ready>\n"
+    },
+    {
+      "id": "fstring-normalized-conversions",
+      "stage": "LA363",
+      "source": "print(f\"{'\u00e9'!\uff53} {'\u00e9'!\uff52} {'\u00e9'!\uff41}\")\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "\u00e9 '\u00e9' '\\xe9'\n"
     }
   ]
 }
