@@ -217,7 +217,7 @@ class Scanner {
   }
   formattedText(context, start, specDepth = null) {
     const specification = specDepth !== null;
-    let textStart = this.point(), textOffset = this.offset, points = [];
+    let textStart = this.point(), textOffset = this.offset, points = [], escapedEnd = false;
     const add = point => {
       if (points.length >= SOURCE_LIMITS.text) this.fail("COMPILE_BUDGET", "String literal budget exceeded.", textStart);
       points.push(point);
@@ -261,12 +261,16 @@ class Scanner {
         textStart = this.point();
         textOffset = this.offset;
       } else if (this.take() === "\\") {
-        if (!this.peek()) break;
-        if (["{", "}"].includes(this.peek())) add(92);
-        else this.stringEscape(context.raw, false, textStart, add);
+        const next = this.peek();
+        if (["{", "}"].includes(next)) add(92);
+        else if (next) this.stringEscape(context.raw, false, textStart, add);
+        if (!next || next === "\n" && !this.peek()) {
+          escapedEnd = true;
+          break;
+        }
       } else add(char.codePointAt(0));
     }
-    if (specification && !context.triple && (this.peek() === "\n" || this.mode === "exec")) {
+    if (specification && !context.triple && !escapedEnd && (this.peek() === "\n" || this.mode === "exec")) {
       const message = "f-string: newlines are not allowed in format specifiers for single quoted f-strings";
       const syntax = this.diagnostic(message, this.point(), undefined, {stripNewline: true});
       this.fail("SYNTAX", "Unterminated formatted string literal.", start, undefined, syntax);
