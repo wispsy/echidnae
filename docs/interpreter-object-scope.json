@@ -791,12 +791,6 @@
     },
     {
       "path": "runtime/source-tokens.mjs",
-      "site": "if (specification) this.fail(\"UNSUPPORTED\", \"Nested formatted string specifications are outside this source profile.\", braceStart);",
-      "owner": "#127",
-      "boundary": "Replacement fields nested inside a format specification."
-    },
-    {
-      "path": "runtime/source-tokens.mjs",
       "site": "else if (next === \"N\" && !bytes) this.fail(\"UNSUPPORTED\", \"Named Unicode escapes require a separately adopted name database.\", start);",
       "owner": "#126",
       "boundary": "Named Unicode database/library selection."

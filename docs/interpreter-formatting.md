@@ -378,3 +378,25 @@ through the debug equals sign and up to the next field delimiter. A debug
 field defaults to `!r` when it has neither an explicit conversion nor a
 format specification. An explicit empty specification still uses the
 normal empty-specification format protocol.
+
+## Nested specifications and multiline expressions
+
+Nested fields build the outer format specification. The outer value and its
+conversion run before the nested fields. The outer format call runs after
+the completed specification is available. The admitted depth is two nested
+specification fields, as in the pinned CPython release. A nested f-string
+literal has its own specification depth and still counts toward the overall
+source nesting budget.
+
+Embedded expressions use the surrounding Python scope and admit reused
+quotes, comments, physical continuations and multiline expressions. A debug
+label omits comments belonging to its own replacement field and preserves
+the source of nested quoted literals. Format callbacks retain the field and
+callback spans, and may pause or raise through the normal execution machine.
+
+The pinned corpus covers both source profiles. Isolated npm installation
+and the offline wheel console exercise composed reports, and the wheel
+console exercises stopping inside a nested format callback and restarting
+with fresh source. Exact malformed f-string diagnostics, named Unicode
+escapes, t-strings and structured template APIs retain their existing
+ownership.

@@ -1194,13 +1194,14 @@ class Parser {
     if (this.at(":=")) this.fail("An assignment expression requires a bare identifier target.");
     return value;
   }
-  expression() {
+  expression(formattedField = false) {
     return this.guard(() => {
       if (this.at("yield")) {
         const start = this.take();
         if (!this.functionDepth) this.fail("Yield outside a function.", start);
         const delegate = !!this.eat("from");
-        const value = !delegate && (this.ending() || this.at(")")) ? null : this.expressionList();
+        const bare = this.ending() || this.at(")") || formattedField && ["}", ":", "!", "="].some(token => this.at(token));
+        const value = !delegate && bare ? null : this.expressionList();
         return this.node("Yield", start, {value, delegate});
       }
       if (this.at("lambda")) return this.lambda();
@@ -1540,39 +1541,65 @@ class Parser {
       if (type === "bytes") this.fail("Cannot mix bytes and nonbytes literals.");
       formatted = true;
       this.take();
-      while (!this.kind("f-end")) {
-        if (this.kind("f-text")) { append(this.take()); continue; }
-        if (!this.at("{")) this.fail("Expected formatted string text or a replacement field.");
-        const opening = this.take(), value = this.expressionList();
-        const debug = this.eat("=");
-        if (debug) {
-          const label = this.lexed.source.slice(opening.end, this.peek().start);
-          append(opening, Array.from(label, char => char.codePointAt(0)));
-        }
-        flush();
-        const bang = this.eat("!");
-        let conversion = null;
-        if (bang) {
-          const flag = this.peek();
-          if (flag.kind !== "name" || flag.start !== bang.end || !["s", "r", "a"].includes(this.lexed.source.slice(flag.start, flag.end)))
-            this.fail("Invalid formatted string conversion.", flag);
-          conversion = this.take().value;
-        }
-        const colon = this.eat(":");
-        let spec = null;
-        if (colon) {
-          const text = this.kind("f-text") ? this.take() : null;
-          spec = this.node("Literal", text ?? colon, {literal: text?.literal ?? {type: "str", codepoints: []}});
-        }
-        if (debug && !bang && !colon) conversion = "r";
-        this.expect("}");
-        parts.push(this.node("FormattedValue", opening, {value, conversion, spec}));
+      for (const part of this.formattedParts(false)) {
+        if (part.kind === "Literal") append(part);
+        else { flush(); parts.push(part); }
       }
       this.take();
     }
     if (!formatted) return this.node("Literal", start, {literal: {type, [field]: points}});
     flush();
     return this.node("FormattedString", start, {parts});
+  }
+  formattedParts(specification) {
+    const parts = [];
+    while (specification ? !this.at("}") : !this.kind("f-end")) {
+      if (this.kind("f-text")) {
+        const text = this.take();
+        parts.push(this.node("Literal", text, {literal: text.literal}));
+        continue;
+      }
+      const opening = this.expect("{");
+      const value = this.at("yield") ? this.expression(true) : this.expressionList();
+      const debug = this.eat("=");
+      if (debug) {
+        const label = this.formattedDebugLabel(opening);
+        const codepoints = Array.from(label, char => char.codePointAt(0));
+        parts.push(this.node("Literal", opening, {literal: {type: "str", codepoints}}));
+      }
+      const bang = this.eat("!");
+      let conversion = null;
+      if (bang) {
+        const flag = this.peek();
+        if (flag.kind !== "name" || flag.start !== bang.end || !["s", "r", "a"].includes(this.lexed.source.slice(flag.start, flag.end)))
+          this.fail("Invalid formatted string conversion.", flag);
+        conversion = this.take().value;
+      }
+      const colon = this.eat(":");
+      let spec = null;
+      if (colon) {
+        const fields = this.formattedParts(true);
+        if (!fields.length) spec = this.node("Literal", colon, {literal: {type: "str", codepoints: []}});
+        else if (fields.length === 1 && fields[0].kind === "Literal") spec = fields[0];
+        else spec = this.node("FormattedString", colon, {parts: fields});
+      }
+      if (debug && !bang && !colon) conversion = "r";
+      this.expect("}");
+      parts.push(this.node("FormattedValue", opening, {value, conversion, spec}));
+    }
+    return parts;
+  }
+  formattedDebugLabel(opening) {
+    const end = this.peek().start, source = this.lexed.source;
+    const chunks = [];
+    let start = opening.end;
+    for (const [commentStart, commentEnd] of this.lexed.formattedComments[opening.start] ?? []) {
+      if (commentStart >= end) break;
+      chunks.push(source.slice(start, commentStart));
+      start = commentEnd;
+    }
+    chunks.push(source.slice(start, end));
+    return chunks.join("");
   }
   atom() {
     const start = this.peek();

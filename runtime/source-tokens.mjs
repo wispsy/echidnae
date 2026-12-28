@@ -79,6 +79,7 @@ class Scanner {
     this.source = this.source.replace(/\r\n?/g, "\n");
     if (this.source.includes("\0")) this.fail("SYNTAX", "Source cannot contain null bytes.");
     this.tokens = []; this.delimiters = []; this.indents = [[0, 0, ""]];
+    this.formattedComments = Object.create(null);
     this.lineStart = true; this.joined = false; this.hasCode = false;
   }
   point() { return [this.line, this.column]; }
@@ -213,7 +214,8 @@ class Scanner {
     for (const char of closing) this.take();
     this.token("f-end", closing, end, endOffset);
   }
-  formattedText(context, start, specification = false) {
+  formattedText(context, start, specDepth = null) {
+    const specification = specDepth !== null;
     let textStart = this.point(), textOffset = this.offset, points = [];
     const add = point => {
       if (points.length >= SOURCE_LIMITS.text) this.fail("COMPILE_BUDGET", "String literal budget exceeded.", textStart);
@@ -234,13 +236,12 @@ class Scanner {
       if (char === "{" || char === "}") {
         const braceStart = this.point(), braceOffset = this.offset;
         if (specification && char === "}") { flush(); return; }
-        if (specification) this.fail("UNSUPPORTED", "Nested formatted string specifications are outside this source profile.", braceStart);
-        if (this.source[this.offset + 1] === char) { this.take(); this.take(); add(char.codePointAt(0)); continue; }
+        if (!specification && this.source[this.offset + 1] === char) { this.take(); this.take(); add(char.codePointAt(0)); continue; }
         if (char === "}") this.fail("SYNTAX", "Single closing brace in formatted string.", braceStart);
         flush();
         this.take();
         this.token("op", "{", braceStart, braceOffset);
-        this.formattedField(context, braceStart);
+        this.formattedField(context, braceStart, braceOffset, specification ? specDepth + 1 : 0);
         textStart = this.point();
         textOffset = this.offset;
       } else if (this.take() === "\\") {
@@ -251,18 +252,32 @@ class Scanner {
     }
     this.fail("SYNTAX", "Unterminated formatted string literal.", start);
   }
-  formattedField(context, start) {
+  formattedField(context, start, opening, depth) {
+    if (depth > 2) this.fail("SYNTAX", "Formatted string expressions nested too deeply.", start);
     if (this.delimiters.length >= this.limits.maxDepth) this.fail("COMPILE_BUDGET", "Delimiter depth budget exceeded.", start);
     const field = {op: "{", start};
     this.delimiters.push(field);
     while (this.peek()) {
       const char = this.peek(), top = this.delimiters.at(-1) === field;
-      if ([" ", "\t", "\f"].includes(char)) { this.take(); continue; }
+      if ([" ", "\t", "\f", "\n"].includes(char)) { this.take(); continue; }
+      if (char === "#") {
+        const offset = this.offset;
+        while (this.peek() && this.peek() !== "\n") this.take();
+        (this.formattedComments[opening] ??= []).push(Object.freeze([offset, this.offset]));
+        continue;
+      }
+      if (char === "\\") {
+        const site = this.point();
+        this.take();
+        if (this.peek() !== "\n") this.fail("SYNTAX", "Expected a newline after a continuation character.", site);
+        this.take();
+        continue;
+      }
       if (top && char === ":") {
         const site = this.point(), offset = this.offset;
         this.take();
         this.token("op", ":", site, offset);
-        this.formattedText(context, start, true);
+        this.formattedText(context, start, depth);
         this.codeToken(this.point(), this.offset, "}");
         return;
       }
@@ -369,7 +384,9 @@ class Scanner {
     if (this.hasCode) this.token("newline", "", this.point(), this.offset);
     while (this.indents.length > 1) { this.indents.pop(); this.token("dedent", "", this.point(), this.offset); }
     this.token("eof", "", this.point(), this.offset);
+    for (const ranges of Object.values(this.formattedComments)) Object.freeze(ranges);
     return Object.freeze({source: this.source, filename: this.filename, tokens: Object.freeze(this.tokens),
+      formattedComments: Object.freeze(this.formattedComments),
       stats: Object.freeze({bytes: this.bytes, tokens: this.tokens.length, work: this.work})});
   }
 }
