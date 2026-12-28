@@ -37,8 +37,9 @@ must not depend on the umbrella or install an `echidnae/__init__.py` file.
 5. Verify actual registry artifact hashes and isolated installations. Existing
    versions are rebuilt and hash-compared; conflicting files abort instead of
    being silently skipped. Record release evidence on the owning issue/Project.
-   Registry processing can lag an accepted upload; verification waits for up
-   to two minutes and interrupted verification jobs can be resumed afterward.
+   Registry processing can lag an accepted upload. PyPI retains its bounded
+   40-attempt verification; npm has one shared ten-minute verification window
+   for public artifact bytes, optional promotion, README, and requested tags.
 
 ```sh
 uv sync --locked --all-packages --group browser-tests --group compiled-build
@@ -69,7 +70,23 @@ secret. Alpha npm versions use the `alpha` dist-tag; stable versions use `latest
 On an explicitly approved alpha promotion, set `npm_latest=true` when
 dispatching the release workflow. Promotion requires the trusted publisher's
 dist-tag permission. The workflow verifies the published README and tags
-against the qualified package.
+against the qualified package. The npm publication job allows 20 minutes in
+total; the verification window begins after the publish step and retries
+transient registry errors with increasing delays. A conflicting hash aborts
+immediately.
+
+If an upload was accepted but registry verification expired, retrieve that
+run's original `qualified-npm-package` artifact. Check it again without
+publishing or changing tags (for an alpha release):
+
+```sh
+python scripts/publication_state.py --package npm-python --directory dist/npm \
+  --require-published --npm-deadline "$(python -c 'import time; print(time.monotonic() + 600)')" \
+  --npm-readme --npm-tag alpha
+```
+
+Include `--npm-tag latest` as well if the release was promoted. For a stable
+release check `latest` instead of `alpha`.
 
 Original component repositories and `history/` branches preserve source
 history. The maintainer handles old PyPI project deletion manually after the

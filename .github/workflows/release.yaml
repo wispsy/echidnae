@@ -182,7 +182,13 @@ jobs:
           npm pack "$staging/package" --ignore-scripts --pack-destination "$staging"
           cmp "${archive[0]}" "$staging/$(basename "${archive[0]}")"
           npm publish "$staging/package" --ignore-scripts --access public --tag "$RELEASE_TAG"
-      - run: python scripts/publication_state.py --package npm-python --directory dist/npm --require-published --attempts 60
+      - name: Verify the published npm artifact
+        id: verify-npm
+        run: |
+          deadline="$(python -c 'import time; print(time.monotonic() + 600)')"
+          echo "deadline=$deadline" >> "$GITHUB_OUTPUT"
+          python scripts/publication_state.py --package npm-python --directory dist/npm \
+            --require-published --npm-deadline "$deadline"
       - name: Promote the verified npm artifact to latest
         if: inputs.npm_latest && needs.plan.outputs.npm-tag != 'latest'
         run: |
@@ -201,7 +207,7 @@ jobs:
             tags+=(--npm-tag latest)
           fi
           python scripts/publication_state.py --package npm-python --directory dist/npm \
-            --require-published --attempts 60 --npm-readme "${tags[@]}"
+            --require-published --npm-deadline '${{ steps.verify-npm.outputs.deadline }}' --npm-readme "${tags[@]}"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: npm-release
