@@ -203,6 +203,20 @@ export function scientificRealDigits(value, precision, marker, charge) {
   };
 }
 
+export function generalRealDigits(value, precision, alternate, marker, charge) {
+  const count = Math.max(precision, 1);
+  const rounded = significantRealDigits(value, count, charge);
+  const {exponent} = rounded;
+  charge(alternate ? count : rounded.digits.length);
+  const digits = alternate ? rounded.digits.padEnd(count, "0") : rounded.digits.replace(/0+$/, "") || "0";
+  const zero = value === 0;
+  if (exponent < -4 || exponent >= count)
+    return {digits: digits[0], fraction: digits.slice(1), suffix: exponentText(marker, exponent), zero};
+  const point = exponent + 1;
+  if (point <= 0) return {digits: "0", fraction: "0".repeat(-point) + digits, zero};
+  return {digits: digits.slice(0, point).padEnd(point, "0"), fraction: digits.slice(point), zero};
+}
+
 // Shortest decimal round trip, choosing the closest decimal and even ties.
 // Exact ratios avoid inheriting the host's display thresholds or digit choice.
 export function reprReal(value, charge = () => {}) {
