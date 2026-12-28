@@ -956,3 +956,9 @@ invalid-expression message. An incomplete operator following an expression
 selects the field-suffix message at that operator. A terminator on a later
 line can change the native text independently of the host span. Malformed
 conditional and grouped expressions retain their existing diagnostics.
+
+LA-370 distinguishes the field's format colon from the colon in a
+parenthesized lambda. After admitted lambda parameters, the format colon
+gives the native unparenthesized-lambda range. Existing parameter errors
+take precedence. The native field diagnostic for a lambda colon immediately
+followed by a nested replacement field remains outside this slice.
