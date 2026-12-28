@@ -390,3 +390,18 @@ test('formatted strings bound aggregate output and preserve field callback sourc
   assert.deepEqual(broken.error.traceback[0].location.span, [4, 11, 4, 23]);
   closed(broken);
 });
+
+test('str.format bounds cumulative output and releases owned format arguments', async () => {
+  const result = await run('text="x"*40000\n"{}{}".format(text,text)\n');
+  assert.equal(result.error.code, 'BUDGET');
+  assert.match(result.error.message, /String format result length/);
+  closed(result);
+
+  const parked = await run(`class Field:
+ def __format__(self, spec): return "owned"
+print("left={value};right={}".format(Field(),value=Field()))
+`, {maxWork: 10000000});
+  assert.equal(parked.error, undefined);
+  assert.equal(parked.stdout, 'left=owned;right=owned\n');
+  closed(parked);
+});

@@ -400,3 +400,13 @@ console exercises stopping inside a nested format callback and restarting
 with fresh source. Exact malformed f-string diagnostics, named Unicode
 escapes, t-strings and structured template APIs retain their existing
 ownership.
+
+## String format fields
+
+`str.format(*args, **kwargs)` renders escaped braces, automatic and explicit
+decimal positional fields, and named fields. Decimal position digits follow
+Python's Unicode decimal table. Named fields use exact keyword spellings
+and can appear alongside either positional numbering mode. Fields execute
+left to right through the adopted empty-specification format protocol.
+Classes-source/1 also admits the unbound descriptor and owned callbacks.
+A brace-free string is returned by identity.

@@ -30,7 +30,7 @@ const NATIVE_ARITIES = Object.freeze({
 export function operationRuntime({state, memory, values, classes, moduleContext, maxDepth,
   allocate, mutate, python, nameError, addTrace, registryException, hard, charge, enter, bind, block, store, onOutput, setCell, load, loadName, builtinLookup, reflectFrame, generatorFrame, visibleFrame, classNamespace, classFallback, classModule, beginClass, enterClass, classQualification, classFirstline, classEnd, handlerType, raiseException, settle, resumeGenerator, yieldGenerator, delegateResult, injectGenerator, withResult, exceptionTraceback}) {
   const compiler = dynamicCompiler({state, memory, values, classes, allocate, charge, python, hard});
-  const textFormat = textFormatting({values, classes, charge, python, hard});
+  const textFormat = textFormatting({state, values, classes, charge, python, hard});
   const sorting = stableSorting({state, values, allocate, mutate, charge, python});
   const lazy = lazyIteration({state, values, allocate, mutate, charge, python});
   const evaluator = dynamicEvaluator({state, values, classes, allocate, enter, bind, loadName, classModule, compiler, python});
@@ -3781,8 +3781,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             const receiver = classes.payload(original), rest = callable instanceof ValueMethod ? args : args.slice(1);
             if (containerOwner === "str") {
               if (nativeName === "format") {
-                if (keywords.length) hard("UNSUPPORTED", "UnsupportedOperationError", "Named string format arguments require a later formatting stage.");
-                task = textFormat.start(original, rest, site, completion, depth); continue;
+                task = textFormat.start(original, rest, keywords, keywordValues, site, completion, depth); continue;
               }
               if (nativeName === "find") {
                 if (keywords.length || rest.length < 1 || rest.length > 3) python("TypeError", "Invalid find() arguments");

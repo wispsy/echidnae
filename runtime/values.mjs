@@ -35,6 +35,9 @@ class FloatValue {
 export class StringValue {
   constructor(points) { this.points = Object.freeze([...points]); Object.freeze(this); }
 }
+export class TextFormatBuffer {
+  constructor() { this.points = []; }
+}
 class ComplexValue {
   constructor(real, imag) { this.real = real; this.imag = imag; Object.freeze(this); }
 }
@@ -2104,6 +2107,7 @@ export function encodeValue(value) {
 // Logical byte costs and explicit edges for the lifetime/accounting layer.
 // Primitive BigInts are conservatively counted per root/edge; object aliases once.
 export function valueLayout(value) {
+  if (value instanceof TextFormatBuffer) return {bytes: 64 + 4 * value.points.length, children: []};
   if (value instanceof ListSortStorage) return {bytes: 96, children: [value.owner, value.working]};
   if (value instanceof IntegerIdentityRecord) return {bytes: 64 + 2 * (value.integer.toString().length + value.identity.toString().length), children: []};
   if (value === null || typeof value === "boolean") return {bytes: 8, children: []};
