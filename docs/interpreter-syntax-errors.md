@@ -1009,3 +1009,8 @@ LA-378 qualifies malformed call arguments and subscriptions inside
 replacement expressions. After an accepted prefix the native diagnostic
 selects the first incomplete postfix delimiter. Specific keyword-argument
 and star-unpacking diagnostics retain their own ranges.
+
+LA-379 qualifies an adjacent scalar at the end of a group, display, call
+argument or subscript component. An empty subscript inside a field can
+also select the missing-comma diagnostic. The range uses the relevant
+expression's native coordinates and follows the joined-line text rules.
