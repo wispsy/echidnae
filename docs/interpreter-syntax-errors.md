@@ -926,3 +926,10 @@ characters. A nesting error uses the character offset immediately before the exc
 opening brace. The host span identifies the opening brace itself.
 The lexical text field omits its trailing line break. The source metadata
 retains physical newlines and the implicit newline added in `exec` mode.
+
+LA-362–LA-364 qualify missing field expressions, conversion errors, and
+unexpected tokens after a parsed expression, debug marker or conversion.
+A separated conversion identifier contributes its full native range, even
+across lines. Identifier normalization applies to conversion names.
+Adjacent simple expressions have a qualified missing-comma diagnostic.
+More complex malformed embedded expressions retain their prior boundaries.

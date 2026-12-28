@@ -1576,8 +1576,19 @@ class Parser {
       let conversion = null;
       if (bang) {
         const flag = this.peek();
-        if (flag.kind !== "name" || flag.start !== bang.end || !["s", "r", "a"].includes(this.lexed.source.slice(flag.start, flag.end)))
-          this.fail("Invalid formatted string conversion.", flag);
+        let syntax;
+        if (flag.kind !== "name") {
+          const missing = this.at(":") || this.at("}");
+          syntax = this.tokenDiagnostic("f-string: " + (missing ? "missing" : "invalid") + " conversion character", flag);
+        } else if (flag.start !== bang.end) {
+          syntax = this.diagnostic("f-string: conversion type must come right after the exclamation mark",
+            [bang.span[0], bang.span[1], flag.span[2], flag.span[3]]);
+          if (syntax.lineno !== syntax.end_lineno) syntax.text = syntax.text.replace(/\n$/, "");
+        } else if (!["s", "r", "a"].includes(flag.value)) {
+          syntax = this.tokenDiagnostic("f-string: invalid conversion character '" + flag.value +
+            "': expected 's', 'r', or 'a'", flag);
+        }
+        if (syntax) this.fail("Invalid formatted string conversion.", flag, "SYNTAX", undefined, syntax);
         conversion = this.take().value;
       }
       const colon = this.eat(":");
@@ -1589,10 +1600,25 @@ class Parser {
         else spec = this.node("FormattedString", colon, {parts: fields});
       }
       if (debug && !bang && !colon) conversion = "r";
-      this.expect("}");
+      if (!this.eat("}")) this.formattedSuffix(value, debug, bang);
       parts.push(this.node("FormattedValue", opening, {value, conversion, spec}));
     }
     return parts;
+  }
+  formattedSuffix(value, debug, bang) {
+    const token = this.peek();
+    const adjacent = ["name", "number"].includes(token.kind) || ["True", "False", "None", "..."].some(item => this.at(item));
+    let syntax;
+    if (!debug && !bang && adjacent) {
+      if (value.kind !== "Tuple" && ["}", "=", "!", ":"].includes(this.peek(1).value)) {
+        syntax = this.diagnostic("invalid syntax. Perhaps you forgot a comma?",
+          [value.span[0], value.span[1], token.span[2], token.span[3]]);
+      }
+    } else {
+      const suffix = bang ? "':' or '}'" : debug ? "'!', or ':', or '}'" : "'=', or '!', or ':', or '}'";
+      syntax = this.tokenDiagnostic("f-string: expecting " + suffix, token);
+    }
+    this.fail("Expected '}'.", token, "SYNTAX", undefined, syntax);
   }
   formattedDebugLabel(opening) {
     const end = this.peek().start, source = this.lexed.source;
