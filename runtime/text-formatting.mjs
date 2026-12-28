@@ -1,16 +1,18 @@
 import {decimalDigit} from "./numeric.mjs";
 import {completion, callTask, valueTask} from "./operations.mjs";
-import {VALUE_LIMITS} from "./values.mjs";
+import {TextFormatBuffer, VALUE_LIMITS} from "./values.mjs";
 
 const OPEN = 123, CLOSE = 125;
 const MAX_INDEX = (1n << 63n) - 1n;
 
-export function textFormatting({values, classes, charge, python, hard}) {
+export function textFormatting({state: execution, values, classes, charge, python, hard}) {
   const append = (output, points) => {
-    if (output.length + points.length > VALUE_LIMITS.text)
-      hard("BUDGET", "ExecutionLimitError", "String format result length budget exceeded.");
+    if (!points.length) return;
+    const size = output.points.length + points.length;
+    values.limit(size <= VALUE_LIMITS.text, "String format result length budget exceeded.");
     charge(points.length);
-    for (const point of points) output.push(point);
+    values.resize(output, 64 + 4 * size, []);
+    for (const point of points) output.points.push(point);
   };
 
   const decimalIndex = (points, start, end) => {
@@ -51,12 +53,16 @@ export function textFormatting({values, classes, charge, python, hard}) {
   const next = (state, site, after, depth) => {
     const {source, output} = state, {points} = source;
     while (state.position < points.length) {
+      const literal = state.position;
+      while (state.position < points.length && points[state.position] !== OPEN && points[state.position] !== CLOSE) {
+        charge(1);
+        state.position++;
+      }
+      if (!state.changed && state.position === points.length) return valueTask(state.original, site, after);
+      append(output, points.slice(literal, state.position));
+      if (state.position === points.length) break;
       charge(1);
       const point = points[state.position++];
-      if (point !== OPEN && point !== CLOSE) {
-        append(output, [point]);
-        continue;
-      }
       state.changed = true;
       if (points[state.position] === point) {
         state.position++;
@@ -78,14 +84,16 @@ export function textFormatting({values, classes, charge, python, hard}) {
       return callTask(classes.builtin("format"), [receiver], [], [], site,
         completion("text-format-field", {state, depth, after}), depth);
     }
-    return valueTask(state.changed ? values.string(output) : state.original, site, after);
+    return valueTask(state.changed ? values.string(output.points) : state.original, site, after);
   };
 
   return Object.freeze({
     start(original, args, keywords, keywordValues, site, after, depth) {
       const source = classes.payload(original);
       const named = new Map(keywords.map((name, index) => [name, keywordValues[index]]));
-      return next({original, source, args, named, output: [], nextIndex: 0n, position: 0, changed: false}, site, after, depth);
+      const output = values.make(64, [], () => new TextFormatBuffer());
+      execution.temporaries.push(output);
+      return next({original, source, args, named, output, nextIndex: 0n, position: 0, changed: false}, site, after, depth);
     },
     resume(value, {state, depth, after}, site) {
       append(state.output, classes.payload(value).points);

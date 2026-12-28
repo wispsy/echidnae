@@ -43,7 +43,8 @@
     "LA348",
     "LA349",
     "LA350",
-    "LA351"
+    "LA351",
+    "LA352"
   ],
   "cases": [
     {
@@ -2447,6 +2448,38 @@
       "stage": "LA351",
       "source": "class R:\n def __init__(self, name): self.name=name\n def __format__(self, spec):\n  print(self.name)\n  return self.name\nprint('{b}{a}{b}'.format(a=R('a'), b=R('b')))\n",
       "stdout": "b\na\nb\nbab\n"
+    },
+    {
+      "id": "str-format-malformed-braces",
+      "stage": "LA352",
+      "source": "for pattern in ['{','}', '{0', 'x{foo{bar}', 'x{{}']:\n try: pattern.format(1)\n except ValueError as err: print(str(err))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "Single '{' encountered in format string\nSingle '}' encountered in format string\nexpected '}' before end of string\nunexpected '{' in field name\nSingle '}' encountered in format string\n"
+    },
+    {
+      "id": "str-format-index-errors",
+      "stage": "LA352",
+      "source": "for pattern in ['{1}', '{0} {}', '{} {0}', '{9223372036854775808}', '{\u0660\u0662}']:\n try: pattern.format(1)\n except (ValueError,IndexError) as err: print(str(err))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "Replacement index 1 out of range for positional args tuple\ncannot switch from manual field specification to automatic field numbering\ncannot switch from automatic field numbering to manual field specification\nToo many decimal digits in format string\nReplacement index 2 out of range for positional args tuple\n"
+    },
+    {
+      "id": "str-format-callback-before-later-error",
+      "stage": "LA352",
+      "source": "class R:\n def __format__(self, spec):\n  print('first', spec)\n  return 'ok'\ntry: '<{}>{'.format(R())\nexcept ValueError as err: print(str(err))\n",
+      "stdout": "first \nSingle '{' encountered in format string\n"
+    },
+    {
+      "id": "str-format-plain-result-identity",
+      "stage": "LA352",
+      "source": "s='plain' + ' text'\nprint(s.format() is s)\nclass S(str): pass\nt=S(s)\nprint(t.format() is t, type(t.format()) is S, type(t.format('unused')) is S)\n",
+      "stdout": "True\nTrue True True\n"
     }
   ]
 }
