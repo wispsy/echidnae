@@ -217,7 +217,7 @@ class Scanner {
   }
   formattedText(context, start, specDepth = null) {
     const specification = specDepth !== null;
-    let textStart = this.point(), textOffset = this.offset, points = [];
+    let textStart = this.point(), textOffset = this.offset, points = [], escapedEnd = false;
     const add = point => {
       if (points.length >= SOURCE_LIMITS.text) this.fail("COMPILE_BUDGET", "String literal budget exceeded.", textStart);
       points.push(point);
@@ -261,12 +261,16 @@ class Scanner {
         textStart = this.point();
         textOffset = this.offset;
       } else if (this.take() === "\\") {
-        if (!this.peek()) break;
-        if (["{", "}"].includes(this.peek())) add(92);
-        else this.stringEscape(context.raw, false, textStart, add);
+        const next = this.peek();
+        if (["{", "}"].includes(next)) add(92);
+        else if (next) this.stringEscape(context.raw, false, textStart, add);
+        if (!next || next === "\n" && !this.peek()) {
+          escapedEnd = true;
+          break;
+        }
       } else add(char.codePointAt(0));
     }
-    if (specification && !context.triple && (this.peek() === "\n" || this.mode === "exec")) {
+    if (specification && !context.triple && !escapedEnd && (this.peek() === "\n" || this.mode === "exec")) {
       const message = "f-string: newlines are not allowed in format specifiers for single quoted f-strings";
       const syntax = this.diagnostic(message, this.point(), undefined, {stripNewline: true});
       this.fail("SYNTAX", "Unterminated formatted string literal.", start, undefined, syntax);
@@ -327,9 +331,22 @@ class Scanner {
       try {
         this.codeToken(site, offset, char);
       } catch (error) {
-        const closing = this.source.startsWith(context.closing, offset) &&
-          (context.triple || !this.source.startsWith(context.closing.repeat(3), offset));
-        if (conversion || !closing || !(error instanceof SourceError) || error.message !== "Unterminated string literal.") throw error;
+        if (!(error instanceof SourceError) || error.message !== "Unterminated string literal.") throw error;
+        const prefix = conversion && top ? /^(?:br|rb|r|u|b)(?=['"])/i.exec(this.source.slice(offset, offset + 3))?.[0] : undefined;
+        const quoteOffset = offset + (prefix?.length ?? 0);
+        const closing = this.source.startsWith(context.closing, quoteOffset) &&
+          (context.triple || !this.source.startsWith(context.closing.repeat(3), quoteOffset));
+        if (!closing) throw error;
+        if (conversion) {
+          if (!top) throw error;
+          // Let the parser see conversion and expression errors before the quote.
+          this.offset = quoteOffset;
+          this.line = site[0];
+          this.column = site[1] + quoteOffset - offset;
+          this.token("f-conversion-end", "", site, offset);
+          this.delimiters.pop();
+          return false;
+        }
         // A successful same-quote string is an ordinary embedded expression.
         // At an unpaired outer quote the repair closes the intervening fields.
         const missing = this.delimiters.slice(fieldDepth).toReversed().map(item => closingDelimiter(item.op)).join("");
