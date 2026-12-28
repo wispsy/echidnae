@@ -157,7 +157,8 @@
     "LA366",
     "LA367",
     "LA368",
-    "LA369"
+    "LA369",
+    "LA370"
   ],
   "cases": [
     {
@@ -59465,6 +59466,66 @@
       "stage": "LA369",
       "source": "try: compile('f\"\"\"before\\n{x+\\n} after\"\"\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
       "stdout": "SyntaxError (\"f-string: expecting '=', or '!', or ':', or '}'\", ('fstring-payload.py', 2, 3, '{x+', 2, 4))\nfstring-payload.py 2 3 2 4 '{x+'\n(0, 0, 'f\"\"\"before\\n{x+\\n} after\"\"\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-lambda-no-parameters",
+      "stage": "LA370",
+      "source": "try: compile('f\"{lambda: x}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('f-string: lambda expressions are not allowed without parentheses', ('fstring-payload.py', 1, 4, 'f\"{lambda: x}\"\\n', 1, 11))\nfstring-payload.py 1 4 1 11 'f\"{lambda: x}\"\\n'\n(0, 0, 'f\"{lambda: x}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-lambda-empty-spec",
+      "stage": "LA370",
+      "source": "try: compile('f\"{lambda:}\"', \"fstring-payload.py\", 'eval')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('f-string: lambda expressions are not allowed without parentheses', ('fstring-payload.py', 1, 4, 'f\"{lambda:}\"', 1, 11))\nfstring-payload.py 1 4 1 11 'f\"{lambda:}\"'\n(0, 0, 'f\"{lambda:}\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-lambda-parameter",
+      "stage": "LA370",
+      "source": "try: compile('f\"{lambda x: x}\"', \"fstring-payload.py\", 'single')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('f-string: lambda expressions are not allowed without parentheses', ('fstring-payload.py', 1, 4, 'f\"{lambda x: x}\"', 1, 13))\nfstring-payload.py 1 4 1 13 'f\"{lambda x: x}\"'\n(0, 0, 'f\"{lambda x: x}\"')\n"
+    },
+    {
+      "id": "fstring-diagnostic-lambda-default",
+      "stage": "LA370",
+      "source": "try: compile('f\"{lambda x=1: x}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('f-string: lambda expressions are not allowed without parentheses', ('fstring-payload.py', 1, 4, 'f\"{lambda x=1: x}\"\\n', 1, 15))\nfstring-payload.py 1 4 1 15 'f\"{lambda x=1: x}\"\\n'\n(0, 0, 'f\"{lambda x=1: x}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-lambda-variadic",
+      "stage": "LA370",
+      "source": "try: compile('f\"{lambda x, /, *y, **z: x}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('f-string: lambda expressions are not allowed without parentheses', ('fstring-payload.py', 1, 4, 'f\"{lambda x, /, *y, **z: x}\"\\n', 1, 25))\nfstring-payload.py 1 4 1 25 'f\"{lambda x, /, *y, **z: x}\"\\n'\n(0, 0, 'f\"{lambda x, /, *y, **z: x}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-lambda-duplicate",
+      "stage": "LA370",
+      "source": "try: compile('f\"{lambda x, x: x}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('f-string: lambda expressions are not allowed without parentheses', ('fstring-payload.py', 1, 4, 'f\"{lambda x, x: x}\"\\n', 1, 16))\nfstring-payload.py 1 4 1 16 'f\"{lambda x, x: x}\"\\n'\n(0, 0, 'f\"{lambda x, x: x}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-lambda-invalid-default-order",
+      "stage": "LA370",
+      "source": "try: compile('f\"{lambda x=1,y: x}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('parameter without a default follows parameter with a default', ('fstring-payload.py', 1, 15, 'f\"{lambda x=1,y: x}\"\\n', 1, 16))\nfstring-payload.py 1 15 1 16 'f\"{lambda x=1,y: x}\"\\n'\n(0, 0, 'f\"{lambda x=1,y: x}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-lambda-multiline",
+      "stage": "LA370",
+      "source": "try: compile('f\"\"\"{lambda\\nx: x}\"\"\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('f-string: lambda expressions are not allowed without parentheses', ('fstring-payload.py', 1, 6, 'f\"\"\"{lambda', 2, 3))\nfstring-payload.py 1 6 2 3 'f\"\"\"{lambda'\n(0, 0, 'f\"\"\"{lambda\\nx: x}\"\"\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-lambda-in-tuple-field",
+      "stage": "LA370",
+      "source": "try: compile('f\"{x,lambda y: y}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('f-string: lambda expressions are not allowed without parentheses', ('fstring-payload.py', 1, 6, 'f\"{x,lambda y: y}\"\\n', 1, 15))\nfstring-payload.py 1 6 1 15 'f\"{x,lambda y: y}\"\\n'\n(0, 0, 'f\"{x,lambda y: y}\"\\n')\n"
+    },
+    {
+      "id": "fstring-diagnostic-lambda-in-nested-spec",
+      "stage": "LA370",
+      "source": "try: compile('f\"{x:{lambda n: n}}\"', \"fstring-payload.py\", 'exec')\nexcept SyntaxError as error:\n print(type(error).__name__,repr(error.args))\n print(error.filename,error.lineno,error.offset,error.end_lineno,error.end_offset,repr(error.text))\n print(repr(error._metadata))\n",
+      "stdout": "SyntaxError ('f-string: lambda expressions are not allowed without parentheses', ('fstring-payload.py', 1, 7, 'f\"{x:{lambda n: n}}\"\\n', 1, 16))\nfstring-payload.py 1 7 1 16 'f\"{x:{lambda n: n}}\"\\n'\n(0, 0, 'f\"{x:{lambda n: n}}\"\\n')\n"
     }
   ]
 }

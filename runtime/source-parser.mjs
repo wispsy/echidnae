@@ -798,7 +798,15 @@ class Parser {
     fail(syntax);
   }
   lambda() {
-    const start = this.expect("lambda"), params = this.parameters(":"); this.expect(":");
+    const start = this.expect("lambda"), params = this.parameters(":");
+    const colon = this.expect(":");
+    if (colon.formatSpecifier) {
+      const message = "f-string: lambda expressions are not allowed without parentheses";
+      const syntax = this.at("{") ? undefined : this.diagnostic(message,
+        [start.span[0], start.span[1], colon.span[2], colon.span[3]]);
+      if (syntax && start.span[0] !== colon.span[0]) syntax.text = syntax.text.replace(/\n$/, "");
+      this.fail("A lambda in a formatted field requires parentheses.", start, "SYNTAX", undefined, syntax);
+    }
     if (this.expressionBoundary()) {
       let syntax = this.comprehensionClauseFields ? this.tokenDiagnostic("invalid syntax") : undefined;
       if (["pass", "break", "continue"].some(value => this.at(value))) {
