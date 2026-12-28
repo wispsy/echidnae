@@ -88,16 +88,10 @@
         "stdout": "1.25\n"
       },
       "engine_expectation": {
-        "classification": "unsupported",
+        "classification": "supported",
         "expected": {
-          "ok": false,
-          "stdout": "",
-          "error": {
-            "code": "UNSUPPORTED",
-            "type": "UnsupportedOperationError",
-            "phase": "execute",
-            "message": "This native format specification is outside the adopted profile."
-          }
+          "ok": true,
+          "stdout": "1.25\n"
         }
       }
     },

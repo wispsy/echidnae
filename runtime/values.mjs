@@ -1,8 +1,9 @@
 // Independent Python values. Native Number is used only inside explicit floats.
 import {GeneratorValue, FrameValue, FrameLocalsValue, generatorRoots, Cell, Environment, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, ClassValue, HierarchyTransaction, ListSortStorage, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, IntegerIdentityRecord, TracebackValue} from "./function-objects.mjs";
 import {isPrintable} from "./string-printability.mjs";
-import {divideIntegers, powerIntegers, powerReals, modularPower, roundInteger, roundReal, reprReal, decimalDigit, parseInteger, parseReal, parseComplex, complexArithmetic, complexPower} from "./numeric.mjs";
+import {divideIntegers, powerIntegers, powerReals, modularPower, roundInteger, roundReal, reprReal, fixedRealDigits, scientificRealDigits, generalRealDigits, decimalDigit, parseInteger, parseReal, parseComplex, complexArithmetic, complexPower} from "./numeric.mjs";
 export const VALUE_LIMITS = Object.freeze({digits: 4096, text: 65536, items: 1024, depth: 32});
+export const REAL_FORMAT_PRESENTATIONS = "eEfFgG%";
 const FORMAT_ALIGNMENTS = new Map([[60, "left"], [62, "right"], [94, "center"], [61, "sign"]]);
 const FORMAT_GROUPINGS = new Map([[44, ","], [95, "_"]]);
 
@@ -562,10 +563,10 @@ export class ValueRuntime {
     if (points.length - position > 1) invalid("Invalid format specifier '" + this.text(spec) + "' for object of type '" + typeName + "'");
     const presentation = points[position] ?? defaultPresentation;
     const code = String.fromCodePoint(presentation);
-    const groupable = grouping === "_" ? "bdoxXeEfFgG%" : "deEfFgG%";
+    const groupable = grouping === "_" ? "bdoxXeEfFgG%\0" : "deEfFgG%\0";
     const rejectedGrouping = grouping && !groupable.includes(code) ? grouping : code === "n" ? fractionGrouping : null;
     if (rejectedGrouping) invalid("Cannot specify '" + rejectedGrouping + "' with '" + formatCode(presentation) + "'.");
-    return {code, alignment, fill, zeroFill, sign, coerceZero, alternate, width, grouping, precision};
+    return {code, alignment, fill, zeroFill, sign, coerceZero, alternate, width, grouping, fractionGrouping, precision};
   }
   formatString(value, original, spec, typeName) {
     const {code, alignment, fill, sign, coerceZero, alternate, width, precision} = this.parseFormatSpec(spec, typeName, 115);
@@ -586,11 +587,15 @@ export class ValueRuntime {
     for (let index = 0; index < length; index++) padded[left + index] = value.points[index];
     return this.string(padded);
   }
-  formatInteger(value, spec, typeName) {
-    const {code, alignment, fill, zeroFill, sign, coerceZero, alternate, width, grouping, precision} = this.parseFormatSpec(spec, typeName, 100);
+  formatInteger(value, format, typeName) {
+    const {code, alignment, fill, sign, coerceZero, alternate, width, precision} = format;
+    if (REAL_FORMAT_PRESENTATIONS.includes(code)) {
+      this.charge(valueLayout(value).work);
+      return this.formatReal(this.number(value), format);
+    }
     const radix = {b: 2, o: 8, d: 10, x: 16, X: 16}[code];
     if (radix === undefined && code !== "c") {
-      if ("neEfFgG%".includes(code)) this.fail("UnsupportedOperationError", "This integer presentation is outside the adopted profile.", "UNSUPPORTED");
+      if (code === "n") this.fail("UnsupportedOperationError", "This integer presentation is outside the adopted profile.", "UNSUPPORTED");
       this.fail("ValueError", "Unknown format code '" + formatCode(code.codePointAt(0)) + "' for object of type '" + typeName + "'");
     }
     if (precision !== null) this.fail("ValueError", "Precision not allowed in integer format specifier");
@@ -615,20 +620,63 @@ export class ValueRuntime {
     if (code === "X") digits = digits.toUpperCase();
     const prefix = alternate && code !== "d" ? "0" + code : "";
     const signText = negative ? "-" : sign === 43 ? "+" : sign === 32 ? " " : "";
-    const head = signText + prefix;
+    return this.formatNumericField(format, {head: signText + prefix, digits, groupSize: radix === 10 ? 3 : 4}, "Integer");
+  }
+  formatFloat(value, spec, typeName) {
+    const format = this.parseFormatSpec(spec, typeName, 0);
+    if (format.code === "\0" || format.code === "n")
+      this.fail("UnsupportedOperationError", "This native format specification is outside the adopted profile.", "UNSUPPORTED");
+    if (!REAL_FORMAT_PRESENTATIONS.includes(format.code))
+      this.fail("ValueError", "Unknown format code '" + formatCode(format.code.codePointAt(0)) + "' for object of type '" + typeName + "'");
+    return this.formatReal(this.number(value), format);
+  }
+  formatReal(value, format) {
+    const {code, sign, coerceZero, alternate, width, precision} = format;
+    if (precision !== null && precision > 0x7fffffffn) this.fail("ValueError", "precision too big");
+    this.limit(width <= BigInt(VALUE_LIMITS.text), "Float format width budget exceeded.");
+    const percent = code === "%" ? "%" : "";
+    if (percent) value *= 100;
+    const scientific = code === "e" || code === "E";
+    const general = code === "g" || code === "G";
+    let negative = value < 0 || Object.is(value, -0);
+    let parts;
+    if (!Number.isFinite(value)) {
+      const word = Number.isNaN(value) ? "nan" : "inf";
+      parts = {digits: "", suffix: "EFG".includes(code) ? word.toUpperCase() : word};
+    } else {
+      const count = Number(precision ?? 6n);
+      this.limit(count < VALUE_LIMITS.text, "Float format precision budget exceeded.");
+      const charge = amount => this.charge(amount);
+      const absolute = Math.abs(value);
+      if (general) {
+        parts = generalRealDigits(absolute, count, alternate, code === "G" ? "E" : "e", charge);
+      } else {
+        const minimumLength = count + 1 + Number(count !== 0 || alternate) + percent.length + (scientific ? 4 : 0);
+        this.limit(minimumLength <= VALUE_LIMITS.text, "Float format result length budget exceeded.");
+        parts = scientific ? scientificRealDigits(absolute, count, code, charge) : fixedRealDigits(absolute, count, charge);
+      }
+      parts.decimal = parts.fraction.length !== 0 || alternate;
+      if (coerceZero && parts.zero) negative = false;
+    }
+    const head = negative ? "-" : sign === 43 ? "+" : sign === 32 ? " " : "";
+    return this.formatNumericField(format, {...parts, head, suffix: (parts.suffix ?? "") + percent}, "Float");
+  }
+  formatNumericField(format, {head, digits, decimal = false, fraction = "", suffix = "", groupSize = 3}, kind) {
+    const {alignment, fill, zeroFill, width, grouping, fractionGrouping} = format;
     const align = alignment ?? (zeroFill ? "sign" : "right");
-    const groupSize = radix === 10 ? 3 : 4;
+    const fractionSeparators = fractionGrouping && fraction.length > 0 ? Math.floor((fraction.length - 1) / 3) : 0;
+    const tailLength = Number(decimal) + fraction.length + fractionSeparators + suffix.length;
     let digitCount = digits.length;
-    if (grouping && align === "sign" && fill === 48) {
+    if (grouping && digitCount && align === "sign" && fill === 48) {
       // The minimum width includes separators inserted between padding zeros.
-      const digitWidth = Math.max(1, Number(width) - head.length);
+      const digitWidth = Math.max(1, Number(width) - head.length - tailLength);
       const separators = Math.floor((digitWidth - 1) / (groupSize + 1));
       digitCount = Math.max(digitCount, digitWidth - separators);
     }
-    const separatorCount = grouping ? Math.floor((digitCount - 1) / groupSize) : 0;
-    const length = head.length + digitCount + separatorCount;
+    const separatorCount = grouping && digitCount ? Math.floor((digitCount - 1) / groupSize) : 0;
+    const length = head.length + digitCount + separatorCount + tailLength;
     const size = Math.max(Number(width), length);
-    this.limit(size <= VALUE_LIMITS.text, "Integer format result length budget exceeded.");
+    this.limit(size <= VALUE_LIMITS.text, kind + " format result length budget exceeded.");
     this.charge(size);
     const padding = size - length;
     const left = align === "right" ? padding : align === "center" ? Math.floor(padding / 2) : 0;
@@ -640,6 +688,12 @@ export class ValueRuntime {
       if (grouping && index && (digitCount - index) % groupSize === 0) points[position++] = grouping.charCodeAt(0);
       points[position++] = index < zeroes ? 48 : digits.charCodeAt(index - zeroes);
     }
+    if (decimal) points[position++] = 46;
+    for (let index = 0; index < fraction.length; index++) {
+      if (fractionGrouping && index && index % 3 === 0) points[position++] = fractionGrouping.charCodeAt(0);
+      points[position++] = fraction.charCodeAt(index);
+    }
+    for (let index = 0; index < suffix.length; index++) points[position++] = suffix.charCodeAt(index);
     return this.string(points);
   }
   isSlice(value) { return value instanceof SliceValue; }
