@@ -1566,7 +1566,7 @@
       "id": "formatted-strings",
       "status": "partial",
       "scope": "f-string syntax and interpolation; t-strings, Template/Interpolation and string.templatelib APIs.",
-      "gaps": "F-strings with conversions, literal and nested specifications, debug fields and multiline expressions are adopted within the source and formatting limits below. Selected malformed f-strings expose native fields for incomplete expressions, lambda parentheses, continuations, conversion termination and adjacent literals. Remaining malformed embedded-expression diagnostics, t-strings and structured template values stay under #127.",
+      "gaps": "F-strings with conversions, literal and nested specifications, debug fields and multiline expressions are adopted within the source and formatting limits below. Selected malformed f-strings expose native fields for incomplete expressions, lambda parameters and parentheses, continuations, conversion termination, adjacent expressions and selected parser-before-tokenizer failures. Remaining malformed embedded-expression diagnostics, t-strings and structured template values stay under #127.",
       "reference_version": "3.14.7",
       "targets": [
         "node",

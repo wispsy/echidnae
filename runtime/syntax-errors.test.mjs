@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {compileSource} from './source-compiler.mjs';
+import {tokenize} from './source-tokens.mjs';
 import {runSourceRequest} from './source-request.mjs';
 import {compileSourceModules} from './source-modules.mjs';
 import {ModuleSession} from './module-session.mjs';
@@ -233,4 +234,27 @@ test('fstring-diagnostic grammar and continuation preserve host and native locat
       });
     }
   }
+});
+
+test('fstring-diagnostic grammar can precede later lexical errors without changing tokenization', () => {
+  const source = 'f"🦉{(x+)} then }"';
+  for (const languageProfile of ['core-source/1', 'classes-source/1']) {
+    assert.throws(() => compileSource(source, {languageProfile}), error => {
+      assert.equal(error.phase, 'parse');
+      assert.deepEqual(error.location.span, [1, 11, 1, 12]);
+      assert.equal(error.syntax.msg, "f-string: expecting a valid expression after '{'");
+      assert.equal(error.syntax.offset, 5);
+      assert.equal(error.syntax.end_offset, 6);
+      assert.equal(error.syntax.text, source + '\n');
+      return true;
+    });
+  }
+  assert.throws(() => tokenize(source), error => {
+    assert.equal(error.phase, 'tokenize');
+    assert.deepEqual(error.location.span, [1, 19, 1, 19]);
+    assert.equal(error.syntax.msg, "f-string: single '}' is not allowed");
+    assert.equal(error.syntax.offset, 16);
+    return true;
+  });
+  assert.throws(() => compileSource(source, {maxTokens: 4}), {code: 'COMPILE_BUDGET'});
 });
