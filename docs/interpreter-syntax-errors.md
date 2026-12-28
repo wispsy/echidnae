@@ -911,7 +911,7 @@ statement starts and adjacent expression tails select their distinct physical
 newline behavior. Punctuation tails retain the newline; assignment-expression
 grammar keeps its native-field boundary rather than publishing a generic range.
 
-The current fixed generated-syntax corpus contains 9,592 cases: 8,940 supported
+The current fixed generated-syntax corpus contains 9,757 cases: 9,105 supported
 semantic/error comparisons and 652 explicit native-field refusals. The ordinary
 exception corpus retains its separate 2,443 cases and seven host/crash/cache
 qualifications. Finite observations do not measure overall Python completion;
@@ -1030,3 +1030,20 @@ LA-382 qualifies incomplete lambda parameters at the field boundary.
 A bare lambda, a lambda after a complete tuple item, and a lambda in the
 alternative of a conditional expression select distinct native messages.
 Specific default-order and parameter diagnostics retain their priority.
+
+LA-383 makes a dollar sign, question mark or backtick inside a replacement
+expression available to the grammar. The parser selects the native field
+start, suffix, operand, conditional or conversion error as appropriate.
+Format text and ordinary literal text still accept those characters.
+
+LA-384 preserves the parser diagnostic in a complete replacement field
+when a later lexical error occurs in the same formatted literal. The
+scanner retains only the complete field prefix for this decision, and
+reuses the original lexical error when the prefix has no qualified parser
+error. The original source provides native text and metadata in either case.
+
+LA-385 exercises these ranges through compile, eval and exec in isolated npm
+and offline wheel installations under their usual execution limits. The
+lifetime check retains the filename and diagnostic snapshot through collection,
+interruption and close. The static source checks preserve host byte spans,
+the tokenizer diagnostic, and the compilation budget boundary.

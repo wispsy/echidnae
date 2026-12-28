@@ -40,7 +40,7 @@ export function syntaxDiagnostic(source, filename, msg, span, {newline = true, t
 }
 
 class Scanner {
-  constructor(input, options) {
+  constructor(input, options, deferFormattedErrors) {
     if (options === null || typeof options !== "object" || Array.isArray(options)) throw new TypeError("Expected source options.");
     this.filename = options.filename ?? "<input>";
     this.mode = options.mode ?? "exec";
@@ -81,6 +81,8 @@ class Scanner {
     if (this.source.includes("\0")) this.fail("SYNTAX", "Source cannot contain null bytes.");
     this.tokens = []; this.delimiters = []; this.indents = [[0, 0, ""]];
     this.formattedComments = Object.create(null);
+    this.deferFormattedErrors = deferFormattedErrors;
+    this.deferredFormatted = null;
     this.lineStart = true; this.joined = false; this.hasCode = false;
   }
   point() { return [this.line, this.column]; }
@@ -210,7 +212,21 @@ class Scanner {
     if (triple) { this.take(); this.take(); }
     const closing = quote.repeat(triple ? 3 : 1), raw = /r/i.test(prefix);
     this.token("f-start", this.source.slice(offset, this.offset), start, offset);
-    this.formattedText({closing, triple, raw, offset, start}, start);
+    const context = {closing, triple, raw, offset, start, complete: 0};
+    const nested = this.deferFormattedErrors && this.delimiters.some(delimiter => delimiter.formatted);
+    try {
+      this.formattedText(context, start);
+    } catch (error) {
+      if (!this.deferFormattedErrors || nested || !context.complete || !(error instanceof SourceError) ||
+          error.code !== "SYNTAX" || !error.syntax ||
+          !["Single closing brace in formatted string.", "Unterminated formatted string literal.",
+            "Unclosed formatted string replacement field.", "Expected a newline after a continuation character.",
+            "Unterminated string literal.", "Mismatched closing delimiter."].includes(error.message)) throw error;
+      // Retain a complete field prefix. A half-tokenized field is never parsed.
+      this.tokens.length = context.complete;
+      this.deferredFormatted = Object.freeze({error, start: offset});
+      return;
+    }
     const end = this.point(), endOffset = this.offset;
     for (const char of closing) this.take();
     this.token("f-end", closing, end, endOffset);
@@ -258,6 +274,7 @@ class Scanner {
           this.fail("SYNTAX", "Formatted string expressions nested too deeply.", braceStart, undefined, syntax);
         }
         if (!this.formattedField(context, braceStart, braceOffset, specification ? specDepth + 1 : 0)) return false;
+        if (!specification) context.complete = this.tokens.length;
         textStart = this.point();
         textOffset = this.offset;
       } else if (this.take() === "\\") {
@@ -328,6 +345,11 @@ class Scanner {
         continue;
       }
       const site = this.point(), offset = this.offset;
+      if (["$", "?", "`"].includes(char)) {
+        this.take();
+        this.token("f-invalid", char, site, offset);
+        continue;
+      }
       try {
         this.codeToken(site, offset, char);
       } catch (error) {
@@ -439,7 +461,7 @@ class Scanner {
     this.fail("SYNTAX", message, start, undefined, syntax);
   }
   run() {
-    while (this.peek()) {
+    while (!this.deferredFormatted && this.peek()) {
       if (this.lineStart) this.indentation();
       const start = this.point(), offset = this.offset, char = this.peek();
       if (!char) break;
@@ -460,15 +482,22 @@ class Scanner {
       this.hasCode = true;
       this.codeToken(start, offset, char);
     }
-    if (this.delimiters.length) this.unclosedDelimiter("Unclosed delimiter.", this.delimiters[0].start);
-    if (this.hasCode) this.token("newline", "", this.point(), this.offset);
-    while (this.indents.length > 1) { this.indents.pop(); this.token("dedent", "", this.point(), this.offset); }
+    if (this.deferredFormatted) {
+      this.token("f-error", "", this.point(), this.offset);
+    } else {
+      if (this.delimiters.length) this.unclosedDelimiter("Unclosed delimiter.", this.delimiters[0].start);
+      if (this.hasCode) this.token("newline", "", this.point(), this.offset);
+      while (this.indents.length > 1) { this.indents.pop(); this.token("dedent", "", this.point(), this.offset); }
+    }
     this.token("eof", "", this.point(), this.offset);
     for (const ranges of Object.values(this.formattedComments)) Object.freeze(ranges);
     return Object.freeze({source: this.source, filename: this.filename, tokens: Object.freeze(this.tokens),
       formattedComments: Object.freeze(this.formattedComments),
+      ...(this.deferredFormatted ? {deferredFormatted: this.deferredFormatted} : {}),
       stats: Object.freeze({bytes: this.bytes, tokens: this.tokens.length, work: this.work})});
   }
 }
 
-export function tokenize(source, options = {}) { return new Scanner(source, options).run(); }
+export function tokenize(source, options = {}, deferFormattedErrors = false) {
+  return new Scanner(source, options, deferFormattedErrors).run();
+}

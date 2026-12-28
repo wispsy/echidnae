@@ -26,7 +26,7 @@ export function freezeSourceTree(root) {
 
 class Parser {
   constructor(source, options) {
-    this.lexed = tokenize(source, options); this.options = options;
+    this.lexed = tokenize(source, options, true); this.options = options;
     this.languageProfile = options.languageProfile ?? "core-source/1";
     if (!["core-source/1", "classes-source/1"].includes(this.languageProfile))
       throw new SourceError("UNSUPPORTED", "Unknown source language profile.", {filename: this.lexed.filename, phase: "parse"});
@@ -41,6 +41,7 @@ class Parser {
     this.operandFields = true;
     this.conditionalTest = false;
     this.formattedFieldStart = null;
+    this.earlierFormattedError = null;
     this.controlError = null;
     this.keywordErrors = [];
     this.handlerErrors = [];
@@ -1244,7 +1245,8 @@ class Parser {
       if (this.at("lambda")) return this.lambda();
       const body = this.disjunction(), conditional = this.eat("if");
       if (!conditional) return body;
-      if (this.formattedFieldStart !== null && [",", ")", "]", "}", "!", ":", "=", "else", "lambda"].some(value => this.at(value))) {
+      if (this.formattedFieldStart !== null &&
+          (this.kind("f-invalid") || [",", ")", "]", "}", "!", ":", "=", "else", "lambda"].some(value => this.at(value)))) {
         const opening = this.formattedUnclosedGroup(this.formattedFieldStart);
         if (opening === undefined)
           this.formattedOperandFailure("Expected a conditional-expression test.", FORMATTED_SUFFIX_MESSAGE, conditional);
@@ -1298,10 +1300,11 @@ class Parser {
       } catch (error) {
         if (this.formattedFieldStart !== null && this.formattedOperandError(error)) {
           const first = this.tokens[start];
-          const bareStar = this.index === start && this.at("*") && this.formattedOperandBoundary(1);
-          if (bareStar || this.formattedOperandBoundary()) {
+          const invalidStart = this.index === start &&
+            (this.kind("f-invalid") || this.at("*") && this.formattedOperandBoundary(1));
+          if (invalidStart || this.formattedOperandBoundary()) {
             const operator = this.formattedIncompleteOperator(start);
-            if (bareStar || operator === start)
+            if (invalidStart || operator === start)
               this.formattedOperandFailure(error.message, "expected expression after 'else', but statement is given", first);
             if (operator !== null && this.formattedUnclosedGroup(this.formattedFieldStart) === undefined)
               this.formattedOperandFailure(error.message, FORMATTED_SUFFIX_MESSAGE, this.tokens[operator]);
@@ -1633,8 +1636,16 @@ class Parser {
       }
       mixed ||= type === "bytes";
       formatted = true;
-      this.take();
-      const fields = this.formattedParts(false);
+      const opening = this.take();
+      let fields;
+      try {
+        fields = this.formattedParts(false);
+      } catch (error) {
+        if (opening.start === this.lexed.deferredFormatted?.start &&
+            error instanceof SourceError && error.code === "SYNTAX" && error.phase === "parse")
+          this.earlierFormattedError = error;
+        throw error;
+      }
       if (!mixed) for (const part of fields) {
         if (part.kind === "Literal") append(part);
         else { flush(); parts.push(part); }
@@ -1658,6 +1669,7 @@ class Parser {
   formattedParts(specification) {
     const parts = [];
     while (specification ? !this.at("}") : !this.kind("f-end")) {
+      if (this.kind("f-error")) throw this.lexed.deferredFormatted.error;
       if (this.kind("f-end")) {
         const syntax = this.tokenDiagnostic("f-string: expecting '}', or format specs");
         this.fail("Unterminated formatted string literal.", this.peek(), "SYNTAX", undefined, syntax);
@@ -1673,7 +1685,7 @@ class Parser {
         const syntax = this.tokenDiagnostic("f-string: valid expression required before '" + marker.value + "'", marker);
         this.fail("Expected a formatted string replacement expression.", marker, "SYNTAX", undefined, syntax);
       }
-      if ((marker.kind === "op" || marker.kind === "keyword") &&
+      if (marker.kind === "f-invalid" || (marker.kind === "op" || marker.kind === "keyword") &&
           (INVALID_FORMATTED_START.has(marker.value) || AUGMENT.has(marker.value))) {
         const syntax = this.tokenDiagnostic(FORMATTED_START_MESSAGE, marker);
         this.fail("Expected a formatted string replacement expression.", marker, "SYNTAX", undefined, syntax);
@@ -1736,9 +1748,11 @@ class Parser {
       const attribute = error.message === "Expected an attribute identifier.";
       const missing = error.message === "Expected an expression." ||
         error.message === "Expected an iterable unpacking expression." || error.message === "Expected 'in'.";
-      const grouped = attribute || missing || error.message === "Expected a comprehension expression.";
+      const invalid = this.kind("f-invalid");
+      const grouped = attribute || missing || error.message === "Expected a comprehension expression." ||
+        invalid && ["Expected ')'.", "Expected ']'.", "Expected '}'."].includes(error.message);
       if (grouped && (!error.syntax || error.syntax.msg === "invalid syntax") &&
-          [")", "]", "}", ",", "else", "."].some(value => this.at(value))) {
+          (invalid || [")", "]", "}", ",", "else", "."].some(value => this.at(value)))) {
         const index = this.formattedUnclosedGroup(start);
         const opening = this.tokens[index], previous = this.tokens[index - 1];
         if (opening?.kind === "op") {
@@ -1750,7 +1764,7 @@ class Parser {
             this.formattedOperandFailure(error.message, FORMATTED_SUFFIX_MESSAGE, opening);
         }
       }
-      const boundary = [",", "}", "!", ":", "=", "else", "."].some(value => this.at(value));
+      const boundary = invalid || [",", "}", "!", ":", "=", "else", "."].some(value => this.at(value));
       if (attribute || missing && boundary) {
         const operator = this.tokens[this.formattedIncompleteOperator(start)];
         if (operator) {
@@ -1769,7 +1783,7 @@ class Parser {
   }
   formattedOperandBoundary(ahead = 0) {
     const token = this.peek(ahead);
-    return (token.kind === "op" || token.kind === "keyword") &&
+    return token.kind === "f-invalid" || (token.kind === "op" || token.kind === "keyword") &&
       [",", ")", "]", "}", "!", ":", "=", "else", "."].includes(token.value);
   }
   formattedOperandFailure(message, nativeMessage, token) {
@@ -1995,4 +2009,15 @@ class Parser {
   }
 }
 
-export function parseSource(source, options = {}) { return new Parser(source, options).file(); }
+export function parseSource(source, options = {}) {
+  const parser = new Parser(source, options);
+  const deferred = parser.lexed.deferredFormatted;
+  if (!deferred) return parser.file();
+  try {
+    parser.file();
+  } catch (error) {
+    if (!(error instanceof SourceError) || error === parser.earlierFormattedError ||
+        !["SYNTAX", "UNSUPPORTED"].includes(error.code)) throw error;
+  }
+  throw deferred.error;
+}
