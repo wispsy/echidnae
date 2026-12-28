@@ -26,7 +26,8 @@
     "LA329",
     "LA330",
     "LA331",
-    "LA332"
+    "LA332",
+    "LA333"
   ],
   "cases": [
     {
@@ -2114,6 +2115,32 @@
       "stage": "LA332",
       "source": "for value in [-0.0, 0.0, 1.0, 1e-4, 1e-5, 1e15, 1e16, 5e-324, 1.7976931348623157e308]:\n    print(format(value, \"+#\"), format(value, \"+z\"))\nfor value in [1234.56789, -12.5, float(\"inf\"), -float(\"inf\"), float(\"nan\")]:\n    for spec in [\"+018,._\", \"\ud83e\udd89^17\", \"0>18_\"]:\n        print(repr(format(value, spec)))\n",
       "stdout": "-0.0 +0.0\n+0.0 +0.0\n+1.0 +1.0\n+0.0001 +0.0001\n+1.e-05 +1e-05\n+1000000000000000.0 +1000000000000000.0\n+1.e+16 +1e+16\n+5.e-324 +5e-324\n+1.7976931348623157e+308 +1.7976931348623157e+308\n'+00,001,234.567_89'\n'\ud83e\udd89\ud83e\udd89\ud83e\udd891234.56789\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89'\n'00000001_234.56789'\n'-000,000,000,012.5'\n'\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89-12.5\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89'\n'0000000000000-12.5'\n'+00000000000000inf'\n'\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89inf\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89'\n'000000000000000inf'\n'-00000000000000inf'\n'\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89-inf\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89'\n'00000000000000-inf'\n'+00000000000000nan'\n'\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89nan\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89'\n'000000000000000nan'\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-float-implicit-precision",
+      "stage": "LA333",
+      "source": "for value in [-0.0, 9.99, 0.000099999, 0.0000099999, 1234.56789, 1e15, 1e16, float(\"nan\")]:\n    for spec in [\".0\", \"#.1\", \"+z.2\", \".3\", \"\ud83e\udd89^15,.6_\"]:\n        print(repr(format(value, spec)))\n",
+      "stdout": "'-0e+00'\n'-0.e+00'\n'+0.0'\n'-0.0'\n'\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89-0.0\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89'\n'1e+01'\n'1.e+01'\n'+1e+01'\n'9.99'\n'\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd899.99\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89'\n'0.0001'\n'0.0001'\n'+0.0001'\n'0.0001'\n'\ud83e\udd89\ud83e\udd899.999_9e-05\ud83e\udd89\ud83e\udd89'\n'1e-05'\n'1.e-05'\n'+1e-05'\n'1e-05'\n'\ud83e\udd89\ud83e\udd899.999_9e-06\ud83e\udd89\ud83e\udd89'\n'1e+03'\n'1.e+03'\n'+1.2e+03'\n'1.23e+03'\n'\ud83e\udd89\ud83e\udd89\ud83e\udd891,234.57\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89'\n'1e+15'\n'1.e+15'\n'+1e+15'\n'1e+15'\n'\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd891e+15\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89'\n'1e+16'\n'1.e+16'\n'+1e+16'\n'1e+16'\n'\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd891e+16\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89'\n'nan'\n'nan'\n'+nan'\n'nan'\n'\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89nan\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89\ud83e\udd89'\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "format-float-implicit-descriptors",
+      "stage": "LA333",
+      "source": "class Fahrenheit(float):\n    def __str__(self): return \"degrees\"\n    def __format__(self, spec): return \"custom \" + float.__format__(self,spec)\nclass Reading(float): pass\nprint(format(Fahrenheit(1.25), \".3\"))\nprint(float.__format__(Fahrenheit(1.25), \"+#12.4\"))\nprint(format(Reading(-12.5), \">12.3\"))\n",
+      "stdout": "custom 1.25\n      +1.250\n       -12.5\n"
+    },
+    {
+      "id": "format-float-implicit-diagnostics",
+      "stage": "LA333",
+      "source": "for spec in [\".\", \"z+9\", \"_,\", \".2147483648\"]:\n    try: print(format(12.5, spec))\n    except ValueError as error: print(str(error))\n",
+      "stdout": "Format specifier missing precision\nInvalid format specifier 'z+9' for object of type 'float'\nCannot specify both ',' and '_'.\nprecision too big\n",
       "profiles": [
         "core-source/1",
         "classes-source/1"
