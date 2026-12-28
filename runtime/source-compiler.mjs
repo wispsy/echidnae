@@ -412,7 +412,8 @@ class Compiler {
         } else if (value.kind === "FormattedValue") {
           expr(value.value);
           if (value.conversion) emit(value, "convert-value", value.conversion);
-          emit(value, "format-value");
+          if (value.spec) expr(value.spec);
+          emit(value, value.spec ? "format-with-spec" : "format-value");
         }
         else if (value.kind === "Yield") { value.value ? expr(value.value) : pushNone(value); emit(value, value.delegate ? "yield-from" : "yield"); }
         else if (value.kind === "NamedExpression") { expr(value.value); emit(value, "dup"); emit(value, "store", value.name); }

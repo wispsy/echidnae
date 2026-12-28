@@ -1553,8 +1553,14 @@ class Parser {
             this.fail("Invalid formatted string conversion.", flag);
           conversion = this.take().value;
         }
+        const colon = this.eat(":");
+        let spec = null;
+        if (colon) {
+          const text = this.kind("f-text") ? this.take() : null;
+          spec = this.node("Literal", text ?? colon, {literal: text?.literal ?? {type: "str", codepoints: []}});
+        }
         this.expect("}");
-        parts.push(this.node("FormattedValue", opening, {value, conversion}));
+        parts.push(this.node("FormattedValue", opening, {value, conversion, spec}));
       }
       this.take();
     }

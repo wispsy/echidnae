@@ -1186,10 +1186,11 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       else if (op === "jump") cursor.pc = arg;
       else if (op === "jump-if-false") dispatch(unaryTask("truth", stack.pop(), summary(frame, cursor),
         continuation("condition", {control: "jump", target: arg})));
-      else if (op === "format-value" || op === "convert-value") {
-        const name = op === "format-value" ? "format" : {s: "str", r: "repr", a: "ascii"}[arg];
+      else if (["format-value", "format-with-spec", "convert-value"].includes(op)) {
+        const name = op === "convert-value" ? {s: "str", r: "repr", a: "ascii"}[arg] : "format";
         const formatter = nativeBuiltin(name);
-        call(formatter, [stack.pop()], [], [], summary(frame, cursor));
+        const args = stack.splice(stack.length - (op === "format-with-spec" ? 2 : 1));
+        call(formatter, args, [], [], summary(frame, cursor));
       } else if (op === "build-string") {
         const parts = stack.slice(stack.length - arg);
         const payloads = parts.map(part => {
