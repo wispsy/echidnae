@@ -67,7 +67,8 @@
     "LA398",
     "LA399",
     "LA400",
-    "LA401"
+    "LA401",
+    "LA402"
   ],
   "cases": [
     {
@@ -2131,8 +2132,8 @@
       ]
     },
     {
-      "id": "format-float-locale-boundary",
-      "stage": "R2",
+      "id": "format-float-c-locale-basic",
+      "stage": "LA402",
       "source": "print(format(12.5,\"n\"))\n",
       "stdout": "12.5\n",
       "profiles": [
@@ -2941,6 +2942,32 @@
       "stage": "LA401",
       "source": "class Whole(int):\n def __float__(self): raise AssertionError('integer presentation must stay exact')\nprint(int.__format__(Whole(-12345),'+010n'),format(Whole(123456789012345678901234567890),'n'))\n",
       "stdout": "-000012345 123456789012345678901234567890\n"
+    },
+    {
+      "id": "format-float-complex-c-locale",
+      "stage": "LA402",
+      "source": "for x in (-0.0, 999999.5, 0.000012345, 1e20, float('nan'), float('-inf')):\n print(format(x,'n'),repr(format(x,'+#012.4n')),repr(format(x,'z.4n')))\nfor x in (complex(0,-0.0),complex(-0.0,3),complex(123456,0.002345),complex(float('inf'),float('nan'))):\n print(format(x,'n'), repr(format(x,'\u00b7^24.4n')),format(x,'z#.0n'))\n",
+      "stdout": "-0 '-0000000.000' '0'\n1e+06 '+001.000e+06' '1e+06'\n1.2345e-05 '+001.234e-05' '1.234e-05'\n1e+20 '+001.000e+20' '1e+20'\nnan '+00000000nan' 'nan'\n-inf '-00000000inf' '-inf'\n0-0j '\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b70-0j\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7' 0.+0.j\n-0+3j '\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7-0+3j\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7' 0.+3.j\n123456+0.002345j '\u00b7\u00b71.235e+05+0.002345j\u00b7\u00b7\u00b7' 1.e+05+0.002j\ninf+nanj '\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7inf+nanj\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7' inf+nanj\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "format-real-c-locale-validation",
+      "stage": "LA402",
+      "source": "for x in (1.25,1+2j):\n for spec in (',n','_n','._n','.1,n','010n','=10n'):\n  try: print(repr(format(x,spec)))\n  except ValueError as e: print(str(e))\n",
+      "stdout": "Cannot specify ',' with 'n'.\nCannot specify '_' with 'n'.\nCannot specify '_' with 'n'.\nCannot specify ',' with 'n'.\n'0000001.25'\n'      1.25'\nCannot specify ',' with 'n'.\nCannot specify '_' with 'n'.\nCannot specify '_' with 'n'.\nCannot specify ',' with 'n'.\nZero padding is not allowed in complex format specifier\n'=' alignment flag is not allowed in complex format specifier\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "format-real-c-locale-descriptors",
+      "stage": "LA402",
+      "source": "class Real(float): pass\nclass Position(complex): pass\nprint(float.__format__(Real(1234.5),'.4n'), complex.__format__(Position(12,-34),'+n'))\nprint('{0:{1}}'.format(1234.5,'.4n'),f'{12-34j:+n}')\n",
+      "stdout": "1234 +12-34j\n1234 +12-34j\n"
     }
   ]
 }

@@ -636,9 +636,7 @@ export class ValueRuntime {
   }
   formatFloat(value, spec, typeName) {
     const format = this.parseFormatSpec(spec, typeName, 0);
-    if (format.code === "n")
-      this.fail("UnsupportedOperationError", "This native format specification is outside the adopted profile.", "UNSUPPORTED");
-    if (format.code !== "\0" && !REAL_FORMAT_PRESENTATIONS.includes(format.code))
+    if (format.code !== "\0" && format.code !== "n" && !REAL_FORMAT_PRESENTATIONS.includes(format.code))
       this.fail("ValueError", "Unknown format code '" + formatCode(format.code.codePointAt(0)) + "' for object of type '" + typeName + "'");
     return this.formatReal(this.number(value), format);
   }
@@ -652,7 +650,7 @@ export class ValueRuntime {
     const percent = code === "%" ? "%" : "";
     if (percent) value *= 100;
     const scientific = code === "e" || code === "E";
-    const general = code === "g" || code === "G";
+    const general = code === "g" || code === "G" || code === "n";
     let negative = value < 0 || Object.is(value, -0);
     let parts;
     if (!Number.isFinite(value)) {
@@ -725,8 +723,6 @@ export class ValueRuntime {
       this.fail("ValueError", "Unknown format code '" + formatCode(code.codePointAt(0)) + "' for object of type '" + typeName + "'");
     if (fill === 48) this.fail("ValueError", "Zero padding is not allowed in complex format specifier");
     if (alignment === "sign") this.fail("ValueError", "'=' alignment flag is not allowed in complex format specifier");
-    if (code === "n")
-      this.fail("UnsupportedOperationError", "This complex format specification is outside the adopted profile.", "UNSUPPORTED");
     this.limit(width <= BigInt(VALUE_LIMITS.text), "Complex format width budget exceeded.");
     const component = {...format, alignment: null, fill: null, width: 0n};
     const implicit = code === "\0";
