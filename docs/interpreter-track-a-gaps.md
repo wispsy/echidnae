@@ -60,6 +60,13 @@ exercises a deferred `tuple[int, ...]` annotation and its origin. Type
 parameters, generic bases and the broader `types` module are tracked by
 [#125](https://github.com/wispsy/echidnae/issues/125).
 
+Union expressions compose admitted types, generic aliases and `None`.
+Their argument tuples flatten nested unions and retain the first occurrence
+of each member. Equality and hashing ignore that order. Instance and
+subclass checks try the members in order and raise the reference error if
+they reach a parameterized generic. The installed annotation report also
+evaluates an optional tuple annotation.
+
 ## A3–A5 compatibility gates
 
 | Gate | Remaining work | Acceptance |
