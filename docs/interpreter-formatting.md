@@ -438,3 +438,9 @@ share argument numbering and mapping lookup with the enclosing string.
 The outer conversion runs before the nested fields, and the outer format
 callback runs after their specification is complete. The accumulated string
 respects the engine's code-point and memory budgets across suspended callbacks.
+
+Default exception `repr` uses the actual exception class name and the stored
+arguments. A single argument is rendered without a tuple comma. Each
+argument uses its own `__repr__` in order, including when `!r` or `!a` triggers
+the conversion. Classes-source/1 admits inherited and explicit
+`BaseException.__repr__` calls and preserves owned exception overrides.
