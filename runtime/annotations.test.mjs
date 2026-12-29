@@ -3,8 +3,8 @@ import test from "node:test";
 import {ModuleSession} from "./module-session.mjs";
 import {compileSourceModules} from "./source-modules.mjs";
 
-test("a parked class annotation can finish, cancel or close without retaining roots", async () => {
-  const source = `
+const cases = [
+  {name: "class annotation", result: "{'row': [7]}", source: `
 def compute():
     print("evaluating")
     return [7]
@@ -12,7 +12,19 @@ class Record:
     row: compute()
 print(Record.__annotations__)
 print(Record.__annotations__)
-`;
+`},
+  {name: "type alias", result: "[7]", source: `
+def compute():
+    print("evaluating")
+    return [7]
+class Record:
+    type Row = compute()
+print(Record.Row.__value__)
+print(Record.Row.__value__)
+`},
+];
+
+for (const {name, result, source} of cases) test(`a parked ${name} can finish, cancel or close without retaining roots`, async () => {
   const {registry} = await compileSourceModules([
     {name: "app", package: false, source, imports: [], notice: "Annotation ownership fixture"},
   ], {languageProfile: "classes-source/1"});
@@ -32,7 +44,7 @@ print(Record.__annotations__)
             break;
           }
         }
-        assert.equal(output, mode === "finish" ? "evaluating\n{'row': [7]}\n{'row': [7]}\n" : "evaluating\n");
+        assert.equal(output, mode === "finish" ? `evaluating\n${result}\n${result}\n` : "evaluating\n");
       } finally { session.close(); }
       const closed = session.stats();
       for (const key of ["bytes", "objects", "roots", "frames", "external"]) assert.equal(closed[key], 0, key);
