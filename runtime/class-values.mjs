@@ -2,7 +2,7 @@ import {isVerifiedFunctionCode} from "./function-bytecode.mjs";
 import {NATIVE_NAMESPACES, NATIVE_DOC_COPIES, NATIVE_CALLABLE_DOCS, NATIVE_CALLABLE_SIGNATURES} from "./native-namespaces.mjs";
 import {ClassValue, HierarchyTransaction, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupRequest, InstanceValue, BoundMethodValue, SuperValue, FunctionValue, BuiltinValue, ExceptionValue, EXCEPTIONS, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, PropertyValue, MethodWrapperValue, PropertyAccessorValue, GeneratorValue, FrameValue, FrameLocalsValue, ModuleValue, CodeValue, Cell, NotImplementedValue, ProtocolIteratorValue, LazyIteratorValue, AppendValue, ValueMethod, TracebackValue} from "./function-objects.mjs";
 import {allowsClassSpecial, isSpecialName, METACLASS_PROTOCOLS, NATIVE_PROTOCOL_KEYS} from "./class-policy.mjs";
-import {ValueRuntime, valueLayout, IteratorValue} from "./values.mjs";
+import {ValueRuntime, valueLayout, IteratorValue, TEMPLATE_TYPE_NAMES} from "./values.mjs";
 import {isPythonIdentifier} from "./source-identifiers.mjs";
 
 export const NATIVE_SUBCLASS_BASES = Object.freeze(["int", "float", "complex", "str", "bytes", "tuple", "frozenset", "list", "dict", "set", "bytearray", "property", "staticmethod", "classmethod", "module", "super", ...EXCEPTION_BASES]);
@@ -25,7 +25,7 @@ const NATIVE_MATCH_KINDS = Object.freeze({
 const NATIVE_TYPES = new Set(["list_reverseiterator", "reversed", "map", "filter", "enumerate", "zip", "type", "bool", "int", "float", "complex", "str", "list", "tuple", "dict", "range", "slice", "set", "frozenset", "bytes", "bytearray", "memoryview",
   "mappingproxy", "super", "property", "staticmethod", "classmethod", "NoneType", "NotImplementedType", "function", "method", "method-wrapper", "method_descriptor", "wrapper_descriptor", "builtin_function_or_method", "generator", "module", "code", "frame", "FrameLocalsProxy", "cell", "traceback",
   "list_iterator", "tuple_iterator", "str_iterator", "str_ascii_iterator", "dict_keyiterator", "range_iterator", "longrange_iterator", "set_iterator", "bytes_iterator", "bytearray_iterator", "memory_iterator", "iterator", "callable_iterator",
-  "Template", "Interpolation", "TemplateIter", ...Object.keys(EXCEPTIONS)]);
+  ...TEMPLATE_TYPE_NAMES, ...Object.keys(EXCEPTIONS)]);
 for (const name of Object.keys(NATIVE_NAMESPACES)) if (name !== "object") NATIVE_TYPES.add(name);
 const NAMESPACE_DESCRIPTOR_KINDS = new Set(["method_descriptor", "wrapper_descriptor", "classmethod_descriptor", "getset_descriptor", "member_descriptor"]);
 const META_SPECIALS = new Set([...METACLASS_PROTOCOLS, "__subclasses__", "__slots__", "__mro_entries__", "__orig_bases__", "__prepare__", "__classcell__", "__classdictcell__", "__bases__", "__firstlineno__", "__static_attributes__", "__weakref__", "__dict__", "__new__", "__init__", "__init_subclass__", "__call__", "__module__", "__qualname__", "__instancecheck__", "__subclasscheck__", "__dir__", "__getattribute__", "__getattr__", "__name__", "__isabstractmethod__", "__doc__", "__setattr__", "__delattr__", "__match_args__", "__abstractmethods__"]);
@@ -794,6 +794,9 @@ export class ClassRuntime {
       if (["__name__", "__qualname__"].includes(name)) return value(this.values.string(Array.from(
         name === "__name__" && (NATIVE_METHOD_DESCRIPTORS.has(receiver.name) || nativeWrapper(receiver.name)) ? receiver.name.slice(receiver.name.lastIndexOf(".") + 1) : receiver.name, char => char.codePointAt(0))));
       if (this.isType(receiver)) {
+        if (receiver.name === "Interpolation" && name === "__match_args__")
+          return value(this.values.tuple(["value", "expression", "conversion", "format_spec"].map(field =>
+            this.values.string(Array.from(field, char => char.codePointAt(0))))));
         if (name === "__doc__") return value(this.nativeDocumentation(receiver));
         const metaField = NATIVE_NAMESPACES.type.find(entry => entry[0] === name && ["getset_descriptor", "member_descriptor"].includes(entry[1]));
         if (metaField && !["__dict__", "__name__", "__qualname__", "__module__", "__mro__", "__base__", "__bases__"].includes(name))
@@ -802,7 +805,7 @@ export class ClassRuntime {
         if (receiver.name !== "type" && ["__instancecheck__", "__subclasscheck__", "mro"].includes(name))
           return this.bindAttribute(this.builtin("type." + name), receiver, this.builtin("type"));
         if (name === "__module__") return value(this.values.string(Array.from(
-          ["Template", "Interpolation"].includes(receiver.name) ? "string.templatelib" : "builtins", char => char.codePointAt(0))));
+          TEMPLATE_TYPE_NAMES.includes(receiver.name) ? "string.templatelib" : "builtins", char => char.codePointAt(0))));
         if (name === "__mro__") return value(this.values.tuple(this.mro(receiver)));
         if (name === "__base__") return value(this.primaryBase(receiver));
         if (name === "__bases__") return value(this.values.tuple([this.mro(receiver)[1]]));
@@ -1130,6 +1133,13 @@ export class ClassRuntime {
       ["__hash__", "__eq__"].some(slot => this.hasSlot(key.type, slot));
   }
   write(receiver, name, value, remove = false, key = null) {
+    if (this.values.isTemplateValue(receiver) && name !== "__class__") {
+      const fields = this.values.isTemplate(receiver) ? ["strings", "interpolations", "values"] :
+        ["value", "expression", "conversion", "format_spec"];
+      if (fields.includes(name)) this.fail("AttributeError", "readonly attribute");
+      this.fail("AttributeError", "'string.templatelib." + this.typeOf(receiver).name +
+        "' object has no attribute '" + name + "' and no __dict__ for setting new attributes");
+    }
     if (receiver instanceof TracebackValue && ["tb_next", "tb_frame", "tb_lineno", "tb_lasti"].includes(name))
       this.fail("UnsupportedOperationError", "Traceback mutation remains under #124.", "UNSUPPORTED");
     if (this.mutationKeyNeedsLookup(receiver, key))

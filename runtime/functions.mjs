@@ -2,7 +2,7 @@ import {ARITHMETIC_SLOTS, NATIVE_PROTOCOL_KEYS, ORDERING_SLOTS} from "./class-po
 import {verifyFunctions} from "./function-bytecode.mjs";
 import {GeneratorValue, FrameValue, FrameLocalsValue, Cell, Environment, environmentCell, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, TracebackValue} from "./function-objects.mjs";
 import {ClassRuntime, CONTAINER_METHODS, CONTAINER_METHOD_NAMES} from "./class-values.mjs";
-import {ValueRuntime, valueLayout, IteratorValue} from "./values.mjs";
+import {ValueRuntime, valueLayout, IteratorValue, TEMPLATE_TYPE_NAMES} from "./values.mjs";
 import {MemoryArena} from "./memory.mjs";
 import {ExecutionError} from "./vm.mjs";
 import {isModuleContext} from "./module-context.mjs";
@@ -1104,6 +1104,9 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
             } else read(attributeTask(receiver, arg, summary(frame, cursor), null, 0, op === "import-from" ? "import" : "get"));
           } else if (op !== "import-from" && values.isTemplateValue(receiver)) {
             stack.push(arg === "__class__" ? classes.typeOf(receiver) : values.templateAttribute(receiver, arg));
+          } else if (op === "module-get" && receiver instanceof BuiltinValue && TEMPLATE_TYPE_NAMES.includes(receiver.name) &&
+              ["__module__", "__name__", "__qualname__", "__match_args__"].includes(arg)) {
+            stack.push(classes.read(receiver, arg).value);
           } else if (op === "attribute-get" &&
               (classes.lookupMayCallback(receiver) || classes.hasAttributeHook(receiver, "__getattribute__") || classes.hasAttributeHook(receiver, "__getattr__") || userProtocol(receiver) && arg === "__class__" && classes.hasSlot(classes.checkingType(receiver), "__class__")))
             read(attributeTask(receiver, arg, summary(frame, cursor)));
@@ -1293,7 +1296,8 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
         const right = stack.pop(); dispatch(compareTask(op, stack.pop(), right, summary(frame, cursor)));
       }
       else if (Object.hasOwn(ARITHMETIC_SLOTS, op.startsWith("inplace-") ? op.slice(8) : op) &&
-          (["bit-and", "bit-or", "bit-xor", "subtract", "inplace-bit-and", "inplace-bit-or", "inplace-bit-xor", "inplace-subtract"].includes(op) &&
+          (["add", "inplace-add"].includes(op) && (values.isTemplate(stack.at(-2)) || values.isTemplate(stack.at(-1))) ||
+           ["bit-and", "bit-or", "bit-xor", "subtract", "inplace-bit-and", "inplace-bit-or", "inplace-bit-xor", "inplace-subtract"].includes(op) &&
              [stack.at(-2), stack.at(-1)].some(value => value instanceof DictionaryViewValue && value.kind !== 1) ||
            stack.at(-2) instanceof FrameLocalsValue || stack.at(-1) instanceof FrameLocalsValue || stack.at(-2) instanceof ClassNamespaceValue || stack.at(-1) instanceof ClassNamespaceValue || userProtocol(stack.at(-2)) || userProtocol(stack.at(-1)))) {
         const right = stack.pop(), left = stack.pop(); dispatch(arithmeticTask(op, [left, right], summary(frame, cursor)));

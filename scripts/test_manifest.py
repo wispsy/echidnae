@@ -230,6 +230,8 @@ def checks(costs_path=None):
                 '--report', f'build/{id}-report.json', seconds=10)
         add(f'colorsys-{target}', suite, 'python', 'runtime/check_library_profiles.py',
             '--colorsys', '--target', target, '--report', f'build/colorsys-{target}-report.json', seconds=10)
+        add(f'templatelib-{target}', suite, 'python', 'runtime/check_library_profiles.py',
+            '--templatelib', '--target', target, '--report', f'build/templatelib-{target}-report.json', seconds=10)
     add('browser-worker-startup', 'browser-conformance', 'python', 'runtime/browser_smoke.py')
 
     for name, script, weight in (

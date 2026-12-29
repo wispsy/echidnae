@@ -50,6 +50,7 @@ class InterpolationValue {
     Object.freeze(this);
   }
 }
+export const TEMPLATE_TYPE_NAMES = Object.freeze(["Template", "Interpolation", "TemplateIter"]);
 class ComplexValue {
   constructor(real, imag) { this.real = real; this.imag = imag; Object.freeze(this); }
 }
@@ -141,7 +142,7 @@ export class ValueRuntime {
     return this.make(96, [value, expression, conversion, formatSpec],
       () => new InterpolationValue(value, expression, conversion, formatSpec));
   }
-  template(parts, payload = value => value) {
+  template(parts, payload = value => value, typeName = value => this.typeName(value)) {
     this.limit(parts.length <= VALUE_LIMITS.items, "Template part budget exceeded.");
     const strings = [], interpolations = [];
     let pending = [], literal = null;
@@ -156,7 +157,7 @@ export class ValueRuntime {
         this.charge(1);
         if (this.isInterpolation(part)) { flush(); interpolations.push(part); }
         else if (this.isString(payload(part))) pending.push(part);
-        else this.fail("TypeError", "Template.__new__ only accepts *args arguments");
+        else this.fail("TypeError", "Template.__new__ *args need to be of type 'str' or 'Interpolation', got " + typeName(part));
       }
       flush();
       literal = this.tuple(strings);
@@ -170,7 +171,24 @@ export class ValueRuntime {
         this.tuple(value.interpolations.items.map(item => item.value)) : value.interpolations;
       if (name === "strings" || name === "interpolations") return value[name];
     } else if (["value", "expression", "conversion", "format_spec"].includes(name)) return value[name];
-    this.fail("AttributeError", "'" + this.typeName(value) + "' object has no attribute '" + name + "'");
+    this.fail("AttributeError", "'string.templatelib." + this.typeName(value) + "' object has no attribute '" + name + "'");
+  }
+  templateAdd(left, right, typeName, payload = value => value) {
+    if (this.isTemplate(left) && this.isTemplate(right)) {
+      const parts = [];
+      for (const source of [left, right]) {
+        for (let index = 0; index < source.interpolations.items.length; index++)
+          parts.push(source.strings.items[index], source.interpolations.items[index]);
+        parts.push(source.strings.items.at(-1));
+      }
+      return this.template(parts, payload);
+    }
+    const template = "string.templatelib.Template";
+    if (this.isTemplate(left))
+      this.fail("TypeError", 'can only concatenate ' + template + ' (not "' + typeName(right) + '") to ' + template);
+    if (this.isString(payload(left)))
+      this.fail("TypeError", 'can only concatenate str (not "' + template + '") to str');
+    this.fail("TypeError", "unsupported operand type(s) for +: '" + typeName(left) + "' and '" + template + "'");
   }
   limit(condition, message) {
     if (!condition) this.fail("ExecutionLimitError", message, "BUDGET");

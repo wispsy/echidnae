@@ -24,6 +24,67 @@ def run_requests(target, channel, requests):
     return run_browser({'worker': 'library-profile-worker.mjs'}, requests, channel)
 
 
+def check_templatelib(target, channel):
+    raw = (PROJECT / 'tests/fixtures/interpreter/templatelib.json').read_bytes()
+    corpus = json.loads(raw)
+    if platform.python_implementation() != 'CPython' or platform.python_version() != corpus['reference_version']:
+        raise ValueError('The templatelib corpus requires pinned CPython 3.14.7')
+    libraries = [
+        {'name': name, 'package': package, 'imports': [], 'source': (ROOT / path).read_text(encoding='utf-8'),
+         'notice': (ROOT / notice).read_text(encoding='utf-8')}
+        for name, package, path, notice in (
+            ('string', True, 'library/string/__init__.py', 'licenses/POCKET-PYTHON.txt'),
+            ('string.templatelib', False, 'library/string/templatelib.py', 'licenses/CPYTHON.txt'),
+        )
+    ]
+    requests, expected = [], {}
+    for case in corpus['cases']:
+        oracle = reference(case['source'], 'sources/app.py')
+        outcome = (oracle['stdout'], oracle.get('error', {}).get('type'), oracle.get('error', {}).get('message'))
+        if outcome != (case['stdout'], case.get('error_type'), case.get('error_message')):
+            raise ValueError(f"CPython observation changed for {case['id']}: {outcome}")
+        for language in case.get('profiles', ('classes-source/1',)):
+            for mode, quantum in [('drain', None), ('parked', 8)]:
+                identity = f"{case['id']}:{language}:{mode}"
+                requests.append({'id': identity, 'source': case['source'], 'profile': corpus['suite'],
+                                 'libraries': libraries, 'compileOptions': {'languageProfile': language},
+                                 'options': {'maxSteps': 50000, 'maxWork': 20000000}, 'quantum': quantum})
+                expected[identity] = outcome
+    policies = {
+        'unselected': ('core-only/1', [], 'ImportError'),
+        'tampered-templatelib': (corpus['suite'], [libraries[0], {**libraries[1], 'source': libraries[1]['source'][1:]}],
+                                'LIBRARY_INTEGRITY'),
+    }
+    for identity, (profile, supplied, _) in policies.items():
+        requests.append({'id': identity, 'source': 'from string.templatelib import Template\n',
+                         'profile': profile, 'libraries': supplied})
+    version, results = run_requests(target, channel, requests)
+    if len(results) != len(requests) or {item['id'] for item in results} != set(expected) | set(policies):
+        raise ValueError('Incomplete or duplicate templatelib conformance response')
+    records = []
+    for item in results:
+        identity, error = item['id'], item.get('error', {})
+        stats, closed = item.get('stats') or {}, item.get('closed') or {}
+        if identity in policies:
+            policy = policies[identity][2]
+            passed = not item['ok'] and not item['stdout'] and policy in (error.get('type'), error.get('code'))
+            if policy == 'LIBRARY_INTEGRITY':
+                passed = passed and not stats
+        else:
+            outcome = (item['stdout'], error.get('type'), error.get('message'))
+            passed = outcome == expected[identity] and item['ok'] == (expected[identity][1] is None)
+            if identity.endswith(':parked'):
+                passed = passed and item['parked'] > 0
+        if identity != 'tampered-templatelib':
+            passed = passed and stats.get('frames') == 0 and all(closed.get(key) == 0 for key in
+                ('bytes', 'objects', 'frames', 'roots', 'external'))
+        records.append({'id': identity, 'status': 'pass' if passed else 'fail', 'expected': expected.get(identity), 'actual': item})
+    return {'schema_version': 1, 'suite': corpus['suite'], 'source_execution': True, 'target': target,
+            'host_version': version, 'reference': platform.python_version(),
+            'corpus_sha256': hashlib.sha256(raw.replace(b'\r\n', b'\n')).hexdigest(), 'cases': records,
+            'summary': {status: sum(item['status'] == status for item in records) for status in ('pass', 'fail')}}
+
+
 def check_colorsys(target, channel):
     if platform.python_implementation() != 'CPython' or sys.version_info[:3] != (3, 14, 7):
         raise ValueError('The colorsys corpus requires pinned CPython 3.14.7')
@@ -172,9 +233,11 @@ if __name__ == '__main__':
     parser.add_argument('--target', choices=['node', 'browser'], default='node')
     parser.add_argument('--channel')
     parser.add_argument('--report', type=Path)
-    parser.add_argument('--colorsys', action='store_true')
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument('--colorsys', action='store_true')
+    selection.add_argument('--templatelib', action='store_true')
     args = parser.parse_args()
-    report = (check_colorsys if args.colorsys else check)(args.target, args.channel)
+    report = (check_templatelib if args.templatelib else check_colorsys if args.colorsys else check)(args.target, args.channel)
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
