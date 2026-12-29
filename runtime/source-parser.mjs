@@ -381,7 +381,7 @@ class Parser {
     if (this.at("import") || this.at("from")) return this.imports();
     if (this.kind("name") && start.value === "type" && this.lexed.source.slice(start.start, start.end) === "type" && this.peek(1).kind === "name") return this.typeAlias();
     let value = this.expressionList();
-    if (this.at(":")) this.unsupported("Annotations and pattern statements are not adopted.", start);
+    if (this.eat(":")) return this.annotatedAssignment(start, value);
     if (this.eat("=")) {
       const targets = [value]; this.target(value);
       for (;;) {
@@ -400,6 +400,20 @@ class Parser {
     }
     if (this.at(":=")) this.fail("Assignment expressions require a permitted expression context.");
     return this.node("Expr", start, {value});
+  }
+  annotatedAssignment(start, target) {
+    if (!["Name", "Attribute", "Subscript"].includes(target.kind))
+      this.fail("Only a single name, attribute or subscript can be annotated.", target);
+    const simple = target.kind === "Name" && !this.grouped.has(target);
+    const annotation = this.annotationExpression();
+    const value = this.eat("=") ? this.valueOperand(() => this.at("yield") ? this.expression() : this.expressionList()) : null;
+    if (simple || value !== null) this.target(target);
+    return this.node("AnnotatedAssign", start, {target, simple, annotation, value});
+  }
+  annotationExpression() {
+    const before = this.typeExpression;
+    this.typeExpression = true;
+    try { return this.expression(); } finally { this.typeExpression = before; }
   }
   typeAlias() {
     const start = this.take(), name = this.name();
@@ -582,6 +596,7 @@ class Parser {
       this.tokenDiagnostic("expected '('"));
     this.expect("(");
     const params = this.parameters(")"); this.expect(")");
+    let returns = null;
     if (this.eat("->")) {
       const arrow = this.previous;
       if (this.expressionBoundary() || ["=", "*", "**"].some(value => this.at(value))) {
@@ -590,12 +605,18 @@ class Parser {
         if (syntax && arrow.span[0] !== this.peek().span[0]) syntax.text = syntax.text.replace(/\n$/, "");
         this.fail("Expected a return annotation.", arrow, "SYNTAX", undefined, syntax);
       }
-      this.unsupported("Return annotations are not adopted.", arrow);
+      const annotationStart = this.peek();
+      try { returns = this.annotationExpression(); }
+      catch (error) {
+        if (error instanceof SourceError && error.code === "SYNTAX" && ["not", "lambda"].includes(annotationStart.value))
+          this.fail("Expected a return annotation.", arrow, "SYNTAX", undefined, this.diagnostic("expected ':'", arrow.span));
+        throw error;
+      }
     }
     const before = [this.functionDepth, this.loopDepth]; this.functionDepth++; this.loopDepth = 0;
     let body;
     try { body = this.suite(start); } finally { [this.functionDepth, this.loopDepth] = before; }
-    return this.node("Function", start, {name, params, body, ...(decorators.length ? {decorators} : {})}, body.at(-1));
+    return this.node("Function", start, {name, params, body, ...(returns ? {returns} : {}), ...(decorators.length ? {decorators} : {})}, body.at(-1));
   }
   delimitedDiagnostic(message, token, end, joined = false) {
     const syntax = this.diagnostic(message, token.span);
@@ -621,7 +642,7 @@ class Parser {
       this.fail("Expected a parameter annotation.", this.peek(), "SYNTAX", undefined,
         statement && this.peek(1).value === "if" ? undefined : this.tokenDiagnostic("invalid syntax"));
     }
-    this.unsupported("Parameter annotations are not adopted.", colon);
+    return this.annotationExpression();
   }
   parameters(end) {
     let positional = [], posonly = [], kwonly = [], vararg = [], kwarg = [], slash = false, star = false, defaultSeen = false;
@@ -666,8 +687,8 @@ class Parser {
       }
       if (this.eat("**")) {
         const token = parameterName();
-        kwarg.push({name: token.value, value: null, span: token.span});
-        if (end !== ":") this.parameterAnnotation();
+        const annotation = end === ":" ? null : this.parameterAnnotation();
+        kwarg.push({name: token.value, value: null, span: token.span, ...(annotation ? {annotation} : {})});
         if (this.at("=")) this.fail("A variadic keyword parameter cannot have a default.", this.peek(), "SYNTAX", undefined,
           this.diagnostic("var-keyword argument cannot have default value", this.peek().span));
       } else
@@ -697,8 +718,8 @@ class Parser {
         }
         if (this.kind("name")) {
           const token = this.take();
-          vararg.push({name: token.value, value: null, span: token.span});
-          if (end !== ":") this.parameterAnnotation();
+          const annotation = end === ":" ? null : this.parameterAnnotation();
+          vararg.push({name: token.value, value: null, span: token.span, ...(annotation ? {annotation} : {})});
           if (this.at("=")) this.fail("A variadic positional parameter cannot have a default.", this.peek(), "SYNTAX", undefined,
             this.diagnostic("var-positional argument cannot have default value", this.peek().span));
         } else {
@@ -710,17 +731,19 @@ class Parser {
         star = true;
       } else {
         const token = parameterName(!star && !slash && !defaultSeen);
-        if (end !== ":") this.parameterAnnotation();
+        const annotation = end === ":" ? null : this.parameterAnnotation();
         const value = this.eat("=") ? this.parameterDefault(end, token) : null;
         if (value !== null) separatorFields = false;
         if (!star && defaultSeen && value === null) {
+          const last = annotation && (this.groupRanges.get(annotation) ?? this.nativeRanges.get(annotation) ?? annotation.span);
+          const argument = last ? {...token, span: [token.span[0], token.span[1], last[2], last[3]]} : token;
           const syntax = this.at(end) || this.at(",") ?
-            this.delimitedDiagnostic("parameter without a default follows parameter with a default", token, end, true) :
+            this.delimitedDiagnostic("parameter without a default follows parameter with a default", argument, end, true) :
             end === ":" ? incomplete() : this.tokenDiagnostic("invalid syntax");
           this.fail("A required positional parameter follows a default.", token, "SYNTAX", undefined, syntax);
         }
         if (!star && value !== null) defaultSeen = true;
-        (star ? kwonly : positional).push({name: token.value, value, span: token.span});
+        (star ? kwonly : positional).push({name: token.value, value, span: token.span, ...(annotation ? {annotation} : {})});
       }
       if (this.at(end)) break;
       if (end === ":" && !this.at(",")) this.fail("Expected a lambda parameter separator.", this.peek(), "SYNTAX", undefined,
@@ -839,9 +862,10 @@ class Parser {
       }
       this.fail("Expected a lambda body.", this.peek(), "SYNTAX", undefined, syntax);
     }
-    const before = [this.functionDepth, this.loopDepth]; this.functionDepth++; this.loopDepth = 0;
+    const before = [this.functionDepth, this.loopDepth, this.typeExpression];
+    this.functionDepth++; this.loopDepth = 0; this.typeExpression = false;
     let value;
-    try { value = this.expression(); } finally { [this.functionDepth, this.loopDepth] = before; }
+    try { value = this.expression(); } finally { [this.functionDepth, this.loopDepth, this.typeExpression] = before; }
     return this.node("Lambda", start, {name: "<lambda>", params, body: [this.node("Return", value, {value}, value)]}, value);
   }
   classDefinition(decorators = []) {
@@ -1236,6 +1260,7 @@ class Parser {
     return this.guard(() => {
       if (this.at("yield")) {
         const start = this.take();
+        if (this.typeExpression) this.fail("Yield cannot occur in an annotation scope.", start);
         if (!this.functionDepth) this.fail("Yield outside a function.", start);
         const delegate = !!this.eat("from");
         const bare = this.ending() || this.at(")") || formattedField && ["}", ":", "!", "="].some(token => this.at(token));

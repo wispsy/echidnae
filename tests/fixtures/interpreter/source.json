@@ -6,6 +6,20 @@
   },
   "cases": [
     {
+      "id": "direct-module-annotation",
+      "source": "x:missing()=1\nprint(x)",
+      "features": [
+        "source.grammar"
+      ]
+    },
+    {
+      "id": "deferred-parameter-annotation",
+      "source": "def f(a:missing()): return a\nprint(f(7))",
+      "features": [
+        "source.grammar"
+      ]
+    },
+    {
       "id": "empty",
       "source": "",
       "features": [
@@ -615,22 +629,6 @@
     {
       "id": "unsupported-import-star",
       "source": "print('must not run')\nfrom x import *",
-      "code": "UNSUPPORTED",
-      "features": [
-        "source.feature-boundary"
-      ]
-    },
-    {
-      "id": "unsupported-annotation",
-      "source": "print('must not run')\nx:int=1",
-      "code": "UNSUPPORTED",
-      "features": [
-        "source.feature-boundary"
-      ]
-    },
-    {
-      "id": "unsupported-parameter-annotation",
-      "source": "print('must not run')\ndef f(a:int): pass",
       "code": "UNSUPPORTED",
       "features": [
         "source.feature-boundary"
