@@ -20,6 +20,8 @@
   "library/collections/__init__.py",
   "library/collections/abc.py",
   "library/operator.py",
+  "library/string/__init__.py",
+  "library/string/templatelib.py",
   "licenses/CPYTHON.txt",
   "licenses/POCKET-PYTHON.txt",
   "licenses/UNICODE.txt",

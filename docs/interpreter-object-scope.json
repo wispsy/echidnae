@@ -503,7 +503,7 @@
     },
     {
       "path": "runtime/operation-runtime.mjs",
-      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"isinstance supports str and the adopted exception classes in this profile.\");",
+      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"isinstance requires an adopted class in core-source/1.\");",
       "owner": "boundary:execution-interface",
       "boundary": "Internal synchronous/legacy helpers cannot drive owned callbacks; current source uses the owned execution machine."
     },

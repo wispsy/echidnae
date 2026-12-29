@@ -10,6 +10,8 @@ from playwright.sync_api import sync_playwright
 
 
 class Handler(SimpleHTTPRequestHandler):
+    protocol_version = "HTTP/1.1"
+
     def do_GET(self):
         if self.path == "/":
             content = b"<!doctype html><title>Interpreter prototype</title>"
@@ -25,11 +27,16 @@ class Handler(SimpleHTTPRequestHandler):
         pass
 
 
+class FixtureServer(ThreadingHTTPServer):
+    # A module worker opens several connections while loading its imports.
+    request_queue_size = 128
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--channel")
     args = parser.parse_args()
-    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=str(Path(__file__).parent)))
+    server = FixtureServer(("127.0.0.1", 0), partial(Handler, directory=str(Path(__file__).parent)))
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
     origin = f"http://127.0.0.1:{server.server_port}"

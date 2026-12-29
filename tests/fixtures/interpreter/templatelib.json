@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "suite": "templatelib/1",
+  "reference_version": "3.14.7",
+  "cases": [
+    {
+      "id": "types-and-selection",
+      "source": "import string.templatelib as lib\nfrom string import templatelib\nfrom string.templatelib import Template, Interpolation, convert\nvalue=t'{1}'\nprint(templatelib is lib, type(value) is Template, type(value.interpolations[0]) is Interpolation)\nprint(Template, Interpolation, Template.__module__)\n",
+      "stdout": "True True True\n<class 'string.templatelib.Template'> <class 'string.templatelib.Interpolation'> string.templatelib\n"
+    },
+    {
+      "id": "template-constructor-concat",
+      "source": "from string.templatelib import Template, Interpolation\nvalue=[]\nfirst=Interpolation(value, conversion='s')\nsecond=Interpolation('é', format_spec='^4')\ntemplate=Template('a','b',first,second,'c')\nresult=template + t\"{3}\" + Template(\"d\",\"e\")\nalias=result\nresult+=t\"!\"\nprint(template.strings, result.strings, alias.strings)\nprint(result.values[0] is value,result.interpolations[0] is first, result.interpolations[1] is second, alias is result)\nprint(list(result),list(Template()))\n",
+      "stdout": "('ab', '', 'c') ('ab', '', 'c', 'de!') ('ab', '', 'c', 'de')\nTrue True True False\n['ab', Interpolation([], '', 's', ''), Interpolation('é', '', None, '^4'), 'c', Interpolation(3, '3', None, ''), 'de!'] []\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "template-basics",
+      "source": "from string.templatelib import Template, Interpolation\nv=Interpolation(value=12, expression='12', conversion='r', format_spec='>3')\nprint(v, Interpolation(1), Template())\nprint(v.value,v.expression,v.conversion,v.format_spec)\nt=Template(v)\nprint(t == Template(v), t == t, v == Interpolation(12,'12','r','>3'))\nprint(Template() + Template(), t.strings is t.strings, t.interpolations is t.interpolations, t.values is t.values)\n",
+      "stdout": "Interpolation(12, '12', 'r', '>3') Interpolation(1, '', None, '') Template(strings=('',), interpolations=())\n12 12 r >3\nFalse True False\nTemplate(strings=('',), interpolations=()) True True False\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "template-convert-and-errors",
+      "source": "from string.templatelib import convert\nobj=[]\nprint(convert(obj,None) is obj,convert('é','a'),convert(3,conversion='s'),convert(3,'r'))\nfor flag in ('z', 0):\n    try:\n        convert(1, flag)\n    except ValueError as e:\n        print(e)\n",
+      "stdout": "True '\\xe9' 3 3\ninvalid conversion specifier: z\ninvalid conversion specifier: 0\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "template-class-pattern",
+      "source": "from string.templatelib import Template, Interpolation, convert\nclass Text(str): pass\npart=Text('content')\nexpression=Text('expr')\nv=Interpolation(4,expression)\nt=Template(part,v)\nprint(t.strings[0] is part,list(t)[0] is part, v.expression is expression)\nmatch v:\n    case Interpolation(number, expr, None, ''):\n        print(number,expr,convert(expr,'s'))\nmatch t:\n    case Template(strings=('content',''), values=(number,)):\n        print(number)\n",
+      "stdout": "True True True\n4 expr expr\n4\n"
+    },
+    {
+      "id": "template-immutable-fields",
+      "source": "from string.templatelib import Template, Interpolation\nv=Interpolation('value')\nt=Template(v)\ntry:\n    v.value=None\nexcept AttributeError as e:\n    print(e)\ntry:\n    del t.strings\nexcept AttributeError as e:\n    print(e)\nprint(t.values[0])\n",
+      "stdout": "readonly attribute\nreadonly attribute\nvalue\n"
+    },
+    {
+      "id": "template-reflected-add",
+      "source": "from string.templatelib import Template\nclass Right:\n    def __radd__(self, value): return value.values[0]\nclass Declines:\n    def __radd__(self, value): return NotImplemented\nprint(t\"{5}\" + Right())\ntry:\n    t\"\" + Declines()\nexcept TypeError as e:\n    print(e)\n",
+      "stdout": "5\ncan only concatenate string.templatelib.Template (not \"Declines\") to string.templatelib.Template\n"
+    },
+    {
+      "id": "template-missing-required-value",
+      "source": "from string.templatelib import Interpolation\nInterpolation()\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "TypeError",
+      "error_message": "Interpolation() missing required argument 'value' (pos 1)"
+    },
+    {
+      "id": "template-duplicate-value",
+      "source": "from string.templatelib import Interpolation\nInterpolation(1, value=2)\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "TypeError",
+      "error_message": "argument for Interpolation() given by name ('value') and position (1)"
+    },
+    {
+      "id": "template-invalid-conversion",
+      "source": "from string.templatelib import Interpolation\nInterpolation(1, 'x', 'z')\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "ValueError",
+      "error_message": "Interpolation() argument 'conversion' must be one of 's', 'a' or 'r'"
+    },
+    {
+      "id": "template-bad-argument",
+      "source": "from string.templatelib import Template\nTemplate(1)\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "TypeError",
+      "error_message": "Template.__new__ *args need to be of type 'str' or 'Interpolation', got int"
+    },
+    {
+      "id": "template-invalid-mixed-addition",
+      "source": "from string.templatelib import Template\nTemplate('a') + 'b'\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "TypeError",
+      "error_message": "can only concatenate string.templatelib.Template (not \"str\") to string.templatelib.Template"
+    }
+  ]
+}

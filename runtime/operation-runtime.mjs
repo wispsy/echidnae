@@ -7,7 +7,7 @@ import {dynamicEvaluator} from "./dynamic-evaluation.mjs";
 import {dynamicCompiler} from "./dynamic-source.mjs";
 import {NATIVE_SUBCLASS_BASES, CONTAINER_METHODS, CONTAINER_METHOD_NAMES} from "./class-values.mjs";
 import {ARITHMETIC_SLOTS, ORDERING_SLOTS, CLASS_PROTOCOL_NAMES, NATIVE_PROTOCOL_KEYS, allowsClassSpecial} from "./class-policy.mjs";
-import {VALUE_LIMITS, REAL_FORMAT_PRESENTATIONS, StringValue} from "./values.mjs";
+import {VALUE_LIMITS, REAL_FORMAT_PRESENTATIONS, StringValue, TEMPLATE_TYPE_NAMES} from "./values.mjs";
 import {RegistryError} from "./module-registry.mjs";
 import {ModuleValue, FrameValue, FrameLocalsValue, Environment, SOURCE_BUILTINS, environmentCell, GeneratorValue, FunctionValue, CallArguments, Cell, CodeValue, SuperValue, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, NamespaceLookupRequest, InstanceValue, BoundMethodValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue} from "./function-objects.mjs";
 import {completion as continuation, completionRoots, callTask, constructTask, unaryTask, valueTask, itemTask, attributeTask, instanceTask, subclassTask, sliceTask, containsTask, compareTask, dictionaryTask, dictionaryBuildTask, namespaceCreateTask, hierarchyTask, arithmeticTask, numericTask, consumeTask, operationRoots} from "./operations.mjs";
@@ -40,7 +40,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   const sourceDisplay = () => state.frames.at(-1)?.pool.code.version >= 4;
   const containerDisplay = value => sourceDisplay() &&
     (values.representationKind(value) !== null || protocolProxyOwner(value) !== null);
-  const requiresDisplay = value => userProtocol(value) || exceptionDisplay(value) || containerDisplay(value) || values.isTemplateValue(value);
+  const requiresDisplay = value => userProtocol(value) || exceptionDisplay(value) || containerDisplay(value) ||
+    values.isTemplateValue(value) || templateType(value);
+  const templateType = value => value instanceof BuiltinValue && TEMPLATE_TYPE_NAMES.includes(value.name);
   const exceptionDisplay = value => value instanceof ExceptionValue && (value.name === "KeyError" || ["UnicodeTranslateError", "UnicodeEncodeError", "UnicodeDecodeError"].includes(value.name) || value.nativeFields?.has("msg") || value.args.length > 1 ||
     value.args.length === 1 && !(value.args[0] === null || ["bigint", "boolean"].includes(typeof value.args[0]) || value.args[0] instanceof StringValue));
   const genericHash = value => value === null ? values.pythonHash(null) : typeof value === "boolean" || typeof value === "bigint" ? values.objectId(value) : values.identityHash(value);
@@ -85,6 +87,36 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     return enterClass({...record, prepared}, record.rawModule, site);
   };
   const count = tag => { state.transitions[tag] = (state.transitions[tag] || 0) + 1; };
+  const interpolationConstructor = (args, keywords, keywordValues) => {
+    const names = ["value", "expression", "conversion", "format_spec"], count = args.length + keywords.length;
+    if (count > names.length) python("TypeError", "Interpolation() takes at most 4 arguments (" + count + " given)");
+    const arguments_ = [...args];
+    for (const key of names) {
+      const position = names.indexOf(key), keyword = keywords.indexOf(key);
+      if (keyword < 0) continue;
+      if (position < args.length)
+        python("TypeError", "argument for Interpolation() given by name ('" + key + "') and position (" + (position + 1) + ")");
+      arguments_[position] = keywordValues[keyword];
+    }
+    if (arguments_[0] === undefined) python("TypeError", "Interpolation() missing required argument 'value' (pos 1)");
+    const unknown = keywords.find(key => !names.includes(key));
+    if (unknown !== undefined) python("TypeError", "Interpolation() got an unexpected keyword argument '" + unknown + "'");
+    const empty = values.string([]); state.temporaries.push(empty);
+    if (arguments_[1] === undefined) arguments_[1] = empty;
+    if (arguments_[2] === undefined) arguments_[2] = null;
+    if (arguments_[3] === undefined) arguments_[3] = empty;
+    for (const index of [1, 2, 3]) {
+      const argument = arguments_[index];
+      if (index === 2 && argument === null) continue;
+      const text = values.text(classes.payload(argument));
+      if (text === null)
+        python("TypeError", "Interpolation() argument '" + names[index] + "' must be str, not " +
+          (argument === null ? "None" : classes.typeOf(argument).name));
+      if (index === 2 && !["s", "a", "r"].includes(text))
+        python("ValueError", "Interpolation() argument 'conversion' must be one of 's', 'a' or 'r'");
+    }
+    return values.interpolation(...arguments_);
+  };
   const nativeFormat = (receiver, spec, owner, site, after, depth) => {
     if (!spec.points.length) return unaryTask("str", receiver, site, after, depth);
     if (owner === "object") python("TypeError", "unsupported format string passed to " + classes.typeOf(receiver).name + ".__format__");
@@ -534,6 +566,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (state.frames.at(-1).pool.code.version === 5) return classes.isinstance(args[0], args[1]);
       const type = args[1];
       if (type instanceof ClassValue) return classes.isinstance(args[0], type);
+      if (templateType(type)) return values.typeName(args[0]) === type.name;
       if (type instanceof BuiltinValue && type.name === "memoryview") return values.isView(args[0]);
       if (type instanceof BuiltinValue && ["bytes", "bytearray"].includes(type.name))
         return values.isBinary(args[0]) && args[0].mutable === (type.name === "bytearray");
@@ -543,7 +576,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (values.numeric && type instanceof BuiltinValue && ["int", "float", "complex", "bool"].includes(type.name)) return values.isPrimitive(args[0], type.name);
       if (type instanceof BuiltinValue && type.name === "str") return values.isString(args[0]);
       if (type instanceof BuiltinValue && Object.hasOwn(EXCEPTIONS, type.name)) return args[0] instanceof ExceptionValue && matchesException(args[0].name, type.name);
-      hard("UNSUPPORTED", "UnsupportedOperationError", "isinstance supports str and the adopted exception classes in this profile.");
+      hard("UNSUPPORTED", "UnsupportedOperationError", "isinstance requires an adopted class in core-source/1.");
     }
     if (callable.name === "issubclass") {
       if (args.length !== 2) python("TypeError", "issubclass requires two arguments.");
@@ -3182,6 +3215,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             continue;
           }
           if (inplace) { task = arithmeticTask(operation, args, site, completion, depth, 0, null, true); continue; }
+          if (operation === "add" && (values.isTemplate(left) || values.isTemplate(right))) {
+            task = valueTask(values.templateAdd(left, right, item => classes.typeOf(item).name,
+              item => classes.payload(item)), site, completion); continue;
+          }
           // A native number slot can also be selected through the modulus. A
           // source type with either power override uses the shared Python slot.
           if (operation === "power" && modulus !== null) {
@@ -3635,6 +3672,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               if (["UnicodeEncodeError", "UnicodeDecodeError"].includes(value.name)) { task = codecMessage(value, site, completion, depth); continue; }
               task = exceptionString(value, site, completion, depth, matchesException(value.name, "ImportError") ? "ImportError" : value.name); continue;
             }
+            if (templateType(value)) {
+              task = valueTask(values.string(Array.from("<class 'string.templatelib." + value.name + "'>",
+                char => char.codePointAt(0))), site, completion); continue;
+            }
             if (values.isTemplateValue(value)) {
               if (++depth > maxDepth) python("RecursionError", "maximum template representation depth exceeded");
               const items = values.isTemplate(value) ? value.strings :
@@ -3766,6 +3807,15 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           enter(callable, bindings, site, completion); return;
         }
         if (callable instanceof BuiltinValue) {
+          if (callable.name === "Template") {
+            if (keywords.length) python("TypeError", "Template.__new__ only accepts *args arguments");
+            task = valueTask(values.template(args, value => classes.payload(value),
+              value => classes.typeOf(value).name), site, completion); continue;
+          }
+          if (callable.name === "Interpolation") {
+            task = valueTask(interpolationConstructor(args, keywords, keywordValues), site, completion); continue;
+          }
+          if (callable.name === "TemplateIter") python("TypeError", "cannot create 'string.templatelib.TemplateIter' instances");
           if (callable.name === "_abc_pattern_base") {
             const [type, label] = args, kind = values.text(label);
             if (args.length !== 2 || keywords.length || !(type instanceof ClassValue) || !["sequence", "mapping"].includes(kind))

@@ -72,7 +72,7 @@ manifest = {"kind": "pocket-python-console-source", "schema_version": 1, "target
     "source": {**file_record("app.py", source), "role": "client-source"},
     "notice": {**file_record("LICENSES/source.txt", notice), "role": "notice"}}
 (client / "CONSOLE-SOURCE.json").write_bytes(json_bytes(manifest))
-for library_profile in ["core-only/1", "operator/1", "colorsys-hsv/1"]:
+for library_profile in ["core-only/1", "operator/1", "colorsys-hsv/1", "templatelib/1"]:
     for language_profile in ["core-source/1", "classes-source/1"]:
         output = root / ("console-" + library_profile.split("/")[0] + "-" + language_profile.split("/")[0])
         receipt = build_interpreter(read_console_source(client / "CONSOLE-SOURCE.json"), read_interpreter(sys.argv[3], library_profile=library_profile), output, language_profile=language_profile)
@@ -88,4 +88,11 @@ for library_profile in ["core-only/1", "operator/1", "colorsys-hsv/1"]:
             for kind, path in [("source", "library/colorsys.py"), ("notice", "licenses/CPYTHON.txt")]:
                 expected = (Path(sys.argv[3]) / path).read_text(encoding="utf-8").encode()
                 assert (output / colorsys[kind]["path"]).read_bytes() == expected
+        if library_profile == "templatelib/1":
+            package, module = receipt["libraries"]
+            assert package["name"] == "string" and package["package"] and not package["imports"]
+            assert module["name"] == "string.templatelib" and not module["package"] and not module["imports"]
+            for kind, path in [("source", "library/string/templatelib.py"), ("notice", "licenses/CPYTHON.txt")]:
+                expected = (Path(sys.argv[3]) / path).read_text(encoding="utf-8").encode()
+                assert (output / module[kind]["path"]).read_bytes() == expected
 print("Installed source-console assembly verified with explicitly supplied engine and library assets")

@@ -3,7 +3,6 @@
 import argparse
 from functools import partial
 import hashlib
-from http.server import ThreadingHTTPServer
 import json
 import os
 from pathlib import Path
@@ -56,13 +55,13 @@ def run_node(engine, requests):
 
 
 def run_browser(engine, requests, channel, concurrency=None):
-    from browser_smoke import Handler
+    from browser_smoke import FixtureServer, Handler
     from playwright.sync_api import sync_playwright
 
     concurrency = int(os.environ.get('POCKET_PYTHON_BROWSER_WORKERS', '2')) if concurrency is None else concurrency
     if not 1 <= concurrency <= 8:
         raise ValueError('Browser concurrency must be between 1 and 8.')
-    server = ThreadingHTTPServer(("127.0.0.1", 0), partial(Handler, directory=str(ROOT)))
+    server = FixtureServer(("127.0.0.1", 0), partial(Handler, directory=str(ROOT)))
     thread = Thread(target=server.serve_forever, daemon=True)
     thread.start()
     origin = f"http://127.0.0.1:{server.server_port}"

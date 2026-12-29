@@ -100,5 +100,41 @@ export const LIBRARY_CATALOG = {
         }
       }
     ]
+  },
+  "templatelib/1": {
+    "fingerprint": "2f8c9b2e10585bb95a419c7255d03ab639190c3789c6f6ce48403efff5ede4a8",
+    "id": "templatelib/1",
+    "modules": [
+      {
+        "imports": [],
+        "name": "string",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": true,
+        "source": {
+          "path": "library/string/__init__.py",
+          "sha256": "6f986887aaf6068a13584212a76b5ac63cf6b3a4a11c26e75d7d2bd78ee84edf",
+          "size_bytes": 62
+        }
+      },
+      {
+        "imports": [],
+        "name": "string.templatelib",
+        "notice": {
+          "path": "licenses/CPYTHON.txt",
+          "sha256": "b0e25a78cffb43f4d92de8b61ccfa1f1f98ecbc22330b54b5251e7b6ba010231",
+          "size_bytes": 13804
+        },
+        "package": false,
+        "source": {
+          "path": "library/string/templatelib.py",
+          "sha256": "5e12c94ff92bec55bdc1a2c72a5407ad641a9714cecb9066a354c71aa6f3d867",
+          "size_bytes": 681
+        }
+      }
+    ]
   }
 };

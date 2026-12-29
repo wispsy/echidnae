@@ -30,6 +30,12 @@ def catalog():
             {'name': 'colorsys', 'package': False, 'imports': [],
              'source': descriptor('library/colorsys.py'), 'notice': descriptor('licenses/CPYTHON.txt')},
         ]},
+        {'id': 'templatelib/1', 'modules': [
+            {'name': 'string', 'package': True, 'imports': [],
+             'source': descriptor('library/string/__init__.py'), 'notice': notice},
+            {'name': 'string.templatelib', 'package': False, 'imports': [],
+             'source': descriptor('library/string/templatelib.py'), 'notice': descriptor('licenses/CPYTHON.txt')},
+        ]},
         {'id': 'pattern-abcs/1', 'language_profile': 'classes-source/1', 'modules': [
             {'name': 'abc', 'package': False, 'imports': [],
              'source': descriptor('library/abc.py'), 'notice': notice},
