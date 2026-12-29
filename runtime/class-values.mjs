@@ -1030,6 +1030,15 @@ export class ClassRuntime {
         return value(this.make(ClassNamespaceValue, receiver));
       }
       if (name === "__class__") return value(receiver.metaclass || this.builtin("type"));
+      if (name === "__annotate__" || name === "__annotations__") {
+        const annotator = this.ownNamespaceEntry(receiver, "__annotate_func__");
+        if (name === "__annotate__") return value(annotator.value);
+        const own = this.ownNamespaceEntry(receiver, name);
+        if (own.found) return value(own.value);
+        const cached = this.ownNamespaceEntry(receiver, "__annotations_cache__");
+        if (cached.found) return value(cached.value);
+        return {kind: "call", callable: this.builtin("namespace-annotations"), args: [receiver, annotator.value]};
+      }
       if (name === "__doc__") { this.namespaceDictionary(receiver); return this.bindAttribute(this.ownNamespaceEntry(receiver, name).value, null, receiver); }
       if (name === "__module__") {
         if (!receiver.namespaceDictionary && !receiver.namespaceEntries?.some(entry => this.values.needsOwnedHash(entry.key)) && !receiver.namespace.has(name)) return value(this.values.string(Array.from(receiver.module, char => char.codePointAt(0))));
