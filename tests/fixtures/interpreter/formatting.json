@@ -68,7 +68,8 @@
     "LA399",
     "LA400",
     "LA401",
-    "LA402"
+    "LA402",
+    "LA403"
   ],
   "cases": [
     {
@@ -247,8 +248,8 @@
       "error_type": "ValueError"
     },
     {
-      "id": "__repr__-binding-error",
-      "stage": "R2",
+      "id": "repr-binding-default",
+      "stage": "LA400",
       "source": "class A:\n @property\n def __repr__(self): raise AttributeError(\"binding\")\n def other(self): return \"unused\"\nprint(\"A object at 0x\" in repr(A()))\n",
       "stdout": "True\n"
     },
@@ -480,8 +481,8 @@
       ]
     },
     {
-      "id": "future-default-object",
-      "stage": "R2",
+      "id": "str-default-object",
+      "stage": "LA398",
       "source": "class A: pass\nprint(\"A object at 0x\" in str(A()))\n",
       "stdout": "True\n"
     },
@@ -513,7 +514,7 @@
     },
     {
       "id": "str-repr-binding-default",
-      "stage": "R2",
+      "stage": "LA400",
       "source": "class A:\n @property\n def __repr__(self): raise AttributeError(\"binding\")\nprint(\"A object at 0x\" in str(A()))\n",
       "stdout": "True\n"
     },
@@ -1864,8 +1865,8 @@
       ]
     },
     {
-      "id": "format-integer-n-boundary",
-      "stage": "R2",
+      "id": "format-integer-c-locale-basic",
+      "stage": "LA401",
       "source": "print(repr(format(65,\"n\")))\n",
       "stdout": "'65'\n",
       "profiles": [
@@ -2968,6 +2969,22 @@
       "stage": "LA402",
       "source": "class Real(float): pass\nclass Position(complex): pass\nprint(float.__format__(Real(1234.5),'.4n'), complex.__format__(Position(12,-34),'+n'))\nprint('{0:{1}}'.format(1234.5,'.4n'),f'{12-34j:+n}')\n",
       "stdout": "1234 +12-34j\n1234 +12-34j\n"
+    },
+    {
+      "id": "display-formats-core-installed-report",
+      "stage": "LA403",
+      "source": "print('{!s} | {:+010n} | {:.4n}'.format(ValueError('error', 2),12345,1234.5))\nprint(f'{1+2j:>10n}')\n",
+      "stdout": "('error', 2) | +000012345 | 1234\n      1+2j\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "display-formats-owned-installed-report",
+      "stage": "LA403",
+      "source": "class Row: pass\nRow.__module__='report'\nrow=Row()\nexpected='<report.Row object at '+hex(id(row))+'>'\nprint('{x!r}'.format_map({'x':row})==expected, f'{row=}'=='row='+expected)\nclass Field:\n def __repr__(self): return 'argument'\nprint('{!s} | {:.4n}'.format(ValueError(Field(),3),12.3456))\n",
+      "stdout": "True True\n(argument, 3) | 12.35\n"
     }
   ]
 }
