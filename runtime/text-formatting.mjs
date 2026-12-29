@@ -84,7 +84,7 @@ export function textFormatting({state: execution, values, classes, charge, pytho
     if (!spec.nested)
       return format(receiver, values.string(state.source.points.slice(spec.start, spec.end)), record, site);
     if (state.nested) python("ValueError", "Max string recursion exceeded");
-    return next({...state, nested: true, position: spec.start, limit: spec.end, output: buffer()},
+    return next({...state, nested: true, position: spec.start, limit: spec.end, output: null},
       site, completion("text-format-spec", {...record, receiver}), depth);
   };
 
@@ -142,19 +142,19 @@ export function textFormatting({state: execution, values, classes, charge, pytho
   };
 
   const next = (state, site, after, depth) => {
-    const {source, output, limit} = state, {points} = source;
+    const {source, limit} = state, {points} = source;
     while (state.position < limit) {
       const literal = state.position;
       while (state.position < limit && points[state.position] !== OPEN && points[state.position] !== CLOSE) {
         charge(1);
         state.position++;
       }
-      if (!state.changed && state.position === limit) return valueTask(state.original, site, after);
+      if (state.output === null && state.position === limit) return valueTask(state.original, site, after);
+      const output = state.output ??= buffer();
       append(output, points.slice(literal, state.position));
       if (state.position === limit) break;
       charge(1);
       const point = points[state.position++];
-      state.changed = true;
       if (state.position < limit && points[state.position] === point) {
         state.position++;
         append(output, [point]);
@@ -190,15 +190,17 @@ export function textFormatting({state: execution, values, classes, charge, pytho
       state.position = (spec?.end ?? state.position) + 1;
       return select(start, {state, position, end, conversion, spec, depth, after}, site);
     }
-    return valueTask(state.changed ? output.first ?? values.string(output.points) : state.original, site, after);
+    const {output} = state;
+    const result = output === null ? source : output.first ?? values.string(output.points);
+    return valueTask(result, site, after);
   };
 
   return Object.freeze({
     start(original, args, keywords, keywordValues, site, after, depth, mapping = undefined) {
       const source = classes.payload(original);
       const named = new Map(keywords.map((name, index) => [name, keywordValues[index]]));
-      return next({original, source, args, named, mapping, output: buffer(), numbering: {nextIndex: 0n},
-        position: 0, limit: source.points.length, changed: false, nested: false}, site, after, depth);
+      return next({original, source, args, named, mapping, output: null, numbering: {nextIndex: 0n},
+        position: 0, limit: source.points.length, nested: false}, site, after, depth);
     },
     resume(value, record, site) {
       if (record.kind === "text-format-lookup") return resolve(value, record, site);

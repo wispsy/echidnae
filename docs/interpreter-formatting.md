@@ -408,7 +408,8 @@ Python's Unicode decimal table. Named fields use exact keyword spellings
 and can appear alongside either positional numbering mode. Fields execute
 left to right through the adopted empty-specification format protocol.
 Classes-source/1 also admits the unbound descriptor and owned callbacks.
-A brace-free string is returned by identity.
+A nonempty brace-free string is returned by identity. Empty input returns
+an exact empty string, including when the receiver is a string subtype.
 
 A field can follow its argument with dotted attributes and bracketed
 subscriptions. Decimal bracket contents select integer indices. All other
