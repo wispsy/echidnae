@@ -7,7 +7,7 @@ import {dynamicEvaluator} from "./dynamic-evaluation.mjs";
 import {dynamicCompiler} from "./dynamic-source.mjs";
 import {NATIVE_SUBCLASS_BASES, CONTAINER_METHODS, CONTAINER_METHOD_NAMES} from "./class-values.mjs";
 import {ARITHMETIC_SLOTS, ORDERING_SLOTS, CLASS_PROTOCOL_NAMES, NATIVE_PROTOCOL_KEYS, allowsClassSpecial} from "./class-policy.mjs";
-import {VALUE_LIMITS, REAL_FORMAT_PRESENTATIONS, StringValue, GenericAliasValue, UnionValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES} from "./values.mjs";
+import {VALUE_LIMITS, REAL_FORMAT_PRESENTATIONS, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES} from "./values.mjs";
 import {RegistryError} from "./module-registry.mjs";
 import {ModuleValue, FrameValue, FrameLocalsValue, Environment, SOURCE_BUILTINS, environmentCell, GeneratorValue, FunctionValue, CallArguments, Cell, CodeValue, SuperValue, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, NamespaceLookupRequest, InstanceValue, BoundMethodValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue} from "./function-objects.mjs";
 import {completion as continuation, completionRoots, callTask, constructTask, unaryTask, valueTask, itemTask, attributeTask, instanceTask, subclassTask, sliceTask, containsTask, compareTask, dictionaryTask, dictionaryBuildTask, namespaceCreateTask, hierarchyTask, arithmeticTask, numericTask, consumeTask, operationRoots} from "./operations.mjs";
@@ -41,10 +41,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   const containerDisplay = value => sourceDisplay() &&
     (values.representationKind(value) !== null || protocolProxyOwner(value) !== null);
   const requiresDisplay = value => userProtocol(value) || exceptionDisplay(value) || containerDisplay(value) ||
-    value instanceof GenericAliasValue || value instanceof UnionValue || typeExpressionType(value) || values.isTemplateValue(value) || templateType(value);
+    value instanceof GenericAliasValue || value instanceof UnionValue || value instanceof TypeAliasValue ||
+    typeExpressionType(value) || values.isTemplateValue(value) || templateType(value);
   const typeExpressionType = value => value instanceof BuiltinValue && Object.hasOwn(TYPE_EXPRESSION_MODULES, value.name);
   const templateType = value => value instanceof BuiltinValue && TEMPLATE_TYPE_NAMES.includes(value.name);
-  const unionOperand = value => value === null || classes.isType(value) || value instanceof GenericAliasValue || value instanceof UnionValue;
+  const unionOperand = value => value === null || classes.isType(value) || value instanceof GenericAliasValue || value instanceof UnionValue || value instanceof TypeAliasValue;
   const exceptionDisplay = value => value instanceof ExceptionValue && (value.name === "KeyError" || ["UnicodeTranslateError", "UnicodeEncodeError", "UnicodeDecodeError"].includes(value.name) || value.nativeFields?.has("msg") || value.args.length > 1 ||
     value.args.length === 1 && !(value.args[0] === null || ["bigint", "boolean"].includes(typeof value.args[0]) || value.args[0] instanceof StringValue));
   const genericHash = value => value === null ? values.pythonHash(null) : typeof value === "boolean" || typeof value === "bigint" ? values.objectId(value) : values.identityHash(value);
@@ -1643,6 +1644,15 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       classes.functionMetadata(completion.receiver, "annotations", value);
       return valueTask(value, site, completion.after);
     }
+    if (completion?.kind === "type-alias-result") {
+      const alias = completion.receiver;
+      mutate(alias, () => {
+        const previous = alias.cached;
+        alias.cached = value;
+        return () => { alias.cached = previous; };
+      });
+      return valueTask(value, site, completion.after);
+    }
     if (completion?.kind === "namespace-annotation-lookup") {
       const [found, annotator] = values.comparisonSequence(value);
       return annotationValue(completion.receiver, found ? annotator : null, site, completion.after, 0);
@@ -3133,7 +3143,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           const writing = ["set", "delete", "native-set", "native-delete"].includes(operation), removing = operation.endsWith("delete");
           const advertisedWrite = writing && name === "__class__" && userProtocol(receiver) && classes.hasSlot(classes.checkingType(receiver), "__class__");
           const identityWrite = writing && classes.isPythonMethod(receiver) && ["__name__", "__qualname__", "__module__"].includes(name);
-          if (!(receiver instanceof ModuleValue && name === "__path__" || receiver instanceof FrameValue || receiver instanceof FrameLocalsValue || receiver instanceof GeneratorValue || receiver instanceof FunctionValue || classes.isPythonMethod(receiver) || receiver instanceof ClassValue && writing && name === "__mro__" || (receiver instanceof InstanceValue || receiver instanceof ClassValue) && name === "__dict__" || (writing ? classes.isReflectiveValue(receiver) || advertisedWrite || identityWrite || allowsClassSpecial(name, "mutate") : allowsClassSpecial(name, "attribute") || ["__class__", "__name__", "__qualname__", "__module__", "__bases__", "__mro__"].includes(name))))
+          if (!(receiver instanceof TypeAliasValue || receiver instanceof ModuleValue && name === "__path__" || receiver instanceof FrameValue || receiver instanceof FrameLocalsValue || receiver instanceof GeneratorValue || receiver instanceof FunctionValue || classes.isPythonMethod(receiver) || receiver instanceof ClassValue && writing && name === "__mro__" || (receiver instanceof InstanceValue || receiver instanceof ClassValue) && name === "__dict__" || (writing ? classes.isReflectiveValue(receiver) || advertisedWrite || identityWrite || allowsClassSpecial(name, "mutate") : allowsClassSpecial(name, "attribute") || ["__class__", "__name__", "__qualname__", "__module__", "__bases__", "__mro__"].includes(name))))
             hard("UNSUPPORTED", "UnsupportedOperationError", "This special attribute is outside classes-source/1.");
           const key = task.key ?? values.string(Array.from(name, char => char.codePointAt(0)));
           state.temporaries.push(key);
@@ -3719,7 +3729,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               task = valueTask(values.string(Array.from("<class '" + module + "." + value.name + "'>",
                 char => char.codePointAt(0))), site, completion); continue;
             }
-            if (value instanceof GenericAliasValue || value instanceof UnionValue) {
+            if (value instanceof GenericAliasValue || value instanceof UnionValue || value instanceof TypeAliasValue) {
               task = valueTask(values.repr(value), site, completion); continue;
             }
             if (values.isTemplateValue(value)) {
@@ -4737,6 +4747,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             const receiver = args[0];
             task = callTask(receiver.annotator, [], [], [], site,
               continuation("function-annotation-result", {receiver, after: completion}), depth);
+            continue;
+          }
+          if (callable.name === "type-alias-value") {
+            const receiver = args[0];
+            task = callTask(receiver.evaluator, [1n], [], [], site,
+              continuation("type-alias-result", {receiver, after: completion}), depth);
             continue;
           }
           if (callable.name === "namespace-annotations") {

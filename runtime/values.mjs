@@ -52,7 +52,7 @@ class InterpolationValue {
 }
 export const TEMPLATE_TYPE_NAMES = Object.freeze(["Template", "Interpolation", "TemplateIter"]);
 export const GENERIC_ALIAS_ORIGINS = Object.freeze(["dict", "frozenset", "list", "set", "tuple", "type"]);
-export const TYPE_EXPRESSION_MODULES = Object.freeze({GenericAlias: "types", Union: "typing"});
+export const TYPE_EXPRESSION_MODULES = Object.freeze({GenericAlias: "types", Union: "typing", TypeAliasType: "typing"});
 export class GenericAliasValue {
   constructor(origin, args, parameters) {
     this.origin = origin;
@@ -66,6 +66,15 @@ export class UnionValue {
     this.args = args;
     this.parameters = parameters;
     Object.freeze(this);
+  }
+}
+export class TypeAliasValue {
+  constructor(name, evaluator, module, parameters) {
+    this.name = name;
+    this.evaluator = evaluator;
+    this.module = module;
+    this.parameters = parameters;
+    this.cached = undefined;
   }
 }
 class ComplexValue {
@@ -155,7 +164,7 @@ export class ValueRuntime {
   genericAlias(origin, index, isType) {
     const args = index instanceof TupleValue ? index : this.tuple([index]);
     this.charge(args.items.length + 1);
-    if (args.items.some(item => !(item === null || item instanceof GenericAliasValue || item instanceof UnionValue ||
+    if (args.items.some(item => !(item === null || item instanceof GenericAliasValue || item instanceof UnionValue || item instanceof TypeAliasValue ||
         item instanceof EllipsisValue || item instanceof StringValue || isType(item))))
       this.fail("UnsupportedOperationError", "This generic alias argument is outside the adopted type-expression profile.", "UNSUPPORTED");
     const leave = this.memory?.enter(() => [origin, args], {charge: this.charge});
@@ -184,6 +193,7 @@ export class ValueRuntime {
   typeExpressionText(value, depth = 0) {
     this.depth(depth);
     this.charge(1);
+    if (value instanceof TypeAliasValue) return this.text(value.name);
     if (value instanceof GenericAliasValue) {
       const parts = value.args.items.map(item => this.typeExpressionText(item, depth + 1));
       const length = parts.reduce((total, part) => total + part.length + 2, value.origin.name.length + 2);
@@ -622,6 +632,7 @@ export class ValueRuntime {
     return this.string(points);
   }
   repr(value) {
+    if (value instanceof TypeAliasValue) return value.name;
     if (value instanceof GenericAliasValue || value instanceof UnionValue)
       return this.string(Array.from(this.typeExpressionText(value), char => char.codePointAt(0)));
     if (value instanceof FloatValue) return this.string(Array.from(reprReal(value.value, this.charge), char => char.codePointAt(0)));
@@ -922,6 +933,7 @@ export class ValueRuntime {
     this.charge(1);
     if (value instanceof GenericAliasValue) return "GenericAlias";
     if (value instanceof UnionValue) return "Union";
+    if (value instanceof TypeAliasValue) return "TypeAliasType";
     if (this.isTemplate(value)) return "Template";
     if (this.isInterpolation(value)) return "Interpolation";
     if (value instanceof EllipsisValue) return "ellipsis";
@@ -1277,7 +1289,8 @@ export class ValueRuntime {
   }
   truth(value) {
     this.charge(1);
-    if (this.isTemplateValue(value) || value instanceof GenericAliasValue || value instanceof UnionValue || value instanceof EllipsisValue) return true;
+    if (this.isTemplateValue(value) || value instanceof GenericAliasValue || value instanceof UnionValue ||
+        value instanceof TypeAliasValue || value instanceof EllipsisValue) return true;
     if (value instanceof MemoryViewValue) { this.liveView(value); return value.length !== 0; }
     if (value instanceof NotImplementedValue) this.fail("TypeError", "NotImplemented should not be used in a boolean context");
     if (value === null) return false;
@@ -1418,7 +1431,7 @@ export class ValueRuntime {
     this.fail("TypeError", "Ordering requires matching adopted sequences or numeric values.");
   }
   hash(value, depth = 0) {
-    if (value instanceof GenericAliasValue || value instanceof UnionValue) return "p:" + this.pythonHash(value, depth);
+    if (value instanceof GenericAliasValue || value instanceof UnionValue || value instanceof TypeAliasValue) return "p:" + this.pythonHash(value, depth);
     this.depth(depth); this.charge(1);
     if (this.isTemplateValue(value)) return "identity:" + this.identityHash(value);
     if (value instanceof FrameLocalsValue) this.fail("TypeError", "unhashable type: 'FrameLocalsProxy'");
@@ -2299,6 +2312,11 @@ export function encodeValue(value) {
 export function valueLayout(value) {
   if (value instanceof GenericAliasValue) return {bytes: 72, children: [value.origin, value.args, value.parameters]};
   if (value instanceof UnionValue) return {bytes: 64, children: [value.args, value.parameters]};
+  if (value instanceof TypeAliasValue) {
+    const children = [value.name, value.evaluator, value.module, value.parameters];
+    if (value.cached !== undefined) children.push(value.cached);
+    return {bytes: 48 + 8 * children.length, children};
+  }
   if (value instanceof TemplateValue) return {bytes: 80, children: [value.strings, value.interpolations]};
   if (value instanceof InterpolationValue) return {bytes: 96, children: [value.value, value.expression, value.conversion, value.format_spec]};
   if (value instanceof TextFormatBuffer)

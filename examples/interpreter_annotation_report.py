@@ -47,17 +47,17 @@ print(annotations["width"] is OutputWidth, annotations["return"] is LineResult)
 print(annotations is Reading.line.__annotations__, events)
 
 
-def samples() -> tuple[OutputWidth, ...]:
-    return (7, 11)
+def report_samples():
+    type SampleRow = tuple[Item, ...]
+    Item = OutputWidth
+
+    def samples() -> SampleRow | None:
+        return (7, 11)
+
+    sample_type = SampleRow.__value__
+    optional_samples = samples.__annotations__["return"]
+    print(sample_type, samples(), sample_type.__origin__ is tuple)
+    print(optional_samples, optional_samples.__args__[0] is SampleRow)
 
 
-sample_type = samples.__annotations__["return"]
-print(sample_type, samples(), sample_type.__origin__ is tuple)
-
-
-def select(flag) -> tuple[OutputWidth, ...] | None:
-    return samples() if flag else None
-
-
-optional_samples = select.__annotations__["return"]
-print(optional_samples, select(False), optional_samples.__args__[0] == sample_type)
+report_samples()

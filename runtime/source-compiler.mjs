@@ -78,6 +78,7 @@ class Compiler {
           bindingName: name(alias.asname || (value.specifier === null ? alias.name.split(".")[0] : alias.name), owner, value)}))};
       const result = Object.fromEntries(Object.entries(value).map(([key, child]) => [key, key === "span" ? child : rewrite(child, owner)]));
       if (["Name", "Attribute", "NamedExpression"].includes(value.kind)) result.name = name(value.name, owner, value);
+      if (value.kind === "TypeAlias") result.bindingName = name(value.name, owner, value);
       if (value.kind === "Attribute") result.staticAttributeName = value.name;
       if (value.kind === "Handler" && value.alias) result.alias = name(value.alias, owner, value);
       if (value.kind === "MatchCapture" && value.name !== null) result.name = name(value.name, owner, value);
@@ -165,6 +166,14 @@ class Compiler {
         if (this.classes && value.name === "super" && ["Function", "Lambda"].includes(node.kind)) scope.uses.add("__class__");
       }
       if (value.kind === "NamedExpression") binding(value.name, value);
+      if (value.kind === "TypeAlias") {
+        binding(value.bindingName ?? value.name, value);
+        if (node.kind === "Class") scope.locals.add("@source:class");
+        const evaluator = this.deferredValueFunction(value, value.name, value.value, true);
+        this.annotatorOf.set(value, evaluator);
+        this.bind(evaluator, scope);
+        return;
+      }
       if (value.kind === "AnnotatedAssign") {
         if (value.target.kind === "Name") {
           if (value.simple) annotatedNames.set(value.target.name, value);
@@ -213,11 +222,14 @@ class Compiler {
     return entries.length ? this.annotationFunction(node, entries) : null;
   }
   annotationFunction(node, entries, publicValue = false) {
+    return this.deferredValueFunction(node, "__annotate__", {kind: "Dict", span: node.span, entries}, publicValue);
+  }
+  deferredValueFunction(node, name, value, publicValue) {
     const span = node.span;
     const format = publicValue ? {name: "@source:" + this.tempSerial++, value: null, span} : null;
-    return {kind: "Function", name: "__annotate__", span, params: {posonly: format ? [format] : [], positional: [], kwonly: []},
+    return {kind: "Function", name, span, params: {posonly: format ? [format] : [], positional: [], kwonly: []},
       ...(format ? {annotationFormat: format.name} : {}),
-      body: [{kind: "Return", span, value: {kind: "Dict", span, entries}}]};
+      body: [{kind: "Return", span, value}]};
   }
   comprehensions(root) {
     const lower = value => {
@@ -449,7 +461,7 @@ class Compiler {
       };
       const pushNone = site => emit(site, "const", this.constant(NONE, site));
       const attribute = (value, write = false) => {
-        if (write && !allowsClassSpecial(value.name, "mutate") && !(this.classes && value.name === "__class__") && !["__qualname__", "__module__", "__dict__", "__func__", "__wrapped__", "__defaults__", "__kwdefaults__", "__globals__", "__builtins__", "__code__", "__closure__", "__path__", "__annotations__"].includes(value.name))
+        if (write && !allowsClassSpecial(value.name, "mutate") && !(this.classes && ["__class__", "__value__"].includes(value.name)) && !["__qualname__", "__module__", "__dict__", "__func__", "__wrapped__", "__defaults__", "__kwdefaults__", "__globals__", "__builtins__", "__code__", "__closure__", "__path__", "__annotations__"].includes(value.name))
           this.fail("Special attribute mutation is outside C1.", value);
         return value.name;
       };
@@ -735,6 +747,10 @@ class Compiler {
         else if (value.kind === "Assign") {
           expr(value.value);
           value.targets.forEach((target, index) => { if (index < value.targets.length - 1) emit(value, "dup"); assign(target); });
+        } else if (value.kind === "TypeAlias") {
+          emit(value, "function", this.scopeOf.get(this.annotatorOf.get(value)).index);
+          emit(value, "make-type-alias");
+          emit(value, "store", value.bindingName ?? value.name);
         } else if (value.kind === "AnnotatedAssign") {
           const target = value.target;
           if (value.value) { expr(value.value); assign(target); }

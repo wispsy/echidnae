@@ -2,7 +2,7 @@ import {isVerifiedFunctionCode} from "./function-bytecode.mjs";
 import {NATIVE_NAMESPACES, NATIVE_DOC_COPIES, NATIVE_CALLABLE_DOCS, NATIVE_CALLABLE_SIGNATURES} from "./native-namespaces.mjs";
 import {ClassValue, HierarchyTransaction, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupRequest, InstanceValue, BoundMethodValue, SuperValue, FunctionValue, BuiltinValue, ExceptionValue, EXCEPTIONS, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, PropertyValue, MethodWrapperValue, PropertyAccessorValue, GeneratorValue, FrameValue, FrameLocalsValue, ModuleValue, CodeValue, Cell, NotImplementedValue, EllipsisValue, ProtocolIteratorValue, LazyIteratorValue, AppendValue, ValueMethod, TracebackValue} from "./function-objects.mjs";
 import {allowsClassSpecial, isSpecialName, METACLASS_PROTOCOLS, NATIVE_PROTOCOL_KEYS} from "./class-policy.mjs";
-import {ValueRuntime, valueLayout, IteratorValue, GenericAliasValue, UnionValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES} from "./values.mjs";
+import {ValueRuntime, valueLayout, IteratorValue, GenericAliasValue, UnionValue, TypeAliasValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES} from "./values.mjs";
 import {isPythonIdentifier} from "./source-identifiers.mjs";
 
 export const NATIVE_SUBCLASS_BASES = Object.freeze(["int", "float", "complex", "str", "bytes", "tuple", "frozenset", "list", "dict", "set", "bytearray", "property", "staticmethod", "classmethod", "module", "super", ...EXCEPTION_BASES]);
@@ -702,6 +702,18 @@ export class ClassRuntime {
   read(receiver, name, native = false, key = null) {
     this.key(name); this.touch(receiver);
     const value = value => ({kind: "value", value});
+    if (receiver instanceof TypeAliasValue) {
+      if (name === "__class__") return value(this.typeOf(receiver));
+      if (name === "__name__") return value(receiver.name);
+      if (name === "__module__") return value(receiver.module);
+      if (name === "__type_params__" || name === "__parameters__") return value(receiver.parameters);
+      if (name === "evaluate_value") return value(receiver.evaluator);
+      if (name === "__value__") {
+        if (receiver.cached !== undefined) return value(receiver.cached);
+        return {kind: "call", callable: this.builtin("type-alias-value"), args: [receiver]};
+      }
+      this.fail("AttributeError", "'typing.TypeAliasType' object has no attribute '" + name + "'");
+    }
     if (receiver instanceof GenericAliasValue) {
       if (name === "__class__") return value(this.typeOf(receiver));
       if (name === "__origin__") return value(receiver.origin);
@@ -1165,6 +1177,11 @@ export class ClassRuntime {
       ["__hash__", "__eq__"].some(slot => this.hasSlot(key.type, slot));
   }
   write(receiver, name, value, remove = false, key = null) {
+    if (receiver instanceof TypeAliasValue && name !== "__class__") {
+      if (["__name__", "__module__", "__type_params__", "__parameters__", "__value__", "evaluate_value"].includes(name))
+        this.fail("AttributeError", "readonly attribute");
+      this.fail("AttributeError", "'typing.TypeAliasType' object has no attribute '" + name + "'");
+    }
     if (this.values.isTemplateValue(receiver) && name !== "__class__") {
       const fields = this.values.isTemplate(receiver) ? ["strings", "interpolations", "values"] :
         ["value", "expression", "conversion", "format_spec"];

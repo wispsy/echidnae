@@ -17,26 +17,29 @@ the upstream checkout with its MIT notice.
 The Node and Chromium probes take source bytes directly from that Git object
 and agree on all 16 outcomes. The package entry compiles and first stops at
 `importlib.metadata.version` on line 3. With deferred annotations and Ellipsis
-admitted, `rendering.py` now compiles and first stops at its `secrets` import
-on line 3. `templates.py:100` and `layout.py:84` now stop at the `type` alias
-declarations. Geometry, forms, live bindings and motion reach the finite
-special-method policy at classes with `__post_init__`. The import probes
+admitted, `rendering.py` compiles and first stops at its `secrets` import
+on line 3. Selected generic aliases, unions and non-parameterized `type`
+declarations now admit the alias sites in `templates.py:100` and
+`layout.py:84`. The template module first stops at its explicit `re` import
+on line 3. Layout reaches the class special-method policy at line 34.
+Geometry, forms, live bindings and motion reach that same policy at classes
+with `__post_init__`. The import probes
 retain the boundaries for dataclasses, regular expressions, HTML parsing and
 escaping, URL parsing, UUIDs, package metadata and `collections.abc.Callable`.
 
 | Order | Required slice | Concrete use |
 | --- | --- | --- |
-| 1 | Selected built-in generic aliases and unions, and non-parameterized lazy type aliases. | `tuple[Node, ...]`, `str \| None` and `type Node = Text \| Element`. [#125](https://github.com/wispsy/echidnae/issues/125) |
-| 2 | Selected dataclass and collection contracts. | Frozen and slotted records, default factories, field order, callable annotations and the `__post_init__` methods on geometry, live and motion records. [#126](https://github.com/wispsy/echidnae/issues/126) |
-| 3 | Selected text and parser APIs. | `re.compile`, `escape`, `fullmatch`, `finditer` and match access for slot markers and allowlists. Measure `html.parser.HTMLParser` callbacks, `html.escape` and the `urllib.parse.urlsplit` component and failure surface from the original renderer. [#126](https://github.com/wispsy/echidnae/issues/126) |
-| 4 | Explicit package closure and token sources. | `importlib.metadata.version("spatial-ui")`, `uuid.uuid4().hex` and `secrets.token_urlsafe(24)` require explicit reviewed inputs or host contracts. Map the package entry's server, ASGI, table and binding imports when selecting the original and reduced workloads. [#128](https://github.com/wispsy/echidnae/issues/128) |
+| 1 | Selected dataclass and collection contracts. | Frozen and slotted records, default factories, field order, callable annotations and the `__post_init__` methods on geometry, live and motion records. [#126](https://github.com/wispsy/echidnae/issues/126) |
+| 2 | Selected text and parser APIs. | `re.compile`, `escape`, `fullmatch`, `finditer` and match access for slot markers and allowlists. Measure `html.parser.HTMLParser` callbacks, `html.escape` and the `urllib.parse.urlsplit` component and failure surface from the original renderer. [#126](https://github.com/wispsy/echidnae/issues/126) |
+| 3 | Explicit package closure and token sources. | `importlib.metadata.version("spatial-ui")`, `uuid.uuid4().hex` and `secrets.token_urlsafe(24)` require explicit reviewed inputs or host contracts. Map the package entry's server, ASGI, table and binding imports when selecting the original and reduced workloads. [#128](https://github.com/wispsy/echidnae/issues/128) |
 
 The renderer reads `Template.values`, `strings` and `interpolations`, checks
 `conversion` and `format_spec`, and compares Template identity through
 `isinstance`. The [template profile](interpreter-templates.md) qualifies
 these prerequisites. The [annotation example](../examples/interpreter_annotation_report.py)
-qualifies a class decorator reading ordered deferred fields and a method
-reading its late-bound signature. The downstream workload is still blocked by
+qualifies a class decorator reading ordered deferred fields, a method
+reading its late-bound signature and composed type aliases with forward
+references and unions. The downstream workload is still blocked by
 the prerequisites above. Full HTML parsing, browser adapters, package
 initialization and original/reduced workload acceptance retain their separate
 checks.
