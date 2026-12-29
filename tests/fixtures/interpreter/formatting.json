@@ -2844,11 +2844,7 @@
       "id": "exception-str-descriptor-validation",
       "stage": "LA396",
       "source": "err = KeyError('x')\nfor invoke in (lambda: BaseException.__str__(), lambda: BaseException.__str__(err, 1), lambda: KeyError.__str__(err, extra=1), lambda: KeyError.__str__(None)):\n try: invoke()\n except TypeError as error: print(str(error))\n",
-      "stdout": "descriptor '__str__' of 'BaseException' object needs an argument\nexpected 0 arguments, got 1\nwrapper __str__() takes no keyword arguments\ndescriptor '__str__' requires a 'KeyError' object but received a 'NoneType'\n",
-      "profiles": [
-        "classes-source/1",
-        "core-source/1"
-      ]
+      "stdout": "descriptor '__str__' of 'BaseException' object needs an argument\nexpected 0 arguments, got 1\nwrapper __str__() takes no keyword arguments\ndescriptor '__str__' requires a 'KeyError' object but received a 'NoneType'\n"
     },
     {
       "id": "exception-str-return-identity",
@@ -2866,11 +2862,7 @@
       "id": "exception-string-recursive-argument",
       "stage": "LA397",
       "source": "err=ValueError()\nerr.args=(err, 1)\nprint(str(err))\n",
-      "stdout": "(ValueError(...), 1)\n",
-      "profiles": [
-        "classes-source/1",
-        "core-source/1"
-      ]
+      "stdout": "(ValueError(...), 1)\n"
     }
   ]
 }
