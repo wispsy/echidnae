@@ -1018,6 +1018,12 @@
       "boundary": "A false native type-key equality result retains the separately qualified hash-seed-dependent sparse dictionary probe sequence."
     },
     {
+      "path": "runtime/operation-runtime.mjs",
+      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Type unions with custom metaclass equality are outside the adopted profile.\");",
+      "owner": "#125",
+      "boundary": "Custom metaclass union operators can dispatch through adopted slots. The default union contract requires ordinary type equality and hashing."
+    },
+    {
       "path": "runtime/dynamic-source.mjs",
       "site": "if (![\"SYNTAX\", \"UNSUPPORTED\"].includes(repairError.code)) hard(repairError.code, repairError.name, repairError.message);",
       "owner": "#124",

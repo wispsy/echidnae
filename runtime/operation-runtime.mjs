@@ -7,7 +7,7 @@ import {dynamicEvaluator} from "./dynamic-evaluation.mjs";
 import {dynamicCompiler} from "./dynamic-source.mjs";
 import {NATIVE_SUBCLASS_BASES, CONTAINER_METHODS, CONTAINER_METHOD_NAMES} from "./class-values.mjs";
 import {ARITHMETIC_SLOTS, ORDERING_SLOTS, CLASS_PROTOCOL_NAMES, NATIVE_PROTOCOL_KEYS, allowsClassSpecial} from "./class-policy.mjs";
-import {VALUE_LIMITS, REAL_FORMAT_PRESENTATIONS, StringValue, GenericAliasValue, TEMPLATE_TYPE_NAMES} from "./values.mjs";
+import {VALUE_LIMITS, REAL_FORMAT_PRESENTATIONS, StringValue, GenericAliasValue, UnionValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES} from "./values.mjs";
 import {RegistryError} from "./module-registry.mjs";
 import {ModuleValue, FrameValue, FrameLocalsValue, Environment, SOURCE_BUILTINS, environmentCell, GeneratorValue, FunctionValue, CallArguments, Cell, CodeValue, SuperValue, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, NamespaceLookupRequest, InstanceValue, BoundMethodValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue} from "./function-objects.mjs";
 import {completion as continuation, completionRoots, callTask, constructTask, unaryTask, valueTask, itemTask, attributeTask, instanceTask, subclassTask, sliceTask, containsTask, compareTask, dictionaryTask, dictionaryBuildTask, namespaceCreateTask, hierarchyTask, arithmeticTask, numericTask, consumeTask, operationRoots} from "./operations.mjs";
@@ -41,9 +41,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   const containerDisplay = value => sourceDisplay() &&
     (values.representationKind(value) !== null || protocolProxyOwner(value) !== null);
   const requiresDisplay = value => userProtocol(value) || exceptionDisplay(value) || containerDisplay(value) ||
-    value instanceof GenericAliasValue || genericAliasType(value) || values.isTemplateValue(value) || templateType(value);
-  const genericAliasType = value => value instanceof BuiltinValue && value.name === "GenericAlias";
+    value instanceof GenericAliasValue || value instanceof UnionValue || typeExpressionType(value) || values.isTemplateValue(value) || templateType(value);
+  const typeExpressionType = value => value instanceof BuiltinValue && Object.hasOwn(TYPE_EXPRESSION_MODULES, value.name);
   const templateType = value => value instanceof BuiltinValue && TEMPLATE_TYPE_NAMES.includes(value.name);
+  const unionOperand = value => value === null || classes.isType(value) || value instanceof GenericAliasValue || value instanceof UnionValue;
   const exceptionDisplay = value => value instanceof ExceptionValue && (value.name === "KeyError" || ["UnicodeTranslateError", "UnicodeEncodeError", "UnicodeDecodeError"].includes(value.name) || value.nativeFields?.has("msg") || value.args.length > 1 ||
     value.args.length === 1 && !(value.args[0] === null || ["bigint", "boolean"].includes(typeof value.args[0]) || value.args[0] instanceof StringValue));
   const genericHash = value => value === null ? values.pythonHash(null) : typeof value === "boolean" || typeof value === "bigint" ? values.objectId(value) : values.identityHash(value);
@@ -3064,9 +3065,13 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         }
         if (["instance", "subclass"].includes(task.kind)) {
           state.temporaries = operationRoots(task);
-          const {receiver, type, nesting} = task;
+          const {receiver, nesting} = task;
+          const type = task.type instanceof UnionValue ? task.type.args : task.type;
           const subclass = task.kind === "subclass", next = subclass ? subclassTask : instanceTask;
           const slot = subclass ? "__subclasscheck__" : "__instancecheck__", tuple = subclass ? "subclass-tuple" : "instance-tuple";
+          if (type instanceof GenericAliasValue)
+            python("TypeError", (subclass ? "issubclass" : "isinstance") + "() argument 2 cannot be a parameterized generic");
+          if (subclass && receiver instanceof GenericAliasValue) python("TypeError", "issubclass() arg 1 must be a class");
           if (values.isSequenceType(type, "tuple")) {
             if (nesting >= 32) hard("BUDGET", "ExecutionLimitError", "Class-info tuple nesting budget exceeded");
             if (!type.items.length) { task = valueTask(false, site, completion); continue; }
@@ -3246,6 +3251,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             continue;
           }
           if (inplace) { task = arithmeticTask(operation, args, site, completion, depth, 0, null, true); continue; }
+          if (operation === "bit-or" && sourceDisplay() && (left !== null || right !== null) &&
+              unionOperand(left) && unionOperand(right)) {
+            if (userProtocol(left) || userProtocol(right))
+              hard("UNSUPPORTED", "UnsupportedOperationError", "Type unions with custom metaclass equality are outside the adopted profile.");
+            task = valueTask(values.typeUnion(left, right, classes.builtin("NoneType")), site, completion); continue;
+          }
           if (operation === "add" && (values.isTemplate(left) || values.isTemplate(right))) {
             task = valueTask(values.templateAdd(left, right, item => classes.typeOf(item).name,
               item => classes.payload(item)), site, completion); continue;
@@ -3703,12 +3714,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               if (["UnicodeEncodeError", "UnicodeDecodeError"].includes(value.name)) { task = codecMessage(value, site, completion, depth); continue; }
               task = exceptionString(value, site, completion, depth, matchesException(value.name, "ImportError") ? "ImportError" : value.name); continue;
             }
-            if (genericAliasType(value) || templateType(value)) {
-              const module = genericAliasType(value) ? "types" : "string.templatelib";
+            if (typeExpressionType(value) || templateType(value)) {
+              const module = TYPE_EXPRESSION_MODULES[value.name] ?? "string.templatelib";
               task = valueTask(values.string(Array.from("<class '" + module + "." + value.name + "'>",
                 char => char.codePointAt(0))), site, completion); continue;
             }
-            if (value instanceof GenericAliasValue) {
+            if (value instanceof GenericAliasValue || value instanceof UnionValue) {
               task = valueTask(values.repr(value), site, completion); continue;
             }
             if (values.isTemplateValue(value)) {

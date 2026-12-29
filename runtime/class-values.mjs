@@ -2,7 +2,7 @@ import {isVerifiedFunctionCode} from "./function-bytecode.mjs";
 import {NATIVE_NAMESPACES, NATIVE_DOC_COPIES, NATIVE_CALLABLE_DOCS, NATIVE_CALLABLE_SIGNATURES} from "./native-namespaces.mjs";
 import {ClassValue, HierarchyTransaction, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupRequest, InstanceValue, BoundMethodValue, SuperValue, FunctionValue, BuiltinValue, ExceptionValue, EXCEPTIONS, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, PropertyValue, MethodWrapperValue, PropertyAccessorValue, GeneratorValue, FrameValue, FrameLocalsValue, ModuleValue, CodeValue, Cell, NotImplementedValue, EllipsisValue, ProtocolIteratorValue, LazyIteratorValue, AppendValue, ValueMethod, TracebackValue} from "./function-objects.mjs";
 import {allowsClassSpecial, isSpecialName, METACLASS_PROTOCOLS, NATIVE_PROTOCOL_KEYS} from "./class-policy.mjs";
-import {ValueRuntime, valueLayout, IteratorValue, GenericAliasValue, TEMPLATE_TYPE_NAMES} from "./values.mjs";
+import {ValueRuntime, valueLayout, IteratorValue, GenericAliasValue, UnionValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES} from "./values.mjs";
 import {isPythonIdentifier} from "./source-identifiers.mjs";
 
 export const NATIVE_SUBCLASS_BASES = Object.freeze(["int", "float", "complex", "str", "bytes", "tuple", "frozenset", "list", "dict", "set", "bytearray", "property", "staticmethod", "classmethod", "module", "super", ...EXCEPTION_BASES]);
@@ -25,7 +25,7 @@ const NATIVE_MATCH_KINDS = Object.freeze({
 const NATIVE_TYPES = new Set(["list_reverseiterator", "reversed", "map", "filter", "enumerate", "zip", "type", "bool", "int", "float", "complex", "str", "list", "tuple", "dict", "range", "slice", "set", "frozenset", "bytes", "bytearray", "memoryview",
   "mappingproxy", "super", "property", "staticmethod", "classmethod", "NoneType", "NotImplementedType", "ellipsis", "function", "method", "method-wrapper", "method_descriptor", "wrapper_descriptor", "builtin_function_or_method", "generator", "module", "code", "frame", "FrameLocalsProxy", "cell", "traceback",
   "list_iterator", "tuple_iterator", "str_iterator", "str_ascii_iterator", "dict_keyiterator", "range_iterator", "longrange_iterator", "set_iterator", "bytes_iterator", "bytearray_iterator", "memory_iterator", "iterator", "callable_iterator",
-  "GenericAlias", ...TEMPLATE_TYPE_NAMES, ...Object.keys(EXCEPTIONS)]);
+  ...Object.keys(TYPE_EXPRESSION_MODULES), ...TEMPLATE_TYPE_NAMES, ...Object.keys(EXCEPTIONS)]);
 for (const name of Object.keys(NATIVE_NAMESPACES)) if (name !== "object") NATIVE_TYPES.add(name);
 const NAMESPACE_DESCRIPTOR_KINDS = new Set(["method_descriptor", "wrapper_descriptor", "classmethod_descriptor", "getset_descriptor", "member_descriptor"]);
 const META_SPECIALS = new Set([...METACLASS_PROTOCOLS, "__subclasses__", "__slots__", "__mro_entries__", "__orig_bases__", "__prepare__", "__classcell__", "__classdictcell__", "__bases__", "__firstlineno__", "__static_attributes__", "__weakref__", "__dict__", "__new__", "__init__", "__init_subclass__", "__call__", "__module__", "__qualname__", "__instancecheck__", "__subclasscheck__", "__dir__", "__getattribute__", "__getattr__", "__name__", "__isabstractmethod__", "__doc__", "__setattr__", "__delattr__", "__match_args__", "__abstractmethods__"]);
@@ -710,6 +710,13 @@ export class ClassRuntime {
       if (name === "__unpacked__") return value(false);
       return this.read(receiver.origin, name);
     }
+    if (receiver instanceof UnionValue) {
+      if (name === "__class__") return value(this.typeOf(receiver));
+      if (name === "__args__") return value(receiver.args);
+      if (name === "__parameters__") return value(receiver.parameters);
+      if (name === "__module__") return value(this.values.string([116, 121, 112, 105, 110, 103]));
+      this.fail("AttributeError", "'typing.Union' object has no attribute '" + name + "'");
+    }
     if (this.values.isTemplateValue(receiver))
       return value(name === "__class__" ? this.typeOf(receiver) : this.values.templateAttribute(receiver, name));
     if (receiver instanceof ExceptionValue && name === "__traceback__")
@@ -814,7 +821,8 @@ export class ClassRuntime {
         if (receiver.name !== "type" && ["__instancecheck__", "__subclasscheck__", "mro"].includes(name))
           return this.bindAttribute(this.builtin("type." + name), receiver, this.builtin("type"));
         if (name === "__module__") return value(this.values.string(Array.from(
-          receiver.name === "GenericAlias" ? "types" : TEMPLATE_TYPE_NAMES.includes(receiver.name) ? "string.templatelib" : "builtins", char => char.codePointAt(0))));
+          TYPE_EXPRESSION_MODULES[receiver.name] ?? (TEMPLATE_TYPE_NAMES.includes(receiver.name) ? "string.templatelib" : "builtins"),
+          char => char.codePointAt(0))));
         if (name === "__mro__") return value(this.values.tuple(this.mro(receiver)));
         if (name === "__base__") return value(this.primaryBase(receiver));
         if (name === "__bases__") return value(this.values.tuple([this.mro(receiver)[1]]));

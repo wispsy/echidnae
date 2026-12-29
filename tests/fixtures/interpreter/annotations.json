@@ -8,7 +8,8 @@
     "LA416",
     "LA417",
     "LA419",
-    "LA421"
+    "LA421",
+    "LA424"
   ],
   "cases": [
     {
@@ -420,6 +421,54 @@
       "stage": "LA421",
       "source": "class Entry:\n    pass\nvalue = tuple[Entry, ...]\nprint(value.__args__[0] is Entry)\nprint(value == tuple[Entry, ...])\nprint(value.__origin__.__name__)\n",
       "stdout": "True\nTrue\ntuple\n",
+      "profiles": [
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "type-union-order-and-normalization",
+      "stage": "LA424",
+      "source": "first = (str | None) | (int | str)\nprint(first, str(first), repr(first))\nprint(first.__args__[0] is str, first.__args__[2] is int, first.__parameters__)\nprint(first == (int | None | str), first != (str | int))\nprint((int | int) is int, (None | int).__args__[1] is int)\nprint(bool(first), None | int)\n",
+      "stdout": "str | None | int str | None | int str | None | int\nTrue True ()\nTrue True\nTrue True\nTrue None | int\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "type-union-generic-composition",
+      "stage": "LA424",
+      "source": "nested = list[int | str] | tuple[str, ...]\nprint(nested, nested.__args__[0] == list[str | int])\nprint((list[int] | list[int]) == list[int])\ndef read() -> tuple[int, ...] | None:\n    return None\nprint(read.__annotations__)\n",
+      "stdout": "list[int | str] | tuple[str, ...] True\nTrue\n{'return': tuple[int, ...] | None}\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "type-union-error-and-precedence",
+      "stage": "LA424",
+      "source": "try:\n    print(str | \"Forward\")\nexcept TypeError:\n    print(\"invalid type union\")\nbits = 4\nbits |= 2\nannotation = int | None\nannotation |= str\nprint(bits, annotation)\n",
+      "stdout": "invalid type union\n6 int | None | str\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "type-union-short-circuit-and-hash",
+      "stage": "LA424",
+      "source": "class Entry:\n    pass\nplain = Entry | str | None\nprint(plain.__args__[0] is Entry, plain.__args__[-1] is type(None))\nprint(isinstance('entry', plain), isinstance(None, plain), isinstance(3, plain))\nprint(issubclass(Entry, plain), issubclass(int, plain))\nprint(isinstance(1, int | list[int]), issubclass(int, int | list[int]))\ntry:\n    isinstance(1, list[int] | int)\nexcept TypeError:\n    print(\"parameterized class info\")\ntry:\n    issubclass(list[int], object)\nexcept TypeError:\n    print(\"parameterized subclass\")\na, b = (str | int), (int | str)\nprint(a.__class__.__module__, a.__class__.__name__, hash(a) == hash(b), {a: 9}[b])\n",
+      "stdout": "True True\nTrue True False\nTrue False\nTrue True\nparameterized class info\nparameterized subclass\ntyping Union True 9\n",
+      "profiles": [
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "type-union-custom-metaclass-dispatch",
+      "stage": "LA424",
+      "source": "class Meta(type):\n    def __or__(cls, other):\n        return \"left\"\n    def __ror__(cls, other):\n        return \"right\"\nclass Entry(metaclass=Meta):\n    pass\nprint(Entry | int, str | Entry)\n",
+      "stdout": "left right\n",
       "profiles": [
         "classes-source/1"
       ]
