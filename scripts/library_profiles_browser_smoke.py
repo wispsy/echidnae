@@ -20,18 +20,24 @@ from echidnae.python.interpreter import build_interpreter, read_interpreter
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def smoke(channel=None, *, pattern_abcs=False, require_installed=False):
+def smoke(channel=None, *, pattern_abcs=False, colorsys=False, require_installed=False):
     if require_installed:
         assert not Path(echidnae.python.__file__).resolve().is_relative_to(ROOT)
     profile = 'pattern-abcs/1' if pattern_abcs else 'operator/1'
     language = {'language_profile': 'classes-source/1'} if pattern_abcs else {}
     missing = 'from collections.abc import Mapping' if pattern_abcs else 'import operator'
+    program = None
     if pattern_abcs:
         assert sys.version_info[:3] == (3, 14, 7)
         corpus = json.loads((ROOT / 'tests/fixtures/interpreter/pattern-abcs.json').read_bytes())
         case = next(case for case in corpus['cases'] if case['id'] == 'abc-pattern-composed-installed-report')
         program, expected = case['source'], case['stdout']
         assert subprocess.check_output([sys.executable, '-I', '-c', program], text=True, timeout=5) == expected
+    elif colorsys:
+        assert sys.version_info[:3] == (3, 14, 7)
+        profile, missing = 'colorsys-hsv/1', 'from colorsys import rgb_to_hsv'
+        program = (ROOT / 'examples/interpreter_colorsys.py').read_text(encoding='utf-8')
+        expected = subprocess.check_output([sys.executable, '-I', '-c', program], text=True, timeout=5)
     checks, common = [], []
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
@@ -39,8 +45,12 @@ def smoke(channel=None, *, pattern_abcs=False, require_installed=False):
         core_engine = read_interpreter(ROOT / 'runtime')
         full_engine = read_interpreter(ROOT / 'runtime', library_profile=profile)
         core = build_interpreter(source, core_engine, root / 'site/core', title='Core library profile', **language)
-        full = build_interpreter(source, full_engine, root / 'site/nested/full',
-                                 title='Pattern ABC library profile' if pattern_abcs else 'Operator library profile', **language)
+        full = build_interpreter(source, full_engine, root / 'site/nested/full', title=f'{profile} library profile', **language)
+        if colorsys:
+            record, = full['libraries']
+            assert record['name'] == 'colorsys' and record['imports'] == []
+            license_path = root / 'site/nested/full' / record['notice']['path']
+            assert license_path.read_bytes() == (ROOT / 'runtime/licenses/CPYTHON.txt').read_text(encoding='utf-8').encode()
         reduced = build_interpreter(source, core_engine, root / 'reduced', title='Reduced library profile', **language)
         bad = build_interpreter(source, full_engine, root / 'site/bad', title='Changed library', **language)
         (root / 'site/bad' / bad['libraries'][0]['source']['path']).write_bytes(b'changed library source')
@@ -89,27 +99,32 @@ def smoke(channel=None, *, pattern_abcs=False, require_installed=False):
                         common.append({'source_sha256': hashlib.sha256(common_program.encode()).hexdigest(), 'stdout': common_stdout, 'status': 'pass'})
                     checks.append('full-reduced-cpython-source-equivalence')
                     refused(core_page, missing, 'ImportError:')
-                    if pattern_abcs:
+                    if program is not None:
                         run(full_page, program, expected)
-                        checks.append('installed-abc-eligibility-report')
+                        checks.append('installed-colorsys-palette' if colorsys else 'installed-abc-eligibility-report')
                     else:
                         run(full_page, 'import operator\nprint(operator.add(9007199254740993,1))', '9007199254740994\n')
                         refused(full_page, 'import operator\noperator.floordiv(1,0)', 'ZeroDivisionError:')
                         assert 'sources/operator.py:' in full_page.locator('#status').inner_text()
                         assert 'sources/operator.py:' in full_page.locator('#diagnostic').inner_text()
+                    if colorsys:
+                        refused(full_page, 'from colorsys import rgb_to_hls', 'ImportError:')
+                        refused(full_page, missing + '\nrgb_to_hsv(0.0, -0.5, -1.0)', 'ZeroDivisionError:')
+                        assert 'sources/colorsys.py:' in full_page.locator('#diagnostic').inner_text()
+                        checks.append('selected-colorsys-api-and-source-failure')
                     refused(full_page, 'import browser', 'ImportError:')
                     checks.append('selected-library-import-diagnostics-and-unchanged-host-authority')
                     context.set_offline(True)
                     full_page.reload()
                     ready(full_page)
-                    if pattern_abcs:
+                    if program is not None:
                         run(full_page, program, expected)
                     else:
                         run(full_page, 'from operator import mul\nprint(mul(6,7))', '42\n')
                     full_page.click('#stop')
                     full_page.click('#restart')
                     ready(full_page)
-                    if pattern_abcs:
+                    if program is not None:
                         run(full_page, program, expected)
                     else:
                         run(full_page, 'import operator\nprint(operator.getitem([3,8],1))', '8\n')
@@ -126,7 +141,7 @@ def smoke(channel=None, *, pattern_abcs=False, require_installed=False):
                     shutil.copytree(root / 'reduced', root / 'site/nested/full')
                     full_page.evaluate('async()=>{await(await navigator.serviceWorker.getRegistration()).update()}')
                     full_page.wait_for_function("()=>document.querySelector('#offline').textContent.startsWith('Update ready.')")
-                    if pattern_abcs:
+                    if program is not None:
                         run(full_page, program, expected)
                     else:
                         run(full_page, 'import operator\nprint(operator.add(1,2))', '3\n')
@@ -156,7 +171,7 @@ def smoke(channel=None, *, pattern_abcs=False, require_installed=False):
             thread.join(timeout=5)
     return {'schema_version': 1, 'suite': 'library-profile-console/1', 'browser': version, 'source_execution': True,
             'engine': core['engine'], 'profiles': [core['library_profile'], full['library_profile']],
-            'payload_bytes': {'core': core['size'], 'pattern-abcs' if pattern_abcs else 'operator': full['size']}, 'common_cases': common,
+            'payload_bytes': {'core': core['size'], profile.split('/')[0]: full['size']}, 'common_cases': common,
             'checks': [{'id': item, 'status': 'pass'} for item in checks],
             'script_sha256': hashlib.sha256(Path(__file__).read_bytes().replace(b'\r\n', b'\n')).hexdigest(),
             'summary': {'pass': len(checks) + len(common), 'fail': 0}}
@@ -165,11 +180,14 @@ def smoke(channel=None, *, pattern_abcs=False, require_installed=False):
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--channel')
-    parser.add_argument('--pattern-abcs', action='store_true')
+    selection = parser.add_mutually_exclusive_group()
+    selection.add_argument('--pattern-abcs', action='store_true')
+    selection.add_argument('--colorsys', action='store_true')
     parser.add_argument('--require-installed', action='store_true')
     parser.add_argument('--report', type=Path, default=Path('build/library-console-browser-report.json'))
     args = parser.parse_args()
-    report = smoke(args.channel, pattern_abcs=args.pattern_abcs, require_installed=args.require_installed)
+    report = smoke(args.channel, pattern_abcs=args.pattern_abcs, colorsys=args.colorsys,
+                   require_installed=args.require_installed)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     print(json.dumps(report['summary']))

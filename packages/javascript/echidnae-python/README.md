@@ -66,6 +66,9 @@ lists the adopted signatures, including trimming, searching, replacement, splitt
 The [formatting contract](https://github.com/wispsy/echidnae/blob/main/docs/interpreter-formatting.md)
 covers ASCII and complex representations, native string, integer, float and
 complex specifications, and owned formatting hooks in `classes-source/1`.
+The repository's [RGB/HSV profile](https://github.com/wispsy/echidnae/blob/main/docs/interpreter-track-a-gaps.md#a-rgb-and-hsv-workload)
+uses `compileProfileSource` with the reviewed CPython source and notice for
+`colorsys.rgb_to_hsv` and `colorsys.hsv_to_rgb`.
 
 The npm source is assembled from the monorepo's reviewed `runtime/` closure.
 The tarball includes the original MIT, CPython and Unicode notices in

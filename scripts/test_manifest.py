@@ -228,6 +228,8 @@ def checks(costs_path=None):
             id = name.replace('_', '-') + '-' + target
             add(id, suite, 'python', f'runtime/check_{name}.py', '--target', target,
                 '--report', f'build/{id}-report.json', seconds=10)
+        add(f'colorsys-{target}', suite, 'python', 'runtime/check_library_profiles.py',
+            '--colorsys', '--target', target, '--report', f'build/colorsys-{target}-report.json', seconds=10)
     add('browser-worker-startup', 'browser-conformance', 'python', 'runtime/browser_smoke.py')
 
     for name, script, weight in (
@@ -242,6 +244,8 @@ def checks(costs_path=None):
             '--report', f'build/{name}-browser-report.json', seconds=weight)
     add('pattern-abc-console-browser', 'browser-integration', 'python', 'scripts/library_profiles_browser_smoke.py',
         '--pattern-abcs', '--report', 'build/pattern-abc-console-browser-report.json', seconds=30)
+    add('colorsys-console-browser', 'browser-integration', 'python', 'scripts/library_profiles_browser_smoke.py',
+        '--colorsys', '--report', 'build/colorsys-console-browser-report.json', seconds=30)
     add('micropython-browser', 'browser-integration', 'python', 'scripts/browser_smoke.py', seconds=30)
     add('containers-browser', 'browser-integration', 'python', 'scripts/object_integration_browser_smoke.py',
         '--containers', '--report', 'build/containers-browser-report.json', seconds=20)
