@@ -1,6 +1,6 @@
 import {ARITHMETIC_SLOTS, NATIVE_PROTOCOL_KEYS, ORDERING_SLOTS} from "./class-policy.mjs";
 import {verifyFunctions} from "./function-bytecode.mjs";
-import {GeneratorValue, FrameValue, FrameLocalsValue, Cell, Environment, environmentCell, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, TracebackValue} from "./function-objects.mjs";
+import {GeneratorValue, FrameValue, FrameLocalsValue, Cell, Environment, environmentCell, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
 import {ClassRuntime, CONTAINER_METHODS, CONTAINER_METHOD_NAMES} from "./class-values.mjs";
 import {ValueRuntime, valueLayout, IteratorValue, TEMPLATE_TYPE_NAMES} from "./values.mjs";
 import {MemoryArena} from "./memory.mjs";
@@ -182,7 +182,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     hard(code, name, message);
   }});
   const nativeBuiltin = name => {
-    const make = () => name === "object" ? classes.root() : allocate(BuiltinValue, name);
+    const make = () => name === "object" ? classes.root() : name === "Ellipsis" ? allocate(EllipsisValue) : allocate(BuiltinValue, name);
     if (moduleContext) return moduleContext.builtin(name, make);
     if (!state.builtins.has(name)) state.builtins.set(name, make());
     return state.builtins.get(name);
@@ -209,6 +209,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     if (!global && frame.closure.has(key) && !(classBody && local)) nameError("cannot access free variable '" + key + "' where it is not associated with a value in enclosing scope", key);
     if (fallback) return fallback();
     if (frame.pool.code.version === 5 && key === "object") return objectType();
+    if (frame.pool.code.version >= 4 && key === "Ellipsis") return nativeBuiltin(key);
     if (frame.pool.code.version === 5 && key === "NotImplemented") return moduleContext.builtin(key, () => allocate(NotImplementedValue));
     if (builtinNames.has(key) || (moduleContext && ["isinstance", "bool", "iter", "next"].includes(key)) ||
         (frame.pool.code.version >= 4 && ["sorted", "reversed", "map", "filter", "enumerate", "zip", "sum", "min", "max", "memoryview", "bytes", "bytearray", "set", "frozenset", "all", "any", "list", "tuple", "range", "int", "float", "complex", "abs", "divmod", "pow", "round", "bin", "oct", "hex", "chr", "ord", "ascii", "format"].includes(key)) ||
@@ -990,6 +991,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     let attributeRead;
     try {
       if (op === "const") stack.push(frame.pool.code.constants[arg]);
+      else if (op === "load-ellipsis") stack.push(nativeBuiltin("Ellipsis"));
       else if (op === "load") {
         const result = loadName(frame, arg, summary(frame, cursor));
         if (result.task) dispatch(result.task); else stack.push(result.value);

@@ -1,6 +1,6 @@
 import {isVerifiedFunctionCode} from "./function-bytecode.mjs";
 import {NATIVE_NAMESPACES, NATIVE_DOC_COPIES, NATIVE_CALLABLE_DOCS, NATIVE_CALLABLE_SIGNATURES} from "./native-namespaces.mjs";
-import {ClassValue, HierarchyTransaction, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupRequest, InstanceValue, BoundMethodValue, SuperValue, FunctionValue, BuiltinValue, ExceptionValue, EXCEPTIONS, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, PropertyValue, MethodWrapperValue, PropertyAccessorValue, GeneratorValue, FrameValue, FrameLocalsValue, ModuleValue, CodeValue, Cell, NotImplementedValue, ProtocolIteratorValue, LazyIteratorValue, AppendValue, ValueMethod, TracebackValue} from "./function-objects.mjs";
+import {ClassValue, HierarchyTransaction, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupRequest, InstanceValue, BoundMethodValue, SuperValue, FunctionValue, BuiltinValue, ExceptionValue, EXCEPTIONS, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, PropertyValue, MethodWrapperValue, PropertyAccessorValue, GeneratorValue, FrameValue, FrameLocalsValue, ModuleValue, CodeValue, Cell, NotImplementedValue, EllipsisValue, ProtocolIteratorValue, LazyIteratorValue, AppendValue, ValueMethod, TracebackValue} from "./function-objects.mjs";
 import {allowsClassSpecial, isSpecialName, METACLASS_PROTOCOLS, NATIVE_PROTOCOL_KEYS} from "./class-policy.mjs";
 import {ValueRuntime, valueLayout, IteratorValue, TEMPLATE_TYPE_NAMES} from "./values.mjs";
 import {isPythonIdentifier} from "./source-identifiers.mjs";
@@ -23,7 +23,7 @@ const NATIVE_MATCH_KINDS = Object.freeze({
   dict: "mapping", mappingproxy: "mapping", FrameLocalsProxy: "mapping",
 });
 const NATIVE_TYPES = new Set(["list_reverseiterator", "reversed", "map", "filter", "enumerate", "zip", "type", "bool", "int", "float", "complex", "str", "list", "tuple", "dict", "range", "slice", "set", "frozenset", "bytes", "bytearray", "memoryview",
-  "mappingproxy", "super", "property", "staticmethod", "classmethod", "NoneType", "NotImplementedType", "function", "method", "method-wrapper", "method_descriptor", "wrapper_descriptor", "builtin_function_or_method", "generator", "module", "code", "frame", "FrameLocalsProxy", "cell", "traceback",
+  "mappingproxy", "super", "property", "staticmethod", "classmethod", "NoneType", "NotImplementedType", "ellipsis", "function", "method", "method-wrapper", "method_descriptor", "wrapper_descriptor", "builtin_function_or_method", "generator", "module", "code", "frame", "FrameLocalsProxy", "cell", "traceback",
   "list_iterator", "tuple_iterator", "str_iterator", "str_ascii_iterator", "dict_keyiterator", "range_iterator", "longrange_iterator", "set_iterator", "bytes_iterator", "bytearray_iterator", "memory_iterator", "iterator", "callable_iterator",
   ...TEMPLATE_TYPE_NAMES, ...Object.keys(EXCEPTIONS)]);
 for (const name of Object.keys(NATIVE_NAMESPACES)) if (name !== "object") NATIVE_TYPES.add(name);
@@ -182,6 +182,7 @@ const NOT_IMPLEMENTED_DIRECTORY_KEYS = Object.freeze([
   "__new__", "__repr__", "__bool__", "__reduce__", "__doc__",
   ...OBJECT_DIRECTORY_KEYS
 ]);
+const ELLIPSIS_DIRECTORY_KEYS = Object.freeze(["__new__", "__repr__", "__reduce__", "__doc__", ...OBJECT_DIRECTORY_KEYS]);
 const INT_DIRECTORY_KEYS = Object.freeze([
   "__new__", "__repr__", "__hash__", "__lt__", "__le__", "__eq__",
   "__ne__", "__gt__", "__ge__", "__add__", "__radd__", "__sub__",
@@ -1677,6 +1678,7 @@ export class ClassRuntime {
   numericDirectoryNames(receiver) {
     if (receiver === null) return NONE_DIRECTORY_KEYS;
     if (receiver instanceof NotImplementedValue) return NOT_IMPLEMENTED_DIRECTORY_KEYS;
+    if (receiver instanceof EllipsisValue) return ELLIPSIS_DIRECTORY_KEYS;
     if (typeof receiver === "boolean") return BOOL_DIRECTORY_KEYS;
     if (typeof receiver === "bigint") return INT_DIRECTORY_KEYS;
     if (this.values.isFloat(receiver)) return FLOAT_DIRECTORY_KEYS;

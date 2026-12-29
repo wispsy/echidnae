@@ -2020,7 +2020,7 @@ class Parser {
       this.formattedGroupEnd("}", form === "set" ? items.at(-1) : entries.at(-1)?.[1]);
       return this.node(form === "set" ? "Set" : "Dict", start, form === "set" ? {items} : {entries});
     }
-    if (this.at("...")) this.unsupported("Ellipsis is not adopted.");
+    if (this.eat("...")) return this.node("Ellipsis", start);
     const line = this.lexed.source.split("\n")[start.span[0] - 1] ?? "";
     const lastCode = this.tokens.filter(token => token.span[0] === start.span[0] && !["newline", "eof", "indent", "dedent"].includes(token.kind)).at(-1);
     let syntax;

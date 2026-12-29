@@ -181,6 +181,7 @@ export class LazyIteratorValue extends ProtocolIteratorValue {
   }
 }
 export class NotImplementedValue {}
+export class EllipsisValue {}
 export class TracebackValue {
   constructor(line, next) {
     this.line = line; this.next = next; Object.freeze(this);
@@ -244,4 +245,4 @@ export const EXCEPTION_LAYOUTS = Object.freeze({...Object.fromEntries(GENERIC_EX
 export const EXCEPTION_BASES = Object.freeze(Object.keys(EXCEPTION_LAYOUTS));
 
 // The source-visible builtin namespace contains only adopted capabilities.
-export const SOURCE_BUILTINS = Object.freeze(["sorted", "map", "filter", "enumerate", "zip", "sum", "min", "max", "__import__", "exec", "__name__", "eval", "compile", "print", "str", "repr", "ascii", "format", "len", "isinstance", "bool", "iter", "next", "memoryview", "bytes", "bytearray", "set", "frozenset", "all", "any", "list", "tuple", "range", "int", "float", "complex", "abs", "divmod", "pow", "round", "bin", "oct", "hex", "chr", "ord", "id", "globals", "locals", "vars", "dir", "dict", "super", "getattr", "setattr", "delattr", "hasattr", "type", "issubclass", "property", "staticmethod", "classmethod", "callable", "slice", "hash", "reversed", "object", "NotImplemented", ...Object.keys(EXCEPTIONS)]);
+export const SOURCE_BUILTINS = Object.freeze(["sorted", "map", "filter", "enumerate", "zip", "sum", "min", "max", "__import__", "exec", "__name__", "eval", "compile", "print", "str", "repr", "ascii", "format", "len", "isinstance", "bool", "iter", "next", "memoryview", "bytes", "bytearray", "set", "frozenset", "all", "any", "list", "tuple", "range", "int", "float", "complex", "abs", "divmod", "pow", "round", "bin", "oct", "hex", "chr", "ord", "id", "globals", "locals", "vars", "dir", "dict", "super", "getattr", "setattr", "delattr", "hasattr", "type", "issubclass", "property", "staticmethod", "classmethod", "callable", "slice", "hash", "reversed", "object", "NotImplemented", "Ellipsis", ...Object.keys(EXCEPTIONS)]);
