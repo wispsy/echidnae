@@ -55,7 +55,9 @@
     "LA386",
     "LA387",
     "LA388",
-    "LA389"
+    "LA389",
+    "LA390",
+    "LA391"
   ],
   "cases": [
     {
@@ -2721,6 +2723,34 @@
       "stage": "LA389",
       "source": "class Row(list): pass\nrows=Row(['ok'])\nprint('{record[\u0660]}'.format_map({'record':rows}))\ntry: '{record[id]}'.format_map({'record':rows})\nexcept TypeError as error: print(str(error))\ntry: '{record[1]}'.format_map({'record':rows})\nexcept IndexError as error: print(str(error))\ntry: '{record}'.format_map(rows)\nexcept TypeError as error: print(str(error))\n",
       "stdout": "ok\nlist indices must be integers or slices, not str\nlist index out of range\nlist indices must be integers or slices, not str\n"
+    },
+    {
+      "id": "str-format-binary-subscription-diagnostics",
+      "stage": "LA390",
+      "source": "for row in (b'a',bytearray(b'b'),memoryview(b'c')):\n print('{data[\uff10]}'.format_map({'data':row}))\n for pattern in ('{0[name]}','{0[-1]}','{0[1]}','{0[9223372036854775807]}'):\n  try: print(pattern.format(row))\n  except (IndexError,TypeError) as err: print(str(err))\n",
+      "stdout": "97\nbyte indices must be integers or slices, not str\nbyte indices must be integers or slices, not str\nindex out of range\nindex out of range\n98\nbytearray indices must be integers or slices, not str\nbytearray indices must be integers or slices, not str\nbytearray index out of range\nbytearray index out of range\n99\nmemoryview: invalid slice key\nmemoryview: invalid slice key\nindex out of bounds on dimension 1\nindex out of bounds on dimension 1\n"
+    },
+    {
+      "id": "str-format-released-memoryview-lookup",
+      "stage": "LA390",
+      "source": "data=memoryview(bytearray(b'a'))\ndata.release()\nfor pattern in ('{0[name]}','{0[0]}'):\n try: pattern.format(data)\n except ValueError as err: print(str(err))\ntry: '{name}'.format_map(data)\nexcept ValueError as err: print(str(err))\n",
+      "stdout": "operation forbidden on released memoryview object\noperation forbidden on released memoryview object\noperation forbidden on released memoryview object\n"
+    },
+    {
+      "id": "str-format-nonsubscriptable-receivers",
+      "stage": "LA391",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "source": "for bad in (None,10,1.5,False):\n try: '{x!r:{width}}'.format_map(bad)\n except TypeError as error: print(str(error))\n try: '{value[0]!r:{width}}'.format(value=bad)\n except TypeError as error: print(str(error))\n",
+      "stdout": "'NoneType' object is not subscriptable\n'NoneType' object is not subscriptable\n'int' object is not subscriptable\n'int' object is not subscriptable\n'float' object is not subscriptable\n'float' object is not subscriptable\n'bool' object is not subscriptable\n'bool' object is not subscriptable\n"
+    },
+    {
+      "id": "str-format-lookup-failure-precedence",
+      "stage": "LA391",
+      "source": "class NoItems:\n def __repr__(self): raise AssertionError('conversion')\nclass Item:\n def __getitem__(self,key):\n  print('item',repr(key))\n  if key=='bad': raise KeyError(key)\n  return NoItems()\nclass Fields:\n def __getitem__(self,key):\n  print('lookup',key)\n  if key!='row': raise AssertionError('later field')\n  return Item()\nfor pattern in ('{row[bad]!r:{width}} {later}','{row[0][next]!r:{width}} {later}'):\n try: pattern.format_map(Fields())\n except KeyError as error: print('missing',error.args[0])\n except TypeError as error: print(str(error))\ntry: '{0[bad]!r:{1}}'.format(Item())\nexcept KeyError as error: print('missing',error.args[0])\nprint('{value}'.format(value='ready'))\n",
+      "stdout": "lookup row\nitem 'bad'\nmissing bad\nlookup row\nitem 0\n'NoItems' object is not subscriptable\nitem 'bad'\nmissing bad\nready\n"
     }
   ]
 }
