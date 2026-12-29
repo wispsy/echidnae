@@ -259,6 +259,11 @@
       "instance_case": "instance-dict_values"
     },
     {
+      "type": "ellipsis",
+      "type_case": "type-ellipsis",
+      "instance_case": "instance-ellipsis"
+    },
+    {
       "type": "float",
       "type_case": "type-float",
       "instance_case": "instance-float"

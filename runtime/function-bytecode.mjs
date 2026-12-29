@@ -174,7 +174,7 @@ export function verifyFunctions(program) {
         else if (modern && ["yield", "yield-from", "list-push", "list-extend", "list-to-tuple", "dict-merge", "dict-insert", "set-insert", "set-extend"].includes(op)) {
           if (["yield", "yield-from"].includes(op) && (functionIndex === 0 || kind === "class")) fail("Yield requires a function body.");
         }
-        else if (modern && ["raise-from", "attach-annotations"].includes(op)) {}
+        else if (modern && ["raise-from", "attach-annotations", "load-ellipsis"].includes(op)) {}
         else if (modern && ["install-annotations", "check-annotation-format"].includes(op)) {
           if ((op === "install-annotations") !== (kind !== "function")) fail("Annotation opcode is outside its owning scope.");
         }
@@ -242,7 +242,7 @@ export function verifyFunctions(program) {
           if (before !== (op === "end" ? Number(block.kind === "expression") : needs)) fail("Block completion requires an exact stack height.");
           continue;
         }
-        const after = before + (op === "dict-insert" ? -2 : ["list-push", "list-extend", "dict-merge", "set-insert", "set-extend"].includes(op) ? -1 : op === "assertion-error" ? 1 - needs : ["call-argument", "call-star", "call-mapping", "call-keyword"].includes(op) ? -1 : ["class", "class-meta", "class-keywords", "function-defaults"].includes(op) ? 1 - needs : op === "attribute-set" ? -1 : ["const", "load", "function", "dup", "import"].includes(op) ? 1 :
+        const after = before + (op === "dict-insert" ? -2 : ["list-push", "list-extend", "dict-merge", "set-insert", "set-extend"].includes(op) ? -1 : op === "assertion-error" ? 1 - needs : ["call-argument", "call-star", "call-mapping", "call-keyword"].includes(op) ? -1 : ["class", "class-meta", "class-keywords", "function-defaults"].includes(op) ? 1 - needs : op === "attribute-set" ? -1 : ["const", "load", "load-ellipsis", "function", "dup", "import"].includes(op) ? 1 :
           BINARY.has(op) || CONSTRUCT.has(op) || ["build-string", "build-template", "build-interpolation", "format-with-spec", "call", "setitem", "slice", "build-slice", "match-mapping-keys", "match-mapping-rest", "match-class"].includes(op) ? 1 - needs :
           ["attach-annotations", "install-annotations", "check-annotation-format", "store", "display", "pop", "if", "with", "jump-if-false"].includes(op) ? -1 : 0);
         if (after > FUNCTION_LIMITS.stack) fail("Function stack exceeds 256 values.");

@@ -1,5 +1,5 @@
 // Independent Python values. Native Number is used only inside explicit floats.
-import {GeneratorValue, FrameValue, FrameLocalsValue, generatorRoots, Cell, Environment, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, ClassValue, HierarchyTransaction, ListSortStorage, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, IntegerIdentityRecord, TracebackValue} from "./function-objects.mjs";
+import {GeneratorValue, FrameValue, FrameLocalsValue, generatorRoots, Cell, Environment, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, ClassValue, HierarchyTransaction, ListSortStorage, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, IntegerIdentityRecord, TracebackValue} from "./function-objects.mjs";
 import {isPrintable} from "./string-printability.mjs";
 import {divideIntegers, powerIntegers, powerReals, modularPower, roundInteger, roundReal, reprReal, reprComplex, fixedRealDigits, scientificRealDigits, generalRealDigits, shortestRealDigits, decimalDigit, parseInteger, parseReal, parseComplex, complexArithmetic, complexPower} from "./numeric.mjs";
 export const VALUE_LIMITS = Object.freeze({digits: 4096, text: 65536, items: 1024, depth: 32});
@@ -560,6 +560,7 @@ export class ValueRuntime {
       }
       parts.push(quote, value.mutable ? ")" : ""); return this.string(Array.from(parts.join(""), char => char.charCodeAt(0)));
     }
+    if (value instanceof EllipsisValue) return this.string(Array.from("Ellipsis", char => char.codePointAt(0)));
     if (value instanceof NotImplementedValue) return this.string(Array.from('NotImplemented', char => char.codePointAt(0)));
     if (value instanceof StringValue) {
       this.charge(2 * value.points.length + 1);
@@ -844,6 +845,7 @@ export class ValueRuntime {
     this.charge(1);
     if (this.isTemplate(value)) return "Template";
     if (this.isInterpolation(value)) return "Interpolation";
+    if (value instanceof EllipsisValue) return "ellipsis";
     if (value === null) return "NoneType";
     if (typeof value === "boolean") return "bool";
     if (typeof value === "bigint") return "int";
@@ -1196,7 +1198,7 @@ export class ValueRuntime {
   }
   truth(value) {
     this.charge(1);
-    if (this.isTemplateValue(value)) return true;
+    if (this.isTemplateValue(value) || value instanceof EllipsisValue) return true;
     if (value instanceof MemoryViewValue) { this.liveView(value); return value.length !== 0; }
     if (value instanceof NotImplementedValue) this.fail("TypeError", "NotImplemented should not be used in a boolean context");
     if (value === null) return false;
@@ -1224,7 +1226,7 @@ export class ValueRuntime {
   }
   equal(left, right, depth = 0) {
     this.depth(depth); this.charge(1);
-    if (this.isTemplateValue(left) || this.isTemplateValue(right)) return left === right;
+    if (this.isTemplateValue(left) || this.isTemplateValue(right) || left instanceof EllipsisValue || right instanceof EllipsisValue) return left === right;
     const nativeLeft = this.nativeMethodIdentity(left), nativeRight = this.nativeMethodIdentity(right);
     if (nativeLeft && nativeRight) return nativeLeft[0] === nativeRight[0] && nativeLeft[1] === nativeRight[1];
     if (left instanceof ClassNamespaceValue || right instanceof ClassNamespaceValue)
@@ -1341,6 +1343,7 @@ export class ValueRuntime {
     if (value instanceof ClassValue || value instanceof InstanceValue || value instanceof BoundMethodValue || value instanceof SuperValue || value instanceof PropertyValue || value instanceof MethodWrapperValue || value instanceof PropertyAccessorValue)
       this.fail("UnsupportedOperationError", "Object dictionary keys require the later identity-hash profile.", "UNSUPPORTED");
     if (value === null) return "none";
+    if (value instanceof EllipsisValue) return "ellipsis";
     if (value instanceof ComplexValue) {
       if (Number.isNaN(value.real) || Number.isNaN(value.imag)) {
         if (!this.nanIds.has(value)) this.nanIds.set(value, this.nextNan++);
@@ -2232,7 +2235,7 @@ export function valueLayout(value) {
   if (value instanceof FrameLocalsValue) return {bytes: 48, children: [value.frame]};
   if (value instanceof LazyIteratorValue) return {bytes: 104 + 8 * value.iterators.length, children: [...value.iterators, value.callable, value.index]};
   if (value instanceof ProtocolIteratorValue) return {bytes: 88, children: [value.source, value.sentinel, value.index]};
-  if (value instanceof NotImplementedValue) return {bytes: 48, children: []};
+  if (value instanceof NotImplementedValue || value instanceof EllipsisValue) return {bytes: 48, children: []};
   if (value instanceof SliceValue) return {bytes: 88, children: [value.start, value.stop, value.step]};
   if (value instanceof Cell) return {bytes: 48, children: value.bound ? [value.value] : []};
   if (value instanceof Environment) return value.dictionary === null ?

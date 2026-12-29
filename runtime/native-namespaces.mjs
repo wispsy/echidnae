@@ -667,6 +667,12 @@ export const NATIVE_NAMESPACES = Object.freeze({
     ["mapping","getset_descriptor"],
     ["__doc__","value",{"type":"none"}],
   ],
+  "ellipsis": [
+    ["__new__","builtin_function_or_method"],
+    ["__repr__","wrapper_descriptor"],
+    ["__reduce__","method_descriptor"],
+    ["__doc__","value",{"type":"text","value":"The type of the Ellipsis singleton."}],
+  ],
   "enumerate": [
     ["__new__","builtin_function_or_method"],
     ["__iter__","wrapper_descriptor"],
@@ -1474,7 +1480,7 @@ export const NATIVE_NAMESPACES = Object.freeze({
     ["__doc__","value",{"type":"text","value":"The zip object yields n-length tuples, where n is the number of\niterables passed as positional arguments to zip().  The i-th element\nin every tuple comes from the i-th iterable argument to zip().  This\ncontinues until the shortest argument is exhausted.\n\nIf strict is true and one of the arguments is exhausted before the\nothers, raise a ValueError.\n\n   >>> list(zip('abcdefg', range(3), range(4)))\n   [('a', 0, 0), ('b', 1, 1), ('c', 2, 2)]"}],
   ],
 });
-export const NATIVE_DOC_COPIES = Object.freeze(["ArithmeticError", "AssertionError", "AttributeError", "BaseException", "BufferError", "Exception", "GeneratorExit", "ImportError", "IndentationError", "IndexError", "KeyError", "LookupError", "ModuleNotFoundError", "NameError", "NoneType", "NotImplementedType", "OverflowError", "RecursionError", "RuntimeError", "StopIteration", "SyntaxError", "SystemError", "TabError", "TypeError", "UnboundLocalError", "UnicodeDecodeError", "UnicodeEncodeError", "UnicodeError", "UnicodeTranslateError", "ValueError", "ZeroDivisionError", "bool", "bytearray", "bytes", "cell", "classmethod", "code", "complex", "dict", "enumerate", "filter", "float", "frozenset", "function", "int", "list", "map", "mappingproxy", "memoryview", "method", "module", "object", "property", "range", "reversed", "set", "slice", "staticmethod", "str", "super", "tuple", "type", "zip"]);
+export const NATIVE_DOC_COPIES = Object.freeze(["ArithmeticError", "AssertionError", "AttributeError", "BaseException", "BufferError", "Exception", "GeneratorExit", "ImportError", "IndentationError", "IndexError", "KeyError", "LookupError", "ModuleNotFoundError", "NameError", "NoneType", "NotImplementedType", "OverflowError", "RecursionError", "RuntimeError", "StopIteration", "SyntaxError", "SystemError", "TabError", "TypeError", "UnboundLocalError", "UnicodeDecodeError", "UnicodeEncodeError", "UnicodeError", "UnicodeTranslateError", "ValueError", "ZeroDivisionError", "bool", "bytearray", "bytes", "cell", "classmethod", "code", "complex", "dict", "ellipsis", "enumerate", "filter", "float", "frozenset", "function", "int", "list", "map", "mappingproxy", "memoryview", "method", "module", "object", "property", "range", "reversed", "set", "slice", "staticmethod", "str", "super", "tuple", "type", "zip"]);
 export const NATIVE_CALLABLE_DOCS = Object.freeze({
   "ArithmeticError.__new__": "Create and return a new object.  See help(type) for accurate signature.",
   "AssertionError.__new__": "Create and return a new object.  See help(type) for accurate signature.",
@@ -1976,6 +1982,9 @@ export const NATIVE_CALLABLE_DOCS = Object.freeze({
   "dict_values.__len__": "Return len(self).",
   "dict_values.__reversed__": "Return a reverse iterator over the dict values.",
   "dict_values.mapping": "dictionary that this view refers to",
+  "ellipsis.__new__": "Create and return a new object.  See help(type) for accurate signature.",
+  "ellipsis.__repr__": "Return repr(self).",
+  "ellipsis.__reduce__": null,
   "enumerate.__new__": "Create and return a new object.  See help(type) for accurate signature.",
   "enumerate.__iter__": "Implement iter(self).",
   "enumerate.__next__": "Implement next(self).",
@@ -3130,6 +3139,9 @@ export const NATIVE_CALLABLE_SIGNATURES = Object.freeze({
   "dict_values.__iter__": "($self, /)",
   "dict_values.__len__": "($self, /)",
   "dict_values.__reversed__": "($self, /)",
+  "ellipsis.__new__": "($type, *args, **kwargs)",
+  "ellipsis.__repr__": "($self, /)",
+  "ellipsis.__reduce__": "($self, /)",
   "enumerate.__new__": "($type, *args, **kwargs)",
   "enumerate.__iter__": "($self, /)",
   "enumerate.__next__": "($self, /)",

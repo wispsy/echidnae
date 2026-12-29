@@ -140,6 +140,7 @@
     "LA181A",
     "LA183",
     "LA416",
+    "LA419",
     "LA184",
     "LA185",
     "LA186",
@@ -13349,7 +13350,7 @@
     {
       "id": "comprehension-clause-boundary-3",
       "source": "try: compile('[x for x in y if ...]','boundary.py','exec')\nexcept SyntaxError as e: print(e._metadata)\n",
-      "stage": "Future",
+      "stage": "LA419",
       "stdout": ""
     },
     {
@@ -14093,13 +14094,13 @@
     {
       "id": "mixed-display-boundary-1",
       "source": "try: compile('{a:... ,*b}','boundary.py','exec')\nexcept SyntaxError as e: print(e._metadata)\n",
-      "stage": "Future",
+      "stage": "LA419",
       "stdout": "(0, 0, '{a:... ,*b}\\n')\n"
     },
     {
       "id": "mixed-display-boundary-2",
       "source": "try: compile('{... ,b:c}','boundary.py','exec')\nexcept SyntaxError as e: print(e._metadata)\n",
-      "stage": "Future",
+      "stage": "LA419",
       "stdout": "(0, 0, '{... ,b:c}\\n')\n"
     },
     {
@@ -14549,13 +14550,13 @@
     {
       "id": "dictionary-entries-boundary-1",
       "source": "try: compile('{a:b,**... for x in y}','boundary.py','exec')\nexcept SyntaxError as e: print(e._metadata)\n",
-      "stage": "Future",
+      "stage": "LA419",
       "stdout": "(0, 0, '{a:b,**... for x in y}\\n')\n"
     },
     {
       "id": "dictionary-entries-boundary-2",
       "source": "try: compile('{a:b,c:... for x in y}','boundary.py','exec')\nexcept SyntaxError as e: print(e._metadata)\n",
-      "stage": "Future",
+      "stage": "LA419",
       "stdout": "(0, 0, '{a:b,c:... for x in y}\\n')\n"
     },
     {

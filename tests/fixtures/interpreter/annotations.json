@@ -6,7 +6,8 @@
   "implemented_stages": [
     "LA415",
     "LA416",
-    "LA417"
+    "LA417",
+    "LA419"
   ],
   "cases": [
     {
@@ -327,6 +328,62 @@
         "core-source/1",
         "classes-source/1"
       ]
+    },
+    {
+      "id": "ellipsis-singleton-and-display",
+      "stage": "LA419",
+      "source": "print(...,repr(...),str(...),bool(...),... is Ellipsis,... == Ellipsis)\nprint({Ellipsis:7}[...],len({Ellipsis,...}),... != None)\n",
+      "stdout": "Ellipsis Ellipsis Ellipsis True True True\n7 1 True\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "ellipsis-literal-is-independent-of-name-binding",
+      "stage": "LA419",
+      "source": "def choose(Ellipsis): return ...,Ellipsis\nprint(choose(7))\n",
+      "stdout": "(Ellipsis, 7)\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "ellipsis-deferred-annotation-value",
+      "stage": "LA419",
+      "source": "def target(value: ...) -> ...: return value\nprint(target.__annotations__,target(7))\n",
+      "stdout": "{'value': Ellipsis, 'return': Ellipsis} 7\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "ellipsis-nested-annotation-subscript",
+      "stage": "LA419",
+      "source": "def target(items: tuple[int, ...]): return items[0]\nprint(target((7,)))\n",
+      "stdout": "7\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "ellipsis-template-fields",
+      "stage": "LA419",
+      "source": "print(t'{...!r}'.values,format(...,''))\n",
+      "stdout": "(Ellipsis,) Ellipsis\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "ellipsis-reflected-construction-and-hash",
+      "stage": "LA419",
+      "source": "kind=type(...)\nprint(kind.__name__,kind() is ...,hash(...)==hash(Ellipsis),object.__hash__(...)==hash(...))\ntry: kind(7)\nexcept TypeError as error: print(error)\n",
+      "stdout": "ellipsis True True True\nEllipsisType takes no arguments\n"
     }
   ]
 }

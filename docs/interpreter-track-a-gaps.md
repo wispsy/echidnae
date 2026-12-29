@@ -3,7 +3,7 @@
 The [Track A gates](https://github.com/wispsy/echidnae/issues/600) use pinned
 CPython 3.14.7 and independent Node and Chromium execution. The
 [compatibility inventory](interpreter-compatibility.md) records exact language
-and builtin scope. Its source audit has 139 owned refusal sites and 22 boundary
+and builtin scope. Its source audit has 138 owned refusal sites and 22 boundary
 fixtures across 73 corpora. A refusal site can cover several cases, and several
 sites can protect the same contract. Use the versioned corpus results, exact API
 coverage, qualified workloads and candidate gates as distinct measurements.
@@ -48,8 +48,8 @@ uv run --no-sync python scripts/run_tests.py focused browser --feature colorsys
 The [template milestone](interpreter-templates.md) covers independent
 execution and installed artifacts. The
 [pinned Spatial UI probe](interpreter-spatial-ui-probe.md) tracks progress beyond
-the adopted annotation sites. Ellipsis and generic expressions now block the
-renderer, followed by the selected record, text parsing and metadata contracts.
+the adopted annotation sites. The renderer reaches its first library import,
+and the template module reaches its first type alias.
 
 ## A3–A5 compatibility gates
 

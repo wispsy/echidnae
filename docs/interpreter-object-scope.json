@@ -748,12 +748,6 @@
       "boundary": "Async syntax/protocols; mixed context forms also retain #121."
     },
     {
-      "path": "runtime/source-parser.mjs",
-      "site": "if (this.at(\"...\")) this.unsupported(\"Ellipsis is not adopted.\");",
-      "owner": "#119",
-      "boundary": "Grammar beyond the admitted independent source profile."
-    },
-    {
       "path": "runtime/source-tokens.mjs",
       "site": "this.name = name || ({SYNTAX: \"SyntaxError\", UNSUPPORTED: \"UnsupportedSyntaxError\",",
       "owner": "boundary:source-profile",
