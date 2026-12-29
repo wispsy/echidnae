@@ -1,0 +1,109 @@
+{
+  "schema_version": 1,
+  "suite": "interpreter-templates/1",
+  "profile": "classes-source/1",
+  "reference_version": "3.14.7",
+  "implemented_stages": [
+    "LA412"
+  ],
+  "cases": [
+    {
+      "id": "template-structure",
+      "stage": "LA412",
+      "source": "count=3\nlabel=\"é\"\ntemplate=t\"{label!a}{count:04d}!\"\nprint(template)\nprint(template.strings, template.values)\na,b=template.interpolations\nprint(a.expression,a.conversion,a.format_spec,b.expression,b.conversion,b.format_spec)\nprint(bool(t''),list(t''),list(template))\n",
+      "stdout": "Template(strings=('', '', '!'), interpolations=(Interpolation('é', 'label', 'a', ''), Interpolation(3, 'count', None, '04d')))\n('', '', '!') ('é', 3)\nlabel a  count None 04d\nTrue [] [Interpolation('é', 'label', 'a', ''), Interpolation(3, 'count', None, '04d'), '!']\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "template-raw-triple-escaped-adjacent",
+      "stage": "LA412",
+      "source": "n=7\nvalue=Tr\"\\n{{{n}}}\" t''' all\nwell ''' rt\"{n=!s}\"\nprint(value.strings, value.values, value.interpolations)\nprint(t\"\" t\"alone\" t\"\")\n",
+      "stdout": "('\\\\n{', '} all\\nwell n=', '') (7, 7) (Interpolation(7, 'n', None, ''), Interpolation(7, 'n', 's', ''))\nTemplate(strings=('alone',), interpolations=())\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "template-source-expression-metadata",
+      "stage": "LA412",
+      "source": "x=2\nt=t'''{  x+1  }{(x # comment\n    + 2)}{ x = }{ x = :>{x}}'''\nprint(t.strings, t.values, t.interpolations)\n",
+      "stdout": "('', '', ' x = ', ' x = ', '') (3, 4, 2, 2) (Interpolation(3, '  x+1', None, ''), Interpolation(4, '(x \\n    + 2)', None, ''), Interpolation(2, ' x', 'r', ''), Interpolation(2, ' x', None, '>2'))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "template-deferred-conversion-evaluation-order",
+      "stage": "LA412",
+      "source": "events=[]\ndef take(tag,value):\n    events.append(tag)\n    return value\nowner=[]\nobj=t\"{take('head', owner)!r:>{take('width', 4)}}{take('tail', 9)!s}\"\nprint(events, obj.values[0] is owner, obj.interpolations[0].format_spec)\nowner.append(8)\nprint(obj.values, obj.interpolations[0].conversion)\n",
+      "stdout": "['head', 'width', 'tail'] True >4\n([8], 9) r\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "template-nested-debug-same-quote",
+      "stage": "LA412",
+      "source": "label=\"ok\"\nwidth=4\nobj=t\"{t\"{label}\":>{width}}\"\nprint(obj.values[0].values,obj.interpolations[0].expression,obj.interpolations[0].format_spec)\nprint(t\"{label=!a}\" t\"{ label = !s:<4}\")\n",
+      "stdout": "('ok',) t\"{label}\" >4\nTemplate(strings=('label=', ' label = ', ''), interpolations=(Interpolation('ok', 'label', 'a', ''), Interpolation('ok', ' label', 's', '<4')))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "template-field-exception-short-circuit",
+      "stage": "LA412",
+      "source": "events=[]\ndef fail():\n    events.append('bad')\n    raise ValueError('field failed')\ntry:\n    t=\"{0}\"\n    value=t\"{1:{fail()}}{events.append('later')}\"\nexcept ValueError as error:\n    print(error, events)\n",
+      "stdout": "field failed ['bad']\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "template-nested-field-formats-only-spec",
+      "stage": "LA412",
+      "source": "class Value:\n    def __repr__(self):\n        print('repr')\n        return 'shown'\n    def __format__(self, spec):\n        print('format',spec)\n        return '5'\nitem=Value()\ntemplate=t\"{item!r:>{item:^2}}\"\nprint(template.values[0] is item,template.interpolations[0].format_spec)\nprint(template)\n",
+      "stdout": "format ^2\nTrue >5\nrepr\nTemplate(strings=('', ''), interpolations=(Interpolation(shown, 'item', 'r', '>5'),))\n"
+    },
+    {
+      "id": "template-retains-cyclic-contents",
+      "stage": "LA412",
+      "source": "items=[]\nobj=t\"{items}\"\nitems.append(obj)\nprint(obj)\nprint(obj.values[0][0] is obj)\n",
+      "stdout": "Template(strings=('', ''), interpolations=(Interpolation([Template(strings=('', ''), interpolations=(...))], 'items', None, ''),))\nTrue\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "template-disallows-mixed-adjacency",
+      "stage": "LA412",
+      "source": "print('must not run')\nv=t\"a\" \"b\"\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "SyntaxError"
+    },
+    {
+      "id": "template-disallows-mixed-f-adjacency",
+      "stage": "LA412",
+      "source": "print('must not run')\nv=f\"a\" t\"b\"\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "SyntaxError"
+    }
+  ]
+}

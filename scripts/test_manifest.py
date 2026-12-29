@@ -79,16 +79,16 @@ CORPORA = (
     'container-type-directories',
     'numeric-type-directories',
     'classes', 'private-names', 'descriptors', 'special-calls', 'length-truth',
-    'formatting', 'indexing', 'iteration', 'equality', 'numeric', 'sequences',
+    'formatting', 'templates', 'indexing', 'iteration', 'equality', 'numeric', 'sequences',
     'function-binding', 'function-dictionaries', 'instance-dictionaries', 'class-namespaces', 'function-directories', 'method-directories', 'namespace-view-directories', 'property-directories', 'native-callable-directories', 'generator-directories', 'iterator-directories', 'numeric-directories', 'sequence-directories', 'container-directories', 'buffer-directories', 'instance-directories', 'class-directories', 'ordinary-syntax', 'value-families', 'generators',
     'construction', 'attribute-hooks', 'type-checks', 'reflection', 'repetition',
     'subclass-initialization', 'metaclass-attributes', 'nested-descriptors',
     'native-descriptors', 'descriptor-binding', 'native-rebinding', 'property-names', 'abstract-flags', 'documentation', 'function-metadata', 'type-reflection', 'execution', 'object-hashing', 'ordering', 'object-protocols',
 )
 CORE_CORPORA = {'ordering-traversals', 'traversals', 'aggregations', 'formatting', 'exceptions', 'practical-containers', 'sequences', 'function-binding', 'ordinary-syntax', 'value-families',
-                'generators', 'repetition', 'ordering'}
+                'generators', 'repetition', 'ordering', 'templates'}
 PARKED_CORPORA = {'exception-groups', 'ordering-traversals', 'traversals', 'aggregations', 'syntax-errors', 'exceptions', 'practical-containers', 'object-integration','dynamic-imports', 'dynamic-exec', 'dynamic-eval', 'dynamic-compile','property-diagnostics','native-attributes', 'native-protocols','arithmetic-dispatch','reassignment','native-object-subclasses','mutable-subclasses','immutable-subclasses','slots','metaclass-protocols','custom-mro','metaclass-factories','prepared-class-namespaces','expanded-class-bases','native-directory-closure','wrapper-super-directories','advertised-directories','integer-identity','generator-frames','code-cells','function-state','wrapper-metadata','class-mapping-proxies', 'native-namespaces', 'class-body-namespaces', 'module-namespaces', 'iterator-type-directories', 'callable-type-directories', 'container-type-directories', 'numeric-type-directories', 'instance-directories', 'class-directories', 'namespace-view-directories', 'property-directories', 'native-callable-directories', 'generator-directories', 'iterator-directories', 'numeric-directories', 'sequence-directories', 'container-directories', 'buffer-directories', 'instance-directories', 'class-directories', 'method-directories', 'function-directories', 'class-namespaces', 'instance-dictionaries', 'function-dictionaries', 'metaclass-attributes', 'nested-descriptors', 'native-descriptors', 'descriptor-binding', 'native-rebinding', 'property-names', 'abstract-flags', 'documentation', 'function-metadata', 'type-reflection',
-                  'execution', 'object-hashing', 'context-managers', 'pattern-matching', 'pattern-abcs'}
+                  'execution', 'object-hashing', 'context-managers', 'pattern-matching', 'pattern-abcs', 'templates'}
 REFERENCE_CORPORA = {
     'ordering-traversals',
     'traversals',
@@ -230,6 +230,8 @@ def checks(costs_path=None):
                 '--report', f'build/{id}-report.json', seconds=10)
         add(f'colorsys-{target}', suite, 'python', 'runtime/check_library_profiles.py',
             '--colorsys', '--target', target, '--report', f'build/colorsys-{target}-report.json', seconds=10)
+        add(f'templatelib-{target}', suite, 'python', 'runtime/check_library_profiles.py',
+            '--templatelib', '--target', target, '--report', f'build/templatelib-{target}-report.json', seconds=10)
     add('browser-worker-startup', 'browser-conformance', 'python', 'runtime/browser_smoke.py')
 
     for name, script, weight in (
@@ -246,6 +248,8 @@ def checks(costs_path=None):
         '--pattern-abcs', '--report', 'build/pattern-abc-console-browser-report.json', seconds=30)
     add('colorsys-console-browser', 'browser-integration', 'python', 'scripts/library_profiles_browser_smoke.py',
         '--colorsys', '--report', 'build/colorsys-console-browser-report.json', seconds=30)
+    add('templatelib-console-browser', 'browser-integration', 'python', 'scripts/library_profiles_browser_smoke.py',
+        '--templatelib', '--report', 'build/templatelib-console-browser-report.json', seconds=30)
     add('micropython-browser', 'browser-integration', 'python', 'scripts/browser_smoke.py', seconds=30)
     add('containers-browser', 'browser-integration', 'python', 'scripts/object_integration_browser_smoke.py',
         '--containers', '--report', 'build/containers-browser-report.json', seconds=20)

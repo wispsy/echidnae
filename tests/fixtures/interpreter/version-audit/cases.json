@@ -151,15 +151,10 @@
         }
       },
       "engine_expectation": {
-        "classification": "unsupported",
+        "classification": "pinned-observation",
         "expected": {
-          "ok": false,
-          "stdout": "",
-          "error": {
-            "code": "UNSUPPORTED",
-            "phase": "tokenize",
-            "type": "UnsupportedSyntaxError"
-          }
+          "ok": true,
+          "stdout": "'value'\n"
         }
       }
     },
@@ -186,15 +181,10 @@
         }
       },
       "engine_expectation": {
-        "classification": "unsupported",
+        "classification": "pinned-observation",
         "expected": {
-          "ok": false,
-          "stdout": "",
-          "error": {
-            "code": "UNSUPPORTED",
-            "phase": "tokenize",
-            "type": "UnsupportedSyntaxError"
-          }
+          "ok": true,
+          "stdout": "'value'\n"
         }
       }
     },

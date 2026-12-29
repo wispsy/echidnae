@@ -149,8 +149,7 @@ class Scanner {
     }
   }
   string(prefix, start, offset) {
-    if (/t/i.test(prefix)) this.fail("UNSUPPORTED", "Template strings are outside this source profile.", start);
-    if (/f/i.test(prefix)) return this.formattedString(prefix, start, offset);
+    if (/[ft]/i.test(prefix)) return this.formattedString(prefix, start, offset);
     const quote = this.take(), triple = this.source.startsWith(quote + quote, this.offset);
     if (triple) { this.take(); this.take(); }
     const closing = quote.repeat(triple ? 3 : 1), raw = /r/i.test(prefix), bytes = /b/i.test(prefix), points = [];

@@ -175,4 +175,10 @@ test("formatted-string instructions verify operands, stack effects and profile v
     assert.throws(() => verifyFunctions(code));
   }
   assert.throws(() => verifyFunctions(make([["format-value"], ["pop"], ["end"]])), /stack underflow/);
+  const template = [["const", 0], ["const", 0], ["const", 0], ["const", 0], ["build-interpolation"],
+    ["build-template", 1], ["pop"], ["end"]];
+  assert.doesNotThrow(() => verifyFunctions(make(template)));
+  assert.throws(() => verifyFunctions(make(template, 3)));
+  assert.throws(() => verifyFunctions(make(template.slice(1))), /stack underflow/);
+  assert.throws(() => verifyFunctions(make([["build-template", 257], ["pop"], ["end"]])));
 });
