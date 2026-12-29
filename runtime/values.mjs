@@ -1608,6 +1608,7 @@ export class ValueRuntime {
     if (typeof index !== "bigint") {
       const type = this.typeName(value);
       const keyType = this.typeName(index);
+      if (keyType === null) this.fail("TypeError", "Sequence indices must be integers.");
       if (type === "str") this.fail("TypeError", "string indices must be integers, not '" + keyType + "'");
       const label = type === "bytes" ? "byte" : type;
       this.fail("TypeError", label + " indices must be integers or slices, not " + keyType);
