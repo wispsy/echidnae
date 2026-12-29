@@ -494,3 +494,14 @@ print(type(out) is str,out)
     }
   } finally { registry.close(); }
 });
+
+test('exception arguments cannot overflow the formatted result budget', async () => {
+  const result = await run(`class Argument:
+ def __repr__(self): return "x"*65530
+"{0!r}".format(ValueError(Argument()))
+`, {maxWork: 10000000});
+  assert.equal(result.error.code, 'BUDGET');
+  assert.match(result.error.message, /Exception representation length/);
+  assert.equal(result.stdout, '');
+  closed(result);
+});

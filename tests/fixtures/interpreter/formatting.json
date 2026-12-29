@@ -59,7 +59,8 @@
     "LA390",
     "LA391",
     "LA392",
-    "LA393"
+    "LA393",
+    "LA394"
   ],
   "cases": [
     {
@@ -2793,6 +2794,22 @@
       "stage": "LA393",
       "source": "class Local(ValueError): pass\nitems=[]\nerror=Local(items)\nitems.append(error)\nprint('{0!r}'.format(error))\nerror.args=(error,)\ntry: '{0!r}'.format(error)\nexcept RecursionError: print('recursive')\nerror.args=('ready',)\nprint('{0!r}'.format(error))\n",
       "stdout": "Local([Local([...])])\nrecursive\nLocal('ready')\n"
+    },
+    {
+      "id": "str-format-refinements-core-installed-report",
+      "stage": "LA394",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "source": "label='service ' + 'log'\nprint('{row[\uff10]}'.format_map({'row':[label]}) is label)\ntry: '{row[missing]!r}'.format(row=[label])\nexcept TypeError as error: print(str(error))\nprint('{error!a}'.format_map({'error':ValueError('caf\u00e9',3)}))\n",
+      "stdout": "True\nlist indices must be integers or slices, not str\nValueError('caf\\xe9', 3)\n"
+    },
+    {
+      "id": "str-format-refinements-owned-installed-report",
+      "stage": "LA394",
+      "source": "class Label(str): pass\nclass Field:\n def __format__(self,spec): return Label('d\u00e9mo')\nclass Problem(ValueError): pass\nfield=Field()\nprint(type('{field}'.format_map({'field':field})) is Label)\nprint(type('{field}{empty}'.format(field=field,empty='')) is str)\nprint('{error!r}'.format(error=Problem('d\u00e9mo')))\n",
+      "stdout": "True\nTrue\nProblem('d\u00e9mo')\n"
     }
   ]
 }
