@@ -270,6 +270,23 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     return value.args.length ? unaryTask(value.name === "KeyError" ? "repr" : "str", value.args[0], site, after, depth) :
       valueTask(values.string(Array.from(value.message, char => char.codePointAt(0))), site, after);
   };
+  const finishExceptionRepr = (name, rendered, single, site, after) => {
+    const prefix = Array.from(name, char => char.codePointAt(0));
+    const points = rendered === null ? [] : classes.payload(rendered).points;
+    const parentheses = rendered === null || single;
+    values.limit(prefix.length + points.length + (parentheses ? 2 : 0) <= VALUE_LIMITS.text,
+      "Exception representation length budget exceeded.");
+    return valueTask(values.string(parentheses ? [...prefix, 40, ...points, 41] : [...prefix, ...points]), site, after);
+  };
+  const exceptionRepr = (receiver, site, after, depth) => {
+    if (++depth > maxDepth) python("RecursionError", "maximum exception representation depth exceeded");
+    const name = receiver.type?.name ?? receiver.name;
+    const args = classes.exceptionArgs(receiver);
+    if (!args.items.length) return finishExceptionRepr(name, null, false, site, after);
+    const single = args.items.length === 1;
+    return unaryTask("repr", single ? args.items[0] : args, site,
+      continuation("exception-repr", {receiver, name, single, after}), depth);
+  };
   const write = text => {
     if (moduleContext) { moduleContext.write(text, hard); return; }
     if ((state.outputLength += text.length) > 65536) hard("BUDGET", "ExecutionLimitError", "Output budget exceeded.");
@@ -2395,6 +2412,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (completion?.kind === "compile-argument") return compiler.converted(completion, value, site);
     if (completion?.kind === "print-argument") return printNext(completion.args, completion.index + 1,
       site, completion.after, completion.depth, values.text(value));
+    if (completion?.kind === "exception-repr")
+      return finishExceptionRepr(completion.name, value, completion.single, site, completion.after);
     if (completion?.kind === "container-repr") {
       const rendered = classes.payload(value);
       state.temporaries.push(rendered, completion.parts, completion.item, completion.keyText);
@@ -3580,6 +3599,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               task = valueTask(null, site, completion); continue;
             }
             if (operation === "repr-default") hard("UNSUPPORTED", "UnsupportedOperationError", "Default object representations require a later formatting stage.");
+            if (operation === "repr" && sourceDisplay() && value instanceof ExceptionValue && !value.type) {
+              task = exceptionRepr(value, site, completion, depth); continue;
+            }
             if (operation === "str" && value instanceof ExceptionValue && !value.type) {
               if (matchesException(value.name, "SyntaxError")) { task = syntaxMessage(value, site, completion, depth); continue; }
               if (value.name === "UnicodeTranslateError") { task = translateMessage(value, site, completion, depth); continue; }

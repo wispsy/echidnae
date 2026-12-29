@@ -372,6 +372,8 @@ export function completion(kind, fields = {}) {
     case "generator-throw-normalize": record = {kind, receiver: fields.receiver, type: fields.type, after}; break;
     case "generator-throw-resume": record = {kind, receiver: fields.receiver, after}; break;
     case "exception-args": record = {kind, receiver: fields.receiver, after}; break;
+    case "exception-repr":
+      record = {kind, receiver: fields.receiver, name: fields.name, single: fields.single, after}; break;
     case "exception-note-get": case "exception-note-store":
       record = {kind, receiver: fields.receiver, note: fields.note, result: fields.result ?? null, depth: fields.depth, after};
       depthCheck(record.depth); break;
@@ -645,7 +647,7 @@ function visit(record) {
     case "raise-cause": return [record.receiver];
     case "generator-throw-normalize": return [record.receiver, record.type, ...completionRoots(record.after)];
     case "generator-throw-resume": return [record.receiver, ...completionRoots(record.after)];
-    case "exception-args": return [record.receiver, ...completionRoots(record.after)];
+    case "exception-args": case "exception-repr": return [record.receiver, ...completionRoots(record.after)];
     case "exception-note-get": case "exception-note-store": return [record.receiver, record.note, record.result, ...completionRoots(record.after)];
     case "print-argument": return [...record.args, ...completionRoots(record.after)];
     case "arithmetic-result": case "arithmetic-index": return [...record.args, ...completionRoots(record.after)];

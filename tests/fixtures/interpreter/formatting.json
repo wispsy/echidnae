@@ -57,7 +57,8 @@
     "LA388",
     "LA389",
     "LA390",
-    "LA391"
+    "LA391",
+    "LA392"
   ],
   "cases": [
     {
@@ -475,8 +476,8 @@
       "stdout": "True\n"
     },
     {
-      "id": "future-exception-repr",
-      "stage": "R2",
+      "id": "native-exception-repr-basic",
+      "stage": "LA392",
       "source": "print(repr(ValueError(\"bad\")))\n",
       "stdout": "ValueError('bad')\n"
     },
@@ -2751,6 +2752,28 @@
       "stage": "LA391",
       "source": "class NoItems:\n def __repr__(self): raise AssertionError('conversion')\nclass Item:\n def __getitem__(self,key):\n  print('item',repr(key))\n  if key=='bad': raise KeyError(key)\n  return NoItems()\nclass Fields:\n def __getitem__(self,key):\n  print('lookup',key)\n  if key!='row': raise AssertionError('later field')\n  return Item()\nfor pattern in ('{row[bad]!r:{width}} {later}','{row[0][next]!r:{width}} {later}'):\n try: pattern.format_map(Fields())\n except KeyError as error: print('missing',error.args[0])\n except TypeError as error: print(str(error))\ntry: '{0[bad]!r:{1}}'.format(Item())\nexcept KeyError as error: print('missing',error.args[0])\nprint('{value}'.format(value='ready'))\n",
       "stdout": "lookup row\nitem 'bad'\nmissing bad\nlookup row\nitem 0\n'NoItems' object is not subscriptable\nitem 'bad'\nmissing bad\nready\n"
+    },
+    {
+      "id": "str-format-native-exception-repr",
+      "stage": "LA392",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "source": "for error in (ValueError(), ValueError('\u00e9'), TypeError(1,2), KeyError('x'), StopIteration(17)):\n print(repr(error))\n print('{0!r} | {0!a}'.format(error))\n print('{error!r:>18}'.format_map({'error':error}))\n",
+      "stdout": "ValueError()\nValueError() | ValueError()\n      ValueError()\nValueError('\u00e9')\nValueError('\u00e9') | ValueError('\\xe9')\n   ValueError('\u00e9')\nTypeError(1, 2)\nTypeError(1, 2) | TypeError(1, 2)\n   TypeError(1, 2)\nKeyError('x')\nKeyError('x') | KeyError('x')\n     KeyError('x')\nStopIteration(17)\nStopIteration(17) | StopIteration(17)\n StopIteration(17)\n"
+    },
+    {
+      "id": "str-format-structured-exception-repr",
+      "stage": "LA392",
+      "source": "print('{0!r}|{0!a}'.format(UnicodeEncodeError('ascii','\u00e9',0,1,'invalid')))\nprint('{0!r}'.format(ImportError('missing',name='pkg')))\nprint('{0!r}'.format(SyntaxError('syntax',('x.py',1,2,'xy'))))\ntry: {}['missing']\nexcept KeyError as error: print('{0!r}|{0!a}'.format(error))\n",
+      "stdout": "UnicodeEncodeError('ascii', '\u00e9', 0, 1, 'invalid')|UnicodeEncodeError('ascii', '\\xe9', 0, 1, 'invalid')\nImportError('missing')\nSyntaxError('syntax', ('x.py', 1, 2, 'xy'))\nKeyError('missing')|KeyError('missing')\n"
+    },
+    {
+      "id": "str-format-native-exception-repr-order",
+      "stage": "LA392",
+      "source": "class Part:\n def __init__(self,name): self.name=name\n def __repr__(self):\n  print('argument',self.name)\n  return self.name\nerror=ValueError(Part('first'),Part('second'))\nprint('{0!r}'.format(error))\nclass Broken:\n def __repr__(self): raise ValueError('cannot display argument')\ntry: '{0!r:{1}}'.format(ValueError(Broken()))\nexcept ValueError as error: print(str(error))\nprint('{0!r}'.format(ValueError('fresh')))\n",
+      "stdout": "argument first\nargument second\nValueError(first, second)\ncannot display argument\nValueError('fresh')\n"
     }
   ]
 }
