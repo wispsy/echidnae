@@ -6,6 +6,9 @@ debug fields use the formatted-literal parser. Each interpolation evaluates
 its operand and nested format specification in source order. The original
 value, expression text, conversion marker and computed specification are
 stored without calling the operand's conversion or formatting hooks.
+Expression whitespace follows the pinned 3.14.7 behavior. The separate
+[maintenance audit](version-audit/harness.md) retains the later-version
+expectations for trailing expression whitespace and debug fields.
 
 `Template` and `Interpolation` values are immutable and use identity
 equality. `Template.strings` includes empty segments and always has one more
