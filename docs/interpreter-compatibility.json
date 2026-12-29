@@ -1566,7 +1566,7 @@
       "id": "formatted-strings",
       "status": "partial",
       "scope": "f-string syntax and interpolation; t-strings, Template/Interpolation and string.templatelib APIs.",
-      "gaps": "F-strings with conversions, literal and nested specifications, debug fields and multiline expressions are adopted within the source and formatting limits below. Selected malformed f-strings expose native fields for incomplete expressions, lambda parameters and parentheses, continuations, conversion termination, adjacent expressions and selected parser-before-tokenizer failures. Remaining malformed embedded-expression diagnostics, t-strings and structured template values stay under #127.",
+      "gaps": "Both source profiles admit bounded f-strings and valid structured t-strings with nested specifications and debug fields. The templatelib/1 library profile supplies Template, Interpolation and convert. Remaining malformed embedded-expression diagnostics, named Unicode escapes and broader native template reflection retain their issue boundaries.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -1589,7 +1589,10 @@
         "tests/fixtures/interpreter/formatting.json:fstring-debug-source-label",
         "tests/fixtures/interpreter/formatting.json:fstring-multiline-debug-comments",
         "tests/fixtures/interpreter/formatting.json:fstring-core-installed-report",
-        "tests/fixtures/interpreter/formatting.json:fstring-owned-installed-report"
+        "tests/fixtures/interpreter/formatting.json:fstring-owned-installed-report",
+        "tests/fixtures/interpreter/templates.json:template-structure",
+        "tests/fixtures/interpreter/templates.json:template-deferred-conversion-evaluation-order",
+        "tests/fixtures/interpreter/templatelib.json:template-constructor-concat"
       ]
     },
     {
@@ -2263,7 +2266,7 @@
     {
       "id": "selected-library-apis",
       "status": "partial",
-      "scope": "core-only/1 has no library modules. operator/1 includes add, sub, mul, floordiv, mod, eq, lt, neg, not_, truth and getitem. colorsys-hsv/1 includes rgb_to_hsv and hsv_to_rgb from CPython 3.14.7.",
+      "scope": "core-only/1 has no library modules. operator/1 includes add, sub, mul, floordiv, mod, eq, lt, neg, not_, truth and getitem. colorsys-hsv/1 includes rgb_to_hsv and hsv_to_rgb from CPython 3.14.7. templatelib/1 exposes the selected Template, Interpolation and convert APIs.",
       "gaps": "Other colorsys APIs and selected json/math/random APIs require qualification. collections/itertools/functools/dataclasses/typing remain later API-selection decisions.",
       "reference_version": "3.14.7",
       "targets": [
@@ -4457,7 +4460,7 @@
       "id": "format",
       "status": "partial",
       "scope": "Positional format(value, format_spec=\"\", /), adopted empty native displays, bounded string specifications and d/b/o/x/X/c integer formatting and e/E/f/F/g/G/% formatting for floats and integer payloads, and implicit float presentation and explicit and implicit complex specifications in both source profiles. Both profiles also admit bounded f-strings, str.format and str.format_map. Owned type-level __format__ runs in classes-source/1. Both profiles support n presentation in the C locale.",
-      "gaps": "Other numeric locales, broader native displays, remaining malformed f-string diagnostics and t-strings stay under #127.",
+      "gaps": "Other numeric locales, broader native displays and remaining malformed f-string and t-string diagnostics stay under #127.",
       "reference_version": "3.14.7",
       "targets": [
         "node",

@@ -9,6 +9,11 @@ delivers offline-console acceptance. The class console now has 38 source compari
 [payload evidence](measurements/2026-10-22-formatting.json) records the complete
 application and unchanged historical resource baselines.
 
+The subsequent [t-string milestone](interpreter-templates.md) qualifies valid
+structured literals and the selected `string.templatelib` API with installed
+npm and offline Chromium evidence. The sections below retain their individual
+checkpoint context.
+
 ## Exact surface
 
 The adopted R1 stage adds repr(x) for None, bool, arbitrary integers, strings and
