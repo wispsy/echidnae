@@ -66,7 +66,8 @@
     "LA397",
     "LA398",
     "LA399",
-    "LA400"
+    "LA400",
+    "LA401"
   ],
   "cases": [
     {
@@ -2914,6 +2915,32 @@
       "stage": "LA400",
       "source": "events=[]\nclass Field:\n def __repr__(self):\n  events.append('repr')\n  return '\u00e9'\n def __str__(self):\n  events.append('str')\n  return 'plain'\n def __format__(self, spec):\n  events.append(spec)\n  return 'formatted'\nvalue=Field()\nprint(f'{value=} {value!s} {value!a} {value:>4}')\nprint(events)\n",
       "stdout": "value=\u00e9 plain \\xe9 formatted\n['repr', 'str', 'repr', '>4']\n"
+    },
+    {
+      "id": "format-integer-c-locale",
+      "stage": "LA401",
+      "source": "for x in (0, -12345, 123456789012345678901234567890, True, False):\n print(format(x,'n'),repr(format(x,'+#012n')),repr(format(x,'\u00b7^12n')))\nprint(f'{12345:+010n}', '{x:>9n}'.format_map({'x':12345}))\n",
+      "stdout": "0 '+00000000000' '\u00b7\u00b7\u00b7\u00b7\u00b70\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7'\n-12345 '-00000012345' '\u00b7\u00b7\u00b7-12345\u00b7\u00b7\u00b7'\n123456789012345678901234567890 '+123456789012345678901234567890' '123456789012345678901234567890'\n1 '+00000000001' '\u00b7\u00b7\u00b7\u00b7\u00b71\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7'\n0 '+00000000000' '\u00b7\u00b7\u00b7\u00b7\u00b70\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7'\n+000012345     12345\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "format-integer-c-locale-validation",
+      "stage": "LA401",
+      "source": "for spec in (',n','_n','.2n','z n','zn','._n','.,n'):\n try: print(format(12345,spec))\n except ValueError as e: print(str(e))\n",
+      "stdout": "Cannot specify ',' with 'n'.\nCannot specify '_' with 'n'.\nPrecision not allowed in integer format specifier\nInvalid format specifier 'z n' for object of type 'int'\nNegative zero coercion (z) not allowed in integer format specifier\nCannot specify '_' with 'n'.\nCannot specify ',' with 'n'.\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "format-integer-c-locale-subtype",
+      "stage": "LA401",
+      "source": "class Whole(int):\n def __float__(self): raise AssertionError('integer presentation must stay exact')\nprint(int.__format__(Whole(-12345),'+010n'),format(Whole(123456789012345678901234567890),'n'))\n",
+      "stdout": "-000012345 123456789012345678901234567890\n"
     }
   ]
 }

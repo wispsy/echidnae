@@ -1073,12 +1073,6 @@
     },
     {
       "path": "runtime/values.mjs",
-      "site": "if (code === \"n\") this.fail(\"UnsupportedOperationError\", \"This integer presentation is outside the adopted profile.\", \"UNSUPPORTED\");",
-      "owner": "#127",
-      "boundary": "Locale-aware integer presentation remains under #127."
-    },
-    {
-      "path": "runtime/values.mjs",
       "site": "this.fail(\"UnsupportedOperationError\", \"This native format specification is outside the adopted profile.\", \"UNSUPPORTED\");",
       "owner": "#127",
       "boundary": "Locale-aware float specifications remain under #127."
