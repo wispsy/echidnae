@@ -1,6 +1,6 @@
 """Known source-console assets, canonical LF bytes; refresh with scripts/lock_interpreter.py."""
 
-ENGINE_FINGERPRINT = '8a1d280f9e39c248e1ec2f9825439f82763bf39833f086a87c5b06d9e6a3fd91'
+ENGINE_FINGERPRINT = '4145a842970949fe2ad4aa755b792954cf9eec84fd104906bf0470e65091b371'
 ENGINE_FILES = (
     ('browser-protocol.mjs', 10966, '85f50d640eaa5324cf62e75f5dc6050186bf167201208d26e84a49efd74bf499'),
     ('bytecode.mjs', 6836, 'e76fabeea879bc1da8016283f7e74df5974479666b100199c2d3c31a53b8ecf4'),
@@ -26,7 +26,7 @@ ENGINE_FILES = (
     ('module-session.mjs', 12883, 'b7b7859d18ecfee53cc79fbb3eb92820eabe0ad67ea97f5d317d5c59bd0619f1'),
     ('native-namespaces.mjs', 222970, '82fe51b162840bae67e65c61de875d6379b3fc15bd8f04f3a0cecf7b0ded42c9'),
     ('numeric.mjs', 20301, '31bd6f8a327fe9fa4140db11902cccecea7845a253573a1f64adbcd916e6d793'),
-    ('operation-runtime.mjs', 401626, '0b2cdfd0418826081d5ba4e1cd7d51aa9d9b9515685c98b2da4f754d52e9b726'),
+    ('operation-runtime.mjs', 402050, '513a11ff35919e155dee080c39de0be15e24d3207f498c5f56a40944a3093774'),
     ('operations.mjs', 73812, 'a937469687ebbea347b971803b289b02d0b0cd3b2e825c4a01401356d5605807'),
     ('sorting.mjs', 6221, '4ada6a8eed99eec1d71d438fb0d344a0debbdf0dc8fdeb610ec595b894f6339e'),
     ('source-compiler.mjs', 64748, '5cf5a92a9b26362f8dcc208913e66eab3aee45c400f0d191049e3d470837f16e'),
@@ -36,7 +36,7 @@ ENGINE_FILES = (
     ('source-tokens.mjs', 29549, '506bc5f203ecdd5b895d1bb7388ee1539ee7a853cdf1897eb385b640f6d9cdf7'),
     ('string-printability.mjs', 13287, '355a086a142e06822eff821dd0ac6a2ca70c4e06f4ec659236dc3cea1ddd639f'),
     ('text-formatting.mjs', 10500, '4ee9173ad1ff68418c2adeb7bfae1e59f3d67c1aea735fb9a1095302ba2d69ba'),
-    ('values.mjs', 144050, 'c0580374d37f865448f9fe6b7c8e2a3d299679e23fa124cfd41c7283112836fe'),
+    ('values.mjs', 144470, '074dda70e4e445cd8c30ddbdf55fa023c563c47de242ebdc9f7f215787787973'),
     ('vm.mjs', 6080, '796eaac2848ee7aa2d740797eb2afbdb3e577918866a88a9f25e5adbc55e985d'),
 )
 ENGINE_IMPORTS = (
