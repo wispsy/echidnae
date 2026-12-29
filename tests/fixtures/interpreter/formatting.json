@@ -63,7 +63,8 @@
     "LA394",
     "LA395",
     "LA396",
-    "LA397"
+    "LA397",
+    "LA398"
   ],
   "cases": [
     {
@@ -2863,6 +2864,24 @@
       "stage": "LA397",
       "source": "err=ValueError()\nerr.args=(err, 1)\nprint(str(err))\n",
       "stdout": "(ValueError(...), 1)\n"
+    },
+    {
+      "id": "default-object-logical-identity",
+      "stage": "LA398",
+      "source": "def expected(o, prefix):\n return '<' + prefix + ' object at ' + hex(id(o)) + '>'\nx=object()\ny=object()\nprint(repr(x)==expected(x, 'object'), str(x)==repr(x), repr(x)!=repr(y), format(x)==repr(x))\n",
+      "stdout": "True True True True\n"
+    },
+    {
+      "id": "default-object-current-type-qualification",
+      "stage": "LA398",
+      "source": "class Outer:\n class Inner: pass\nx=Outer.Inner()\ndef check(prefix):\n print(repr(x)=='<' + prefix + ' object at ' + hex(id(x)) + '>')\nOuter.Inner.__module__='initial'\ncheck('initial.Outer.Inner')\nOuter.Inner.__module__='elsewhere'\nOuter.Inner.__qualname__='Renamed.Inner'\ncheck('elsewhere.Renamed.Inner')\nOuter.Inner.__module__=None\ncheck('Inner')\nOuter.Inner.__module__='builtins'\ncheck('Inner')\n",
+      "stdout": "True\nTrue\nTrue\nTrue\n"
+    },
+    {
+      "id": "default-object-ignores-instance-class-shadow",
+      "stage": "LA398",
+      "source": "class Item:\n @property\n def __class__(self): return str\nItem.__module__='display'\nvalue=Item()\nprint(repr(value)=='<' + Item.__module__ + '.Item object at ' + hex(id(value)) + '>')\n",
+      "stdout": "True\n"
     }
   ]
 }

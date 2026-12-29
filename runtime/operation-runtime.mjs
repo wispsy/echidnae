@@ -270,6 +270,19 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     return value.args.length ? unaryTask(owner === "KeyError" ? "repr" : "str", value.args[0], site, after, depth) :
       valueTask(values.string(Array.from(value.message, char => char.codePointAt(0))), site, after);
   };
+  const objectRepr = (receiver, site, after) => {
+    const type = classes.typeOf(receiver);
+    const module = type instanceof ClassValue &&
+      (type.namespaceDictionary || type.namespace.has("__module__")) ?
+      values.text(classes.payload(classes.ownNamespaceEntry(type, "__module__").value)) :
+      type.module;
+    const qualified = module !== null && module !== undefined && module !== "builtins" ?
+      module + "." + (type.qualname ?? type.name) : type.name;
+    const identity = values.objectId(receiver).toString(16);
+    const points = Array.from("<" + qualified + " object at 0x" + identity + ">", char => char.codePointAt(0));
+    charge(points.length);
+    return valueTask(values.string(points), site, after);
+  };
   const finishExceptionRepr = (name, rendered, single, site, after) => {
     const prefix = Array.from(name, char => char.codePointAt(0));
     const points = rendered === null ? [] : classes.payload(rendered).points;
@@ -3598,7 +3611,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (operation === "repr-default" && completion?.kind === "match-mapping-duplicate") {
               task = valueTask(null, site, completion); continue;
             }
-            if (operation === "repr-default") hard("UNSUPPORTED", "UnsupportedOperationError", "Default object representations require a later formatting stage.");
+            if (operation === "repr-default") {
+              if (!sourceDisplay() || !(value instanceof InstanceValue || value instanceof ExceptionValue))
+                hard("UNSUPPORTED", "UnsupportedOperationError", "This default representation is outside the adopted source instance profile.");
+              task = objectRepr(value, site, completion); continue;
+            }
             if (operation === "repr" && sourceDisplay() && value instanceof ExceptionValue && !value.type) {
               task = exceptionRepr(value, site, completion, depth); continue;
             }
