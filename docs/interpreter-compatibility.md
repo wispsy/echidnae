@@ -123,7 +123,7 @@ issue families; availability alone never certifies an entire type or module.
 | formatted-strings | partial | Both source profiles admit interpolation, conversions, nested specifications, debug fields and multiline expressions. Template literals and full diagnostic parity remain open. |
 | async-language | deferred | Native coroutine/await semantics, async iteration/generators/context managers and bounded scheduling/cancellation. Parked ownership, cooperative worker quanta/live output/cancellation and module-events/1 persistent callback queues are implemented. Native coroutine/await syntax, async protocols and awaited host capabilities remain deferred; host Promises are not Python coroutines. |
 | dynamic-code-reflection | partial | Owned reflection and identity, live module/class/function/wrapper namespaces, function defaults/namespaces, verified code/cells, generator/source-frame metadata and optimized frame-local proxies in classes-source/1. O91–O93 add bounded compile, owned eval/exec, exact namespaces, closure-cell execution and shared total limits. O94 admits dynamic names within exact registry grants and captured import callables. AST/future/annotation/async modes, raw CPython/JavaScript executable interchange, frame tracing/jumping, ambient loaders and source grammar outside the admitted profile retain their explicit owners/boundaries. |
-| selected-library-apis | partial | core-only/1 has no library modules; operator/1 includes exactly add, sub, mul, floordiv, mod, eq, lt, neg, not_, truth, getitem from own Python source. No whole-stdlib claim. json/math/random and licensed pure-Python colorsys API pilots require qualification. collections/itertools/functools/dataclasses/typing remain later API-selection decisions. |
+| selected-library-apis | partial | core-only/1 has no library modules. operator/1 includes add, sub, mul, floordiv, mod, eq, lt, neg, not_, truth and getitem. colorsys-hsv/1 includes rgb_to_hsv and hsv_to_rgb from CPython 3.14.7. json/math/random still require qualification. collections/itertools/functools/dataclasses/typing remain later API-selection decisions. |
 | real-package-certification | deferred | A pinned package and exact entry-point use with source/resource/license closure, original/reduced differential execution and offline checks. No general package certification. Shimify reachability is not interpreter compatibility; spatial_ui/expose_api and compiler integrations retain consumer-specific contracts. |
 | browser-capabilities | host-restricted | Offline browser worker with explicit source/assets/import grants; no ambient Python process/filesystem/network/device capabilities. Durable sessions/storage, event/view adapters and one bounded awaited host capability remain under INT-10. Device inference needs separate real-device evidence in APP-MODEL-01. |
 | native-abi | host-restricted | Independent JavaScript values and VM, with a separately planned C/Rust-to-Wasm backend. No CPython C-extension ABI, native pointers, process/thread or arbitrary native module compatibility. A Wasm backend alone does not establish CPython ABI support. |
@@ -245,12 +245,11 @@ unlisted behavior remains deferred until another explicit contract adopts it.
 
 ## Libraries, packages and repository integration
 
-The implemented library profiles are core-only/1, operator/1 and the selected pattern-abcs/1 API.
-INT-LIB-01 selects exact json/math/random APIs and evaluates a licensed colorsys
-source pilot after its syntax/API dependencies pass. It does not mark those
-modules implemented. Any reused code needs a pinned origin, license/notices,
-complete closure, and independently executed unreduced/reduced source cases.
-Source reduction in Shimify selects source; execution here establishes behavior.
+The implemented library profiles are core-only/1, operator/1, the selected
+pattern-abcs/1 API and colorsys-hsv/1. The
+[RGB/HSV workload](interpreter-track-a-gaps.md#a-rgb-and-hsv-workload) qualifies
+two functions with a pinned original, notices and an independently tested
+Shimify reduction. INT-LIB-01 retains the remaining json/math/random APIs.
 
 INT-PKG-01 separately qualifies one bounded real package use. spatial_ui's
 browser adapter, t-string requirements, expose_api's optional online service and

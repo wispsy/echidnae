@@ -124,10 +124,15 @@ never a performance assertion or a substitute for running the complete gate.
 ## Fast development and merge policy
 
 Run the smallest meaningful local checks for the behavior being changed. A
-feature's Node unit file and differential matrix are usually enough while
-implementing it; add browser or package checks when the change touches those
-paths. Let the parallel PR workflow provide broad regression coverage. Do not
-repeat the full local suite when passing CI already covers the same code.
+Track A task should run its affected CPython, Node and Chromium comparisons
+locally, with installed checks when it changes packaging or the console. Use
+one integrated milestone for six to twelve related LA tasks, with focused PRs
+for review and the complete relevant local regression run on their final tip.
+Verify the reviewed tip once on private Ubuntu x64, macOS arm64 and Windows
+x64 with the [reviewed qualification workflow](https://github.com/wispsy/runner-pilot/actions/workflows/toolchain-reviewed.yml).
+The private run covers focused Node/oracle and installed distribution checks.
+Run Chromium locally for the runtime sources and wheel-built offline console.
+Attach the reviewed commit, tree and run to the constituent PRs before merging.
 
 Manual CI dispatch defaults to regression coverage. It runs every Node test,
 core and classes source drivers with parked execution where adopted, browser
@@ -142,20 +147,17 @@ gh workflow run ci.yml --ref BRANCH
 gh workflow run ci.yml --ref BRANCH -f exhaustive=true
 ```
 
-Reuse the successful PR run for an ordinary squash merge. Merge stacked PRs
-oldest first, reconcile and retarget immediate dependents before removing their
-parent branch, and trust Git's normal merge/conflict handling. A clean base
-reconciliation or retarget alone does not require new local suites, byte-for-byte
-tree/artifact comparisons, or another full CI waiting period. Passing checks on
-a descendant that includes the dependency can supply batch evidence for that
-dependency. Record the relevant run link in the PR when reusing that evidence.
-No up-to-date-branch requirement or merge queue is added by this policy.
+For a Track A stack, squash the child into its immediate parent, working back
+to the PR targeting main. Check each squash head and verify that the root PR
+has the qualified tree and the expected main base before merging it. Qualify
+any changed tree before merging. Passing descendant evidence covers its
+ancestors at the same tree and base. Verify exact final main once through the
+private workflow and compare its per-platform artifact hashes with the
+integrated receipts. Reserve additional runs for changed trees, failed lanes
+and release qualification.
 
 Re-run affected checks when implementation changes, conflicts require edits,
 checks fail, or overlapping changes create a concrete integration concern.
-History-only reconciliation commits may use GitHub's `[skip ci]` marker after
-successful batch coverage; never use it to hide implementation changes or a
-failure. Do not rewrite shared history. Inspect the ordinary PR diff when
-retargeting, stop if a Git operation fails, and verify the completed batch with
-the final main smoke run. Superseded runs cancel automatically. Test reports and
-run links identify evidence without downloading and rehashing every artifact.
+For other ordinary squash merges, reuse successful checks for that review
+tree and verify the merged main. Test reports and run links identify the
+scope and revision of the evidence.

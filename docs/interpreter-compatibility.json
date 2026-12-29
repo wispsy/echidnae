@@ -2263,8 +2263,8 @@
     {
       "id": "selected-library-apis",
       "status": "partial",
-      "scope": "core-only/1 has no library modules; operator/1 includes exactly add, sub, mul, floordiv, mod, eq, lt, neg, not_, truth, getitem from own Python source.",
-      "gaps": "No whole-stdlib claim. json/math/random and licensed pure-Python colorsys API pilots require qualification. collections/itertools/functools/dataclasses/typing remain later API-selection decisions.",
+      "scope": "core-only/1 has no library modules. operator/1 includes add, sub, mul, floordiv, mod, eq, lt, neg, not_, truth and getitem. colorsys-hsv/1 includes rgb_to_hsv and hsv_to_rgb from CPython 3.14.7.",
+      "gaps": "Other colorsys APIs and selected json/math/random APIs require qualification. collections/itertools/functools/dataclasses/typing remain later API-selection decisions.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
