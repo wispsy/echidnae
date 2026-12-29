@@ -53,3 +53,11 @@ def samples() -> tuple[OutputWidth, ...]:
 
 sample_type = samples.__annotations__["return"]
 print(sample_type, samples(), sample_type.__origin__ is tuple)
+
+
+def select(flag) -> tuple[OutputWidth, ...] | None:
+    return samples() if flag else None
+
+
+optional_samples = select.__annotations__["return"]
+print(optional_samples, select(False), optional_samples.__args__[0] == sample_type)
