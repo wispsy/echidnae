@@ -53,7 +53,8 @@
     "LA358",
     "LA363",
     "LA386",
-    "LA387"
+    "LA387",
+    "LA388"
   ],
   "cases": [
     {
@@ -2691,6 +2692,18 @@
       "stage": "LA387",
       "source": "class Template(str): pass\nclass Unused:\n def __getitem__(self,key): raise ValueError('unused mapping')\n def __format__(self,spec): raise ValueError('unused field')\nplain=Template('plain text')\nempty=Template('')\nprint(str.format(plain, Unused(), unused=Unused()) is plain)\nprint(str.format_map(plain, Unused()) is plain, empty.format_map(Unused()) is empty)\nprint(type(Template('{{}}').format()) is str)\n",
       "stdout": "True\nTrue False\nTrue\n"
+    },
+    {
+      "id": "str-format-nested-spec-is-exact-string",
+      "stage": "LA388",
+      "source": "class Text(str): pass\nclass Field:\n def __format__(self,spec):\n  print(type(spec) is str,repr(spec))\n  return 'done'\nclass Spec:\n def __format__(self,spec): return Text('s')\nprint('{0:{1}}'.format(Field(),Spec()))\nprint('{x:{width}}'.format_map({'x':Field(),'width':Spec()}))\nprint('{0:{1}{2}}'.format(Field(),Spec(),''))\n",
+      "stdout": "True 's'\ndone\nTrue 's'\ndone\nTrue 's'\ndone\n"
+    },
+    {
+      "id": "str-format-late-field-failure-recovery",
+      "stage": "LA388",
+      "source": "class Text(str): pass\nclass First:\n def __format__(self,spec):\n  print('first')\n  return Text('first')\nclass Later:\n def __format__(self,spec):\n  print('later',spec)\n  if spec: raise ValueError('later failure')\n  return ''\ntry: '{0}{1:fail}'.format(First(),Later())\nexcept ValueError as error: print(str(error))\nprint(type('{a}{b}'.format_map({'a':First(),'b':Later()})) is str)\nprint(type('{1}{0}'.format(First(),Later())) is Text)\n",
+      "stdout": "first\nlater fail\nlater failure\nfirst\nlater \nTrue\nlater \nfirst\nTrue\n"
     }
   ]
 }
