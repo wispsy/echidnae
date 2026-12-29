@@ -128,6 +128,8 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
   const abcCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/pattern-abcs.json"), "utf8"));
   const abcCase = abcCorpus.cases.find(item => item.id === "abc-pattern-composed-installed-report");
   assert.ok(abcCase, "Installed pattern ABC fixture is missing");
+  const rgbSource = "from colorsys import hsv_to_rgb, rgb_to_hsv\n"
+    + "print(rgb_to_hsv(0.125, 0.375, 0.75), hsv_to_rgb(0.75, 0.5, 1.0))\n";
   const containersCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/practical-containers.json"), "utf8"));
   const nativeViewCase = containersCorpus.cases.find(item => item.id === "dict-view-large-live-native");
   assert.ok(nativeViewCase, "Installed native view fixture is missing");
@@ -195,10 +197,11 @@ for (const {id, source, stdout, profiles = ['classes-source/1']} of ${JSON.strin
 }
 const abcProfile = 'pattern-abcs/1';
 const libraryAsset = path => readFileSync(new URL('lib/' + path, import.meta.resolve('@echidnae/python')), 'utf8');
-const libraries = libraryProfile(abcProfile).modules.map(({name, package: package_, imports, source, notice}) =>
+const loadLibraries = profile => libraryProfile(profile).modules.map(({name, package: package_, imports, source, notice}) =>
   ({name, package: package_, imports, source: libraryAsset(source.path), notice: libraryAsset(notice.path)}));
 const abcOptions = {languageProfile: 'classes-source/1'};
-const abc = await compileProfileSource(${JSON.stringify(abcCase.source)}, {...abcOptions, profile: abcProfile, libraries});
+const abc = await compileProfileSource(${JSON.stringify(abcCase.source)}, {...abcOptions, profile: abcProfile,
+  libraries: loadLibraries(abcProfile)});
 const abcSession = new ModuleSession(abc.registry);
 let abcOutput = '';
 try {
@@ -210,6 +213,25 @@ const reduced = await compileProfileSource('from collections.abc import Mapping'
 const reducedSession = new ModuleSession(reduced.registry);
 try { assert.throws(() => reducedSession.run(), {name: 'ImportError'}); }
 finally { reducedSession.close(); reduced.registry.close(); }
+for (const languageProfile of ['core-source/1', 'classes-source/1']) {
+  const profile = 'colorsys-hsv/1', libraries = loadLibraries(profile);
+  const options = {languageProfile, profile, libraries};
+  const rgb = await compileProfileSource(${JSON.stringify(rgbSource)}, options);
+  const session = new ModuleSession(rgb.registry);
+  let stdout = '';
+  try {
+    session.run({}, text => { stdout += text; });
+    assert.equal(stdout, '(0.6, 0.8333333333333334, 0.75) (0.75, 0.5, 1.0)\\n');
+  } finally { session.close(); rgb.registry.close(); }
+  for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(session.stats()[key], 0, key);
+  const omitted = await compileProfileSource('from colorsys import rgb_to_hls', options);
+  const omittedSession = new ModuleSession(omitted.registry);
+  try { assert.throws(() => omittedSession.run(), {name: 'ImportError'}); }
+  finally { omittedSession.close(); omitted.registry.close(); }
+  const [record] = libraries;
+  await assert.rejects(compileProfileSource('print(1)', {...options, libraries: [{...record, source: record.source.slice(1)}]}),
+    {code: 'LIBRARY_INTEGRITY'});
+}
 console.log('Installed @echidnae/python executed new Python source');
 `);
   execFileSync(process.execPath, [resolve(temporary, "check.mjs")], {cwd: temporary, stdio: "inherit"});
