@@ -3607,7 +3607,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               continuation("invoke", {args: [], keywords: [], keywordValues: [], after: finish, depth}), depth);
             continue;
           }
-          if (["repr", "str", "repr-default"].includes(operation)) {
+          if (["repr", "str", "repr-raw", "repr-default"].includes(operation)) {
             if (operation === "repr-default" && completion?.kind === "match-mapping-duplicate") {
               task = valueTask(null, site, completion); continue;
             }
@@ -3616,7 +3616,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
                 hard("UNSUPPORTED", "UnsupportedOperationError", "This default representation is outside the adopted source instance profile.");
               task = objectRepr(value, site, completion); continue;
             }
-            if (operation === "repr" && sourceDisplay() && value instanceof ExceptionValue && !value.type) {
+            if (operation !== "str" && sourceDisplay() && value instanceof ExceptionValue && !value.type) {
               task = exceptionRepr(value, site, completion, depth); continue;
             }
             if (operation === "str" && value instanceof ExceptionValue && !value.type) {
@@ -3628,13 +3628,13 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (!userProtocol(value)) {
               if (containerDisplay(value)) { task = representContainer(value, site, completion, depth); continue; }
               if ((values.isFloat(value) || values.isComplex(value)) && !sourceDisplay()) display(value);
-              const result = operation === "repr" ? values.repr(value) :
+              const result = operation !== "str" ? values.repr(value) :
                 values.text(value) !== null ? value : values.string(Array.from(display(value), char => char.codePointAt(0)));
               task = deliver(result, completion, site); continue;
             }
             charge(1);
             if (++depth > maxDepth) python("RecursionError", "maximum implicit formatting dispatch depth exceeded");
-            let slot = operation === "repr" ? "__repr__" : "__str__", plan;
+            let slot = operation === "str" ? "__str__" : "__repr__", plan;
             try {
               plan = classes.special(value, slot);
               if (!plan && slot === "__str__") { slot = "__repr__"; plan = classes.special(value, slot); }
@@ -3643,7 +3643,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               task = unaryTask("repr-default", value, site, completion, depth); continue;
             }
             if (!plan) { task = unaryTask("repr-default", value, site, completion, depth); continue; }
-            const finish = continuation("format-result", {receiver: value, slot, after: completion});
+            const finish = operation === "repr-raw" ? completion :
+              continuation("format-result", {receiver: value, slot: operation === "str" ? "__str__" : slot, after: completion});
             if (plan.kind === "value") task = callTask(plan.value, [], [], [], site, finish, depth);
             else task = callTask(plan.callable, plan.args, [], [], site, continuation("invoke", {args: [], keywords: [],
               keywordValues: [], after: finish, depth, fallback: slot === "__repr__" ?
@@ -4000,8 +4001,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (nativeName === "__round__" && count > 1) python("TypeError", "__round__ expected at most 1 argument, got " + count);
             if (nativeName === "__set_name__" && count !== 2) python("TypeError", "__set_name__() takes 2 positional arguments but " + count + " were given");
           }
+          if (sourceDisplay() && nativeOwner === "object" && nativeName === "__repr__") {
+            task = objectRepr(args[0], site, completion); continue;
+          }
           if (nativeOwner === "object" && nativeName === "__str__") {
-            task = unaryTask("repr", args[0], site, completion, depth); continue;
+            task = unaryTask(sourceDisplay() ? "repr-raw" : "repr", args[0], site, completion, depth); continue;
           }
           if (nativeName === "__format__" && ["object", "str", "int", "float", "complex"].includes(nativeOwner)) {
             if (keywords.length) python("TypeError", callable.name + "() takes no keyword arguments");

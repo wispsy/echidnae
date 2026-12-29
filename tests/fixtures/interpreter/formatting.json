@@ -64,7 +64,8 @@
     "LA395",
     "LA396",
     "LA397",
-    "LA398"
+    "LA398",
+    "LA399"
   ],
   "cases": [
     {
@@ -2882,6 +2883,18 @@
       "stage": "LA398",
       "source": "class Item:\n @property\n def __class__(self): return str\nItem.__module__='display'\nvalue=Item()\nprint(repr(value)=='<' + Item.__module__ + '.Item object at ' + hex(id(value)) + '>')\n",
       "stdout": "True\n"
+    },
+    {
+      "id": "object-display-descriptors",
+      "stage": "LA399",
+      "source": "class Plain: pass\nclass Own:\n def __repr__(self): return 'representation'\n def __str__(self): return 'string'\nOwn.__module__='display'\nplain=Plain()\nvalue=Own()\nprint(plain.__repr__()==repr(plain), plain.__str__()==str(plain), Plain.__repr__(plain)==repr(plain))\nprint(repr(value),str(value),object.__str__(value))\nprint(object.__repr__(value)=='<' + Own.__module__ + '.Own object at ' + hex(id(value)) + '>')\nprint(object.__repr__(None)=='<NoneType object at ' + hex(id(None)) + '>')\n",
+      "stdout": "True True True\nrepresentation string representation\nTrue\nTrue\n"
+    },
+    {
+      "id": "object-str-direct-dispatch",
+      "stage": "LA399",
+      "source": "class Invalid:\n def __repr__(self): return None\nclass Failure:\n def __repr__(self): raise AttributeError('method body')\nvalue=Invalid()\nprint(object.__str__(value) is None)\nfor call in (str,repr):\n try: call(value)\n except TypeError as error: print(str(error))\ntry: object.__str__(Failure())\nexcept AttributeError as error: print(str(error))\nfor call in (lambda: object.__repr__(), lambda: object.__str__(value,1), lambda: object.__repr__(value,extra=1)):\n try: call()\n except TypeError as error: print(str(error))\n",
+      "stdout": "True\n__str__ returned non-string (type NoneType)\n__repr__ returned non-string (type NoneType)\nmethod body\ndescriptor '__repr__' of 'object' object needs an argument\nexpected 0 arguments, got 1\nwrapper __repr__() takes no keyword arguments\n"
     }
   ]
 }

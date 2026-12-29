@@ -645,7 +645,7 @@ export class ClassRuntime {
         catch (error) { base.namespace.delete(name); throw error; }
         return {found: true, value};
       }
-      if (native && base.root && name === "__format__")
+      if (native && base.root && ["__format__", "__repr__", "__str__"].includes(name))
         return this.nativeProtocolEntry(base, name);
       if (native && base.root && ["__dir__", "__hash__", "__new__", "__init__", "__getattribute__", "__setattr__", "__delattr__"].includes(name)) {
         const value = this.builtin("object." + name);
