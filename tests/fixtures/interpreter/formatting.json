@@ -62,7 +62,8 @@
     "LA393",
     "LA394",
     "LA395",
-    "LA396"
+    "LA396",
+    "LA397"
   ],
   "cases": [
     {
@@ -2854,6 +2855,22 @@
       "stage": "LA396",
       "source": "class Text(str): pass\nvalue = Text('return value')\nclass Item:\n def __str__(self): return value\n def __repr__(self): return value\nprint(BaseException.__str__(KeyError(Item())) is value, KeyError.__str__(KeyError(Item())) is value)\n",
       "stdout": "True True\n"
+    },
+    {
+      "id": "exception-string-callback-order",
+      "stage": "LA397",
+      "source": "events=[]\nclass Repr:\n def __init__(self, name): self.name=name\n def __repr__(self):\n  events.append(self.name)\n  if self.name == 'first': err.args=('new',)\n  if self.name == 'bad': raise RuntimeError('callback')\n  return self.name\nerr=ValueError(Repr('first'),Repr('second'))\nprint('{!s}'.format(err),str(err),events)\nerr.args=(Repr('bad'),Repr('never'))\ntry: print(f'{err!s}')\nexcept RuntimeError as error: print(str(error),events)\n",
+      "stdout": "(first, second) new ['first', 'second']\ncallback ['first', 'second', 'bad']\n"
+    },
+    {
+      "id": "exception-string-recursive-argument",
+      "stage": "LA397",
+      "source": "err=ValueError()\nerr.args=(err, 1)\nprint(str(err))\n",
+      "stdout": "(ValueError(...), 1)\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
     }
   ]
 }
