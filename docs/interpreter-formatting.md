@@ -452,3 +452,20 @@ representation for the single-argument case. Explicit BaseException
 descriptor calls use its own conversion rules even for a KeyError receiver.
 A tuple conversion keeps its original arguments through suspension or
 mutation of the exception's `args`, and a failed callback stops the display.
+
+## Default object representations
+
+Ordinary instances in classes-source/1 use the actual type for
+`<module.qualified_name object at 0x…>`. The hexadecimal number is the
+runtime identity returned by `id()`. Builtin modules and non-string module
+metadata use the type's simple name alone.
+
+`object.__repr__(value)` selects the default directly. The inherited
+`object.__str__(value)` calls the actual type's representation slot, which
+can invoke an owned method. Ordinary `str()` and `repr()` validate the
+returned string. Empty formatting specifications, f-string debug fields,
+conversion flags and container representations use these same protocols.
+
+If binding an owned representation descriptor raises `AttributeError`,
+the slot falls back to the simple type name. Errors from the method body
+propagate.
