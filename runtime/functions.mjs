@@ -277,8 +277,11 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     return {task: values.isDict(dictionary) ? dictionaryTask(dictionary, key, site, continuation("builtin-name", {receiver: dictionary, name, after}), 0, "probe") : itemTask(dictionary, key, site, continuation("builtin-mapping-name", {receiver: dictionary, name, after}))};
   };
   const loadName = (frame, name, site, after = null, globalOnly = false) => {
-    const localNamespace = !globalOnly && className(frame, name);
-    const dictionary = globalOnly ? frame.dynamicNamespace ? frame.callable.globals.dictionary : frame.callable.globals.dictionaryIdentity ?? frame.callable.globals.dictionary : nameDictionary(frame, name);
+    const classOwner = frame.callable.annotationClass?.value;
+    const annotationNamespace = globalOnly ? null : classOwner instanceof ClassValue ?
+      classes.namespaceDictionary(classOwner) : frame.callable.annotationNamespace;
+    const localNamespace = !globalOnly && (annotationNamespace != null || className(frame, name));
+    const dictionary = annotationNamespace ?? (globalOnly ? frame.dynamicNamespace ? frame.callable.globals.dictionary : frame.callable.globals.dictionaryIdentity ?? frame.callable.globals.dictionary : nameDictionary(frame, name));
     if (dictionary === null || globalOnly && !frame.callable.globals.dictionary) {
       let result;
       const value = load(frame, name, globalOnly, () => { result = builtinLookup(frame, name, site, after); return null; });
@@ -293,7 +296,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       const index = values.find(dictionary, key);
       if (index >= 0) return after ? {value: dictionary.entries[index].value, after} : {value: dictionary.entries[index].value};
     }
-    return {task: dictionaryTask(dictionary, key, site, continuation(localNamespace && frame.namespaceEnvironment ? "class-name" : "global-name", {name, receiver: dictionary, after}), 0, "probe")};
+    return {task: dictionaryTask(dictionary, key, site, continuation(localNamespace && (annotationNamespace || frame.namespaceEnvironment) ? "class-name" : "global-name", {name, receiver: dictionary, after}), 0, "probe")};
   };
   const classFallback = (name, site, after = null) => {
     const frame = state.frames.at(-1); let fallback;
@@ -1005,6 +1008,16 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
         }
         store(frame, arg, null, false);
       }
+      else if (op === "attach-annotations") {
+        const annotator = stack.pop(), callable = stack.at(-1);
+        if (!(annotator instanceof FunctionValue) || !(callable instanceof FunctionValue))
+          hard("BYTECODE", "BytecodeError", "Function annotation attachment requires two functions.");
+        if (frame.fn.kind === "class") {
+          classes.functionMetadata(annotator, "annotationClass", frame.locals.get("@source:class"));
+          classes.functionMetadata(annotator, "annotationNamespace", classNamespace(frame));
+        }
+        classes.functionMetadata(callable, "annotator", annotator);
+      }
       else if (op === "function" || op === "function-defaults" || op === "class" || op === "class-meta" || op === "class-keywords" || op === "class-expanded") {
         const owner = frame.pool;
         const closure = new Map(owner.code.functions[arg].free.map(key => [key,
@@ -1109,6 +1122,8 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
             stack.push(classes.read(receiver, arg).value);
           } else if (op === "attribute-get" &&
               (classes.lookupMayCallback(receiver) || classes.hasAttributeHook(receiver, "__getattribute__") || classes.hasAttributeHook(receiver, "__getattr__") || userProtocol(receiver) && arg === "__class__" && classes.hasSlot(classes.checkingType(receiver), "__class__")))
+            read(attributeTask(receiver, arg, summary(frame, cursor)));
+          else if (op === "module-get" && receiver instanceof FunctionValue && arg === "__annotations__")
             read(attributeTask(receiver, arg, summary(frame, cursor)));
           else if (op === "attribute-get" && arg === "__class__") stack.push(classes.classAttribute(receiver));
           else if (op === "attribute-get" && frame.pool.code.version === 5 && ["__dict__", "__bases__"].includes(arg) && values.typeName(receiver) !== null)

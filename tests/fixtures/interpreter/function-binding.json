@@ -950,8 +950,8 @@
       "error_type": "SyntaxError"
     },
     {
-      "id": "function-annotations-deferred",
-      "stage": "Future",
+      "id": "function-annotation-definition-lazy",
+      "stage": "Defaults",
       "source": "def f(x: int): return x\nprint(f(2))\n",
       "stdout": "2\n",
       "profiles": [

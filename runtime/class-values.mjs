@@ -38,7 +38,7 @@ const NATIVE_DESCRIPTOR_WRAPPERS = new Set(["property.__get__", "property.__set_
 const NATIVE_BINDING_WRAPPERS = new Set(["method_descriptor.__get__", "wrapper_descriptor.__get__", "getset_descriptor.__get__", "member_descriptor.__get__", "classmethod_descriptor.__get__", "getset_descriptor.__set__", "getset_descriptor.__delete__", "member_descriptor.__set__", "member_descriptor.__delete__"]);
 const nativeWrapper = name => NATIVE_TYPE_WRAPPERS.has(name) || NATIVE_DESCRIPTOR_WRAPPERS.has(name) || NATIVE_BINDING_WRAPPERS.has(name) ||
   NATIVE_NAMESPACES[name.slice(0, name.indexOf("."))]?.some(([key, kind]) => key === name.slice(name.indexOf(".") + 1) && kind === "wrapper_descriptor");
-const FUNCTION_DATA = new Set(["__dict__", "__class__", "__name__", "__qualname__", "__module__", "__doc__", "__defaults__", "__kwdefaults__", "__globals__", "__builtins__", "__code__", "__closure__"]);
+const FUNCTION_DATA = new Set(["__dict__", "__class__", "__name__", "__qualname__", "__module__", "__doc__", "__defaults__", "__kwdefaults__", "__globals__", "__builtins__", "__code__", "__closure__", "__annotations__"]);
 const FUNCTION_DEFERRED_DATA = new Set(["__builtins__", "__code__", "__defaults__", "__kwdefaults__", "__closure__", "__globals__", "__annotations__", "__annotate__", "__type_params__"]);
 const FUNCTION_DEFERRED_METHODS = new Set(["__call__", "__getattribute__", "__setattr__", "__delattr__", "__repr__", "__str__", "__hash__", "__eq__", "__ne__", "__reduce__", "__reduce_ex__", "__sizeof__", "__format__", "__dir__", "__init__", "__new__", "__init_subclass__", "__subclasshook__", "__getstate__"]);
 const NATIVE_CLASS_METHODS = new Set(["object.__init_subclass__"]);
@@ -955,6 +955,12 @@ export class ClassRuntime {
     }
     if (receiver instanceof FunctionValue && name === "__globals__") return value(this.values.environmentDictionary(receiver.globals));
     if (receiver instanceof FunctionValue && name === "__builtins__") return {kind: "call", callable: this.builtin("function-builtins"), args: [receiver]};
+    if (receiver instanceof FunctionValue && name === "__annotations__") {
+      if (receiver.annotations == null && receiver.annotator)
+        return {kind: "call", callable: this.builtin("function-annotations"), args: [receiver]};
+      if (receiver.annotations == null) this.functionMetadata(receiver, "annotations", this.values.dict([]));
+      return value(receiver.annotations);
+    }
     if (receiver instanceof FunctionValue && ["__defaults__", "__kwdefaults__"].includes(name)) return value(this.functionDefaults(receiver, name));
     if (receiver instanceof FunctionValue && name === "__dict__") return value(this.functionDictionary(receiver));
     if (receiver instanceof FunctionValue && !FUNCTION_DATA.has(name)) return this.functionEntry(receiver, name, "get", null, key);
@@ -1515,7 +1521,7 @@ export class ClassRuntime {
     if (operation !== "get" && owner instanceof BuiltinValue && ["int", "float", "complex"].includes(owner.name))
       this.attributeMutationFailure(receiver, name, null, false, "Scalar storage is read-only");
     const fieldOwner = this.nativeFieldOwner(name);
-    if (fieldOwner && !(receiver instanceof FunctionValue && ["O72", "O73"].includes(fieldOwner) || receiver instanceof Cell && fieldOwner === "O73" || (receiver instanceof FrameValue || receiver instanceof GeneratorValue) && fieldOwner === "O74")) this.fail("UnsupportedOperationError", "Native field " + descriptor.name + " is owned by " + fieldOwner + ".", "UNSUPPORTED");
+    if (fieldOwner && !(receiver instanceof FunctionValue && (["O72", "O73"].includes(fieldOwner) || name === "__annotations__") || receiver instanceof Cell && fieldOwner === "O73" || (receiver instanceof FrameValue || receiver instanceof GeneratorValue) && fieldOwner === "O74")) this.fail("UnsupportedOperationError", "Native field " + descriptor.name + " is owned by " + fieldOwner + ".", "UNSUPPORTED");
     if (operation !== "get" && receiver instanceof MethodWrapperValue && ["__func__", "__wrapped__"].includes(name))
       this.attributeMutationFailure(receiver, name, null, false, "Native storage is read-only");
     if (name === "__dict__") {
@@ -1959,6 +1965,13 @@ export class ClassRuntime {
       return this.replaceCode(receiver, value);
     }
     if (receiver instanceof FunctionValue && ["__globals__", "__builtins__"].includes(name)) this.attributeMutationFailure(receiver, name, key, false, "Function defining namespaces are read-only");
+    if (receiver instanceof FunctionValue && name === "__annotations__") {
+      if (!remove && value !== null && !this.values.isDict(value)) this.fail("TypeError", "__annotations__ must be set to a dict object");
+      const before = receiver.annotator;
+      receiver.annotator = null;
+      try { return this.functionMetadata(receiver, "annotations", remove ? null : value); }
+      catch (error) { receiver.annotator = before; throw error; }
+    }
     if (receiver instanceof FunctionValue && ["__defaults__", "__kwdefaults__"].includes(name)) {
       if (!remove && value !== null && !(name === "__defaults__" ? this.values.isSequenceType(value, "tuple") : this.values.isDict(value)))
         this.fail("TypeError", name + " must be set to " + (name === "__defaults__" ? "a tuple" : "a dict") + " or None");

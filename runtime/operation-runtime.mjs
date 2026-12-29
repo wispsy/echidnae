@@ -1621,6 +1621,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (value.items[0]) classes.functionMetadata(completion.receiver, "builtins", value.items[1] instanceof ModuleValue ? value.items[1].environment : value.items[1]);
       return valueTask(completion.receiver, site, completion.after);
     }
+    if (completion?.kind === "function-annotation-result") {
+      classes.functionMetadata(completion.receiver, "annotations", value);
+      return valueTask(value, site, completion.after);
+    }
     if (completion?.kind === "function-defaults") {
       const keys = [...completion.keys], items = [...completion.items];
       if (value.items[0]) { keys.push(completion.names[completion.position]); items.push(value.items[1]); }
@@ -4682,6 +4686,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (!(args[0] instanceof FunctionValue || args[0] instanceof MethodWrapperValue || args[0] instanceof ExceptionValue) || name === null || args.length !== 2 || keywords.length)
               throw new TypeError("Invalid function attribute failure.");
             classes.functionMissing(args[0], name, "delete", args[1]);
+          }
+          if (callable.name === "function-annotations") {
+            const receiver = args[0];
+            task = callTask(receiver.annotator, [], [], [], site,
+              continuation("function-annotation-result", {receiver, after: completion}), depth);
+            continue;
           }
           if (callable.name === "method-attribute") {
             const [receiver, key] = args;

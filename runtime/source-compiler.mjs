@@ -20,7 +20,7 @@ class Compiler {
     this.parsed = parsed; this.options = options; this.work = parsed.stats.work;
     this.classes = parsed.languageProfile === "classes-source/1";
     this.program = {format: "pocket-python-bytecode", version: this.classes ? 5 : 4, constants: [], functions: [], ...(options.mode ? {mode: options.mode} : {})};
-    this.constants = new Map(); this.scopes = []; this.scopeOf = new WeakMap(); this.imports = [];
+    this.constants = new Map(); this.scopes = []; this.scopeOf = new WeakMap(); this.annotatorOf = new WeakMap(); this.imports = [];
     this.instructions = 0; this.blocks = 0; this.tempSerial = 0;
     this.namespaceEvents = new Map();
   }
@@ -65,10 +65,12 @@ class Compiler {
         ...(value.decorators ? {decorators: rewrite(value.decorators, owner)} : {})};
       if (["Function", "Lambda"].includes(value.kind)) {
         const params = Object.fromEntries(Object.entries(value.params).map(([key, group]) => [key,
-          group.map(param => ({...param, originalName: param.name, name: name(param.name, owner, param), value: rewrite(param.value, owner)}))]));
+          group.map(param => ({...param, originalName: param.name, name: name(param.name, owner, param), value: rewrite(param.value, owner),
+            ...(param.annotation ? {annotation: rewrite(param.annotation, owner)} : {})}))]));
         if (value.walrusTargets) value = {...value, walrusTargets: value.walrusTargets.map(key => name(key, owner, value)),
           comprehensionTargets: value.comprehensionTargets.map(key => name(key, owner, value))};
         return {...value, bindingName: name(value.name, owner, value), params, body: rewrite(value.body, owner),
+          ...(value.returns ? {returns: rewrite(value.returns, owner)} : {}),
           ...(value.decorators ? {decorators: rewrite(value.decorators, owner)} : {})};
       }
       if (value.kind === "Import") return {...value, specifier: value.specifier === null ? null : name(value.specifier, owner, value),
@@ -145,7 +147,16 @@ class Compiler {
         if (value.kind !== "Lambda") binding(value.bindingName ?? value.name, value);
         if (value.kind === "Class") { value.bases.forEach(visit); if (value.metaclass) visit(value.metaclass); value.keywords?.forEach(item => visit(item.value)); }
         else for (const group of Object.values(value.params)) for (const param of group) if (param.value) visit(param.value);
-        this.bind(value, scope); return;
+        this.bind(value, scope);
+        if (value.kind === "Function") {
+          const annotator = this.signatureAnnotator(value);
+          if (annotator) {
+            this.annotatorOf.set(value, annotator);
+            if (node.kind === "Class") scope.locals.add("@source:class");
+            this.bind(annotator, scope);
+          }
+        }
+        return;
       }
       if (value.kind === "Name" && !storedNames.has(value)) {
         scope.uses.add(value.name);
@@ -176,6 +187,18 @@ class Compiler {
         "annotated name '" + name + "' can't be " + declaration.declaration);
     }
     return scope;
+  }
+  signatureAnnotator(node) {
+    const annotationEntry = (name, value) => [
+      {kind: "Literal", span: value.span, literal: {type: "str", codepoints: Array.from(name, char => char.codePointAt(0))}}, value,
+    ];
+    const entries = ["posonly", "positional", "vararg", "kwonly", "kwarg"].flatMap(group =>
+      (node.params[group] ?? []).filter(param => param.annotation).map(param => annotationEntry(param.name, param.annotation)));
+    if (node.returns) entries.push(annotationEntry("return", node.returns));
+    if (!entries.length) return null;
+    const span = node.span;
+    return {kind: "Function", name: "__annotate__", span, params: {posonly: [], positional: [], kwonly: []},
+      body: [{kind: "Return", span, value: {kind: "Dict", span, entries}}]};
   }
   comprehensions(root) {
     const lower = value => {
@@ -407,7 +430,7 @@ class Compiler {
       };
       const pushNone = site => emit(site, "const", this.constant(NONE, site));
       const attribute = (value, write = false) => {
-        if (write && !allowsClassSpecial(value.name, "mutate") && !(this.classes && value.name === "__class__") && !["__qualname__", "__module__", "__dict__", "__func__", "__wrapped__", "__defaults__", "__kwdefaults__", "__globals__", "__builtins__", "__code__", "__closure__", "__path__"].includes(value.name))
+        if (write && !allowsClassSpecial(value.name, "mutate") && !(this.classes && value.name === "__class__") && !["__qualname__", "__module__", "__dict__", "__func__", "__wrapped__", "__defaults__", "__kwdefaults__", "__globals__", "__builtins__", "__code__", "__closure__", "__path__", "__annotations__"].includes(value.name))
           this.fail("Special attribute mutation is outside C1.", value);
         return value.name;
       };
@@ -418,6 +441,8 @@ class Compiler {
           [...positional, ...keywords].forEach(param => expr(param.value));
           emit(value, "function-defaults", this.scopeOf.get(value).index, positional.length, keywords.map(param => param.name));
         } else emit(value, "function", this.scopeOf.get(value).index);
+        const annotator = this.annotatorOf.get(value);
+        if (annotator) { emit(value, "function", this.scopeOf.get(annotator).index); emit(value, "attach-annotations"); }
       };
       const expr = value => {
         this.charge(value);
@@ -971,7 +996,8 @@ class Compiler {
       const children = value => this.children(value, visit);
       if (["Function", "Lambda"].includes(node.kind)) {
         children(node.decorators);
-        for (const group of Object.values(node.params)) for (const param of group) children(param.value);
+        for (const group of Object.values(node.params)) for (const param of group) { children(param.value); children(param.annotation); }
+        children(node.returns);
         children(node.body);
       } else if (node.kind === "Class") {
         children(node.decorators); children(node.body);

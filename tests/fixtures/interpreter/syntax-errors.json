@@ -139,6 +139,7 @@
     "LA182",
     "LA181A",
     "LA183",
+    "LA416",
     "LA184",
     "LA185",
     "LA186",
@@ -43810,12 +43811,9 @@
     },
     {
       "id": "function-default-operand-annotation-boundary",
-      "stage": "Future",
+      "stage": "LA416",
       "source": "try: compile('def f(雪:int=else): pass',\"selected.py\",'exec')\nexcept SyntaxError as e: print(e.filename)\n",
-      "stdout": "selected.py\n",
-      "classification": "explicit-refusal",
-      "owner": "#124",
-      "boundary": "Unqualified surrounding grammar retains its native-field boundary."
+      "stdout": "selected.py\n"
     },
     {
       "id": "function-default-operand-valid",
@@ -47149,12 +47147,9 @@
     },
     {
       "id": "function-default-tail-annotation-boundary",
-      "stage": "Future",
+      "stage": "LA416",
       "source": "try: compile('def f(雪:int=1 鳥): pass',\"selected.py\",'exec')\nexcept SyntaxError as e: print(e.filename)\n",
-      "stdout": "selected.py\n",
-      "classification": "explicit-refusal",
-      "owner": "#124",
-      "boundary": "Unqualified surrounding grammar retains its native-field boundary."
+      "stdout": "selected.py\n"
     },
     {
       "id": "function-default-tail-legacy-boundary",
@@ -49811,11 +49806,9 @@
     },
     {
       "id": "required-parameter-tail-annotation-boundary",
-      "stage": "Future",
+      "stage": "LA416",
       "source": "try: compile('def 雲(雪=1,鳥:羽+空): pass',\"selected/雪.py\",'exec')\nexcept SyntaxError as e:\n print(e.msg)\n print(e.filename,e.lineno,e.offset,e.end_lineno,e.end_offset)\n print(repr(e.text),len(e.args),len(e.args[1]))\n print(e.args[0] is e.msg,e.args[1][0] is e.filename,e.args[1][3] is e.text)\n print(e._metadata is None)\n if e._metadata is not None: print(e._metadata[0],e._metadata[1],repr(e._metadata[2]))\n",
-      "stdout": "parameter without a default follows parameter with a default\nselected/雪.py 1 11 1 16\n'def 雲(雪=1,鳥:羽+空): pass\\n' 2 6\nTrue True True\nFalse\n0 0 'def 雲(雪=1,鳥:羽+空): pass\\n'\n",
-      "owner": "#124",
-      "boundary": "Unqualified surrounding grammar or native-field metadata remains explicit."
+      "stdout": "parameter without a default follows parameter with a default\nselected/雪.py 1 11 1 16\n'def 雲(雪=1,鳥:羽+空): pass\\n' 2 6\nTrue True True\nFalse\n0 0 'def 雲(雪=1,鳥:羽+空): pass\\n'\n"
     },
     {
       "id": "required-parameter-tail-eval-boundary",
@@ -52817,12 +52810,9 @@
     },
     {
       "id": "function-default-separator-annotation-boundary",
-      "stage": "Future",
+      "stage": "LA416",
       "source": "try: compile('def 雲(雪:int=1;): pass',\"selected/雪.py\",'exec')\nexcept SyntaxError as e:\n print(e.msg)\n print(e.filename,e.lineno,e.offset,e.end_lineno,e.end_offset)\n print(repr(e.text),len(e.args),len(e.args[1]))\n print(e.args[0] is e.msg,e.args[1][0] is e.filename,e.args[1][3] is e.text)\n print(e._metadata is None)\n if e._metadata is not None: print(e._metadata[0],e._metadata[1],repr(e._metadata[2]))\n",
-      "stdout": "invalid syntax\nselected/雪.py 1 14 1 15\n'def 雲(雪:int=1;): pass\\n' 2 6\nTrue True True\nFalse\n0 0 'def 雲(雪:int=1;): pass\\n'\n",
-      "owner": "#124",
-      "classification": "explicit-refusal",
-      "boundary": "Unqualified surrounding grammar or valid annotation execution retains its explicit boundary."
+      "stdout": "invalid syntax\nselected/雪.py 1 14 1 15\n'def 雲(雪:int=1;): pass\\n' 2 6\nTrue True True\nFalse\n0 0 'def 雲(雪:int=1;): pass\\n'\n"
     },
     {
       "id": "function-default-separator-valid",
@@ -55172,12 +55162,9 @@
     },
     {
       "id": "parameter-annotation-unqualified-0-boundary",
-      "stage": "Future",
+      "stage": "LA416",
       "source": "try: compile('def 雲(雪:鳥): pass',\"selected/雪.py\",'exec')\nexcept SyntaxError as e:\n print(e.msg)\n print(e.filename,e.lineno,e.offset,e.end_lineno,e.end_offset)\n print(repr(e.text),len(e.args),len(e.args[1]))\n print(e.args[0] is e.msg,e.args[1][0] is e.filename,e.args[1][3] is e.text)\n print(e._metadata is None)\n if e._metadata is not None: print(e._metadata[0],e._metadata[1],repr(e._metadata[2]))\n",
-      "stdout": "",
-      "owner": "#124",
-      "classification": "explicit-refusal",
-      "boundary": "Unqualified surrounding grammar or valid annotation execution retains its explicit boundary."
+      "stdout": ""
     },
     {
       "id": "parameter-annotation-unqualified-1-boundary",
@@ -55190,39 +55177,27 @@
     },
     {
       "id": "parameter-annotation-unqualified-2-boundary",
-      "stage": "Future",
+      "stage": "LA416",
       "source": "try: compile('def 雲(**雪:鳥): pass',\"selected/雪.py\",'exec')\nexcept SyntaxError as e:\n print(e.msg)\n print(e.filename,e.lineno,e.offset,e.end_lineno,e.end_offset)\n print(repr(e.text),len(e.args),len(e.args[1]))\n print(e.args[0] is e.msg,e.args[1][0] is e.filename,e.args[1][3] is e.text)\n print(e._metadata is None)\n if e._metadata is not None: print(e._metadata[0],e._metadata[1],repr(e._metadata[2]))\n",
-      "stdout": "",
-      "owner": "#124",
-      "classification": "explicit-refusal",
-      "boundary": "Unqualified surrounding grammar or valid annotation execution retains its explicit boundary."
+      "stdout": ""
     },
     {
       "id": "parameter-annotation-unqualified-3-boundary",
-      "stage": "Future",
+      "stage": "LA416",
       "source": "try: compile('def 雲(雪:not): pass',\"selected/雪.py\",'exec')\nexcept SyntaxError as e:\n print(e.msg)\n print(e.filename,e.lineno,e.offset,e.end_lineno,e.end_offset)\n print(repr(e.text),len(e.args),len(e.args[1]))\n print(e.args[0] is e.msg,e.args[1][0] is e.filename,e.args[1][3] is e.text)\n print(e._metadata is None)\n if e._metadata is not None: print(e._metadata[0],e._metadata[1],repr(e._metadata[2]))\n",
-      "stdout": "invalid syntax\nselected/雪.py 1 12 1 13\n'def 雲(雪:not): pass\\n' 2 6\nTrue True True\nFalse\n0 0 'def 雲(雪:not): pass\\n'\n",
-      "owner": "#124",
-      "classification": "explicit-refusal",
-      "boundary": "Unqualified surrounding grammar or valid annotation execution retains its explicit boundary."
+      "stdout": "invalid syntax\nselected/雪.py 1 12 1 13\n'def 雲(雪:not): pass\\n' 2 6\nTrue True True\nFalse\n0 0 'def 雲(雪:not): pass\\n'\n"
     },
     {
       "id": "parameter-annotation-unqualified-4-boundary",
-      "stage": "Future",
+      "stage": "LA416",
       "source": "try: compile('def 雲(雪:lambda): pass',\"selected/雪.py\",'exec')\nexcept SyntaxError as e:\n print(e.msg)\n print(e.filename,e.lineno,e.offset,e.end_lineno,e.end_offset)\n print(repr(e.text),len(e.args),len(e.args[1]))\n print(e.args[0] is e.msg,e.args[1][0] is e.filename,e.args[1][3] is e.text)\n print(e._metadata is None)\n if e._metadata is not None: print(e._metadata[0],e._metadata[1],repr(e._metadata[2]))\n",
-      "stdout": "invalid syntax\nselected/雪.py 1 15 1 16\n'def 雲(雪:lambda): pass\\n' 2 6\nTrue True True\nFalse\n0 0 'def 雲(雪:lambda): pass\\n'\n",
-      "owner": "#124",
-      "classification": "explicit-refusal",
-      "boundary": "Unqualified surrounding grammar or valid annotation execution retains its explicit boundary."
+      "stdout": "invalid syntax\nselected/雪.py 1 15 1 16\n'def 雲(雪:lambda): pass\\n' 2 6\nTrue True True\nFalse\n0 0 'def 雲(雪:lambda): pass\\n'\n"
     },
     {
       "id": "parameter-annotation-unqualified-5-boundary",
-      "stage": "Future",
+      "stage": "LA416",
       "source": "try: compile('def 雲(雪:鳥,羽:else): pass',\"selected/雪.py\",'exec')\nexcept SyntaxError as e:\n print(e.msg)\n print(e.filename,e.lineno,e.offset,e.end_lineno,e.end_offset)\n print(repr(e.text),len(e.args),len(e.args[1]))\n print(e.args[0] is e.msg,e.args[1][0] is e.filename,e.args[1][3] is e.text)\n print(e._metadata is None)\n if e._metadata is not None: print(e._metadata[0],e._metadata[1],repr(e._metadata[2]))\n",
-      "stdout": "invalid syntax\nselected/雪.py 1 13 1 17\n'def 雲(雪:鳥,羽:else): pass\\n' 2 6\nTrue True True\nFalse\n0 0 'def 雲(雪:鳥,羽:else): pass\\n'\n",
-      "owner": "#124",
-      "classification": "explicit-refusal",
-      "boundary": "Unqualified surrounding grammar or valid annotation execution retains its explicit boundary."
+      "stdout": "invalid syntax\nselected/雪.py 1 13 1 17\n'def 雲(雪:鳥,羽:else): pass\\n' 2 6\nTrue True True\nFalse\n0 0 'def 雲(雪:鳥,羽:else): pass\\n'\n"
     },
     {
       "id": "return-annotation-start-00-exec",
@@ -55694,39 +55669,27 @@
     },
     {
       "id": "return-annotation-unqualified-0-boundary",
-      "stage": "Future",
+      "stage": "LA416",
       "source": "try: compile('def 雲()->鳥: pass',\"selected/雪.py\",'exec')\nexcept SyntaxError as e:\n print(e.msg)\n print(e.filename,e.lineno,e.offset,e.end_lineno,e.end_offset)\n print(repr(e.text),len(e.args),len(e.args[1]))\n print(e.args[0] is e.msg,e.args[1][0] is e.filename,e.args[1][3] is e.text)\n print(e._metadata is None)\n if e._metadata is not None: print(e._metadata[0],e._metadata[1],repr(e._metadata[2]))\n",
-      "stdout": "",
-      "owner": "#124",
-      "classification": "explicit-refusal",
-      "boundary": "Unqualified surrounding grammar or valid annotation execution retains its explicit boundary."
+      "stdout": ""
     },
     {
       "id": "return-annotation-unqualified-1-boundary",
-      "stage": "Future",
+      "stage": "LA416",
       "source": "try: compile('def 雲()->not: pass',\"selected/雪.py\",'exec')\nexcept SyntaxError as e:\n print(e.msg)\n print(e.filename,e.lineno,e.offset,e.end_lineno,e.end_offset)\n print(repr(e.text),len(e.args),len(e.args[1]))\n print(e.args[0] is e.msg,e.args[1][0] is e.filename,e.args[1][3] is e.text)\n print(e._metadata is None)\n if e._metadata is not None: print(e._metadata[0],e._metadata[1],repr(e._metadata[2]))\n",
-      "stdout": "expected ':'\nselected/雪.py 1 8 1 10\n'def 雲()->not: pass\\n' 2 6\nTrue True True\nFalse\n0 0 'def 雲()->not: pass\\n'\n",
-      "owner": "#124",
-      "classification": "explicit-refusal",
-      "boundary": "Unqualified surrounding grammar or valid annotation execution retains its explicit boundary."
+      "stdout": "expected ':'\nselected/雪.py 1 8 1 10\n'def 雲()->not: pass\\n' 2 6\nTrue True True\nFalse\n0 0 'def 雲()->not: pass\\n'\n"
     },
     {
       "id": "return-annotation-unqualified-2-boundary",
-      "stage": "Future",
+      "stage": "LA416",
       "source": "try: compile('def 雲()->lambda: pass',\"selected/雪.py\",'exec')\nexcept SyntaxError as e:\n print(e.msg)\n print(e.filename,e.lineno,e.offset,e.end_lineno,e.end_offset)\n print(repr(e.text),len(e.args),len(e.args[1]))\n print(e.args[0] is e.msg,e.args[1][0] is e.filename,e.args[1][3] is e.text)\n print(e._metadata is None)\n if e._metadata is not None: print(e._metadata[0],e._metadata[1],repr(e._metadata[2]))\n",
-      "stdout": "expected ':'\nselected/雪.py 1 8 1 10\n'def 雲()->lambda: pass\\n' 2 6\nTrue True True\nFalse\n0 0 'def 雲()->lambda: pass\\n'\n",
-      "owner": "#124",
-      "classification": "explicit-refusal",
-      "boundary": "Unqualified surrounding grammar or valid annotation execution retains its explicit boundary."
+      "stdout": "expected ':'\nselected/雪.py 1 8 1 10\n'def 雲()->lambda: pass\\n' 2 6\nTrue True True\nFalse\n0 0 'def 雲()->lambda: pass\\n'\n"
     },
     {
       "id": "return-annotation-unqualified-3-boundary",
-      "stage": "Future",
+      "stage": "LA416",
       "source": "try: compile('def 雲(雪:鳥)->else: pass',\"selected/雪.py\",'exec')\nexcept SyntaxError as e:\n print(e.msg)\n print(e.filename,e.lineno,e.offset,e.end_lineno,e.end_offset)\n print(repr(e.text),len(e.args),len(e.args[1]))\n print(e.args[0] is e.msg,e.args[1][0] is e.filename,e.args[1][3] is e.text)\n print(e._metadata is None)\n if e._metadata is not None: print(e._metadata[0],e._metadata[1],repr(e._metadata[2]))\n",
-      "stdout": "expected ':'\nselected/雪.py 1 11 1 13\n'def 雲(雪:鳥)->else: pass\\n' 2 6\nTrue True True\nFalse\n0 0 'def 雲(雪:鳥)->else: pass\\n'\n",
-      "owner": "#124",
-      "classification": "explicit-refusal",
-      "boundary": "Unqualified surrounding grammar or valid annotation execution retains its explicit boundary."
+      "stdout": "expected ':'\nselected/雪.py 1 11 1 13\n'def 雲(雪:鳥)->else: pass\\n' 2 6\nTrue True True\nFalse\n0 0 'def 雲(雪:鳥)->else: pass\\n'\n"
     },
     {
       "id": "annotation-priority-0-parameter-exec",

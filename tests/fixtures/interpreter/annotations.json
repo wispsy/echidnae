@@ -4,7 +4,8 @@
   "profile": "classes-source/1",
   "reference_version": "3.14.7",
   "implemented_stages": [
-    "LA415"
+    "LA415",
+    "LA416"
   ],
   "cases": [
     {
@@ -141,6 +142,87 @@
       "source": "def item():\n    value: (yield 7)\n",
       "stdout": "",
       "error_type": "SyntaxError",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "signature-evaluation-order",
+      "stage": "LA416",
+      "source": "events=[]\ndef take(label, item):\n    events.append(label)\n    return item\ndef f(a:take('a', 1)=take('default',9), /, *args:take('args',2), b:take('b',3)=4, **kw:take('kw',4)) -> take('return',5):\n    return a+b\nprint(f(),events)\nfirst=f.__annotations__\nprint(first,events)\nprint(first is f.__annotations__,events)\n",
+      "stdout": "13 ['default']\n{'a': 1, 'args': 2, 'b': 3, 'kw': 4, 'return': 5} ['default', 'a', 'args', 'b', 'kw', 'return']\nTrue ['default', 'a', 'args', 'b', 'kw', 'return']\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "signature-captures-live-cells",
+      "stage": "LA416",
+      "source": "def outer():\n    value = 5\n    def f(arg: value) -> later: return arg\n    value = 6\n    return f\nf=outer()\nprint(f(9))\ntry: f.__annotations__\nexcept NameError: print('unresolved')\nlater=7\nprint(f.__annotations__)\nlater=8\nprint(f.__annotations__)\n",
+      "stdout": "9\nunresolved\n{'arg': 6, 'return': 7}\n{'arg': 6, 'return': 7}\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "signature-annotation-failure-retry",
+      "stage": "LA416",
+      "source": "events=[]\ndef value():\n    events.append(7)\n    if len(events)==1: raise ValueError('first')\n    return events\ndef f(arg: value()): return arg\ntry: f.__annotations__\nexcept ValueError as error: print(error, events)\nprint(f.__annotations__['arg'] is events, events)\n",
+      "stdout": "first [7]\nTrue [7, 7]\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "signature-annotation-class-scope",
+      "stage": "LA416",
+      "source": "def outer():\n    fallback=6\n    class Record:\n        def read(self, item: Token) -> fallback: return item\n        Token=7\n    Record.Token=8\n    return Record\nRecord=outer()\nprint(Record.read.__annotations__)\nprint(Record().read.__annotations__ is Record.read.__annotations__)\n",
+      "stdout": "{'item': 8, 'return': 6}\nTrue\n"
+    },
+    {
+      "id": "signature-decorator-class-context",
+      "stage": "LA416",
+      "source": "def inspect(f):\n    print(f.__annotations__)\n    return f\nclass Record:\n    Token=7\n    @inspect\n    def method(self, parameter:Token=9): return parameter\nprint(Record().method())\n",
+      "stdout": "{'parameter': 7}\n9\n"
+    },
+    {
+      "id": "signature-private-parameter-and-expression",
+      "stage": "LA416",
+      "source": "class Record:\n    __token=8\n    def method(self,__argument:__token): return __argument\nprint(Record.method.__annotations__)\n",
+      "stdout": "{'_Record__argument': 8}\n"
+    },
+    {
+      "id": "signature-overwrite-and-delete",
+      "stage": "LA416",
+      "source": "def f(arg: missing()): return arg\nreplacement={'ready':9}\nf.__annotations__=replacement\nprint(f.__annotations__ is replacement)\ntry: f.__annotations__=7\nexcept TypeError as error: print(error)\ndel f.__annotations__\nprint(f.__annotations__, f.__annotations__ is f.__annotations__)\n",
+      "stdout": "True\n__annotations__ must be set to a dict object\n{} True\n"
+    },
+    {
+      "id": "signature-annotation-walrus",
+      "stage": "LA416",
+      "source": "def f(value: (x:=7)): pass\n",
+      "stdout": "",
+      "error_type": "SyntaxError",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "signature-own-dictionary",
+      "stage": "LA416",
+      "source": "def f(arg: 7): pass\nprint(f.__dict__, f.__annotations__)\nf.__dict__['__annotations__']=9\nprint(f.__annotations__)\n",
+      "stdout": "{} {'arg': 7}\n{'arg': 7}\n"
+    },
+    {
+      "id": "signature-annotation-generic-syntax-is-lazy",
+      "stage": "LA416",
+      "source": "def validate(items: tuple[str] | None) -> None:\n    return items[0]\nprint(validate(('ok',)))\n",
+      "stdout": "ok\n",
       "profiles": [
         "core-source/1",
         "classes-source/1"

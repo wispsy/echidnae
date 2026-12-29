@@ -105,12 +105,6 @@
     },
     {
       "corpus": "tests/fixtures/interpreter/function-dictionaries.json",
-      "case": "deferred-__annotations__",
-      "owner": "#125",
-      "boundary": "Annotation and type-parameter metadata/evaluation."
-    },
-    {
-      "corpus": "tests/fixtures/interpreter/function-dictionaries.json",
       "case": "deferred-__annotate__",
       "owner": "#125",
       "boundary": "Annotation and type-parameter metadata/evaluation."
@@ -341,7 +335,7 @@
     },
     {
       "path": "runtime/class-values.mjs",
-      "site": "if (fieldOwner && !(receiver instanceof FunctionValue && [\"O72\", \"O73\"].includes(fieldOwner) || receiver instanceof Cell && fieldOwner === \"O73\" || (receiver instanceof FrameValue || receiver instanceof GeneratorValue) && fieldOwner === \"O74\")) this.fail(\"UnsupportedOperationError\", \"Native field \" + descriptor.name + \" is owned by \" + fieldOwner + \".\", \"UNSUPPORTED\");",
+      "site": "if (fieldOwner && !(receiver instanceof FunctionValue && ([\"O72\", \"O73\"].includes(fieldOwner) || name === \"__annotations__\") || receiver instanceof Cell && fieldOwner === \"O73\" || (receiver instanceof FrameValue || receiver instanceof GeneratorValue) && fieldOwner === \"O74\")) this.fail(\"UnsupportedOperationError\", \"Native field \" + descriptor.name + \" is owned by \" + fieldOwner + \".\", \"UNSUPPORTED\");",
       "owner": "table:native-apis",
       "boundary": "Adopted finite names execute through owned paths; unadopted names use the native field/API/slot owners."
     },
@@ -726,18 +720,6 @@
     {
       "path": "runtime/source-parser.mjs",
       "site": "if (this.at(\"[\")) this.unsupported(\"Generic functions are not adopted.\");",
-      "owner": "#125",
-      "boundary": "Annotation/type-parameter/generic semantics."
-    },
-    {
-      "path": "runtime/source-parser.mjs",
-      "site": "this.unsupported(\"Return annotations are not adopted.\", arrow);",
-      "owner": "#125",
-      "boundary": "Annotation/type-parameter/generic semantics."
-    },
-    {
-      "path": "runtime/source-parser.mjs",
-      "site": "this.unsupported(\"Parameter annotations are not adopted.\", colon);",
       "owner": "#125",
       "boundary": "Annotation/type-parameter/generic semantics."
     },
