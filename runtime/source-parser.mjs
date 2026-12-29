@@ -419,9 +419,10 @@ class Parser {
     const start = this.take(), name = this.name();
     if (name.value === "__debug__") this.fail("Cannot bind __debug__.", name);
     const before = this.typeExpression; this.typeExpression = true;
-    let value;
+    let value, parameterized = false;
     try {
       if (this.eat("[")) {
+        parameterized = true;
         const names = new Set(); let defaultSeen = false;
         do {
           const variadic = this.eat("*") || this.eat("**"), parameter = this.name();
@@ -443,7 +444,8 @@ class Parser {
       }
       this.expect("="); value = this.expression();
     } finally { this.typeExpression = before; }
-    return this.defer("Type aliases are not adopted.", this.node("TypeAlias", start, {name: name.value, value}));
+    const alias = this.node("TypeAlias", start, {name: name.value, value});
+    return parameterized ? this.defer("Type alias parameters are not adopted.", alias) : alias;
   }
   qualified() {
     let name = this.name().value;
