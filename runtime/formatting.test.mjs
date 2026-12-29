@@ -449,3 +449,48 @@ print("prefix {name:·^{width}}".format_map(Fields()))
     }
   } finally { registry.close(); }
 });
+
+test('a format writer retains its first callback result across later fields', async () => {
+  const source = `class Text(str): pass
+class First:
+ def __format__(self, spec): return Text("first")
+class Last:
+ def __format__(self, spec):
+  print("entered")
+  if spec == "fail": raise ValueError("later field")
+  return ""
+try: "{first}{last:fail}".format(first=First(),last=Last())
+except ValueError as err: print(str(err))
+out="{first}{last}".format_map({"first":First(),"last":Last()})
+print(type(out) is str,out)
+`;
+  const {registry} = await compileSourceModules([unit(source)], profile);
+  try {
+    for (const mode of ['finish', 'close', 'cancel']) {
+      const session = new ModuleSession(registry);
+      let cancelled = false, output = '', parked = false;
+      session.context.begin({shouldCancel: () => cancelled}, text => { output += text; });
+      const execution = Execution.modules(session.context);
+      try {
+        while (execution.state !== 'completed') {
+          execution.advance();
+          if (execution.state === 'paused') session.memory.collect([], {cleanup: true});
+          if (output !== 'entered\n') continue;
+          parked = true;
+          if (mode === 'cancel') {
+            cancelled = true;
+            assert.throws(() => execution.advance(), {code: 'CANCELLED'});
+          }
+          if (mode !== 'finish') break;
+        }
+        assert.ok(parked);
+        assert.equal(output, mode === 'finish' ? 'entered\nlater field\nentered\nTrue first\n' : 'entered\n');
+      } finally {
+        execution.close();
+        session.context.finish();
+        session.close();
+      }
+      closed({closed: session.stats()});
+    }
+  } finally { registry.close(); }
+});
