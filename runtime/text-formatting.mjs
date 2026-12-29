@@ -6,12 +6,20 @@ const OPEN = 123, CLOSE = 125, DOT = 46, LEFT = 91, RIGHT = 93, BANG = 33, COLON
 const MAX_INDEX = (1n << 63n) - 1n;
 
 export function textFormatting({state: execution, values, classes, charge, python}) {
-  const append = (output, points) => {
-    if (!points.length) return;
-    const size = output.points.length + points.length;
+  const append = (output, points, field = null) => {
+    if (!points.length && (field === null || output.first === null)) return;
+    const first = output.first === null ? [] : classes.payload(output.first).points;
+    const size = output.points.length + first.length + points.length;
     values.limit(size <= VALUE_LIMITS.text, "String format result length budget exceeded.");
     charge(points.length);
+    if (field !== null && first.length === 0 && output.points.length === 0) {
+      values.resize(output, 64, [field]);
+      output.first = field;
+      return;
+    }
     values.resize(output, 64 + 4 * size, []);
+    output.first = null;
+    for (const point of first) output.points.push(point);
     for (const point of points) output.points.push(point);
   };
 
@@ -76,7 +84,7 @@ export function textFormatting({state: execution, values, classes, charge, pytho
     if (!spec.nested)
       return format(receiver, values.string(state.source.points.slice(spec.start, spec.end)), record, site);
     if (state.nested) python("ValueError", "Max string recursion exceeded");
-    return next({...state, nested: true, position: spec.start, limit: spec.end, output: buffer()},
+    return next({...state, nested: true, position: spec.start, limit: spec.end, output: null},
       site, completion("text-format-spec", {...record, receiver}), depth);
   };
 
@@ -134,19 +142,19 @@ export function textFormatting({state: execution, values, classes, charge, pytho
   };
 
   const next = (state, site, after, depth) => {
-    const {source, output, limit} = state, {points} = source;
+    const {source, limit} = state, {points} = source;
     while (state.position < limit) {
       const literal = state.position;
       while (state.position < limit && points[state.position] !== OPEN && points[state.position] !== CLOSE) {
         charge(1);
         state.position++;
       }
-      if (!state.changed && state.position === limit) return valueTask(state.original, site, after);
+      if (state.output === null && state.position === limit) return valueTask(state.original, site, after);
+      const output = state.output ??= buffer();
       append(output, points.slice(literal, state.position));
       if (state.position === limit) break;
       charge(1);
       const point = points[state.position++];
-      state.changed = true;
       if (state.position < limit && points[state.position] === point) {
         state.position++;
         append(output, [point]);
@@ -182,22 +190,26 @@ export function textFormatting({state: execution, values, classes, charge, pytho
       state.position = (spec?.end ?? state.position) + 1;
       return select(start, {state, position, end, conversion, spec, depth, after}, site);
     }
-    return valueTask(state.changed ? values.string(output.points) : state.original, site, after);
+    const {output} = state;
+    const result = output === null ? source : output.first ?? values.string(output.points);
+    return valueTask(result, site, after);
   };
 
   return Object.freeze({
     start(original, args, keywords, keywordValues, site, after, depth, mapping = undefined) {
       const source = classes.payload(original);
       const named = new Map(keywords.map((name, index) => [name, keywordValues[index]]));
-      return next({original, source, args, named, mapping, output: buffer(), numbering: {nextIndex: 0n},
-        position: 0, limit: source.points.length, changed: false, nested: false}, site, after, depth);
+      return next({original, source, args, named, mapping, output: null, numbering: {nextIndex: 0n},
+        position: 0, limit: source.points.length, nested: false}, site, after, depth);
     },
     resume(value, record, site) {
       if (record.kind === "text-format-lookup") return resolve(value, record, site);
       if (record.kind === "text-format-converted") return renderSpec(value, record, site);
       if (record.kind === "text-format-spec") return format(record.receiver, value, record, site);
       const {state, depth, after} = record;
-      append(state.output, classes.payload(value).points);
+      // Nested specifications use an exact string. The outer writer can keep
+      // its first nonempty field until another field or literal needs a copy.
+      append(state.output, classes.payload(value).points, state.nested ? null : value);
       return next(state, site, after, depth);
     }
   });
