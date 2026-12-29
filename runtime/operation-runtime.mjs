@@ -3801,7 +3801,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
                 matchesException(nativeOwner, "SyntaxError") ? syntaxMessage(args[0], site, completion, depth) :
                 exceptionString(args[0], site, completion, depth, nativeOwner === "ImportError"); continue;
             }
-            if (nativeName === "__repr__") hard("UNSUPPORTED", "UnsupportedOperationError", "Default exception repr remains under #127");
+            if (nativeName === "__repr__") {
+              if (keywords.length) python("TypeError", "wrapper __repr__() takes no keyword arguments");
+              if (args.length !== 1) python("TypeError", "expected 0 arguments, got " + (args.length - 1));
+              task = exceptionRepr(args[0], site, completion, depth); continue;
+            }
           }
           const containerOwner = callable instanceof ValueMethod && CONTAINER_METHOD_NAMES.has(nativeName) ? values.typeName(classes.payload(callable.receiver)) : nativeOwner;
           if (CONTAINER_METHODS[containerOwner]?.includes(nativeName)) {

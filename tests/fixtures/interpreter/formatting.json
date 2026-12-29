@@ -58,7 +58,9 @@
     "LA389",
     "LA390",
     "LA391",
-    "LA392"
+    "LA392",
+    "LA393",
+    "LA394"
   ],
   "cases": [
     {
@@ -2774,6 +2776,40 @@
       "stage": "LA392",
       "source": "class Part:\n def __init__(self,name): self.name=name\n def __repr__(self):\n  print('argument',self.name)\n  return self.name\nerror=ValueError(Part('first'),Part('second'))\nprint('{0!r}'.format(error))\nclass Broken:\n def __repr__(self): raise ValueError('cannot display argument')\ntry: '{0!r:{1}}'.format(ValueError(Broken()))\nexcept ValueError as error: print(str(error))\nprint('{0!r}'.format(ValueError('fresh')))\n",
       "stdout": "argument first\nargument second\nValueError(first, second)\ncannot display argument\nValueError('fresh')\n"
+    },
+    {
+      "id": "str-format-inherited-exception-repr",
+      "stage": "LA393",
+      "source": "class Local(ValueError): pass\nclass Custom(Local):\n def __repr__(self): return 'custom'\nclass Arg:\n def __repr__(self): return 'm\u00e9s'\nprint('{0!r} {0!a}'.format(Local(Arg())))\nprint('{0!r}'.format(Custom('stored')))\nprint(BaseException.__repr__(Custom('stored')))\nprint(ValueError.__repr__(Local(8,9)))\nprint(Local().__repr__())\ntry: BaseException.__repr__(1)\nexcept TypeError as error: print(str(error))\ntry: Local().__repr__(1)\nexcept TypeError as error: print(str(error))\ntry: Local().__repr__(x=1)\nexcept TypeError as error: print(str(error))\n",
+      "stdout": "Local(m\u00e9s) Local(m\\xe9s)\ncustom\nCustom('stored')\nLocal(8, 9)\nLocal()\ndescriptor '__repr__' requires a 'BaseException' object but received a 'int'\nexpected 0 arguments, got 1\nwrapper __repr__() takes no keyword arguments\n"
+    },
+    {
+      "id": "str-format-exception-repr-argument-snapshot",
+      "stage": "LA393",
+      "source": "class Arg:\n def __repr__(self):\n  error.args=('changed',)\n  return 'first'\nerror=ValueError(Arg(),'second')\nprint('{0!r}'.format(error))\nprint('{0!r}'.format(error))\n",
+      "stdout": "ValueError(first, 'second')\nValueError('changed')\n"
+    },
+    {
+      "id": "str-format-recursive-exception-repr",
+      "stage": "LA393",
+      "source": "class Local(ValueError): pass\nitems=[]\nerror=Local(items)\nitems.append(error)\nprint('{0!r}'.format(error))\nerror.args=(error,)\ntry: '{0!r}'.format(error)\nexcept RecursionError: print('recursive')\nerror.args=('ready',)\nprint('{0!r}'.format(error))\n",
+      "stdout": "Local([Local([...])])\nrecursive\nLocal('ready')\n"
+    },
+    {
+      "id": "str-format-refinements-core-installed-report",
+      "stage": "LA394",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "source": "label='service ' + 'log'\nprint('{row[\uff10]}'.format_map({'row':[label]}) is label)\ntry: '{row[missing]!r}'.format(row=[label])\nexcept TypeError as error: print(str(error))\nprint('{error!a}'.format_map({'error':ValueError('caf\u00e9',3)}))\n",
+      "stdout": "True\nlist indices must be integers or slices, not str\nValueError('caf\\xe9', 3)\n"
+    },
+    {
+      "id": "str-format-refinements-owned-installed-report",
+      "stage": "LA394",
+      "source": "class Label(str): pass\nclass Field:\n def __format__(self,spec): return Label('d\u00e9mo')\nclass Problem(ValueError): pass\nfield=Field()\nprint(type('{field}'.format_map({'field':field})) is Label)\nprint(type('{field}{empty}'.format(field=field,empty='')) is str)\nprint('{error!r}'.format(error=Problem('d\u00e9mo')))\n",
+      "stdout": "True\nTrue\nProblem('d\u00e9mo')\n"
     }
   ]
 }
