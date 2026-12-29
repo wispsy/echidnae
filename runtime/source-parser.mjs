@@ -405,7 +405,6 @@ class Parser {
     if (!["Name", "Attribute", "Subscript"].includes(target.kind))
       this.fail("Only a single name, attribute or subscript can be annotated.", target);
     const simple = target.kind === "Name" && !this.grouped.has(target);
-    if (simple && !this.functionDepth) this.unsupported("Named module and class annotations are not adopted.", start);
     const annotation = this.annotationExpression();
     const value = this.eat("=") ? this.valueOperand(() => this.at("yield") ? this.expression() : this.expressionList()) : null;
     if (simple || value !== null) this.target(target);

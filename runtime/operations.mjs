@@ -179,7 +179,7 @@ export function completion(kind, fields = {}) {
     case "frame-update-boundary": record = {kind, receiver: fields.receiver, inplace: fields.inplace, context: fields.context, after}; break;
     case "frame-write":
     case "function-capture":
-    case "function-annotation-result":
+    case "function-annotation-result": case "namespace-annotation-lookup": case "namespace-annotation-result": case "namespace-annotation-cache":
     case "native-not-equal":
     case "native-method-hash":
     case "proxy-repr": case "relay": case "subclass-result": case "vars-result": case "property-name": record = {kind, receiver: fields.receiver, after}; break;
@@ -588,7 +588,7 @@ function visit(record) {
     case "frame-update-boundary": return [record.receiver, record.context, ...completionRoots(record.after)];
     case "frame-write":
     case "function-capture":
-    case "function-annotation-result":
+    case "function-annotation-result": case "namespace-annotation-lookup": case "namespace-annotation-result": case "namespace-annotation-cache":
     case "native-not-equal":
     case "native-method-hash":
     case "proxy-repr": case "relay": case "subclass-result": case "protocol-result": case "optional-truth": case "format-result": case "index-result": case "item-result": return [record.receiver, ...completionRoots(record.after)];

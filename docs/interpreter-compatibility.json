@@ -1544,8 +1544,8 @@
     {
       "id": "annotations-generics",
       "status": "partial",
-      "scope": "Optimized function locals and non-simple targets preserve assignment and operand effects. Ordinary signatures evaluate annotations lazily in defining scopes and cache successful value dictionaries.",
-      "gaps": "Named module and class annotations, direct __annotate__ and alternative formats, type parameters, type aliases and required generic aliases remain under #125.",
+      "scope": "Optimized function locals and non-simple targets preserve assignment and operand effects. Ordinary signatures and direct module and class declarations evaluate annotations lazily in their defining scopes and cache successful value dictionaries.",
+      "gaps": "Conditional namespace declarations, annotation metadata mutation and alternative formats, type parameters, type aliases and required generic aliases remain under #125.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -1566,7 +1566,10 @@
         "tests/fixtures/interpreter/annotations.json:non-simple-assigned-order",
         "tests/fixtures/interpreter/annotations.json:signature-evaluation-order",
         "tests/fixtures/interpreter/annotations.json:signature-annotation-class-scope",
-        "tests/fixtures/interpreter/annotations.json:signature-annotation-failure-retry"
+        "tests/fixtures/interpreter/annotations.json:signature-annotation-failure-retry",
+        "tests/fixtures/interpreter/annotations.json:module-annotation-late-read",
+        "tests/fixtures/interpreter/annotations.json:class-annotation-field-consumer",
+        "tests/fixtures/interpreter/annotations.json:class-annotation-late-namespace"
       ]
     },
     {

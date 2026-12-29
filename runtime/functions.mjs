@@ -239,6 +239,11 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     const dictionary = values.environmentDictionary(environment);
     frame.namespaceEnvironment = environment; return dictionary;
   };
+  const captureAnnotationNamespace = (annotator, frame) => {
+    if (frame.fn.kind !== "class") return;
+    classes.functionMetadata(annotator, "annotationClass", frame.locals.get("@source:class"));
+    classes.functionMetadata(annotator, "annotationNamespace", classNamespace(frame));
+  };
   const className = (frame, key) => (frame.fn.kind === "class" || frame.dynamicNamespace) && !frame.fn.globals?.includes(key) && !key.startsWith("@source:");
   const nameDictionary = (frame, key) => className(frame, key) && !frame.namespaceEnvironment && key === "__firstlineno__" && frame.namespaceOrder.has(key) ? null : className(frame, key) && frame.namespaceEnvironment ? frame.namespaceEnvironment.dictionary : !key.startsWith("@source:") && (frame.index === 0 || frame.fn.globals?.includes(key) ||
     !frame.locals.has(key) && !frame.closure.has(key)) ? frame.callable.globals.dictionaryIdentity ?? frame.callable.globals.dictionary : null;
@@ -278,7 +283,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
   };
   const loadName = (frame, name, site, after = null, globalOnly = false) => {
     const classOwner = frame.callable.annotationClass?.value;
-    const annotationNamespace = globalOnly ? null : classOwner instanceof ClassValue ?
+    const annotationNamespace = globalOnly || frame.locals.has(name) ? null : classOwner instanceof ClassValue ?
       classes.namespaceDictionary(classOwner) : frame.callable.annotationNamespace;
     const localNamespace = !globalOnly && (annotationNamespace != null || className(frame, name));
     const dictionary = annotationNamespace ?? (globalOnly ? frame.dynamicNamespace ? frame.callable.globals.dictionary : frame.callable.globals.dictionaryIdentity ?? frame.callable.globals.dictionary : nameDictionary(frame, name));
@@ -1012,11 +1017,18 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
         const annotator = stack.pop(), callable = stack.at(-1);
         if (!(annotator instanceof FunctionValue) || !(callable instanceof FunctionValue))
           hard("BYTECODE", "BytecodeError", "Function annotation attachment requires two functions.");
-        if (frame.fn.kind === "class") {
-          classes.functionMetadata(annotator, "annotationClass", frame.locals.get("@source:class"));
-          classes.functionMetadata(annotator, "annotationNamespace", classNamespace(frame));
-        }
+        captureAnnotationNamespace(annotator, frame);
         classes.functionMetadata(callable, "annotator", annotator);
+      } else if (op === "install-annotations") {
+        const annotator = stack.pop();
+        const name = frame.fn.kind === "class" ? "__annotate_func__" : "__annotate__";
+        if (!(annotator instanceof FunctionValue) || !frame.fn.locals.includes(name))
+          hard("BYTECODE", "BytecodeError", "Namespace annotation installation requires an annotation function and a binding.");
+        captureAnnotationNamespace(annotator, frame);
+        const task = store(frame, name, annotator);
+        if (task) dispatch(task);
+      } else if (op === "check-annotation-format") {
+        if (stack.pop() !== 1n) hard("UNSUPPORTED", "UnsupportedOperationError", "Namespace annotation evaluation requires the VALUE format.");
       }
       else if (op === "function" || op === "function-defaults" || op === "class" || op === "class-meta" || op === "class-keywords" || op === "class-expanded") {
         const owner = frame.pool;
@@ -1105,7 +1117,9 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
           if (op === "import-from" && frame.pool.code.version === 5 && !(receiver instanceof ModuleValue)) { read(attributeTask(receiver, arg, summary(frame, cursor))); return; }
           if (receiver instanceof ModuleValue) {
             const environment = receiver.environment, cell = environment.cells.get(arg);
-            if (frame.pool.code.version !== 5) {
+            if (arg === "__annotations__" && frame.pool.code.version >= 4)
+              read(attributeTask(receiver, arg, summary(frame, cursor), null, 0, op === "import-from" ? "import" : "get"));
+            else if (frame.pool.code.version !== 5) {
               const result = moduleContext.planAttribute(receiver, arg, op === "import-from", owner.name);
               if (result.kind === "value") stack.push(result.value);
               else state.pendingImport = {plan: result.plan, inheritedException: frame.activeException};

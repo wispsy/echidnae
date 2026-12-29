@@ -121,6 +121,8 @@ class Compiler {
       if (!scope.globals.has(name) && !scope.nonlocals.has(name)) scope.locals.add(name);
     };
     const storedNames = new WeakSet(), annotatedNames = new Map();
+    const namespaceFields = !parent || node.kind === "Class" ? new Set(node.body) : null;
+    const annotations = [];
     const target = value => {
       if (value.kind === "Name") { binding(value.name, value); storedNames.add(value); }
       else if (["List", "Tuple"].includes(value.kind)) value.items.forEach(target);
@@ -167,6 +169,10 @@ class Compiler {
         if (value.target.kind === "Name") {
           if (value.simple) annotatedNames.set(value.target.name, value);
           if (value.simple || value.value) target(value.target);
+          if (value.simple && namespaceFields) {
+            if (!namespaceFields.has(value)) this.fail("Conditional namespace annotations are not adopted.", value, "UNSUPPORTED", "bind");
+            annotations.push(this.annotationEntry(value.target.name, value.annotation));
+          }
         } else visit(value.target);
         if (value.value) visit(value.value);
         return;
@@ -186,18 +192,31 @@ class Compiler {
       if (declaration) this.bindingError("Annotated name conflicts with a scope declaration.", site,
         "annotated name '" + name + "' can't be " + declaration.declaration);
     }
+    if (annotations.length) {
+      binding(node.kind === "Class" ? "__annotate_func__" : "__annotate__", node);
+      if (node.kind === "Class") scope.locals.add("@source:class");
+      const annotator = this.annotationFunction(node, annotations, true);
+      this.annotatorOf.set(node, annotator);
+      this.bind(annotator, scope);
+    }
     return scope;
   }
-  signatureAnnotator(node) {
-    const annotationEntry = (name, value) => [
+  annotationEntry(name, value) {
+    return [
       {kind: "Literal", span: value.span, literal: {type: "str", codepoints: Array.from(name, char => char.codePointAt(0))}}, value,
     ];
+  }
+  signatureAnnotator(node) {
     const entries = ["posonly", "positional", "vararg", "kwonly", "kwarg"].flatMap(group =>
-      (node.params[group] ?? []).filter(param => param.annotation).map(param => annotationEntry(param.name, param.annotation)));
-    if (node.returns) entries.push(annotationEntry("return", node.returns));
-    if (!entries.length) return null;
+      (node.params[group] ?? []).filter(param => param.annotation).map(param => this.annotationEntry(param.name, param.annotation)));
+    if (node.returns) entries.push(this.annotationEntry("return", node.returns));
+    return entries.length ? this.annotationFunction(node, entries) : null;
+  }
+  annotationFunction(node, entries, publicValue = false) {
     const span = node.span;
-    return {kind: "Function", name: "__annotate__", span, params: {posonly: [], positional: [], kwonly: []},
+    const format = publicValue ? {name: "@source:" + this.tempSerial++, value: null, span} : null;
+    return {kind: "Function", name: "__annotate__", span, params: {posonly: format ? [format] : [], positional: [], kwonly: []},
+      ...(format ? {annotationFormat: format.name} : {}),
       body: [{kind: "Return", span, value: {kind: "Dict", span, entries}}]};
   }
   comprehensions(root) {
@@ -417,7 +436,7 @@ class Compiler {
     if (this.classes && !isModule && !isClass) fn.firstLine = node.decorators?.[0]?.span[0] ?? node.span[0];
     if (node.kind === "Function" && document && !stripDocument) fn.doc = this.constant(documentation, document);
     this.program.functions[scope.index] = fn;
-    const makeBlock = (nodes, expression = false) => {
+    const makeBlock = (nodes, expression = false, entry = false) => {
       this.charge(node);
       if (++this.blocks > FUNCTION_LIMITS.blocks) this.fail("Block budget exceeded.", node, "COMPILE_BUDGET");
       const instructions = [], spans = [], block = {kind: expression ? "expression" : "statement", instructions,
@@ -888,10 +907,18 @@ class Compiler {
           }
         } else this.fail("Statement is outside the source profile.", value);
       };
+      if (entry && node.annotationFormat) {
+        emit(node, "load", node.annotationFormat);
+        emit(node, "check-annotation-format");
+      }
+      if (entry && (isClass || isModule) && this.annotatorOf.has(node)) {
+        emit(node, "function", this.scopeOf.get(this.annotatorOf.get(node)).index);
+        emit(node, "install-annotations");
+      }
       for (const value of nodes) expression ? expr(value) : statement(value);
       emit(nodes.at(-1) || node, "end"); return id;
     };
-    fn.body = makeBlock(node.body); fn.locals = [...scope.locals].sort();
+    fn.body = makeBlock(node.body, false, true); fn.locals = [...scope.locals].sort();
     if (this.classes && !isModule && !isClass) {
       // Optimized namespace order is parameters, ordinary locals, then cells.
       // Captured parameters stay in their parameter positions.

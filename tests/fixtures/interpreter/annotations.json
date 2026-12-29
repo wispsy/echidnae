@@ -5,7 +5,8 @@
   "reference_version": "3.14.7",
   "implemented_stages": [
     "LA415",
-    "LA416"
+    "LA416",
+    "LA417"
   ],
   "cases": [
     {
@@ -223,6 +224,105 @@
       "stage": "LA416",
       "source": "def validate(items: tuple[str] | None) -> None:\n    return items[0]\nprint(validate(('ok',)))\n",
       "stdout": "ok\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "module-annotation-late-read",
+      "stage": "LA417",
+      "source": "import record\nprint(record.item, record.__annotations__)\nprint(record.__annotations__ is record.__annotations__)\nrecord.update(8)\nprint(record.__annotations__, record.__annotate__(1))\n",
+      "imports": [
+        "record"
+      ],
+      "modules": [
+        {
+          "name": "record",
+          "package": false,
+          "imports": [],
+          "source": "Alias=6\nitem: Alias=9\nlabel: 'display'\nAlias=7\ndef update(value):\n    global Alias\n    Alias=value\n"
+        }
+      ],
+      "stdout": "9 {'item': 7, 'label': 'display'}\nTrue\n{'item': 7, 'label': 'display'} {'item': 8, 'label': 'display'}\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "module-annotation-from-import",
+      "stage": "LA417",
+      "source": "from record import __annotations__ as fields\nimport record\nprint(fields, fields is record.__annotations__)\n",
+      "imports": [
+        "record"
+      ],
+      "modules": [
+        {
+          "name": "record",
+          "package": false,
+          "imports": [],
+          "source": "name: 'field'\n"
+        }
+      ],
+      "stdout": "{'name': 'field'} True\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "module-annotation-failure-retry",
+      "stage": "LA417",
+      "source": "import record\ntry: record.__annotations__\nexcept NameError: print('unresolved')\nrecord.update(7)\nprint(record.__annotations__)\n",
+      "imports": [
+        "record"
+      ],
+      "modules": [
+        {
+          "name": "record",
+          "package": false,
+          "imports": [],
+          "source": "field: Missing\ndef update(value):\n    global Missing\n    Missing=value\n"
+        }
+      ],
+      "stdout": "unresolved\n{'field': 7}\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "class-annotation-field-consumer",
+      "stage": "LA417",
+      "source": "def record(cls):\n    def names(self):\n        return tuple(cls.__annotations__)\n    cls.fields=names\n    return cls\n@record\nclass Report:\n    title: 'heading'\n    count: int = 7\n    delimiter: 'separator' = '-'\n    __private: 'hidden'\nreport=Report()\nprint(report.fields(), report.count, report.delimiter)\nprint(list(Report.__dict__).count('title'), Report.__annotations__['count'] is int)\nclass Child(Report): pass\nprint(Child.__annotations__, Child.__annotate__ is None)\n",
+      "stdout": "('title', 'count', 'delimiter', '_Report__private') 7 -\n0 True\n{} True\n"
+    },
+    {
+      "id": "class-annotation-late-namespace",
+      "stage": "LA417",
+      "source": "Key = 'module'\ndef outer():\n    Outer='closure'\n    class Record:\n        one: Key\n        two: Late\n        three: Outer\n        Key='class'\n        Late=2\n    return Record\nR=outer()\nR.Late=3\nprint('__annotations__' in R.__dict__)\nprint(R.__annotations__)\nprint(R.__annotations__ is R.__dict__['__annotations_cache__'])\n",
+      "stdout": "False\n{'one': 'class', 'two': 3, 'three': 'closure'}\nTrue\n"
+    },
+    {
+      "id": "class-annotation-duplicate-declaration-order",
+      "stage": "LA417",
+      "source": "events=[]\ndef value(item):\n    events.append(item)\n    return item\nclass Record:\n    x: value(1)\n    y: value(2)\n    x: value(3)\nprint(events)\nprint(Record.__annotations__, events)\n",
+      "stdout": "[]\n{'x': 3, 'y': 2} [1, 2, 3]\n"
+    },
+    {
+      "id": "class-annotation-explicit-namespace-entry",
+      "stage": "LA417",
+      "source": "class Record:\n    field: missing()\n    __annotations__={'custom': 7}\nprint(Record.__annotations__)\n",
+      "stdout": "{'custom': 7}\n"
+    },
+    {
+      "id": "conditional-namespace-annotation-deferred",
+      "stage": "Future",
+      "source": "if True:\n    value: int=7\nprint(value)\n",
+      "stdout": "7\n",
+      "owner": "#125",
+      "boundary": "Control-flow-dependent namespace annotations are separately scoped.",
       "profiles": [
         "core-source/1",
         "classes-source/1"

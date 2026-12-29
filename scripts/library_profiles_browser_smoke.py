@@ -20,11 +20,12 @@ from echidnae.python.interpreter import build_interpreter, read_interpreter
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False, require_installed=False):
+def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False, annotations=False, require_installed=False):
     if require_installed:
         assert not Path(echidnae.python.__file__).resolve().is_relative_to(ROOT)
     profile = 'pattern-abcs/1' if pattern_abcs else 'operator/1'
-    language = {'language_profile': 'classes-source/1'} if pattern_abcs else {}
+    language = {'language_profile': 'classes-source/1'} if pattern_abcs or annotations else {}
+    templates = templatelib or annotations
     missing = 'from collections.abc import Mapping' if pattern_abcs else 'import operator'
     program = None
     if pattern_abcs:
@@ -38,10 +39,11 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
         profile, missing = 'colorsys-hsv/1', 'from colorsys import rgb_to_hsv'
         program = (ROOT / 'examples/interpreter_colorsys.py').read_text(encoding='utf-8')
         expected = subprocess.check_output([sys.executable, '-I', '-c', program], text=True, timeout=5)
-    elif templatelib:
+    elif templates:
         assert sys.version_info[:3] == (3, 14, 7)
         profile, missing = 'templatelib/1', 'from string.templatelib import Template'
-        program = (ROOT / 'examples/interpreter_template_report.py').read_text(encoding='utf-8')
+        filename = 'interpreter_annotation_report.py' if annotations else 'interpreter_template_report.py'
+        program = (ROOT / 'examples' / filename).read_text(encoding='utf-8')
         expected = subprocess.check_output([sys.executable, '-I', '-X', 'utf8', '-c', program],
                                            text=True, encoding='utf-8', timeout=5)
     checks, common = [], []
@@ -57,7 +59,7 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
             assert record['name'] == 'colorsys' and record['imports'] == []
             license_path = root / 'site/nested/full' / record['notice']['path']
             assert license_path.read_bytes() == (ROOT / 'runtime/licenses/CPYTHON.txt').read_text(encoding='utf-8').encode()
-        if templatelib:
+        if templates:
             package, module = full['libraries']
             assert package['name'] == 'string' and package['package']
             assert module['name'] == 'string.templatelib' and not module['package']
@@ -66,7 +68,7 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
             assert notice_path.read_bytes() == (ROOT / 'runtime/licenses/CPYTHON.txt').read_text(encoding='utf-8').encode()
         reduced = build_interpreter(source, core_engine, root / 'reduced', title='Reduced library profile', **language)
         bad = build_interpreter(source, full_engine, root / 'site/bad', title='Changed library', **language)
-        damaged_record = bad['libraries'][-1] if templatelib else bad['libraries'][0]
+        damaged_record = bad['libraries'][-1] if templates else bad['libraries'][0]
         (root / 'site/bad' / damaged_record['source']['path']).write_bytes(b'changed library source')
         server = Server(('127.0.0.1', 0), partial(Handler, directory=str(root / 'site')))
         server.paths = []
@@ -117,7 +119,7 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
                         run(full_page, program, expected)
                         checks.append({'colorsys-hsv/1': 'installed-colorsys-palette',
                                        'pattern-abcs/1': 'installed-abc-eligibility-report',
-                                       'templatelib/1': 'installed-template-report'}[profile])
+                                       'templatelib/1': 'installed-annotation-report' if annotations else 'installed-template-report'}[profile])
                     else:
                         run(full_page, 'import operator\nprint(operator.add(9007199254740993,1))', '9007199254740994\n')
                         refused(full_page, 'import operator\noperator.floordiv(1,0)', 'ZeroDivisionError:')
@@ -128,7 +130,7 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
                         refused(full_page, missing + '\nrgb_to_hsv(0.0, -0.5, -1.0)', 'ZeroDivisionError:')
                         assert 'sources/colorsys.py:' in full_page.locator('#diagnostic').inner_text()
                         checks.append('selected-colorsys-api-and-source-failure')
-                    if templatelib:
+                    if templates:
                         refused(full_page, 'from string import capwords', 'ImportError:')
                         refused(full_page, missing + '\nTemplate(1)', 'TypeError:')
                         checks.append('templatelib-selected-api-and-constructor-failure')
@@ -204,11 +206,12 @@ if __name__ == '__main__':
     selection.add_argument('--pattern-abcs', action='store_true')
     selection.add_argument('--colorsys', action='store_true')
     selection.add_argument('--templatelib', action='store_true')
+    selection.add_argument('--annotations', action='store_true')
     parser.add_argument('--require-installed', action='store_true')
     parser.add_argument('--report', type=Path, default=Path('build/library-console-browser-report.json'))
     args = parser.parse_args()
     report = smoke(args.channel, pattern_abcs=args.pattern_abcs, colorsys=args.colorsys, templatelib=args.templatelib,
-                   require_installed=args.require_installed)
+                   annotations=args.annotations, require_installed=args.require_installed)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     print(json.dumps(report['summary']))
