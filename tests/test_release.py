@@ -97,6 +97,26 @@ class ReleaseTests(unittest.TestCase):
                     )
 
 
+    def test_npm_deployment_requires_bytes_and_tags_independent_of_storefront_readme(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            directory = Path(temporary)
+            archive, version, metadata = npm_package(directory)
+            metadata["readme"] = ""
+            with patch.object(state, "time", FakeClock()), patch.object(state, "urlopen", side_effect=[
+                json_response(version), json_response(metadata), io.BytesIO(archive.read_bytes()),
+            ]):
+                self.assertTrue(state.wait_for_npm(directory, 101, npm_tags=("alpha", "latest")))
+            metadata["dist-tags"]["latest"] = "0.3.0-alpha.6"
+            with patch.object(state, "time", FakeClock()), patch.object(state, "urlopen", side_effect=[
+                json_response(version), json_response(metadata),
+            ]):
+                self.assertFalse(state.wait_for_npm(directory, 101, npm_tags=("alpha", "latest")))
+            metadata["dist-tags"]["latest"] = version["version"]
+            with patch.object(state, "time", FakeClock()), patch.object(state, "urlopen", side_effect=[
+                json_response(version), json_response(metadata), io.BytesIO(b"corrupt"),
+            ]), self.assertRaisesRegex(ValueError, "Downloaded npm tarball differs"):
+                state.wait_for_npm(directory, 101, npm_tags=("alpha", "latest"))
+
     def test_npm_wait_backoff_uses_remaining_shared_deadline(self):
         clock = FakeClock()
         with patch.object(state, "time", clock), patch.object(state, "check", return_value=False) as check:
