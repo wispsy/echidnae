@@ -54,7 +54,8 @@
     "LA363",
     "LA386",
     "LA387",
-    "LA388"
+    "LA388",
+    "LA389"
   ],
   "cases": [
     {
@@ -2704,6 +2705,22 @@
       "stage": "LA388",
       "source": "class Text(str): pass\nclass First:\n def __format__(self,spec):\n  print('first')\n  return Text('first')\nclass Later:\n def __format__(self,spec):\n  print('later',spec)\n  if spec: raise ValueError('later failure')\n  return ''\ntry: '{0}{1:fail}'.format(First(),Later())\nexcept ValueError as error: print(str(error))\nprint(type('{a}{b}'.format_map({'a':First(),'b':Later()})) is str)\nprint(type('{1}{0}'.format(First(),Later())) is Text)\n",
       "stdout": "first\nlater fail\nlater failure\nfirst\nlater \nTrue\nlater \nfirst\nTrue\n"
+    },
+    {
+      "id": "str-format-sequence-key-diagnostics",
+      "stage": "LA389",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "source": "for row in ([1],(1,),'a',range(1)):\n for pattern in ('{0[name]}','{0[-1]}','{0[9223372036854775807]}','{0[\uff11]}'):\n  try: print(pattern.format(row))\n  except (IndexError,TypeError) as err: print(str(err))\nprint('{0[\u0660]} {0[\uff10]}'.format('\u00e5'))\n",
+      "stdout": "list indices must be integers or slices, not str\nlist indices must be integers or slices, not str\nlist index out of range\nlist index out of range\ntuple indices must be integers or slices, not str\ntuple indices must be integers or slices, not str\ntuple index out of range\ntuple index out of range\nstring indices must be integers, not 'str'\nstring indices must be integers, not 'str'\nstring index out of range\nstring index out of range\nrange indices must be integers or slices, not str\nrange indices must be integers or slices, not str\nrange object index out of range\nrange object index out of range\n\u00e5 \u00e5\n"
+    },
+    {
+      "id": "str-format-map-sequence-diagnostics",
+      "stage": "LA389",
+      "source": "class Row(list): pass\nrows=Row(['ok'])\nprint('{record[\u0660]}'.format_map({'record':rows}))\ntry: '{record[id]}'.format_map({'record':rows})\nexcept TypeError as error: print(str(error))\ntry: '{record[1]}'.format_map({'record':rows})\nexcept IndexError as error: print(str(error))\ntry: '{record}'.format_map(rows)\nexcept TypeError as error: print(str(error))\n",
+      "stdout": "ok\nlist indices must be integers or slices, not str\nlist index out of range\nlist indices must be integers or slices, not str\n"
     }
   ]
 }
