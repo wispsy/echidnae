@@ -86,6 +86,9 @@ Browser differential requests use two concurrent fresh workers, with the same
 10-second per-case deadline and results retained in input order. A failure
 terminates the active pool before the browser closes. Set
 `POCKET_PYTHON_BROWSER_WORKERS=1` for a serial comparison (accepted range: 1–8).
+The loopback fixture server keeps HTTP connections open and buffers the burst
+of module imports when fresh workers start. This applies to the local
+conformance transport while each case still creates and closes its own worker.
 `scripts/benchmark_browser_workers.py --repeats 3` compares 1/2/4/8 workers on
 the complete exceptions corpus and requires identical ordered results, including
 resource/teardown observations. Use `--corpus PATH` for another corpus. It writes
