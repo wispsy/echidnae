@@ -1,0 +1,69 @@
+# Track A acceptance and remaining work
+
+The [Track A gates](https://github.com/wispsy/echidnae/issues/600) use pinned
+CPython 3.14.7 and independent Node and Chromium execution. The
+[compatibility inventory](interpreter-compatibility.md) records exact language
+and builtin scope. Its source audit has 141 owned refusal sites and 23 boundary
+fixtures across 73 corpora. A refusal site can cover several cases, and several
+sites can protect the same contract. Use the versioned corpus results, exact API
+coverage, qualified workloads and candidate gates as distinct measurements.
+
+## A+ RGB and HSV workload
+
+Select `colorsys-hsv/1` to use `colorsys.rgb_to_hsv(r, g, b)` and
+`colorsys.hsv_to_rgb(h, s, v)` in either source profile. The module uses no
+imports or host capabilities. The shipped profile contains the two original
+CPython 3.14.7 function definitions and the complete CPython notice. The pinned
+original source, Shimify reduction and provenance are in the
+[fixture guide](../tests/fixtures/interpreter/colorsys/README.md).
+
+The [palette workload](../examples/interpreter_colorsys.py) runs unchanged
+with both original and reduced modules. The corpus compares exact output,
+RGB ties and zero, wrapped hues, keyword binding, and failure classes. It also
+compares the missing-argument and division-by-zero messages. Other diagnostic
+wording and arbitrary numeric inputs are outside the measured workload.
+Tests exercise both source profiles using drain and parked collection on
+Node and Chromium, the installed npm tarball, and the wheel-built offline
+console. The reduced module supplies neither RGB/HLS nor RGB/YIQ exports.
+
+On the Python side, select `--library-profile colorsys-hsv/1` on the
+`echidnae-python interpreter-web` command with the reviewed engine assets.
+For JavaScript, pass the profile and verified source and notice records to
+`compileProfileSource`. Reproduce the local comparisons and console checks
+with the shared runner.
+
+```sh
+uv run --no-sync python scripts/run_tests.py focused browser --feature colorsys
+```
+
+## A2 exceptions and formatting
+
+| Area | Next bounded acceptance | Owner |
+| --- | --- | --- |
+| Ordinary exceptions | Qualify traceback objects and mutation, note export and residual native metadata against named source and lifecycle cases. Keep sparse type-key traces in their own fixture. | [#124](https://github.com/wispsy/echidnae/issues/124), [#759](https://github.com/wispsy/echidnae/issues/759) |
+| Exception groups | Exercise subgroup derivation, split/merge, `except*` reraising and ownership during cancellation. | [#124](https://github.com/wispsy/echidnae/issues/124) |
+| Text rendering | Define a measured set of specialized native representations and locale cases. Keep other locales explicit and capture residual malformed f-string messages separately from valid execution. | [#127](https://github.com/wispsy/echidnae/issues/127) |
+| Template strings | First qualify structured `Template` and `Interpolation` values, then connect valid source and the selected library API. | [#127](https://github.com/wispsy/echidnae/issues/127) |
+
+The template-string probe compiled plain, raw interpolation and adjacent
+t-string forms under CPython and observed explicit source refusals in both
+Echidnae profiles. CPython preserves the original value and conversion metadata.
+In `t"header {x = :>{w}}"` with `x = 5` and `w = 3`, the strings are
+`('header x = ', '')`, the value is `5`, the expression is `'x'`, the
+conversion is `None` and the computed format spec is `'>3'`. Adjacent
+`t"x" t"y"` coalesces the literal text. Qualify those observations with
+left-to-right evaluation, original value identity, empty segments, escaped
+braces and interruption before broadening diagnostics. An import statement
+for `string.templatelib` compiles, but no reviewed library profile supplies
+that module. Native types, compilation and the import contract each need
+independent evidence.
+
+## A3–A5 compatibility gates
+
+| Gate | Remaining work | Acceptance |
+| --- | --- | --- |
+| A3 language and builtins | Remaining ordered containers, binary/set/buffer APIs, delegated generator protocol forms, and deferred annotations and generics. | Expand exact language and API cases with ownership, comparison and refusal evidence. [#116](https://github.com/wispsy/echidnae/issues/116), [#117](https://github.com/wispsy/echidnae/issues/117), [#120](https://github.com/wispsy/echidnae/issues/120), [#125](https://github.com/wispsy/echidnae/issues/125) |
+| A3 async language | Coroutines, native await, async iteration and context managers, and cancellation. | Qualify language semantics on the owned execution machine. Keep scheduling, device capabilities and application acceptance under the shared host contract. [#34](https://github.com/wispsy/echidnae/issues/34), [#601](https://github.com/wispsy/echidnae/issues/601) |
+| A4 standard library | Measure the selected `json`, `math` and seeded `random.Random` APIs, then select later collection, iteration and typing APIs from real workloads. | Keep a per-module API register with exact signatures, import/resource closure, diagnostics, notices and target results. [#126](https://github.com/wispsy/echidnae/issues/126) |
+| A4 packages | Probe a pinned downstream pure-Python use distinct from the standard-library palette. | Record original and reduced source, exact entry points, independent execution, offline behavior and omitted dependencies. [#128](https://github.com/wispsy/echidnae/issues/128) |
+| A5 support claim | Reconcile the full declared Python 3.14 scope, with browser host restrictions and native extension ABI recorded explicitly. | Account for supported, refused, divergent and untested cases in a versioned inventory. Evaluate release readiness against its installed-artifact and host gates. [#600](https://github.com/wispsy/echidnae/issues/600), [#36](https://github.com/wispsy/echidnae/issues/36) |
