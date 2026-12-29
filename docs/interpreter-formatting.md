@@ -444,3 +444,11 @@ arguments. A single argument is rendered without a tuple comma. Each
 argument uses its own `__repr__` in order, including when `!r` or `!a` triggers
 the conversion. Classes-source/1 admits inherited and explicit
 `BaseException.__repr__` calls and preserves owned exception overrides.
+
+Ordinary exception string display renders zero arguments as an empty string,
+one through its string conversion, and multiple through the representation of
+the stored tuple. KeyError's inherited string descriptor uses the argument's
+representation for the single-argument case. Explicit BaseException
+descriptor calls use its own conversion rules even for a KeyError receiver.
+A tuple conversion keeps its original arguments through suspension or
+mutation of the exception's `args`, and a failed callback stops the display.

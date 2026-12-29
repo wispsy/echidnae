@@ -260,14 +260,14 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const suffix = values.string(Array.from(text, char => char.codePointAt(0))); state.temporaries.push(suffix);
     return unaryTask("str", value.nativeFields.get("msg"), site, continuation("syntax-message", {receiver: value, suffix, after}), depth);
   };
-  const exceptionString = (value, site, after, depth, importMessage = false) => {
+  const exceptionString = (value, site, after, depth, owner = "BaseException") => {
     if (++depth > maxDepth) python("RecursionError", "maximum exception formatting depth exceeded");
-    if (importMessage && !value.nativeFieldBoundaries?.has("msg")) {
+    if (owner === "ImportError" && !value.nativeFieldBoundaries?.has("msg")) {
       const message = value.nativeFields.get("msg");
       if (message instanceof StringValue) return valueTask(message, site, after);
     }
     if (value.args.length > 1) return unaryTask("repr", classes.exceptionArgs(value), site, after, depth);
-    return value.args.length ? unaryTask(value.name === "KeyError" ? "repr" : "str", value.args[0], site, after, depth) :
+    return value.args.length ? unaryTask(owner === "KeyError" ? "repr" : "str", value.args[0], site, after, depth) :
       valueTask(values.string(Array.from(value.message, char => char.codePointAt(0))), site, after);
   };
   const finishExceptionRepr = (name, rendered, single, site, after) => {
@@ -3606,7 +3606,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               if (matchesException(value.name, "SyntaxError")) { task = syntaxMessage(value, site, completion, depth); continue; }
               if (value.name === "UnicodeTranslateError") { task = translateMessage(value, site, completion, depth); continue; }
               if (["UnicodeEncodeError", "UnicodeDecodeError"].includes(value.name)) { task = codecMessage(value, site, completion, depth); continue; }
-              task = exceptionString(value, site, completion, depth, matchesException(value.name, "ImportError")); continue;
+              task = exceptionString(value, site, completion, depth, matchesException(value.name, "ImportError") ? "ImportError" : value.name); continue;
             }
             if (!userProtocol(value)) {
               if (containerDisplay(value)) { task = representContainer(value, site, completion, depth); continue; }
@@ -3795,11 +3795,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               task = valueTask(null, site, completion); continue;
             }
             if (nativeName === "__str__") {
-              if (args.length !== 1 || keywords.length || !(args[0] instanceof ExceptionValue)) python("TypeError", "Exception __str__ requires one receiver");
+              if (keywords.length) python("TypeError", "wrapper __str__() takes no keyword arguments");
+              if (args.length !== 1) python("TypeError", "expected 0 arguments, got " + (args.length - 1));
               task = nativeOwner === "UnicodeTranslateError" ? translateMessage(args[0], site, completion, depth) :
                 ["UnicodeEncodeError", "UnicodeDecodeError"].includes(nativeOwner) ? codecMessage(args[0], site, completion, depth) :
                 matchesException(nativeOwner, "SyntaxError") ? syntaxMessage(args[0], site, completion, depth) :
-                exceptionString(args[0], site, completion, depth, nativeOwner === "ImportError"); continue;
+                exceptionString(args[0], site, completion, depth, nativeOwner); continue;
             }
             if (nativeName === "__repr__") {
               if (keywords.length) python("TypeError", "wrapper __repr__() takes no keyword arguments");
