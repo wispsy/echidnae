@@ -45,3 +45,11 @@ print(reading.line())
 annotations = reading.line.__annotations__
 print(annotations["width"] is OutputWidth, annotations["return"] is LineResult)
 print(annotations is Reading.line.__annotations__, events)
+
+
+def samples() -> tuple[OutputWidth, ...]:
+    return (7, 11)
+
+
+sample_type = samples.__annotations__["return"]
+print(sample_type, samples(), sample_type.__origin__ is tuple)

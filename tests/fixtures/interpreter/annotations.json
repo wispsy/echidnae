@@ -7,7 +7,8 @@
     "LA415",
     "LA416",
     "LA417",
-    "LA419"
+    "LA419",
+    "LA421"
   ],
   "cases": [
     {
@@ -384,6 +385,44 @@
       "stage": "LA419",
       "source": "kind=type(...)\nprint(kind.__name__,kind() is ...,hash(...)==hash(Ellipsis),object.__hash__(...)==hash(...))\ntry: kind(7)\nexcept TypeError as error: print(error)\n",
       "stdout": "ellipsis True True True\nEllipsisType takes no arguments\n"
+    },
+    {
+      "id": "generic-alias-shape",
+      "stage": "LA421",
+      "source": "row = tuple[int, ...]\nprint(row, repr(row), str(row))\nprint(row.__origin__ is tuple, row.__args__[0] is int, row.__args__[1] is Ellipsis)\nprint(row.__parameters__, row.__unpacked__, bool(row))\nprint(row == tuple[int, ...], row is tuple[int, ...], row != list[int, ...])\nprint(tuple[()], list[None], frozenset['Future'])\n",
+      "stdout": "tuple[int, ...] tuple[int, ...] tuple[int, ...]\nTrue True True\n() False True\nTrue False True\ntuple[()] list[None] frozenset['Future']\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "generic-alias-nesting-and-signature",
+      "stage": "LA421",
+      "source": "def read(row: tuple[Entry, ...]) -> tuple[str, list[Entry]]:\n    return {}\nEntry = int\nfirst = read.__annotations__\nprint(first, first is read.__annotations__)\nprint(first['row'].__args__[0] is Entry)\n",
+      "stdout": "{'row': tuple[int, ...], 'return': tuple[str, list[int]]} True\nTrue\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "generic-alias-dictionary-keys",
+      "stage": "LA421",
+      "source": "left = dict[str, tuple[int, ...]]\nright = dict[str, tuple[int, ...]]\nvalues = {left: 'row'}\nprint(hash(left) == hash(right), values[right], len({left, right}))\nprint(left.__class__.__module__, left.__class__.__name__)\nprint(type[int], set[str])\n",
+      "stdout": "True row 1\ntypes GenericAlias\ntype[int] set[str]\n",
+      "profiles": [
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "generic-alias-user-class-identity",
+      "stage": "LA421",
+      "source": "class Entry:\n    pass\nvalue = tuple[Entry, ...]\nprint(value.__args__[0] is Entry)\nprint(value == tuple[Entry, ...])\nprint(value.__origin__.__name__)\n",
+      "stdout": "True\nTrue\ntuple\n",
+      "profiles": [
+        "classes-source/1"
+      ]
     }
   ]
 }

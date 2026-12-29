@@ -51,6 +51,15 @@ class InterpolationValue {
   }
 }
 export const TEMPLATE_TYPE_NAMES = Object.freeze(["Template", "Interpolation", "TemplateIter"]);
+export const GENERIC_ALIAS_ORIGINS = Object.freeze(["dict", "frozenset", "list", "set", "tuple", "type"]);
+export class GenericAliasValue {
+  constructor(origin, args, parameters) {
+    this.origin = origin;
+    this.args = args;
+    this.parameters = parameters;
+    Object.freeze(this);
+  }
+}
 class ComplexValue {
   constructor(real, imag) { this.real = real; this.imag = imag; Object.freeze(this); }
 }
@@ -135,6 +144,36 @@ export class ValueRuntime {
   }
   make(bytes, children, create) { return this.memory ? this.memory.allocate(bytes, children, create) : create(); }
   resize(value, bytes, children) { this.memory?.resize(value, bytes, children); }
+  genericAlias(origin, index, isType) {
+    const args = index instanceof TupleValue ? index : this.tuple([index]);
+    this.charge(args.items.length + 1);
+    if (args.items.some(item => !(item === null || item instanceof GenericAliasValue ||
+        item instanceof EllipsisValue || item instanceof StringValue || isType(item))))
+      this.fail("UnsupportedOperationError", "This generic alias argument is outside the adopted type-expression profile.", "UNSUPPORTED");
+    const leave = this.memory?.enter(() => [origin, args], {charge: this.charge});
+    try {
+      const parameters = this.tuple([]);
+      return this.make(72, [origin, args, parameters], () => new GenericAliasValue(origin, args, parameters));
+    } finally { leave?.(); }
+  }
+  typeExpressionText(value, depth = 0) {
+    this.depth(depth);
+    this.charge(1);
+    if (value instanceof GenericAliasValue) {
+      const parts = value.args.items.map(item => this.typeExpressionText(item, depth + 1));
+      const length = parts.reduce((total, part) => total + part.length + 2, value.origin.name.length + 2);
+      this.limit(length <= VALUE_LIMITS.text, "Generic alias representation length budget exceeded.");
+      this.charge(length);
+      return value.origin.name + "[" + (parts.length ? parts.join(", ") : "()") + "]";
+    }
+    if (value instanceof BuiltinValue) return value.name;
+    if (value instanceof ClassValue) {
+      const name = this.text(value.identityQualname) ?? value.qualname;
+      return value.module === "builtins" ? name : value.module + "." + name;
+    }
+    if (value instanceof EllipsisValue) return "...";
+    return this.text(this.repr(value));
+  }
   isTemplate(value) { return value instanceof TemplateValue; }
   isInterpolation(value) { return value instanceof InterpolationValue; }
   isTemplateValue(value) { return this.isTemplate(value) || this.isInterpolation(value); }
@@ -547,6 +586,8 @@ export class ValueRuntime {
     return this.string(points);
   }
   repr(value) {
+    if (value instanceof GenericAliasValue)
+      return this.string(Array.from(this.typeExpressionText(value), char => char.codePointAt(0)));
     if (value instanceof FloatValue) return this.string(Array.from(reprReal(value.value, this.charge), char => char.codePointAt(0)));
     if (value instanceof ComplexValue)
       return this.string(Array.from(reprComplex(value.real, value.imag, this.charge), char => char.charCodeAt(0)));
@@ -843,6 +884,7 @@ export class ValueRuntime {
   }
   typeName(value) {
     this.charge(1);
+    if (value instanceof GenericAliasValue) return "GenericAlias";
     if (this.isTemplate(value)) return "Template";
     if (this.isInterpolation(value)) return "Interpolation";
     if (value instanceof EllipsisValue) return "ellipsis";
@@ -1198,7 +1240,7 @@ export class ValueRuntime {
   }
   truth(value) {
     this.charge(1);
-    if (this.isTemplateValue(value) || value instanceof EllipsisValue) return true;
+    if (this.isTemplateValue(value) || value instanceof GenericAliasValue || value instanceof EllipsisValue) return true;
     if (value instanceof MemoryViewValue) { this.liveView(value); return value.length !== 0; }
     if (value instanceof NotImplementedValue) this.fail("TypeError", "NotImplemented should not be used in a boolean context");
     if (value === null) return false;
@@ -1226,6 +1268,9 @@ export class ValueRuntime {
   }
   equal(left, right, depth = 0) {
     this.depth(depth); this.charge(1);
+    if (left instanceof GenericAliasValue || right instanceof GenericAliasValue)
+      return left === right || left instanceof GenericAliasValue && right instanceof GenericAliasValue &&
+        left.origin === right.origin && this.equal(left.args, right.args, depth + 1);
     if (this.isTemplateValue(left) || this.isTemplateValue(right) || left instanceof EllipsisValue || right instanceof EllipsisValue) return left === right;
     const nativeLeft = this.nativeMethodIdentity(left), nativeRight = this.nativeMethodIdentity(right);
     if (nativeLeft && nativeRight) return nativeLeft[0] === nativeRight[0] && nativeLeft[1] === nativeRight[1];
@@ -1332,6 +1377,7 @@ export class ValueRuntime {
     this.fail("TypeError", "Ordering requires matching adopted sequences or numeric values.");
   }
   hash(value, depth = 0) {
+    if (value instanceof GenericAliasValue) return "p:" + this.pythonHash(value, depth);
     this.depth(depth); this.charge(1);
     if (this.isTemplateValue(value)) return "identity:" + this.identityHash(value);
     if (value instanceof FrameLocalsValue) this.fail("TypeError", "unhashable type: 'FrameLocalsProxy'");
@@ -1429,6 +1475,8 @@ export class ValueRuntime {
   }
   pythonHash(value, depth = 0) {
     this.depth(depth); this.charge(1);
+    if (value instanceof GenericAliasValue)
+      return this.hashResult(this.identityHash(value.origin) ^ this.pythonHash(value.args, depth + 1));
     if (this.exactViewKey(value)) return this.int(this.exactScalarHash(value));
     if (value instanceof FrameLocalsValue) this.fail("TypeError", "unhashable type: 'FrameLocalsProxy'");
     if (value instanceof ClassNamespaceValue) this.fail("TypeError", "unhashable type: 'mappingproxy'");
@@ -2203,6 +2251,7 @@ export function encodeValue(value) {
 // Logical byte costs and explicit edges for the lifetime/accounting layer.
 // Primitive BigInts are conservatively counted per root/edge; object aliases once.
 export function valueLayout(value) {
+  if (value instanceof GenericAliasValue) return {bytes: 72, children: [value.origin, value.args, value.parameters]};
   if (value instanceof TemplateValue) return {bytes: 80, children: [value.strings, value.interpolations]};
   if (value instanceof InterpolationValue) return {bytes: 96, children: [value.value, value.expression, value.conversion, value.format_spec]};
   if (value instanceof TextFormatBuffer)

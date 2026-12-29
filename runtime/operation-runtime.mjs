@@ -7,7 +7,7 @@ import {dynamicEvaluator} from "./dynamic-evaluation.mjs";
 import {dynamicCompiler} from "./dynamic-source.mjs";
 import {NATIVE_SUBCLASS_BASES, CONTAINER_METHODS, CONTAINER_METHOD_NAMES} from "./class-values.mjs";
 import {ARITHMETIC_SLOTS, ORDERING_SLOTS, CLASS_PROTOCOL_NAMES, NATIVE_PROTOCOL_KEYS, allowsClassSpecial} from "./class-policy.mjs";
-import {VALUE_LIMITS, REAL_FORMAT_PRESENTATIONS, StringValue, TEMPLATE_TYPE_NAMES} from "./values.mjs";
+import {VALUE_LIMITS, REAL_FORMAT_PRESENTATIONS, StringValue, GenericAliasValue, TEMPLATE_TYPE_NAMES} from "./values.mjs";
 import {RegistryError} from "./module-registry.mjs";
 import {ModuleValue, FrameValue, FrameLocalsValue, Environment, SOURCE_BUILTINS, environmentCell, GeneratorValue, FunctionValue, CallArguments, Cell, CodeValue, SuperValue, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, NamespaceLookupRequest, InstanceValue, BoundMethodValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue} from "./function-objects.mjs";
 import {completion as continuation, completionRoots, callTask, constructTask, unaryTask, valueTask, itemTask, attributeTask, instanceTask, subclassTask, sliceTask, containsTask, compareTask, dictionaryTask, dictionaryBuildTask, namespaceCreateTask, hierarchyTask, arithmeticTask, numericTask, consumeTask, operationRoots} from "./operations.mjs";
@@ -41,7 +41,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   const containerDisplay = value => sourceDisplay() &&
     (values.representationKind(value) !== null || protocolProxyOwner(value) !== null);
   const requiresDisplay = value => userProtocol(value) || exceptionDisplay(value) || containerDisplay(value) ||
-    values.isTemplateValue(value) || templateType(value);
+    value instanceof GenericAliasValue || genericAliasType(value) || values.isTemplateValue(value) || templateType(value);
+  const genericAliasType = value => value instanceof BuiltinValue && value.name === "GenericAlias";
   const templateType = value => value instanceof BuiltinValue && TEMPLATE_TYPE_NAMES.includes(value.name);
   const exceptionDisplay = value => value instanceof ExceptionValue && (value.name === "KeyError" || ["UnicodeTranslateError", "UnicodeEncodeError", "UnicodeDecodeError"].includes(value.name) || value.nativeFields?.has("msg") || value.args.length > 1 ||
     value.args.length === 1 && !(value.args[0] === null || ["bigint", "boolean"].includes(typeof value.args[0]) || value.args[0] instanceof StringValue));
@@ -3702,9 +3703,13 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               if (["UnicodeEncodeError", "UnicodeDecodeError"].includes(value.name)) { task = codecMessage(value, site, completion, depth); continue; }
               task = exceptionString(value, site, completion, depth, matchesException(value.name, "ImportError") ? "ImportError" : value.name); continue;
             }
-            if (templateType(value)) {
-              task = valueTask(values.string(Array.from("<class 'string.templatelib." + value.name + "'>",
+            if (genericAliasType(value) || templateType(value)) {
+              const module = genericAliasType(value) ? "types" : "string.templatelib";
+              task = valueTask(values.string(Array.from("<class '" + module + "." + value.name + "'>",
                 char => char.codePointAt(0))), site, completion); continue;
+            }
+            if (value instanceof GenericAliasValue) {
+              task = valueTask(values.repr(value), site, completion); continue;
             }
             if (values.isTemplateValue(value)) {
               if (++depth > maxDepth) python("RecursionError", "maximum template representation depth exceeded");

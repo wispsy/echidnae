@@ -51,6 +51,15 @@ execution and installed artifacts. The
 the adopted annotation sites. The renderer reaches its first library import,
 and the template module reaches its first type alias.
 
+Subscriptions of the admitted `list`, `tuple`, `set` and `frozenset`
+builtins build generic aliases in both profiles. The classes profile also
+qualifies `dict` and `type`. Supported arguments include adopted types,
+nested aliases, forward-reference strings, `None` and Ellipsis. The
+[installed annotation report](../examples/interpreter_annotation_report.py)
+exercises a deferred `tuple[int, ...]` annotation and its origin. Type
+parameters, generic bases and the broader `types` module are tracked by
+[#125](https://github.com/wispsy/echidnae/issues/125).
+
 ## A3–A5 compatibility gates
 
 | Gate | Remaining work | Acceptance |
