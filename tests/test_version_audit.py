@@ -110,8 +110,10 @@ class VersionAuditTests(unittest.TestCase):
 
     def test_compile_refusal_has_no_compatibility_or_measured_teardown_credit(self):
         _, cases = audit.load_corpus()
-        case = next(case for case in cases if case["id"] == "template-debug")
-        actual = {**case["engine_expectation"]["expected"], "stats": None, "compilation": None}
+        case = next(case for case in cases if case["id"] == "bytes-lookup-error")
+        actual = copy.deepcopy(case["engine_expectation"]["expected"])
+        actual.update(stats=None, compilation=None)
+        actual["error"]["phase"] = "parse"
         record = audit.classify_observation(case, "core-source/1", actual)
         self.assertEqual(record["status"], "observed")
         self.assertFalse(record["compatibility_credit"])

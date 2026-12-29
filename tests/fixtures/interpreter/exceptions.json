@@ -67,7 +67,9 @@
     "LA62C",
     "LA64",
     "LA211",
-    "LA215"
+    "LA215",
+    "LA392",
+    "LA395"
   ],
   "cases": [
     {
@@ -940,20 +942,16 @@
       "stdout": "bad\n"
     },
     {
-      "id": "exception-multiple-display-deferred",
-      "stage": "Future",
+      "id": "exception-multiple-argument-display",
+      "stage": "LA395",
       "source": "print(str(ValueError(1,2)))\n",
-      "stdout": "(1, 2)\n",
-      "owner": "#127",
-      "boundary": "Recursive/multiple-argument exception displays require the formatting profile"
+      "stdout": "(1, 2)\n"
     },
     {
-      "id": "exception-native-repr-deferred",
-      "stage": "Future",
+      "id": "exception-native-argument-repr",
+      "stage": "LA392",
       "source": "print(repr(ValueError(7)))\n",
-      "stdout": "ValueError(7)\n",
-      "owner": "#127",
-      "boundary": "Native exception repr requires the formatting profile"
+      "stdout": "ValueError(7)\n"
     },
     {
       "id": "exception-generator-throw-class",
@@ -2093,12 +2091,10 @@
       ]
     },
     {
-      "id": "import-error-multiple-display-deferred",
-      "stage": "Future",
+      "id": "import-error-multiple-argument-display",
+      "stage": "LA395",
       "source": "e=ImportError(1,2)\nprint(str(e))\n",
-      "stdout": "(1, 2)\n",
-      "owner": "#127",
-      "boundary": "ImportError without a string msg retains the multiple-argument formatting boundary"
+      "stdout": "(1, 2)\n"
     },
     {
       "id": "stop-iteration-subclass-identity",

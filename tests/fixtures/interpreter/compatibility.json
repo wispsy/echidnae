@@ -267,16 +267,14 @@
     {
       "id": "tstrings",
       "source": "value=7\nresult=t\"x={value}\"\nprint(result.strings[0])\n",
-      "classification": "deferred",
+      "classification": "supported",
       "reference": {
         "stdout": "x=\n",
         "error_type": null
       },
       "engine": {
-        "stdout": "",
-        "error_type": null,
-        "code": "UNSUPPORTED",
-        "phase": "tokenize"
+        "stdout": "x=\n",
+        "error_type": null
       }
     },
     {

@@ -130,6 +130,8 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
   assert.ok(abcCase, "Installed pattern ABC fixture is missing");
   const rgbSource = "from colorsys import hsv_to_rgb, rgb_to_hsv\n"
     + "print(rgb_to_hsv(0.125, 0.375, 0.75), hsv_to_rgb(0.75, 0.5, 1.0))\n";
+  const templateSource = readFileSync(resolve(root, "examples/interpreter_template_report.py"), "utf8");
+  const templateOutput = "Inventory\n'caf\\xe9': 0007 (total=7)\n";
   const containersCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/practical-containers.json"), "utf8"));
   const nativeViewCase = containersCorpus.cases.find(item => item.id === "dict-view-large-live-native");
   assert.ok(nativeViewCase, "Installed native view fixture is missing");
@@ -231,6 +233,17 @@ for (const languageProfile of ['core-source/1', 'classes-source/1']) {
   const [record] = libraries;
   await assert.rejects(compileProfileSource('print(1)', {...options, libraries: [{...record, source: record.source.slice(1)}]}),
     {code: 'LIBRARY_INTEGRITY'});
+  const templateProfile = 'templatelib/1';
+  const templates = await compileProfileSource(${JSON.stringify(templateSource)}, {
+    languageProfile, profile: templateProfile, libraries: loadLibraries(templateProfile)
+  });
+  const templateSession = new ModuleSession(templates.registry);
+  let report = '';
+  try {
+    templateSession.run({}, text => { report += text; });
+    assert.equal(report, ${JSON.stringify(templateOutput)});
+  } finally { templateSession.close(); templates.registry.close(); }
+  for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(templateSession.stats()[key], 0, key);
 }
 console.log('Installed @echidnae/python executed new Python source');
 `);

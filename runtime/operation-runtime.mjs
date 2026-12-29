@@ -566,6 +566,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (state.frames.at(-1).pool.code.version === 5) return classes.isinstance(args[0], args[1]);
       const type = args[1];
       if (type instanceof ClassValue) return classes.isinstance(args[0], type);
+      if (templateType(type)) return values.typeName(args[0]) === type.name;
       if (type instanceof BuiltinValue && type.name === "memoryview") return values.isView(args[0]);
       if (type instanceof BuiltinValue && ["bytes", "bytearray"].includes(type.name))
         return values.isBinary(args[0]) && args[0].mutable === (type.name === "bytearray");
@@ -575,7 +576,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (values.numeric && type instanceof BuiltinValue && ["int", "float", "complex", "bool"].includes(type.name)) return values.isPrimitive(args[0], type.name);
       if (type instanceof BuiltinValue && type.name === "str") return values.isString(args[0]);
       if (type instanceof BuiltinValue && Object.hasOwn(EXCEPTIONS, type.name)) return args[0] instanceof ExceptionValue && matchesException(args[0].name, type.name);
-      hard("UNSUPPORTED", "UnsupportedOperationError", "isinstance supports str and the adopted exception classes in this profile.");
+      hard("UNSUPPORTED", "UnsupportedOperationError", "isinstance requires an adopted class in core-source/1.");
     }
     if (callable.name === "issubclass") {
       if (args.length !== 2) python("TypeError", "issubclass requires two arguments.");
