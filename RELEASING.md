@@ -38,8 +38,10 @@ must not depend on the umbrella or install an `echidnae/__init__.py` file.
    versions are rebuilt and hash-compared; conflicting files abort instead of
    being silently skipped. Record release evidence on the owning issue/Project.
    Registry processing can lag an accepted upload. PyPI retains its bounded
-   40-attempt verification; npm has one shared ten-minute verification window
-   for public artifact bytes, optional promotion, README, and requested tags.
+   40-attempt verification. npm allows twelve minutes for public artifact
+   bytes and a separate three-minute window for requested tags after optional
+   promotion. Storefront README indexing is an advisory one-minute check
+   after the exact release receipt has been uploaded.
 
 ```sh
 uv sync --locked --all-packages --group browser-tests --group compiled-build
@@ -69,11 +71,15 @@ npm releases use OIDC; no npm token is committed or required as a repository
 secret. Alpha npm versions use the `alpha` dist-tag; stable versions use `latest`.
 On an explicitly approved alpha promotion, set `npm_latest=true` when
 dispatching the release workflow. Promotion requires the trusted publisher's
-dist-tag permission. The workflow verifies the published README and tags
-against the qualified package. The npm publication job allows 20 minutes in
-total; the verification window begins after the publish step and retries
-transient registry errors with increasing delays. A conflicting hash aborts
-immediately.
+dist-tag permission. The workflow requires exact public tarball bytes and
+all requested tags before recording success. The npm publication job allows
+20 minutes in total; each verification phase retries transient registry errors
+with increasing delays. A conflicting hash aborts immediately. The packaged
+README must be present and its bytes are covered by the tarball hash. Missing
+or delayed storefront README metadata is reported separately as an advisory
+step; it must not mark an otherwise verified deployment as failed. The
+original release evidence remains available even when storefront indexing
+is pending.
 
 If an upload was accepted but registry verification expired, retrieve that
 run's original `qualified-npm-package` artifact. Check it again without
@@ -82,11 +88,13 @@ publishing or changing tags (for an alpha release):
 ```sh
 python scripts/publication_state.py --package npm-python --directory dist/npm \
   --require-published --npm-deadline "$(python -c 'import time; print(time.monotonic() + 600)')" \
-  --npm-readme --npm-tag alpha
+  --npm-tag alpha
 ```
 
 Include `--npm-tag latest` as well if the release was promoted. For a stable
-release check `latest` instead of `alpha`.
+release check `latest` instead of `alpha`. To recheck storefront indexing,
+run the same command separately with `--npm-readme`; a missing README in
+registry metadata does not imply that the published tarball lacks it.
 
 Original component repositories and `history/` branches preserve source
 history. The maintainer handles old PyPI project deletion manually after the
