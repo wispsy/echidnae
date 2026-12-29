@@ -563,7 +563,7 @@
     },
     {
       "path": "runtime/operation-runtime.mjs",
-      "site": "if (operation === \"repr-default\") hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Default object representations require a later formatting stage.\");",
+      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"This default representation is outside the adopted source instance profile.\");",
       "owner": "#127",
       "boundary": "Expanded text/default/container display and formatting."
     },

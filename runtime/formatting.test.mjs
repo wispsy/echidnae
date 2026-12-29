@@ -93,8 +93,8 @@ test('repr optional lookup is distinct from str binding and callback-body Attrib
     const body = await run('class A:\n def '+slot+'(self): raise AttributeError("body")\n'+(slot==='__repr__'?'repr':'str')+'(A())\n');
     assert.equal(body.error.type, 'AttributeError'); assert.equal(body.error.message, 'body'); closed(body);
   }
-  const fallback = await run('class A:\n @property\n def __repr__(self): raise AttributeError("binding")\nrepr(A())\n');
-  assert.equal(fallback.error.code, 'UNSUPPORTED'); closed(fallback);
+  const fallback = await run('class A:\n @property\n def __repr__(self): raise AttributeError("binding")\nx=A()\nprint(repr(x)=="<A object at "+hex(id(x))+">")\n');
+  assert.equal(fallback.error, undefined); assert.equal(fallback.stdout, 'True\n'); closed(fallback);
   const binding = await run('class A:\n def __repr__(self): return "unused"\n @property\n def __str__(self): raise AttributeError("binding")\nstr(A())\n');
   assert.equal(binding.error.type, 'AttributeError'); assert.equal(binding.error.message, 'binding'); closed(binding);
 });
