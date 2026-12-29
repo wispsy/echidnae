@@ -67,7 +67,9 @@
     "LA398",
     "LA399",
     "LA400",
-    "LA401"
+    "LA401",
+    "LA402",
+    "LA403"
   ],
   "cases": [
     {
@@ -246,8 +248,8 @@
       "error_type": "ValueError"
     },
     {
-      "id": "__repr__-binding-error",
-      "stage": "R2",
+      "id": "repr-binding-default",
+      "stage": "LA400",
       "source": "class A:\n @property\n def __repr__(self): raise AttributeError(\"binding\")\n def other(self): return \"unused\"\nprint(\"A object at 0x\" in repr(A()))\n",
       "stdout": "True\n"
     },
@@ -479,8 +481,8 @@
       ]
     },
     {
-      "id": "future-default-object",
-      "stage": "R2",
+      "id": "str-default-object",
+      "stage": "LA398",
       "source": "class A: pass\nprint(\"A object at 0x\" in str(A()))\n",
       "stdout": "True\n"
     },
@@ -512,7 +514,7 @@
     },
     {
       "id": "str-repr-binding-default",
-      "stage": "R2",
+      "stage": "LA400",
       "source": "class A:\n @property\n def __repr__(self): raise AttributeError(\"binding\")\nprint(\"A object at 0x\" in str(A()))\n",
       "stdout": "True\n"
     },
@@ -1863,8 +1865,8 @@
       ]
     },
     {
-      "id": "format-integer-n-boundary",
-      "stage": "R2",
+      "id": "format-integer-c-locale-basic",
+      "stage": "LA401",
       "source": "print(repr(format(65,\"n\")))\n",
       "stdout": "'65'\n",
       "profiles": [
@@ -2131,8 +2133,8 @@
       ]
     },
     {
-      "id": "format-float-locale-boundary",
-      "stage": "R2",
+      "id": "format-float-c-locale-basic",
+      "stage": "LA402",
       "source": "print(format(12.5,\"n\"))\n",
       "stdout": "12.5\n",
       "profiles": [
@@ -2871,25 +2873,25 @@
     {
       "id": "default-object-logical-identity",
       "stage": "LA398",
-      "source": "def expected(o, prefix):\n return '<' + prefix + ' object at ' + hex(id(o)) + '>'\nx=object()\ny=object()\nprint(repr(x)==expected(x, 'object'), str(x)==repr(x), repr(x)!=repr(y), format(x)==repr(x))\n",
+      "source": "def matches(o, prefix, rendered):\n label = '<' + prefix + ' object at '\n return rendered[:len(label)]==label and rendered[-1:]=='>' and int(rendered[len(label):-1],16)==id(o)\nx=object()\ny=object()\nprint(matches(x, 'object', repr(x)), str(x)==repr(x), repr(x)!=repr(y), format(x)==repr(x))\n",
       "stdout": "True True True True\n"
     },
     {
       "id": "default-object-current-type-qualification",
       "stage": "LA398",
-      "source": "class Outer:\n class Inner: pass\nx=Outer.Inner()\ndef check(prefix):\n print(repr(x)=='<' + prefix + ' object at ' + hex(id(x)) + '>')\nOuter.Inner.__module__='initial'\ncheck('initial.Outer.Inner')\nOuter.Inner.__module__='elsewhere'\nOuter.Inner.__qualname__='Renamed.Inner'\ncheck('elsewhere.Renamed.Inner')\nOuter.Inner.__module__=None\ncheck('Inner')\nOuter.Inner.__module__='builtins'\ncheck('Inner')\n",
+      "source": "def matches(o, prefix, rendered):\n label = '<' + prefix + ' object at '\n return rendered[:len(label)]==label and rendered[-1:]=='>' and int(rendered[len(label):-1],16)==id(o)\nclass Outer:\n class Inner: pass\nx=Outer.Inner()\ndef check(prefix):\n print(matches(x, prefix, repr(x)))\nOuter.Inner.__module__='initial'\ncheck('initial.Outer.Inner')\nOuter.Inner.__module__='elsewhere'\nOuter.Inner.__qualname__='Renamed.Inner'\ncheck('elsewhere.Renamed.Inner')\nOuter.Inner.__module__=None\ncheck('Inner')\nOuter.Inner.__module__='builtins'\ncheck('Inner')\n",
       "stdout": "True\nTrue\nTrue\nTrue\n"
     },
     {
       "id": "default-object-ignores-instance-class-shadow",
       "stage": "LA398",
-      "source": "class Item:\n @property\n def __class__(self): return str\nItem.__module__='display'\nvalue=Item()\nprint(repr(value)=='<' + Item.__module__ + '.Item object at ' + hex(id(value)) + '>')\n",
+      "source": "def matches(o, prefix, rendered):\n label = '<' + prefix + ' object at '\n return rendered[:len(label)]==label and rendered[-1:]=='>' and int(rendered[len(label):-1],16)==id(o)\nclass Item:\n @property\n def __class__(self): return str\nItem.__module__='display'\nvalue=Item()\nprint(matches(value, Item.__module__ + '.Item', repr(value)))\n",
       "stdout": "True\n"
     },
     {
       "id": "object-display-descriptors",
       "stage": "LA399",
-      "source": "class Plain: pass\nclass Own:\n def __repr__(self): return 'representation'\n def __str__(self): return 'string'\nOwn.__module__='display'\nplain=Plain()\nvalue=Own()\nprint(plain.__repr__()==repr(plain), plain.__str__()==str(plain), Plain.__repr__(plain)==repr(plain))\nprint(repr(value),str(value),object.__str__(value))\nprint(object.__repr__(value)=='<' + Own.__module__ + '.Own object at ' + hex(id(value)) + '>')\nprint(object.__repr__(None)=='<NoneType object at ' + hex(id(None)) + '>')\n",
+      "source": "def matches(o, prefix, rendered):\n label = '<' + prefix + ' object at '\n return rendered[:len(label)]==label and rendered[-1:]=='>' and int(rendered[len(label):-1],16)==id(o)\nclass Plain: pass\nclass Own:\n def __repr__(self): return 'representation'\n def __str__(self): return 'string'\nOwn.__module__='display'\nplain=Plain()\nvalue=Own()\nprint(plain.__repr__()==repr(plain), plain.__str__()==str(plain), Plain.__repr__(plain)==repr(plain))\nprint(repr(value),str(value),object.__str__(value))\nprint(matches(value, Own.__module__ + '.Own', object.__repr__(value)))\nprint(matches(None, 'NoneType', object.__repr__(None)))\n",
       "stdout": "True True True\nrepresentation string representation\nTrue\nTrue\n"
     },
     {
@@ -2901,13 +2903,13 @@
     {
       "id": "object-format-composition",
       "stage": "LA400",
-      "source": "class Entry: pass\nEntry.__module__='caf\u00e9'\nitem=Entry()\nexpected='<caf\u00e9.Entry object at ' + hex(id(item)) + '>'\nprint(f'{item=}'=='item='+expected, f'{item!a}'==expected.replace('\u00e9',chr(92)+'xe9'))\nprint(repr([item])=='['+expected+']', '{item!r}'.format_map({'item':item})==expected)\nprint(f'{item!s:>{len(expected)+2}}'=='  '+expected)\n",
+      "source": "class Entry: pass\nEntry.__module__='caf\u00e9'\nitem=Entry()\nexpected=repr(item)\nprint(f'{item=}'=='item='+expected, f'{item!a}'==expected.replace('\u00e9',chr(92)+'xe9'))\nprint(repr([item])=='['+expected+']', '{item!r}'.format_map({'item':item})==expected)\nprint(f'{item!s:>{len(expected)+2}}'=='  '+expected)\n",
       "stdout": "True True\nTrue True\nTrue\n"
     },
     {
       "id": "object-repr-binding-fallback",
       "stage": "LA400",
-      "source": "class Missing:\n def __get__(self, receiver, owner): raise AttributeError('descriptor binding')\nclass Row:\n __repr__=Missing()\nRow.__module__='display'\nvalue=Row()\nexpected='<Row object at '+hex(id(value))+'>'\nprint(repr(value)==expected, str(value)==expected, object.__str__(value)==expected)\nprint(object.__repr__(value)=='<display.Row object at '+hex(id(value))+'>')\n",
+      "source": "def matches(o, prefix, rendered):\n label = '<' + prefix + ' object at '\n return rendered[:len(label)]==label and rendered[-1:]=='>' and int(rendered[len(label):-1],16)==id(o)\nclass Missing:\n def __get__(self, receiver, owner): raise AttributeError('descriptor binding')\nclass Row:\n __repr__=Missing()\nRow.__module__='display'\nvalue=Row()\nexpected=repr(value)\nprint(matches(value, 'Row', expected), str(value)==expected, object.__str__(value)==expected)\nprint(matches(value, 'display.Row', object.__repr__(value)))\n",
       "stdout": "True True True\nTrue\n"
     },
     {
@@ -2941,6 +2943,48 @@
       "stage": "LA401",
       "source": "class Whole(int):\n def __float__(self): raise AssertionError('integer presentation must stay exact')\nprint(int.__format__(Whole(-12345),'+010n'),format(Whole(123456789012345678901234567890),'n'))\n",
       "stdout": "-000012345 123456789012345678901234567890\n"
+    },
+    {
+      "id": "format-float-complex-c-locale",
+      "stage": "LA402",
+      "source": "for x in (-0.0, 999999.5, 0.000012345, 1e20, float('nan'), float('-inf')):\n print(format(x,'n'),repr(format(x,'+#012.4n')),repr(format(x,'z.4n')))\nfor x in (complex(0,-0.0),complex(-0.0,3),complex(123456,0.002345),complex(float('inf'),float('nan'))):\n print(format(x,'n'), repr(format(x,'\u00b7^24.4n')),format(x,'z#.0n'))\n",
+      "stdout": "-0 '-0000000.000' '0'\n1e+06 '+001.000e+06' '1e+06'\n1.2345e-05 '+001.234e-05' '1.234e-05'\n1e+20 '+001.000e+20' '1e+20'\nnan '+00000000nan' 'nan'\n-inf '-00000000inf' '-inf'\n0-0j '\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b70-0j\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7' 0.+0.j\n-0+3j '\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7-0+3j\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7' 0.+3.j\n123456+0.002345j '\u00b7\u00b71.235e+05+0.002345j\u00b7\u00b7\u00b7' 1.e+05+0.002j\ninf+nanj '\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7inf+nanj\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7\u00b7' inf+nanj\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "format-real-c-locale-validation",
+      "stage": "LA402",
+      "source": "for x in (1.25,1+2j):\n for spec in (',n','_n','._n','.1,n','010n','=10n'):\n  try: print(repr(format(x,spec)))\n  except ValueError as e: print(str(e))\n",
+      "stdout": "Cannot specify ',' with 'n'.\nCannot specify '_' with 'n'.\nCannot specify '_' with 'n'.\nCannot specify ',' with 'n'.\n'0000001.25'\n'      1.25'\nCannot specify ',' with 'n'.\nCannot specify '_' with 'n'.\nCannot specify '_' with 'n'.\nCannot specify ',' with 'n'.\nZero padding is not allowed in complex format specifier\n'=' alignment flag is not allowed in complex format specifier\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "format-real-c-locale-descriptors",
+      "stage": "LA402",
+      "source": "class Real(float): pass\nclass Position(complex): pass\nprint(float.__format__(Real(1234.5),'.4n'), complex.__format__(Position(12,-34),'+n'))\nprint('{0:{1}}'.format(1234.5,'.4n'),f'{12-34j:+n}')\n",
+      "stdout": "1234 +12-34j\n1234 +12-34j\n"
+    },
+    {
+      "id": "display-formats-core-installed-report",
+      "stage": "LA403",
+      "source": "print('{!s} | {:+010n} | {:.4n}'.format(ValueError('error', 2),12345,1234.5))\nprint(f'{1+2j:>10n}')\n",
+      "stdout": "('error', 2) | +000012345 | 1234\n      1+2j\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "display-formats-owned-installed-report",
+      "stage": "LA403",
+      "source": "class Row: pass\nRow.__module__='report'\nrow=Row()\nexpected=repr(row)\nprint('{x!r}'.format_map({'x':row})==expected, f'{row=}'=='row='+expected)\nclass Field:\n def __repr__(self): return 'argument'\nprint('{!s} | {:.4n}'.format(ValueError(Field(),3),12.3456))\n",
+      "stdout": "True True\n(argument, 3) | 12.35\n"
     }
   ]
 }

@@ -256,7 +256,7 @@ print(format(Record(), Request("é😀")))
 });
 
 test('integer formatting bounds requested width and grouped output before allocation', async () => {
-  for (const [spec, expected] of [['65537d', /Integer format width/], ['065536,d', /Integer format result length/]]) {
+  for (const [spec, expected] of [['65537d', /Integer format width/], ['65537n', /Integer format width/], ['065536,d', /Integer format result length/]]) {
     const result = await run('format(0, "' + spec + '")\n');
     assert.equal(result.error.code, 'BUDGET');
     assert.match(result.error.message, expected);
@@ -305,6 +305,7 @@ test('fixed-point formatting bounds precision and grouped output and releases fa
 test('significant-digit formatting bounds precision, exponent text and grouped output', async () => {
   for (const [spec, expected] of [
     ['.65536g', /Float format precision/],
+    ['.65536n', /Float format precision/],
     ['.65535e', /Float format result length/],
     ['#.65535g', /Float format result length/],
     ['#.50000_g', /Float format result length/],
@@ -323,6 +324,7 @@ test('significant-digit formatting bounds precision, exponent text and grouped o
 test('complex formatting bounds the complete field and releases a failed result', async () => {
   for (const [spec, expected] of [
     ['65537.2g', /Complex format width/],
+    ['65537.2n', /Complex format width/],
     ['.32766f', /Complex format result length/],
     ['.50000_f', /Complex format result length/],
   ]) {

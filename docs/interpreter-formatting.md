@@ -305,7 +305,7 @@ The capitalized form uses `E`, `INF` and `NAN`.
 
 The general presentation uses the same sign, signed-zero, grouping,
 alignment and integer conversion rules as the other adopted real
-presentations. Locale-aware `n` remains under #127.
+presentations. The C-locale `n` presentation uses these general-format rules.
 
 ## Implicit float presentation
 
@@ -346,8 +346,8 @@ Integral and fractional digit grouping apply to each component. Sign and
 Width and fill align the complete value by Unicode code point. Zero fill
 and `=` alignment raise `ValueError`. The total result must fit the
 65,536-code-point budget. Owned `__format__` overrides and direct native
-descriptor calls use the existing classes-source/1 paths. Locale-aware
-`n`, broader representations and t-strings remain under #127.
+descriptor calls use the existing classes-source/1 paths. Complex `n`
+uses the C-locale general format for each component.
 
 ## Basic formatted string literals
 
@@ -469,3 +469,12 @@ conversion flags and container representations use these same protocols.
 If binding an owned representation descriptor raises `AttributeError`,
 the slot falls back to the simple type name. Errors from the method body
 propagate.
+
+## Numeric presentation in the C locale
+
+Both source profiles admit `n` for integers, floats and complex numbers.
+Integer `n` uses ungrouped decimal digits and keeps the full integer
+payload. Float and complex `n` use general presentation with a decimal
+point and no thousands separator. Width, precision, alignment, signs
+and their ordinary validation and budgets apply. Explicit grouping
+separators are invalid with `n`. Other locales remain under #127.

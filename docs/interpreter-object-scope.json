@@ -1064,18 +1064,6 @@
       "site": "this.fail(\"UnsupportedOperationError\", \"Lazy iterator subclasses require the #116 layout contract\", \"UNSUPPORTED\");",
       "owner": "#116",
       "boundary": "Lazy iterator subclass layouts require their own native storage and constructor contract."
-    },
-    {
-      "path": "runtime/values.mjs",
-      "site": "this.fail(\"UnsupportedOperationError\", \"This complex format specification is outside the adopted profile.\", \"UNSUPPORTED\");",
-      "owner": "#127",
-      "boundary": "Locale-aware complex specifications remain under #127."
-    },
-    {
-      "path": "runtime/values.mjs",
-      "site": "this.fail(\"UnsupportedOperationError\", \"This native format specification is outside the adopted profile.\", \"UNSUPPORTED\");",
-      "owner": "#127",
-      "boundary": "Locale-aware float specifications remain under #127."
     }
   ],
   "native_tables": {
