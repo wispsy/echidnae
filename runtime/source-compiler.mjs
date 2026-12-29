@@ -118,7 +118,7 @@ class Compiler {
       scope.assigned.add(name);
       if (!scope.globals.has(name) && !scope.nonlocals.has(name)) scope.locals.add(name);
     };
-    const storedNames = new WeakSet();
+    const storedNames = new WeakSet(), annotatedNames = new Map();
     const target = value => {
       if (value.kind === "Name") { binding(value.name, value); storedNames.add(value); }
       else if (["List", "Tuple"].includes(value.kind)) value.items.forEach(target);
@@ -131,6 +131,8 @@ class Compiler {
           const global = value.declaration === "global";
           if (["Function", "Lambda"].includes(node.kind) && Object.values(node.params).flat().some(param => param.name === key))
             this.bindingError("A parameter conflicts with a scope declaration.", value, "name '" + key + "' is parameter and " + value.declaration);
+          if (annotatedNames.has(key)) this.bindingError("Annotated name conflicts with a scope declaration.", value,
+            "annotated name '" + key + "' can't be " + value.declaration);
           if (scope.uses.has(key) || scope.assigned.has(key)) this.bindingError("A name is used or assigned before its scope declaration.", value,
             "name '" + key + "' is " + (scope.uses.has(key) ? "used prior to " : "assigned to before ") + value.declaration + " declaration");
           if (!scope.declarations.has(key)) scope.declarations.set(key, value);
@@ -150,6 +152,14 @@ class Compiler {
         if (this.classes && value.name === "super" && ["Function", "Lambda"].includes(node.kind)) scope.uses.add("__class__");
       }
       if (value.kind === "NamedExpression") binding(value.name, value);
+      if (value.kind === "AnnotatedAssign") {
+        if (value.target.kind === "Name") {
+          if (value.simple) annotatedNames.set(value.target.name, value);
+          if (value.simple || value.value) target(value.target);
+        } else visit(value.target);
+        if (value.value) visit(value.value);
+        return;
+      }
       if (["Assign", "Delete"].includes(value.kind)) value.targets.forEach(target);
       if (value.kind === "Augment") target(value.target);
       if (value.kind === "For") target(value.target);
@@ -159,7 +169,13 @@ class Compiler {
       if (value.kind === "Import") for (const alias of value.aliases) binding(alias.bindingName ?? alias.asname ?? (value.specifier === null ? alias.name.split(".")[0] : alias.name), value);
       for (const [key, child] of Object.entries(value)) if (key !== "span") this.children(child, visit);
     };
-    node.body.forEach(visit); return scope;
+    node.body.forEach(visit);
+    for (const [name, site] of annotatedNames) {
+      const declaration = scope.declarations.get(name);
+      if (declaration) this.bindingError("Annotated name conflicts with a scope declaration.", site,
+        "annotated name '" + name + "' can't be " + declaration.declaration);
+    }
+    return scope;
   }
   comprehensions(root) {
     const lower = value => {
@@ -346,6 +362,7 @@ class Compiler {
       if (value.kind === "Class" && value !== node) return;
       if (value.kind === "Function") method = true;
       if (method && value.kind === "Assign") value.targets.forEach(target);
+      if (method && value.kind === "AnnotatedAssign" && value.value) target(value.target);
       if (method && value.kind === "With") for (const item of value.items) if (item.target) target(item.target);
       for (const [key, child] of Object.entries(value)) if (key !== "span") visit(child, method);
     };
@@ -645,6 +662,13 @@ class Compiler {
           for (const jump of joined) instructions[jump][1] = instructions.length;
         }
       };
+      const discardAnnotationIndex = index => {
+        // Without an assigned value, CPython evaluates each index component
+        // for its effects without constructing a tuple or slice key.
+        if (index.kind === "Tuple") index.items.forEach(discardAnnotationIndex);
+        else if (index.kind === "Slice") [index.start, index.stop, index.step].filter(Boolean).forEach(discardAnnotationIndex);
+        else { expr(index); emit(index, "pop"); }
+      };
       const statement = value => {
         this.charge(value);
         if (value.kind === "Pass" || value.kind === "Declaration") return;
@@ -666,6 +690,13 @@ class Compiler {
         else if (value.kind === "Assign") {
           expr(value.value);
           value.targets.forEach((target, index) => { if (index < value.targets.length - 1) emit(value, "dup"); assign(target); });
+        } else if (value.kind === "AnnotatedAssign") {
+          const target = value.target;
+          if (value.value) { expr(value.value); assign(target); }
+          else if (target.kind !== "Name") {
+            expr(target.value); emit(target.value, "pop");
+            if (target.kind === "Subscript") discardAnnotationIndex(target.index);
+          }
         } else if (value.kind === "Augment") {
           const target = value.target;
           if (target.kind === "Name") { expr(target); expr(value.value); emit(value, "inplace-" + value.operator); emit(target, "store", target.name); }

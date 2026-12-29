@@ -1543,9 +1543,9 @@
     },
     {
       "id": "annotations-generics",
-      "status": "deferred",
-      "scope": "Python 3.14 annotation timing, type parameters, type aliases and required generic aliases.",
-      "gaps": "Annotations and generic syntax are not adopted. Recognized type aliases receive UNSUPPORTED without execution support.",
+      "status": "partial",
+      "scope": "Optimized function locals and non-simple annotated assignment targets preserve assignment and operand evaluation without evaluating the annotation.",
+      "gaps": "Named module and class annotations, function signature annotations, type parameters, type aliases and required generic aliases remain under #125.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -1560,7 +1560,11 @@
         "type-parameters",
         "type-alias"
       ],
-      "evidence": []
+      "evidence": [
+        "tests/fixtures/interpreter/annotations.json:annotated-local-values",
+        "tests/fixtures/interpreter/annotations.json:non-simple-unassigned-effects",
+        "tests/fixtures/interpreter/annotations.json:non-simple-assigned-order"
+      ]
     },
     {
       "id": "formatted-strings",

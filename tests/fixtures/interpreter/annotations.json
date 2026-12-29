@@ -1,0 +1,150 @@
+{
+  "schema_version": 1,
+  "suite": "interpreter-annotations/1",
+  "profile": "classes-source/1",
+  "reference_version": "3.14.7",
+  "implemented_stages": [
+    "LA415"
+  ],
+  "cases": [
+    {
+      "id": "annotated-local-values",
+      "stage": "LA415",
+      "source": "def select(flag):\n    result: unresolved()\n    if flag:\n        result: list[str] = [7, 8]\n    return result\nprint(select(True))\ntry:\n    select(False)\nexcept UnboundLocalError:\n    print('unbound')\n",
+      "stdout": "[7, 8]\nunbound\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "annotated-local-shadowing",
+      "stage": "LA415",
+      "source": "record = 'module'\ndef read():\n    if False:\n        record: missing\n    return record\nread()\n",
+      "stdout": "",
+      "error_type": "UnboundLocalError",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "parenthesized-name-does-not-bind",
+      "stage": "LA415",
+      "source": "value=8\ndef read():\n    (value): missing()\n    return value\nprint(read())\n(value): missing()\nprint(value)\n",
+      "stdout": "8\n8\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "parenthesized-name-assignment",
+      "stage": "LA415",
+      "source": "value=9\ndef read():\n    (value): missing() = 4\n    return value\nprint(read(), value)\n",
+      "stdout": "4 9\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "annotation-local-closure",
+      "stage": "LA415",
+      "source": "def outer():\n    def inner():\n        return item\n    item: Missing = []\n    return inner, item\nread, item = outer()\nprint(read() is item)\n",
+      "stdout": "True\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "non-simple-unassigned-effects",
+      "stage": "LA415",
+      "source": "def owner():\n    print('owner')\n    return None\ndef bound(label):\n    print(label)\n    return 0\nowner().missing: unresolved()\nowner()[bound('index'), bound('start'):bound('stop'):bound('step')]: unresolved()\n",
+      "stdout": "owner\nowner\nindex\nstart\nstop\nstep\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "non-simple-unassigned-short-circuit",
+      "stage": "LA415",
+      "source": "def owner():\n    print('owner')\n    raise ValueError('blocked')\ndef key():\n    print('key')\nowner()[key()]: missing()\n",
+      "stdout": "owner\n",
+      "error_type": "ValueError",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "non-simple-assigned-order",
+      "stage": "LA415",
+      "source": "class Record: pass\nrecord=Record()\nkeys=[0]\ndef take(label, value):\n    print(label)\n    return value\ntake('attribute owner',record).value: missing() = take('attribute rhs',8)\ntake('item owner',keys)[take('index',0)]: missing() = take('item rhs',9)\nprint(record.value, keys)\n",
+      "stdout": "attribute rhs\nattribute owner\nitem rhs\nitem owner\nindex\n8 [9]\n"
+    },
+    {
+      "id": "annotated-self-fields",
+      "stage": "LA415",
+      "source": "class Record:\n    def write(self):\n        self.value: list[str] = [7]\n        self.unset: missing()\nrecord=Record()\nrecord.write()\nprint(record.value, hasattr(record,'unset'), Record.__static_attributes__)\n",
+      "stdout": "[7] False ('value',)\n"
+    },
+    {
+      "id": "annotated-global-declaration",
+      "stage": "LA415",
+      "source": "def item():\n    global item\n    item: int\n",
+      "stdout": "",
+      "error_type": "SyntaxError",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "annotated-nonlocal-declaration",
+      "stage": "LA415",
+      "source": "def outer():\n    item=7\n    def inner():\n        item: int\n        nonlocal item\n",
+      "stdout": "",
+      "error_type": "SyntaxError",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "annotation-invalid-target",
+      "stage": "LA415",
+      "source": "a,b: int\n",
+      "stdout": "",
+      "error_type": "SyntaxError",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "annotation-cannot-bind",
+      "stage": "LA415",
+      "source": "def item():\n    value: (other:=7)\n",
+      "stdout": "",
+      "error_type": "SyntaxError",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "annotation-cannot-yield",
+      "stage": "LA415",
+      "source": "def item():\n    value: (yield 7)\n",
+      "stdout": "",
+      "error_type": "SyntaxError",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    }
+  ]
+}

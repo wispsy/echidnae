@@ -381,7 +381,7 @@ class Parser {
     if (this.at("import") || this.at("from")) return this.imports();
     if (this.kind("name") && start.value === "type" && this.lexed.source.slice(start.start, start.end) === "type" && this.peek(1).kind === "name") return this.typeAlias();
     let value = this.expressionList();
-    if (this.at(":")) this.unsupported("Annotations and pattern statements are not adopted.", start);
+    if (this.eat(":")) return this.annotatedAssignment(start, value);
     if (this.eat("=")) {
       const targets = [value]; this.target(value);
       for (;;) {
@@ -400,6 +400,21 @@ class Parser {
     }
     if (this.at(":=")) this.fail("Assignment expressions require a permitted expression context.");
     return this.node("Expr", start, {value});
+  }
+  annotatedAssignment(start, target) {
+    if (!["Name", "Attribute", "Subscript"].includes(target.kind))
+      this.fail("Only a single name, attribute or subscript can be annotated.", target);
+    const simple = target.kind === "Name" && !this.grouped.has(target);
+    if (simple && !this.functionDepth) this.unsupported("Named module and class annotations are not adopted.", start);
+    const annotation = this.annotationExpression();
+    const value = this.eat("=") ? this.valueOperand(() => this.at("yield") ? this.expression() : this.expressionList()) : null;
+    if (simple || value !== null) this.target(target);
+    return this.node("AnnotatedAssign", start, {target, simple, annotation, value});
+  }
+  annotationExpression() {
+    const before = this.typeExpression;
+    this.typeExpression = true;
+    try { return this.expression(); } finally { this.typeExpression = before; }
   }
   typeAlias() {
     const start = this.take(), name = this.name();
@@ -839,9 +854,10 @@ class Parser {
       }
       this.fail("Expected a lambda body.", this.peek(), "SYNTAX", undefined, syntax);
     }
-    const before = [this.functionDepth, this.loopDepth]; this.functionDepth++; this.loopDepth = 0;
+    const before = [this.functionDepth, this.loopDepth, this.typeExpression];
+    this.functionDepth++; this.loopDepth = 0; this.typeExpression = false;
     let value;
-    try { value = this.expression(); } finally { [this.functionDepth, this.loopDepth] = before; }
+    try { value = this.expression(); } finally { [this.functionDepth, this.loopDepth, this.typeExpression] = before; }
     return this.node("Lambda", start, {name: "<lambda>", params, body: [this.node("Return", value, {value}, value)]}, value);
   }
   classDefinition(decorators = []) {
@@ -1236,6 +1252,7 @@ class Parser {
     return this.guard(() => {
       if (this.at("yield")) {
         const start = this.take();
+        if (this.typeExpression) this.fail("Yield cannot occur in an annotation scope.", start);
         if (!this.functionDepth) this.fail("Yield outside a function.", start);
         const delegate = !!this.eat("from");
         const bare = this.ending() || this.at(")") || formattedField && ["}", ":", "!", "="].some(token => this.at(token));
