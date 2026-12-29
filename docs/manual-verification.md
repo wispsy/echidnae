@@ -2,6 +2,10 @@
 
 Hosted checks for this project run on demand.
 
+Track A development checks run locally. Use the
+[private milestone process](testing.md#fast-development-and-merge-policy)
+for integrated qualification and exact final-main verification.
+
 - **GitHub:** choose **Actions → CI → Run workflow** for the full runtime
   checks, or **Actions → npm package → Run workflow** for the npm tests,
   tarball audit and fresh-install smoke test. Select the intended ref;

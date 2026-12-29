@@ -10,6 +10,10 @@ which maps native await, typed browser capabilities and durable offline
 application acceptance under #34. Both tracks keep existing scope owners and
 can progress independently. The later C/Rust/Wasm backend is not a prerequisite.
 
+The [Track A gap ledger](interpreter-track-a-gaps.md) records the qualified
+RGB/HSV workload and the remaining A2–A5 contracts, including the measured
+template-string prerequisites.
+
 The first two language batches, LA-1–LA-7 (#602–#608), adopt
 [practical list/dictionary APIs](interpreter-practical-containers.md) under #116.
 The next two batches, LA-8–LA-13 and the LA-12A argument follow-up, adopt
