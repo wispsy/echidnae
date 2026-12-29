@@ -36,6 +36,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   const evaluator = dynamicEvaluator({state, values, classes, allocate, enter, bind, loadName, classModule, compiler, python});
   const importer = dynamicImporter({state, moduleContext, values, classes, builtinLookup, python, hard});
   const userProtocol = value => classes.protocolObject(value);
+  const nonSubscriptable = value => python("TypeError", "'" + classes.typeOf(value).name + "' object is not subscriptable");
   const sourceDisplay = () => state.frames.at(-1)?.pool.code.version >= 4;
   const containerDisplay = value => sourceDisplay() &&
     (values.representationKind(value) !== null || protocolProxyOwner(value) !== null);
@@ -3437,7 +3438,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (++depth > maxDepth) python("RecursionError", "maximum implicit item dispatch depth exceeded");
             const slot = {get: "__getitem__", set: "__setitem__", delete: "__delitem__"}[operation];
             const plan = classes.special(receiver, slot);
-            if (!plan) python("TypeError", "Instance has no " + slot + " type slot");
+            if (!plan) {
+              if (operation === "get" && !classes.isType(receiver)) nonSubscriptable(receiver);
+              python("TypeError", "Instance has no " + slot + " type slot");
+            }
             const finish = continuation(operation === "get" ? "relay" : "item-result", {receiver, after: completion});
             const args = operation === "set" ? [key, item] : [key];
             if (plan.kind === "value") task = callTask(plan.value, args, [], [], site, finish, depth);
@@ -3449,6 +3453,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             task = unaryTask("index", key, site, continuation("index-key", {receiver, key, after: completion, depth, operation, item}), depth);
           } else if (operation === "set" && (values.isBinary(receiver) && receiver.mutable || values.isView(receiver) && !receiver.readonly) && userProtocol(item)) {
             task = unaryTask("index", item, site, continuation("byte-assignment", {receiver, key, after: completion}), depth);
+          } else if (operation === "get" && !values.isSequence(receiver) && !values.isDict(receiver) && !classes.isType(receiver)) {
+            nonSubscriptable(receiver);
           } else task = deliver(operation === "get" ? values.binary("getitem", receiver, key) :
             operation === "set" ? values.set(receiver, key, item) : values.binary("dict-delete", receiver, key), completion, site);
           continue;
