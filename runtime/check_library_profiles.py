@@ -10,8 +10,103 @@ import sys
 
 from check_conformance import run_browser
 from check_functions import reference
+from check_modules import reference as reference_modules
 
 ROOT = Path(__file__).resolve().parent
+PROJECT = ROOT.parent
+
+
+def run_requests(target, channel, requests):
+    if target == 'node':
+        response = json.loads(subprocess.check_output(['node', str(ROOT / 'library-profile-runner.mjs')],
+                                                     input=json.dumps(requests), text=True, encoding='utf-8', timeout=30))
+        return response['host'], response['results']
+    return run_browser({'worker': 'library-profile-worker.mjs'}, requests, channel)
+
+
+def check_colorsys(target, channel):
+    if platform.python_implementation() != 'CPython' or sys.version_info[:3] != (3, 14, 7):
+        raise ValueError('The colorsys corpus requires pinned CPython 3.14.7')
+    paths = {
+        'original': PROJECT / 'tests/fixtures/interpreter/colorsys/original.py',
+        'reduced': ROOT / 'library/colorsys.py',
+        'notice': ROOT / 'licenses/CPYTHON.txt',
+        'palette': PROJECT / 'examples/interpreter_colorsys.py',
+    }
+    assets = {name: path.read_text(encoding='utf-8') for name, path in paths.items()}
+    hashes = {name: hashlib.sha256(source.encode()).hexdigest() for name, source in assets.items()}
+    if hashes['original'] != '65e3dfbf7bad61d4d7d7731a69dd7e75a347fd350d91327a51010a94e6fd2f1d':
+        raise ValueError('Original colorsys source does not match the reviewed CPython fixture')
+
+    imports = 'from colorsys import rgb_to_hsv, hsv_to_rgb\n'
+    cases = {
+        'palette': assets['palette'],
+        'ties-and-zero': imports + 'print(rgb_to_hsv(-0.0, 0.0, 0.0), rgb_to_hsv(0.75, 0.75, 0.5))\n',
+        'wrapped-hue': imports + 'print(hsv_to_rgb(-0.25, 0.75, 0.5), hsv_to_rgb(1.0, 1.0, 1.0))\n',
+        'keyword-arguments': imports + 'print(rgb_to_hsv(b=0.125, r=0.25, g=0.5), hsv_to_rgb(v=0.5, h=0.0, s=0.5))\n',
+        'wrong-number-of-arguments': imports + 'hsv_to_rgb(0.5, 1.0)\n',
+        'wrong-type': imports + "hsv_to_rgb('bad', 1.0, 1.0)\n",
+        'zero-divisor': imports + 'rgb_to_hsv(0.0, -0.5, -1.0)\n',
+        'omitted-api': 'from colorsys import rgb_to_hls\n',
+        'unselected-module': imports,
+    }
+    requests, expected = [], {}
+    for name, source in cases.items():
+        variants = {'original': 'original', 'reduced': 'reduced'}
+        if name == 'omitted-api':
+            variants = {'reduced': 'reduced'}
+        elif name == 'unselected-module':
+            variants = {'unselected': None}
+        common_outcome = None
+        for variant, asset in variants.items():
+            app = {'name': 'app', 'package': False, 'imports': ['colorsys'] if asset else [],
+                   'source': source, 'notice': 'Echidnae conformance workload'}
+            library = {'name': 'colorsys', 'package': False, 'imports': [],
+                       'source': assets[asset], 'notice': assets['notice']} if asset else None
+            oracle = reference_modules({'app': app, 'colorsys': library}, 'app') if library else {
+                'ok': False, 'stdout': '', 'error': {'type': 'ImportError'},
+            }
+            outcome = {'ok': oracle['ok'], 'stdout': oracle['stdout'],
+                       'type': oracle.get('error', {}).get('type')}
+            if name in ('wrong-number-of-arguments', 'zero-divisor'):
+                outcome['message'] = oracle['error']['message']
+            if common_outcome is not None and outcome != common_outcome:
+                raise ValueError(f'Shimify reduction changed CPython behavior for {name}')
+            common_outcome = outcome
+            for language in ('core-source/1', 'classes-source/1'):
+                for mode in ('drain', 'parked'):
+                    id_ = f'{name}:{variant}:{language}:{mode}'
+                    request = {'id': id_, 'compileOptions': {'languageProfile': language},
+                               'options': {'maxSteps': 50000, 'maxWork': 20000000}}
+                    if mode == 'parked':
+                        request['quantum'] = 8
+                    if variant == 'original':
+                        request['modules'] = [app, library]
+                    else:
+                        request.update(source=source, profile='colorsys-hsv/1' if library else 'core-only/1',
+                                       libraries=[library] if library else [])
+                    requests.append(request)
+                    expected[id_] = outcome
+
+    version, results = run_requests(target, channel, requests)
+    if len(results) != len(expected) or {item['id'] for item in results} != expected.keys():
+        raise ValueError('Incomplete or duplicate colorsys conformance response')
+    observations = []
+    for item in results:
+        id_ = item['id']
+        actual = {'ok': item['ok'], 'stdout': item['stdout'], 'type': item.get('error', {}).get('type')}
+        if 'message' in expected[id_]:
+            actual['message'] = item.get('error', {}).get('message')
+        stats, closed = item.get('stats') or {}, item.get('closed') or {}
+        passed = actual == expected[id_] and stats.get('frames') == 0 and closed.get('bytes') == closed.get('roots') == 0
+        if id_.startswith('palette:') and id_.endswith(':parked'):
+            passed = passed and item['parked'] > 0
+        observations.append({'id': id_, 'status': 'pass' if passed else 'fail',
+                             'expected': expected[id_], 'actual': item})
+    return {'schema_version': 1, 'suite': 'colorsys-hsv/1', 'source_execution': True,
+            'target': target, 'host_version': version, 'reference': platform.python_version(),
+            'inputs_sha256': hashes, 'cases': observations,
+            'summary': {status: sum(item['status'] == status for item in observations) for status in ('pass', 'fail')}}
 
 
 def cases():
@@ -52,11 +147,7 @@ def check(target, channel=None):
                                      ('compile-budget', {'profile': 'operator/1', 'libraries': library, 'compileOptions': {'maxWork': 1}}, 'COMPILE_BUDGET')]:
         requests.append({'id': identity, 'source': "print('never')\n", **options})
         expected[identity] = {'ok': False, 'code': code, 'stdout': ''}; classification[identity] = 'policy'
-    if target == 'node':
-        response = json.loads(subprocess.check_output(['node', str(ROOT / 'library-profile-runner.mjs')], input=json.dumps(requests), text=True, encoding='utf-8', timeout=30))
-        version, results = response['host'], response['results']
-    else:
-        version, results = run_browser({'worker': 'library-profile-worker.mjs'}, requests, channel)
+    version, results = run_requests(target, channel, requests)
     assert len(results) == len(requests) and {item['id'] for item in results} == set(expected)
     records = []
     for item in results:
@@ -81,8 +172,9 @@ if __name__ == '__main__':
     parser.add_argument('--target', choices=['node', 'browser'], default='node')
     parser.add_argument('--channel')
     parser.add_argument('--report', type=Path)
+    parser.add_argument('--colorsys', action='store_true')
     args = parser.parse_args()
-    report = check(args.target, args.channel)
+    report = (check_colorsys if args.colorsys else check)(args.target, args.channel)
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')

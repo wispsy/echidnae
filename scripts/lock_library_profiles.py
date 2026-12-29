@@ -26,6 +26,10 @@ def catalog():
             {'name': 'operator', 'package': False, 'imports': [],
              'source': descriptor('library/operator.py'), 'notice': notice},
         ]},
+        {'id': 'colorsys-hsv/1', 'modules': [
+            {'name': 'colorsys', 'package': False, 'imports': [],
+             'source': descriptor('library/colorsys.py'), 'notice': descriptor('licenses/CPYTHON.txt')},
+        ]},
         {'id': 'pattern-abcs/1', 'language_profile': 'classes-source/1', 'modules': [
             {'name': 'abc', 'package': False, 'imports': [],
              'source': descriptor('library/abc.py'), 'notice': notice},

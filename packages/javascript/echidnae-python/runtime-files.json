@@ -16,6 +16,7 @@
   "library-profiles.mjs",
   "library-selection.mjs",
   "library/abc.py",
+  "library/colorsys.py",
   "library/collections/__init__.py",
   "library/collections/abc.py",
   "library/operator.py",
