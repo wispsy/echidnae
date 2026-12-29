@@ -48,8 +48,9 @@ uv run --no-sync python scripts/run_tests.py focused browser --feature colorsys
 The [template milestone](interpreter-templates.md) covers independent
 execution and installed artifacts. The
 [pinned Spatial UI probe](interpreter-spatial-ui-probe.md) tracks progress beyond
-the adopted annotation sites. The renderer reaches its first library import,
-and the template module reaches its first type alias.
+the adopted annotation sites. The renderer reaches its `secrets` import,
+the template module reaches its `re` import, and layout reaches the class
+special-method policy.
 
 Subscriptions of the admitted `list`, `tuple`, `set` and `frozenset`
 builtins build generic aliases in both profiles. The classes profile also
@@ -66,6 +67,13 @@ of each member. Equality and hashing ignore that order. Instance and
 subclass checks try the members in order and raise the reference error if
 they reach a parameterized generic. The installed annotation report also
 evaluates an optional tuple annotation.
+
+Both profiles adopt non-parameterized `type` declarations. Reading
+`__value__` evaluates the expression in its defining scope and caches a
+successful result. Missing names can be bound before a later read. The
+classes profile also qualifies private alias binding and late class namespace
+resolution. Parameterized aliases and alternate evaluation formats remain
+under [#125](https://github.com/wispsy/echidnae/issues/125).
 
 ## A3–A5 compatibility gates
 
