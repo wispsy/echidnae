@@ -1593,9 +1593,9 @@ export class ValueRuntime {
     }
     if (value instanceof MemoryViewValue) {
       this.liveView(value); index = integer(index);
-      if (typeof index !== "bigint") this.fail("TypeError", "memoryview indices must be integers");
+      if (typeof index !== "bigint") this.fail("TypeError", "memoryview: invalid slice key");
       if (index < 0n) index += BigInt(value.length);
-      if (index < 0n || index >= BigInt(value.length)) this.fail("IndexError", "memoryview index out of bounds");
+      if (index < 0n || index >= BigInt(value.length)) this.fail("IndexError", "index out of bounds on dimension 1");
       this.charge(1); return this.int(BigInt(value.owner.items[Number(value.offset + value.stride * index)]));
     }
     if (value instanceof DictValue) {
@@ -1605,15 +1605,18 @@ export class ValueRuntime {
     }
     if (!sequence(value) && !(value instanceof RangeValue)) this.fail("TypeError", "Value is not subscriptable in this stage.");
     index = integer(index);
-    const type = this.typeName(value);
     if (typeof index !== "bigint") {
+      const type = this.typeName(value);
       const keyType = this.typeName(index);
       if (type === "str") this.fail("TypeError", "string indices must be integers, not '" + keyType + "'");
-      this.fail("TypeError", type + " indices must be integers or slices, not " + keyType);
+      const label = type === "bytes" ? "byte" : type;
+      this.fail("TypeError", label + " indices must be integers or slices, not " + keyType);
     }
     const items = value instanceof RangeValue ? null : elements(value), size = value instanceof RangeValue ? value.length : BigInt(items.length);
     if (index < 0n) index += size;
     if (index < 0n || index >= size) {
+      const type = this.typeName(value);
+      if (type === "bytes") this.fail("IndexError", "index out of range");
       const label = type === "str" ? "string" : type === "range" ? "range object" : type;
       this.fail("IndexError", label + " index out of range");
     }
