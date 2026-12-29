@@ -2,7 +2,7 @@ import {ARITHMETIC_SLOTS, NATIVE_PROTOCOL_KEYS, ORDERING_SLOTS} from "./class-po
 import {verifyFunctions} from "./function-bytecode.mjs";
 import {GeneratorValue, FrameValue, FrameLocalsValue, Cell, Environment, environmentCell, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
 import {ClassRuntime, CONTAINER_METHODS, CONTAINER_METHOD_NAMES} from "./class-values.mjs";
-import {ValueRuntime, valueLayout, IteratorValue, TEMPLATE_TYPE_NAMES} from "./values.mjs";
+import {ValueRuntime, valueLayout, IteratorValue, GenericAliasValue, GENERIC_ALIAS_ORIGINS, TEMPLATE_TYPE_NAMES} from "./values.mjs";
 import {MemoryArena} from "./memory.mjs";
 import {ExecutionError} from "./vm.mjs";
 import {isModuleContext} from "./module-context.mjs";
@@ -1131,6 +1131,10 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
               if (result.kind === "value") stack.push(result.value);
               else state.pendingImport = {plan: result.plan, inheritedException: frame.activeException};
             } else read(attributeTask(receiver, arg, summary(frame, cursor), null, 0, op === "import-from" ? "import" : "get"));
+          } else if (op !== "import-from" && receiver instanceof GenericAliasValue) {
+            const plan = classes.read(receiver, arg);
+            if (plan.kind === "value") stack.push(plan.value);
+            else read(attributeTask(receiver, arg, summary(frame, cursor)));
           } else if (op !== "import-from" && values.isTemplateValue(receiver)) {
             stack.push(arg === "__class__" ? classes.typeOf(receiver) : values.templateAttribute(receiver, arg));
           } else if (op === "module-get" && receiver instanceof BuiltinValue && TEMPLATE_TYPE_NAMES.includes(receiver.name) &&
@@ -1308,6 +1312,10 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
             [receiver, start, stop, step].some(value => userProtocol(value)))
           dispatch(sliceTask(receiver, [start, stop, step], summary(frame, cursor)));
         else stack.push(values.slice(receiver, start, stop, step));
+      } else if (op === "getitem" && frame.pool.code.version >= 4 && stack.at(-2) instanceof BuiltinValue &&
+          GENERIC_ALIAS_ORIGINS.includes(stack.at(-2).name)) {
+        const index = stack.pop(), origin = stack.pop();
+        stack.push(values.genericAlias(origin, index, value => classes.isType(value) && !(value instanceof ClassValue && value.metaclass)));
       } else if (op === "getitem" && (stack.at(-2) instanceof FrameLocalsValue || stack.at(-2) instanceof ClassNamespaceValue || userProtocol(stack.at(-2)) || userProtocol(stack.at(-1)) || values.isSlice(stack.at(-1)) ||
           frame.pool.code.version === 5 && values.dictionaryNeedsProtocol(stack.at(-2), stack.at(-1)))) {
         const key = stack.pop(); dispatch(itemTask(stack.pop(), key, summary(frame, cursor)));

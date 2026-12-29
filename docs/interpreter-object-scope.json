@@ -976,6 +976,12 @@
       "boundary": "Internal synchronous/legacy helpers cannot drive owned callbacks; current source uses the owned execution machine."
     },
     {
+      "path": "runtime/values.mjs",
+      "site": "this.fail(\"UnsupportedOperationError\", \"This generic alias argument is outside the adopted type-expression profile.\", \"UNSUPPORTED\");",
+      "owner": "#125",
+      "boundary": "Generic alias arguments are limited to adopted types, forward-reference strings, None and Ellipsis."
+    },
+    {
       "path": "runtime/operation-runtime.mjs",
       "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Structured exception constructors remain under #124\");",
       "owner": "#124",
