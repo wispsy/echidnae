@@ -1,0 +1,41 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import {ModuleSession} from "./module-session.mjs";
+import {compileSourceModules} from "./source-modules.mjs";
+
+test("a parked class annotation can finish, cancel or close without retaining roots", async () => {
+  const source = `
+def compute():
+    print("evaluating")
+    return [7]
+class Record:
+    row: compute()
+print(Record.__annotations__)
+print(Record.__annotations__)
+`;
+  const {registry} = await compileSourceModules([
+    {name: "app", package: false, source, imports: [], notice: "Annotation ownership fixture"},
+  ], {languageProfile: "classes-source/1"});
+  try {
+    for (const mode of ["finish", "cancel", "close"]) {
+      const session = new ModuleSession(registry);
+      let cancelled = false, output = "";
+      const activation = session.start({shouldCancel: () => cancelled}, text => { output += text; });
+      try {
+        while (activation.advance(1).state === "parked") {
+          session.memory.collect([], {cleanup: true});
+          if (output === "evaluating\n" && mode !== "finish") {
+            if (mode === "cancel") {
+              cancelled = true;
+              assert.throws(() => activation.advance(1), {code: "CANCELLED"});
+            }
+            break;
+          }
+        }
+        assert.equal(output, mode === "finish" ? "evaluating\n{'row': [7]}\n{'row': [7]}\n" : "evaluating\n");
+      } finally { session.close(); }
+      const closed = session.stats();
+      for (const key of ["bytes", "objects", "roots", "frames", "external"]) assert.equal(closed[key], 0, key);
+    }
+  } finally { registry.close(); }
+});
