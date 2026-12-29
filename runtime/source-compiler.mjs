@@ -405,10 +405,20 @@ class Compiler {
       const expr = value => {
         this.charge(value);
         if (value.kind === "Literal") emit(value, "const", this.constant(value.literal, value));
-        else if (value.kind === "FormattedString") {
+        else if (["FormattedString", "TemplateString"].includes(value.kind)) {
           if (value.parts.length > 256) this.fail("Formatted string part budget exceeded.", value, "COMPILE_BUDGET");
           value.parts.forEach(expr);
-          emit(value, "build-string", value.parts.length);
+          emit(value, value.kind === "TemplateString" ? "build-template" : "build-string", value.parts.length);
+        } else if (value.kind === "Interpolation") {
+          const text = (value_, node) => emit(node, "const", this.constant({type: "str",
+            codepoints: Array.from(value_, char => char.codePointAt(0))}, node));
+          expr(value.value);
+          text(value.expression, value);
+          if (value.conversion) text(value.conversion, value);
+          else pushNone(value);
+          if (value.spec) expr(value.spec);
+          else text("", value);
+          emit(value, "build-interpolation");
         } else if (value.kind === "FormattedValue") {
           expr(value.value);
           if (value.conversion) emit(value, "convert-value", value.conversion);

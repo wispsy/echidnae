@@ -40,6 +40,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   const sourceDisplay = () => state.frames.at(-1)?.pool.code.version >= 4;
   const containerDisplay = value => sourceDisplay() &&
     (values.representationKind(value) !== null || protocolProxyOwner(value) !== null);
+  const requiresDisplay = value => userProtocol(value) || exceptionDisplay(value) || containerDisplay(value) || values.isTemplateValue(value);
   const exceptionDisplay = value => value instanceof ExceptionValue && (value.name === "KeyError" || ["UnicodeTranslateError", "UnicodeEncodeError", "UnicodeDecodeError"].includes(value.name) || value.nativeFields?.has("msg") || value.args.length > 1 ||
     value.args.length === 1 && !(value.args[0] === null || ["bigint", "boolean"].includes(typeof value.args[0]) || value.args[0] instanceof StringValue));
   const genericHash = value => value === null ? values.pythonHash(null) : typeof value === "boolean" || typeof value === "bigint" ? values.objectId(value) : values.identityHash(value);
@@ -2427,6 +2428,15 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       site, completion.after, completion.depth, values.text(value));
     if (completion?.kind === "exception-repr")
       return finishExceptionRepr(completion.name, value, completion.single, site, completion.after);
+    if (completion?.kind === "template-repr") {
+      const {receiver, first, depth, after} = completion;
+      if (values.isTemplate(receiver) && first === null)
+        return unaryTask("repr", receiver.interpolations, site,
+          continuation("template-repr", {...completion, first: value}), depth);
+      const text = first === null ? "Interpolation" + values.text(value) :
+        "Template(strings=" + values.text(first) + ", interpolations=" + values.text(value) + ")";
+      return valueTask(values.string(Array.from(text, char => char.codePointAt(0))), site, after);
+    }
     if (completion?.kind === "container-repr") {
       const rendered = classes.payload(value);
       state.temporaries.push(rendered, completion.parts, completion.item, completion.keyText);
@@ -2561,7 +2571,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     let text = prefix;
     for (; index < args.length; index++) {
       if (index) text += " ";
-      if (userProtocol(args[index]) || exceptionDisplay(args[index]) || containerDisplay(args[index])) {
+      if (requiresDisplay(args[index])) {
         if (text) write(text);
         return unaryTask("str", args[index], site, continuation("print-argument", {args, index, depth, after}), depth);
       }
@@ -3624,6 +3634,13 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               if (value.name === "UnicodeTranslateError") { task = translateMessage(value, site, completion, depth); continue; }
               if (["UnicodeEncodeError", "UnicodeDecodeError"].includes(value.name)) { task = codecMessage(value, site, completion, depth); continue; }
               task = exceptionString(value, site, completion, depth, matchesException(value.name, "ImportError") ? "ImportError" : value.name); continue;
+            }
+            if (values.isTemplateValue(value)) {
+              if (++depth > maxDepth) python("RecursionError", "maximum template representation depth exceeded");
+              const items = values.isTemplate(value) ? value.strings :
+                values.tuple([value.value, value.expression, value.conversion, value.format_spec]);
+              task = unaryTask("repr", items, site, continuation("template-repr", {receiver: value, depth, after: completion}), depth);
+              continue;
             }
             if (!userProtocol(value)) {
               if (containerDisplay(value)) { task = representContainer(value, site, completion, depth); continue; }
@@ -5174,10 +5191,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
                 continuation("invoke", {args: [originalSpec], keywords: [], keywordValues: [], after: finish, depth}), depth);
             continue;
           }
-          if (callable.name === "str" && args.length === 1 && !keywords.length && (userProtocol(args[0]) || exceptionDisplay(args[0]) || containerDisplay(args[0]))) {
+          if (callable.name === "str" && args.length === 1 && !keywords.length && requiresDisplay(args[0])) {
             count("builtin:str"); task = unaryTask("str", args[0], site, completion, depth); continue;
           }
-          if (callable.name === "print" && !keywords.length && args.some(value => userProtocol(value) || exceptionDisplay(value) || containerDisplay(value))) {
+          if (callable.name === "print" && !keywords.length && args.some(requiresDisplay)) {
             count("builtin:print"); task = printNext(args, 0, site, completion, depth); continue;
           }
           if (["len", "bool"].includes(callable.name) && args.length === 1 && !keywords.length) {

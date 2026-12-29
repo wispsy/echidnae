@@ -40,11 +40,12 @@ def reference(source):
         return [line, len(lines[line - 1][:column].encode("utf-8")) + 1]
     result = []
     for token in tokenize.generate_tokens(io.StringIO(source).readline):
-        if token.type in {tokenize.NL, tokenize.COMMENT, tokenize.ENCODING, tokenize.FSTRING_MIDDLE}:
+        if token.type in {tokenize.NL, tokenize.COMMENT, tokenize.ENCODING, tokenize.FSTRING_MIDDLE, tokenize.TSTRING_MIDDLE}:
             continue
         kinds = {tokenize.NAME: "keyword" if keyword.iskeyword(token.string) else "name",
                  tokenize.NUMBER: "number", tokenize.STRING: "string", tokenize.OP: "op",
                  tokenize.FSTRING_START: "f-start", tokenize.FSTRING_END: "f-end",
+                 tokenize.TSTRING_START: "f-start", tokenize.TSTRING_END: "f-end",
                  tokenize.NEWLINE: "newline", tokenize.INDENT: "indent", tokenize.DEDENT: "dedent", tokenize.ENDMARKER: "eof"}
         kind = kinds.get(token.type)
         if kind is None:

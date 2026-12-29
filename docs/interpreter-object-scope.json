@@ -785,12 +785,6 @@
     },
     {
       "path": "runtime/source-tokens.mjs",
-      "site": "if (/t/i.test(prefix)) this.fail(\"UNSUPPORTED\", \"Template strings are outside this source profile.\", start);",
-      "owner": "#127",
-      "boundary": "Expanded text/default/container display and formatting."
-    },
-    {
-      "path": "runtime/source-tokens.mjs",
       "site": "else if (next === \"N\" && !bytes) this.fail(\"UNSUPPORTED\", \"Named Unicode escapes require a separately adopted name database.\", start);",
       "owner": "#126",
       "boundary": "Named Unicode database/library selection."

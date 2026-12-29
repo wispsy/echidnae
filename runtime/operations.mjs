@@ -379,6 +379,9 @@ export function completion(kind, fields = {}) {
       depthCheck(record.depth); break;
     case "format-result": record = {kind, receiver: fields.receiver, slot: fields.slot, after}; break;
     case "float-format-result": record = {kind, spec: fields.spec, after}; break;
+    case "template-repr":
+      record = {kind, receiver: fields.receiver, first: fields.first ?? null, depth: fields.depth, after};
+      depthCheck(record.depth); break;
     case "container-repr":
       record = {kind, receiver: fields.receiver, parts: fields.parts, index: fields.index,
         phase: fields.phase, item: fields.item ?? null, keyText: fields.keyText ?? null,
@@ -529,6 +532,7 @@ function visit(record) {
     case "syntax-details": return [record.receiver, record.result, ...completionRoots(record.after)];
     case "syntax-message": return [record.receiver, record.suffix, ...completionRoots(record.after)];
     case "container-repr": return [record.receiver, record.parts, record.item, record.keyText, ...completionRoots(record.after)];
+    case "template-repr": return [record.receiver, record.first, ...completionRoots(record.after)];
     case "sort-input": case "sort-reverse": case "sort-key": case "sort-compare": case "sort-truth":
       return [record.receiver, record.keys, record.key, ...(record.target === null ? [] : [record.target]), ...record.keywordValues, ...completionRoots(record.after)];
     case "sort-inplace": return [record.storage, ...completionRoots(record.after)];

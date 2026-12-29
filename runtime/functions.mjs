@@ -1102,6 +1102,8 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
               if (result.kind === "value") stack.push(result.value);
               else state.pendingImport = {plan: result.plan, inheritedException: frame.activeException};
             } else read(attributeTask(receiver, arg, summary(frame, cursor), null, 0, op === "import-from" ? "import" : "get"));
+          } else if (op !== "import-from" && values.isTemplateValue(receiver)) {
+            stack.push(arg === "__class__" ? classes.typeOf(receiver) : values.templateAttribute(receiver, arg));
           } else if (op === "attribute-get" &&
               (classes.lookupMayCallback(receiver) || classes.hasAttributeHook(receiver, "__getattribute__") || classes.hasAttributeHook(receiver, "__getattr__") || userProtocol(receiver) && arg === "__class__" && classes.hasSlot(classes.checkingType(receiver), "__class__")))
             read(attributeTask(receiver, arg, summary(frame, cursor)));
@@ -1191,6 +1193,17 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
         const formatter = nativeBuiltin(name);
         const args = stack.splice(stack.length - (op === "format-with-spec" ? 2 : 1));
         call(formatter, args, [], [], summary(frame, cursor));
+      } else if (op === "build-interpolation") {
+        const [value, expression, conversion, spec] = stack.slice(-4);
+        if (!values.isString(expression) || conversion !== null && !["s", "r", "a"].includes(values.text(conversion)) ||
+            !values.isString(classes.payload(spec))) hard("BYTECODE", "BytecodeError", "Invalid interpolation metadata.");
+        const result = values.interpolation(value, expression, conversion, spec);
+        stack.length -= 4;
+        stack.push(result);
+      } else if (op === "build-template") {
+        const result = values.template(stack.slice(stack.length - arg));
+        stack.length -= arg;
+        stack.push(result);
       } else if (op === "build-string") {
         const parts = stack.slice(stack.length - arg);
         const payloads = parts.map(part => {

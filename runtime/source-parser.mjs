@@ -1615,6 +1615,7 @@ class Parser {
   }
   stringExpression() {
     const start = this.peek(), type = start.literal?.type ?? "str", field = type === "bytes" ? "bytes" : "codepoints";
+    const template = start.kind === "f-start" && /^[rt]*t/i.test(start.value);
     let points = [], textStart = start, length = 0, formatted = false, mixed = false;
     const parts = [];
     const append = (token, added = token.literal[field]) => {
@@ -1630,6 +1631,7 @@ class Parser {
     while (this.kind("string") || this.kind("f-start")) {
       if (this.kind("string")) {
         const token = this.take();
+        if (template) this.fail("Cannot mix template and other string literals.", token);
         mixed ||= token.literal.type !== type;
         if (!mixed) append(token);
         continue;
@@ -1637,9 +1639,10 @@ class Parser {
       mixed ||= type === "bytes";
       formatted = true;
       const opening = this.take();
+      if (template !== /^[rt]*t/i.test(opening.value)) this.fail("Cannot mix template and other string literals.", opening);
       let fields;
       try {
-        fields = this.formattedParts(false);
+        fields = this.formattedParts(false, template);
       } catch (error) {
         if (opening.start === this.lexed.deferredFormatted?.start &&
             error instanceof SourceError && error.code === "SYNTAX" && error.phase === "parse")
@@ -1655,7 +1658,7 @@ class Parser {
     if (mixed) this.mixedStringLiterals();
     if (!formatted) return this.node("Literal", start, {literal: {type, [field]: points}});
     flush();
-    return this.node("FormattedString", start, {parts});
+    return this.node(template ? "TemplateString" : "FormattedString", start, {parts});
   }
   mixedStringLiterals() {
     const next = this.peek();
@@ -1666,7 +1669,7 @@ class Parser {
     }
     this.fail("Cannot mix bytes and nonbytes literals.", next, "SYNTAX", undefined, syntax);
   }
-  formattedParts(specification) {
+  formattedParts(specification, template = false) {
     const parts = [];
     while (specification ? !this.at("}") : !this.kind("f-end")) {
       if (this.kind("f-error")) throw this.lexed.deferredFormatted.error;
@@ -1691,9 +1694,10 @@ class Parser {
         this.fail("Expected a formatted string replacement expression.", marker, "SYNTAX", undefined, syntax);
       }
       const value = this.formattedExpression();
+      const expression = template ? this.formattedSource(opening).trimEnd() : null;
       const debug = this.eat("=");
       if (debug) {
-        const label = this.formattedDebugLabel(opening);
+        const label = this.formattedSource(opening);
         const codepoints = Array.from(label, char => char.codePointAt(0));
         parts.push(this.node("Literal", opening, {literal: {type: "str", codepoints}}));
       }
@@ -1728,7 +1732,8 @@ class Parser {
       }
       if (debug && !bang && !colon) conversion = "r";
       if (!this.eat("}")) this.formattedSuffix(value, debug, bang);
-      parts.push(this.node("FormattedValue", opening, {value, conversion, spec}));
+      parts.push(template ? this.node("Interpolation", opening, {value, expression, conversion, spec}) :
+        this.node("FormattedValue", opening, {value, conversion, spec}));
     }
     return parts;
   }
@@ -1868,7 +1873,7 @@ class Parser {
     }
     return syntax;
   }
-  formattedDebugLabel(opening) {
+  formattedSource(opening) {
     const end = this.peek().start, source = this.lexed.source;
     const chunks = [];
     let start = opening.end;

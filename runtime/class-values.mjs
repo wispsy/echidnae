@@ -24,7 +24,8 @@ const NATIVE_MATCH_KINDS = Object.freeze({
 });
 const NATIVE_TYPES = new Set(["list_reverseiterator", "reversed", "map", "filter", "enumerate", "zip", "type", "bool", "int", "float", "complex", "str", "list", "tuple", "dict", "range", "slice", "set", "frozenset", "bytes", "bytearray", "memoryview",
   "mappingproxy", "super", "property", "staticmethod", "classmethod", "NoneType", "NotImplementedType", "function", "method", "method-wrapper", "method_descriptor", "wrapper_descriptor", "builtin_function_or_method", "generator", "module", "code", "frame", "FrameLocalsProxy", "cell", "traceback",
-  "list_iterator", "tuple_iterator", "str_iterator", "str_ascii_iterator", "dict_keyiterator", "range_iterator", "longrange_iterator", "set_iterator", "bytes_iterator", "bytearray_iterator", "memory_iterator", "iterator", "callable_iterator", ...Object.keys(EXCEPTIONS)]);
+  "list_iterator", "tuple_iterator", "str_iterator", "str_ascii_iterator", "dict_keyiterator", "range_iterator", "longrange_iterator", "set_iterator", "bytes_iterator", "bytearray_iterator", "memory_iterator", "iterator", "callable_iterator",
+  "Template", "Interpolation", "TemplateIter", ...Object.keys(EXCEPTIONS)]);
 for (const name of Object.keys(NATIVE_NAMESPACES)) if (name !== "object") NATIVE_TYPES.add(name);
 const NAMESPACE_DESCRIPTOR_KINDS = new Set(["method_descriptor", "wrapper_descriptor", "classmethod_descriptor", "getset_descriptor", "member_descriptor"]);
 const META_SPECIALS = new Set([...METACLASS_PROTOCOLS, "__subclasses__", "__slots__", "__mro_entries__", "__orig_bases__", "__prepare__", "__classcell__", "__classdictcell__", "__bases__", "__firstlineno__", "__static_attributes__", "__weakref__", "__dict__", "__new__", "__init__", "__init_subclass__", "__call__", "__module__", "__qualname__", "__instancecheck__", "__subclasscheck__", "__dir__", "__getattribute__", "__getattr__", "__name__", "__isabstractmethod__", "__doc__", "__setattr__", "__delattr__", "__match_args__", "__abstractmethods__"]);
@@ -700,6 +701,8 @@ export class ClassRuntime {
   read(receiver, name, native = false, key = null) {
     this.key(name); this.touch(receiver);
     const value = value => ({kind: "value", value});
+    if (this.values.isTemplateValue(receiver))
+      return value(name === "__class__" ? this.typeOf(receiver) : this.values.templateAttribute(receiver, name));
     if (receiver instanceof ExceptionValue && name === "__traceback__")
       return {kind: "call", callable: this.builtin("exception-traceback"), args: [receiver]};
     if (receiver instanceof TracebackValue) {
@@ -798,7 +801,8 @@ export class ClassRuntime {
         if (name === "__subclasses__" && this.isType(receiver)) return value(receiver.name === "type" ? this.builtin("type.__subclasses__") : this.make(BoundMethodValue, this.builtin("type.__subclasses__"), receiver));
         if (receiver.name !== "type" && ["__instancecheck__", "__subclasscheck__", "mro"].includes(name))
           return this.bindAttribute(this.builtin("type." + name), receiver, this.builtin("type"));
-        if (name === "__module__") return value(this.values.string(Array.from("builtins", char => char.codePointAt(0))));
+        if (name === "__module__") return value(this.values.string(Array.from(
+          ["Template", "Interpolation"].includes(receiver.name) ? "string.templatelib" : "builtins", char => char.codePointAt(0))));
         if (name === "__mro__") return value(this.values.tuple(this.mro(receiver)));
         if (name === "__base__") return value(this.primaryBase(receiver));
         if (name === "__bases__") return value(this.values.tuple([this.mro(receiver)[1]]));

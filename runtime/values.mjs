@@ -38,6 +38,18 @@ export class StringValue {
 export class TextFormatBuffer {
   constructor() { this.points = []; this.first = null; }
 }
+class TemplateValue {
+  constructor(strings, interpolations) {
+    this.strings = strings; this.interpolations = interpolations;
+    Object.freeze(this);
+  }
+}
+class InterpolationValue {
+  constructor(value, expression, conversion, formatSpec) {
+    this.value = value; this.expression = expression; this.conversion = conversion; this.format_spec = formatSpec;
+    Object.freeze(this);
+  }
+}
 class ComplexValue {
   constructor(real, imag) { this.real = real; this.imag = imag; Object.freeze(this); }
 }
@@ -122,6 +134,44 @@ export class ValueRuntime {
   }
   make(bytes, children, create) { return this.memory ? this.memory.allocate(bytes, children, create) : create(); }
   resize(value, bytes, children) { this.memory?.resize(value, bytes, children); }
+  isTemplate(value) { return value instanceof TemplateValue; }
+  isInterpolation(value) { return value instanceof InterpolationValue; }
+  isTemplateValue(value) { return this.isTemplate(value) || this.isInterpolation(value); }
+  interpolation(value, expression, conversion, formatSpec) {
+    return this.make(96, [value, expression, conversion, formatSpec],
+      () => new InterpolationValue(value, expression, conversion, formatSpec));
+  }
+  template(parts, payload = value => value) {
+    this.limit(parts.length <= VALUE_LIMITS.items, "Template part budget exceeded.");
+    const strings = [], interpolations = [];
+    let pending = [], literal = null;
+    const leave = this.memory?.enter(() => [...parts, ...strings, ...interpolations, literal], {charge: this.charge});
+    const flush = () => {
+      const text = pending.length === 1 ? pending[0] : this.joinStringParts(pending.map(payload));
+      strings.push(text);
+      pending = [];
+    };
+    try {
+      for (const part of parts) {
+        this.charge(1);
+        if (this.isInterpolation(part)) { flush(); interpolations.push(part); }
+        else if (this.isString(payload(part))) pending.push(part);
+        else this.fail("TypeError", "Template.__new__ only accepts *args arguments");
+      }
+      flush();
+      literal = this.tuple(strings);
+      const dynamic = this.tuple(interpolations);
+      return this.make(80, [literal, dynamic], () => new TemplateValue(literal, dynamic));
+    } finally { leave?.(); }
+  }
+  templateAttribute(value, name) {
+    if (this.isTemplate(value)) {
+      if (name === "values") return value.interpolations.items.length ?
+        this.tuple(value.interpolations.items.map(item => item.value)) : value.interpolations;
+      if (name === "strings" || name === "interpolations") return value[name];
+    } else if (["value", "expression", "conversion", "format_spec"].includes(name)) return value[name];
+    this.fail("AttributeError", "'" + this.typeName(value) + "' object has no attribute '" + name + "'");
+  }
   limit(condition, message) {
     if (!condition) this.fail("ExecutionLimitError", message, "BUDGET");
   }
@@ -774,6 +824,8 @@ export class ValueRuntime {
   }
   typeName(value) {
     this.charge(1);
+    if (this.isTemplate(value)) return "Template";
+    if (this.isInterpolation(value)) return "Interpolation";
     if (value === null) return "NoneType";
     if (typeof value === "boolean") return "bool";
     if (typeof value === "bigint") return "int";
@@ -793,6 +845,7 @@ export class ValueRuntime {
     if (value instanceof BinaryValue) return value.mutable ? "bytearray" : "bytes";
     if (value instanceof MemoryViewValue) return "memoryview";
     if (value instanceof IteratorValue) {
+      if (value.value instanceof TemplateValue) return "TemplateIter";
       if (value.dictionaryKind !== undefined) return 'dict_' + (value.reverse ? 'reverse' : '') + ['key', 'value', 'item'][value.dictionaryKind] + 'iterator';
       if (value.value instanceof StringValue) {
         this.charge(value.value.points.length);
@@ -1125,6 +1178,7 @@ export class ValueRuntime {
   }
   truth(value) {
     this.charge(1);
+    if (this.isTemplateValue(value)) return true;
     if (value instanceof MemoryViewValue) { this.liveView(value); return value.length !== 0; }
     if (value instanceof NotImplementedValue) this.fail("TypeError", "NotImplemented should not be used in a boolean context");
     if (value === null) return false;
@@ -1152,6 +1206,7 @@ export class ValueRuntime {
   }
   equal(left, right, depth = 0) {
     this.depth(depth); this.charge(1);
+    if (this.isTemplateValue(left) || this.isTemplateValue(right)) return left === right;
     const nativeLeft = this.nativeMethodIdentity(left), nativeRight = this.nativeMethodIdentity(right);
     if (nativeLeft && nativeRight) return nativeLeft[0] === nativeRight[0] && nativeLeft[1] === nativeRight[1];
     if (left instanceof ClassNamespaceValue || right instanceof ClassNamespaceValue)
@@ -1258,6 +1313,7 @@ export class ValueRuntime {
   }
   hash(value, depth = 0) {
     this.depth(depth); this.charge(1);
+    if (this.isTemplateValue(value)) return "identity:" + this.identityHash(value);
     if (value instanceof FrameLocalsValue) this.fail("TypeError", "unhashable type: 'FrameLocalsProxy'");
     if (value instanceof ClassNamespaceValue) this.fail("TypeError", "unhashable type: 'mappingproxy'");
     if (value instanceof DictionaryViewValue) return 'p:' + this.pythonHash(value, depth);
@@ -1816,7 +1872,7 @@ export class ValueRuntime {
     if (value instanceof IteratorValue) return value;
     if (value instanceof RangeValue) { this.charge(1); return this.make(80, [value, 0n], () => new IteratorValue(value)); }
     if (value instanceof MemoryViewValue) this.liveView(value);
-    if (!sequence(value) && !(value instanceof DictValue || value instanceof SetValue || value instanceof MemoryViewValue)) this.fail("TypeError", "Value is not iterable in this stage.");
+    if (!sequence(value) && !(value instanceof DictValue || value instanceof SetValue || value instanceof MemoryViewValue || value instanceof TemplateValue)) this.fail("TypeError", "Value is not iterable in this stage.");
     this.charge(1); return this.make(value.namespace ? 80 : 64, [value], () => new IteratorValue(value));
   }
   isIterator(value) { this.charge(1); return value instanceof GeneratorValue || value instanceof IteratorValue || value instanceof ProtocolIteratorValue; }
@@ -1828,6 +1884,18 @@ export class ValueRuntime {
     if (!(iterator instanceof IteratorValue)) this.fail("TypeError", "next requires an iterator.");
     const value = iterator.value; this.charge(1);
     if (iterator.exhausted) this.fail("StopIteration", "");
+    if (value instanceof TemplateValue) {
+      const count = value.interpolations.items.length;
+      while (iterator.index <= count * 2) {
+        this.charge(1);
+        const index = iterator.index++;
+        if (index % 2) return value.interpolations.items[(index - 1) / 2];
+        const text = value.strings.items[index / 2];
+        if ((text instanceof StringValue ? text : text.nativePayload).points.length !== 0) return text;
+      }
+      iterator.exhausted = true;
+      this.fail("StopIteration", "");
+    }
     if (value instanceof MemoryViewValue) {
       this.liveView(value);
       if (iterator.index >= value.length) { iterator.exhausted = true; this.fail("StopIteration", ""); }
@@ -2114,6 +2182,8 @@ export function encodeValue(value) {
 // Logical byte costs and explicit edges for the lifetime/accounting layer.
 // Primitive BigInts are conservatively counted per root/edge; object aliases once.
 export function valueLayout(value) {
+  if (value instanceof TemplateValue) return {bytes: 80, children: [value.strings, value.interpolations]};
+  if (value instanceof InterpolationValue) return {bytes: 96, children: [value.value, value.expression, value.conversion, value.format_spec]};
   if (value instanceof TextFormatBuffer)
     return {bytes: 64 + 4 * value.points.length, children: value.first === null ? [] : [value.first]};
   if (value instanceof ListSortStorage) return {bytes: 96, children: [value.owner, value.working]};

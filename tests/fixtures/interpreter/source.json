@@ -652,11 +652,10 @@
       ]
     },
     {
-      "id": "unsupported-template-string",
-      "source": "print('must not run')\nt'{x}'",
-      "code": "UNSUPPORTED",
+      "id": "template-string-expression",
+      "source": "x=7\nprint(t'value={x+1}'.values)\n",
       "features": [
-        "source.feature-boundary"
+        "source.grammar"
       ]
     },
     {

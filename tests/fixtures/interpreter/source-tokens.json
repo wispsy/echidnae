@@ -128,8 +128,7 @@
     },
     {
       "id": "template-string",
-      "source": "t'{x}'",
-      "code": "UNSUPPORTED"
+      "source": "tr'{x}'"
     },
     {
       "id": "unicode-name",
