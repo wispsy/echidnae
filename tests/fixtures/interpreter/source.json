@@ -621,19 +621,17 @@
       ]
     },
     {
-      "id": "unsupported-annotation",
-      "source": "print('must not run')\nx:int=1",
-      "code": "UNSUPPORTED",
+      "id": "direct-module-annotation",
+      "source": "x:missing()=1\nprint(x)",
       "features": [
-        "source.feature-boundary"
+        "source.grammar"
       ]
     },
     {
-      "id": "unsupported-parameter-annotation",
-      "source": "print('must not run')\ndef f(a:int): pass",
-      "code": "UNSUPPORTED",
+      "id": "deferred-parameter-annotation",
+      "source": "def f(a:missing()): return a\nprint(f(7))",
       "features": [
-        "source.feature-boundary"
+        "source.grammar"
       ]
     },
     {
