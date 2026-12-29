@@ -60,7 +60,8 @@
     "LA391",
     "LA392",
     "LA393",
-    "LA394"
+    "LA394",
+    "LA395"
   ],
   "cases": [
     {
@@ -2810,6 +2811,26 @@
       "stage": "LA394",
       "source": "class Label(str): pass\nclass Field:\n def __format__(self,spec): return Label('d\u00e9mo')\nclass Problem(ValueError): pass\nfield=Field()\nprint(type('{field}'.format_map({'field':field})) is Label)\nprint(type('{field}{empty}'.format(field=field,empty='')) is str)\nprint('{error!r}'.format(error=Problem('d\u00e9mo')))\n",
       "stdout": "True\nTrue\nProblem('d\u00e9mo')\n"
+    },
+    {
+      "id": "exception-tuple-string-display",
+      "stage": "LA395",
+      "source": "for err in (Exception(), ValueError('one'), RuntimeError('\u00e9', 2), KeyError('a', None), ImportError('a', 3)):\n print(str(err), '|', '{}'.format(err), '|', f'{err!s}')\n",
+      "stdout": " |  | \none | one | one\n('\u00e9', 2) | ('\u00e9', 2) | ('\u00e9', 2)\n('a', None) | ('a', None) | ('a', None)\n('a', 3) | ('a', 3) | ('a', 3)\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "exception-tuple-string-containers",
+      "stage": "LA395",
+      "source": "err = ValueError(['x', 1], (True,), {'key': 3})\nprint(err)\nprint(format(err), '{x!s:>2}'.format_map({'x': err}))\n",
+      "stdout": "(['x', 1], (True,), {'key': 3})\n(['x', 1], (True,), {'key': 3}) (['x', 1], (True,), {'key': 3})\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
     }
   ]
 }

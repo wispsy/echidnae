@@ -266,7 +266,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       const message = value.nativeFields.get("msg");
       if (message instanceof StringValue) return valueTask(message, site, after);
     }
-    if (value.args.length > 1) hard("UNSUPPORTED", "UnsupportedOperationError", "Multiple exception argument displays remain under #127");
+    if (value.args.length > 1) return unaryTask("repr", classes.exceptionArgs(value), site, after, depth);
     return value.args.length ? unaryTask(value.name === "KeyError" ? "repr" : "str", value.args[0], site, after, depth) :
       valueTask(values.string(Array.from(value.message, char => char.codePointAt(0))), site, after);
   };
