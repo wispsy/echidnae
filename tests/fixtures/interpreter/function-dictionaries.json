@@ -4,6 +4,7 @@
   "profile": "classes-source/1",
   "reference_version": "3.14.7",
   "implemented_stages": [
+    "LA416",
     "O45",
     "O46",
     "O71",
@@ -400,12 +401,10 @@
       "stdout": ""
     },
     {
-      "id": "deferred-__annotations__",
-      "stage": "Future",
-      "source": "def f(): return 7\nd=f.__dict__\ngetattr(f,'__annotations__')\n",
-      "stdout": "",
-      "owner": "#125",
-      "boundary": "Annotation and type-parameter metadata/evaluation."
+      "id": "function-empty-annotation-dictionary",
+      "stage": "LA416",
+      "source": "def f(): return 7\nd=f.__dict__\nprint(getattr(f,'__annotations__'), d)\n",
+      "stdout": "{} {}\n"
     },
     {
       "id": "deferred-__annotate__",

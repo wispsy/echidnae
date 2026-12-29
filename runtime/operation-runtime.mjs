@@ -392,19 +392,34 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   const moduleEntry = (record, site, found, value) => {
     if (found) return valueTask(value, site, record.after);
     if (record.name === "__class__") return valueTask(classes.typeOf(record.receiver), site, record.after);
+    const environment = record.receiver.environment;
+    if (record.name === "__annotations__") {
+      const dictionary = environment.dictionary;
+      const next = continuation("namespace-annotation-lookup", {receiver: record.receiver, after: record.after});
+      if (dictionary !== null) {
+        const key = values.string(Array.from("__annotate__", char => char.codePointAt(0))); state.temporaries.push(key);
+        return dictionaryTask(dictionary, key, site, next, record.depth, "probe");
+      }
+      const annotator = environmentCell(environment, "__annotate__");
+      return annotationValue(record.receiver, annotator?.bound ? annotator.value : null, site, record.after, record.depth);
+    }
     if (NATIVE_PROTOCOL_KEYS.includes(record.name)) {
       const entry = classes.nativeProtocolEntry(classes.builtin("module"), record.name);
       if (entry.found) return valueTask(classes.bindAttribute(entry.value, record.receiver, classes.typeOf(record.receiver)).value, site, record.after);
     }
     if (record.mode === "native-get") return moduleMissing(record, site);
     if (record.name === "__dir__") return valueTask(allocate(ValueMethod, record.receiver, "module.__dir__"), site, record.after);
-    const environment = record.receiver.environment;
     if (environment.dictionary !== null) {
       const key = values.string(Array.from("__getattr__", char => char.codePointAt(0))); state.temporaries.push(key);
       return dictionaryTask(environment.dictionary, key, site, continuation("module-hook", record), record.depth, "probe");
     }
     const hook = environmentCell(environment, "__getattr__");
     return moduleHook(record, site, !!hook?.bound, hook?.value);
+  };
+  const annotationValue = (receiver, annotator, site, after, depth) => {
+    const cache = continuation("namespace-annotation-result", {receiver, after});
+    return annotator === null ? valueTask(values.dict([]), site, cache) :
+      callTask(annotator, [1n], [], [], site, cache, depth);
   };
   const moduleDirectory = (record, found, hook, site) => {
     if (found) return callTask(hook, [], [], [], site, record.after, record.depth);
@@ -1621,6 +1636,20 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (value.items[0]) classes.functionMetadata(completion.receiver, "builtins", value.items[1] instanceof ModuleValue ? value.items[1].environment : value.items[1]);
       return valueTask(completion.receiver, site, completion.after);
     }
+    if (completion?.kind === "function-annotation-result") {
+      classes.functionMetadata(completion.receiver, "annotations", value);
+      return valueTask(value, site, completion.after);
+    }
+    if (completion?.kind === "namespace-annotation-lookup") {
+      const [found, annotator] = values.comparisonSequence(value);
+      return annotationValue(completion.receiver, found ? annotator : null, site, completion.after, 0);
+    }
+    if (completion?.kind === "namespace-annotation-result") {
+      if (!values.isDict(value)) python("TypeError", "__annotate__ returned a non-dict");
+      return attributeTask(completion.receiver, completion.receiver instanceof ClassValue ? "__annotations_cache__" : "__annotations__", site,
+        continuation("namespace-annotation-cache", {receiver: value, after: completion.after}), 0, "native-set", null, null, value);
+    }
+    if (completion?.kind === "namespace-annotation-cache") return valueTask(completion.receiver, site, completion.after);
     if (completion?.kind === "function-defaults") {
       const keys = [...completion.keys], items = [...completion.items];
       if (value.items[0]) { keys.push(completion.names[completion.position]); items.push(value.items[1]); }
@@ -4682,6 +4711,16 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (!(args[0] instanceof FunctionValue || args[0] instanceof MethodWrapperValue || args[0] instanceof ExceptionValue) || name === null || args.length !== 2 || keywords.length)
               throw new TypeError("Invalid function attribute failure.");
             classes.functionMissing(args[0], name, "delete", args[1]);
+          }
+          if (callable.name === "function-annotations") {
+            const receiver = args[0];
+            task = callTask(receiver.annotator, [], [], [], site,
+              continuation("function-annotation-result", {receiver, after: completion}), depth);
+            continue;
+          }
+          if (callable.name === "namespace-annotations") {
+            task = annotationValue(args[0], args[1], site, completion, depth);
+            continue;
           }
           if (callable.name === "method-attribute") {
             const [receiver, key] = args;

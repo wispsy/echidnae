@@ -105,12 +105,6 @@
     },
     {
       "corpus": "tests/fixtures/interpreter/function-dictionaries.json",
-      "case": "deferred-__annotations__",
-      "owner": "#125",
-      "boundary": "Annotation and type-parameter metadata/evaluation."
-    },
-    {
-      "corpus": "tests/fixtures/interpreter/function-dictionaries.json",
       "case": "deferred-__annotate__",
       "owner": "#125",
       "boundary": "Annotation and type-parameter metadata/evaluation."
@@ -341,7 +335,7 @@
     },
     {
       "path": "runtime/class-values.mjs",
-      "site": "if (fieldOwner && !(receiver instanceof FunctionValue && [\"O72\", \"O73\"].includes(fieldOwner) || receiver instanceof Cell && fieldOwner === \"O73\" || (receiver instanceof FrameValue || receiver instanceof GeneratorValue) && fieldOwner === \"O74\")) this.fail(\"UnsupportedOperationError\", \"Native field \" + descriptor.name + \" is owned by \" + fieldOwner + \".\", \"UNSUPPORTED\");",
+      "site": "if (fieldOwner && !(receiver instanceof FunctionValue && ([\"O72\", \"O73\"].includes(fieldOwner) || name === \"__annotations__\") || receiver instanceof Cell && fieldOwner === \"O73\" || (receiver instanceof FrameValue || receiver instanceof GeneratorValue) && fieldOwner === \"O74\")) this.fail(\"UnsupportedOperationError\", \"Native field \" + descriptor.name + \" is owned by \" + fieldOwner + \".\", \"UNSUPPORTED\");",
       "owner": "table:native-apis",
       "boundary": "Adopted finite names execute through owned paths; unadopted names use the native field/API/slot owners."
     },
@@ -700,10 +694,10 @@
       "boundary": "Async syntax/protocols; mixed context forms also retain #121."
     },
     {
-      "path": "runtime/source-parser.mjs",
-      "site": "if (simple && !this.functionDepth) this.unsupported(\"Named module and class annotations are not adopted.\", start);",
+      "path": "runtime/source-compiler.mjs",
+      "site": "if (!namespaceFields.has(value)) this.fail(\"Conditional namespace annotations are not adopted.\", value, \"UNSUPPORTED\", \"bind\");",
       "owner": "#125",
-      "boundary": "Annotation/type-parameter/generic semantics."
+      "boundary": "Control-flow-dependent namespace annotation registration."
     },
     {
       "path": "runtime/source-parser.mjs",
@@ -726,18 +720,6 @@
     {
       "path": "runtime/source-parser.mjs",
       "site": "if (this.at(\"[\")) this.unsupported(\"Generic functions are not adopted.\");",
-      "owner": "#125",
-      "boundary": "Annotation/type-parameter/generic semantics."
-    },
-    {
-      "path": "runtime/source-parser.mjs",
-      "site": "this.unsupported(\"Return annotations are not adopted.\", arrow);",
-      "owner": "#125",
-      "boundary": "Annotation/type-parameter/generic semantics."
-    },
-    {
-      "path": "runtime/source-parser.mjs",
-      "site": "this.unsupported(\"Parameter annotations are not adopted.\", colon);",
       "owner": "#125",
       "boundary": "Annotation/type-parameter/generic semantics."
     },
@@ -1058,6 +1040,12 @@
       "site": "this.fail(\"UnsupportedOperationError\", \"Lazy iterator subclasses require the #116 layout contract\", \"UNSUPPORTED\");",
       "owner": "#116",
       "boundary": "Lazy iterator subclass layouts require their own native storage and constructor contract."
+    },
+    {
+      "path": "runtime/functions.mjs",
+      "site": "if (stack.pop() !== 1n) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Namespace annotation evaluation requires the VALUE format.\");",
+      "owner": "#125",
+      "boundary": "Only direct VALUE access is enrolled for generated class or module annotators."
     }
   ],
   "native_tables": {

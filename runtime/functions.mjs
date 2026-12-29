@@ -239,6 +239,11 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     const dictionary = values.environmentDictionary(environment);
     frame.namespaceEnvironment = environment; return dictionary;
   };
+  const captureAnnotationNamespace = (annotator, frame) => {
+    if (frame.fn.kind !== "class") return;
+    classes.functionMetadata(annotator, "annotationClass", frame.locals.get("@source:class"));
+    classes.functionMetadata(annotator, "annotationNamespace", classNamespace(frame));
+  };
   const className = (frame, key) => (frame.fn.kind === "class" || frame.dynamicNamespace) && !frame.fn.globals?.includes(key) && !key.startsWith("@source:");
   const nameDictionary = (frame, key) => className(frame, key) && !frame.namespaceEnvironment && key === "__firstlineno__" && frame.namespaceOrder.has(key) ? null : className(frame, key) && frame.namespaceEnvironment ? frame.namespaceEnvironment.dictionary : !key.startsWith("@source:") && (frame.index === 0 || frame.fn.globals?.includes(key) ||
     !frame.locals.has(key) && !frame.closure.has(key)) ? frame.callable.globals.dictionaryIdentity ?? frame.callable.globals.dictionary : null;
@@ -277,8 +282,11 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     return {task: values.isDict(dictionary) ? dictionaryTask(dictionary, key, site, continuation("builtin-name", {receiver: dictionary, name, after}), 0, "probe") : itemTask(dictionary, key, site, continuation("builtin-mapping-name", {receiver: dictionary, name, after}))};
   };
   const loadName = (frame, name, site, after = null, globalOnly = false) => {
-    const localNamespace = !globalOnly && className(frame, name);
-    const dictionary = globalOnly ? frame.dynamicNamespace ? frame.callable.globals.dictionary : frame.callable.globals.dictionaryIdentity ?? frame.callable.globals.dictionary : nameDictionary(frame, name);
+    const classOwner = frame.callable.annotationClass?.value;
+    const annotationNamespace = globalOnly || frame.locals.has(name) ? null : classOwner instanceof ClassValue ?
+      classes.namespaceDictionary(classOwner) : frame.callable.annotationNamespace;
+    const localNamespace = !globalOnly && (annotationNamespace != null || className(frame, name));
+    const dictionary = annotationNamespace ?? (globalOnly ? frame.dynamicNamespace ? frame.callable.globals.dictionary : frame.callable.globals.dictionaryIdentity ?? frame.callable.globals.dictionary : nameDictionary(frame, name));
     if (dictionary === null || globalOnly && !frame.callable.globals.dictionary) {
       let result;
       const value = load(frame, name, globalOnly, () => { result = builtinLookup(frame, name, site, after); return null; });
@@ -293,7 +301,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       const index = values.find(dictionary, key);
       if (index >= 0) return after ? {value: dictionary.entries[index].value, after} : {value: dictionary.entries[index].value};
     }
-    return {task: dictionaryTask(dictionary, key, site, continuation(localNamespace && frame.namespaceEnvironment ? "class-name" : "global-name", {name, receiver: dictionary, after}), 0, "probe")};
+    return {task: dictionaryTask(dictionary, key, site, continuation(localNamespace && (annotationNamespace || frame.namespaceEnvironment) ? "class-name" : "global-name", {name, receiver: dictionary, after}), 0, "probe")};
   };
   const classFallback = (name, site, after = null) => {
     const frame = state.frames.at(-1); let fallback;
@@ -1005,6 +1013,23 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
         }
         store(frame, arg, null, false);
       }
+      else if (op === "attach-annotations") {
+        const annotator = stack.pop(), callable = stack.at(-1);
+        if (!(annotator instanceof FunctionValue) || !(callable instanceof FunctionValue))
+          hard("BYTECODE", "BytecodeError", "Function annotation attachment requires two functions.");
+        captureAnnotationNamespace(annotator, frame);
+        classes.functionMetadata(callable, "annotator", annotator);
+      } else if (op === "install-annotations") {
+        const annotator = stack.pop();
+        const name = frame.fn.kind === "class" ? "__annotate_func__" : "__annotate__";
+        if (!(annotator instanceof FunctionValue) || !frame.fn.locals.includes(name))
+          hard("BYTECODE", "BytecodeError", "Namespace annotation installation requires an annotation function and a binding.");
+        captureAnnotationNamespace(annotator, frame);
+        const task = store(frame, name, annotator);
+        if (task) dispatch(task);
+      } else if (op === "check-annotation-format") {
+        if (stack.pop() !== 1n) hard("UNSUPPORTED", "UnsupportedOperationError", "Namespace annotation evaluation requires the VALUE format.");
+      }
       else if (op === "function" || op === "function-defaults" || op === "class" || op === "class-meta" || op === "class-keywords" || op === "class-expanded") {
         const owner = frame.pool;
         const closure = new Map(owner.code.functions[arg].free.map(key => [key,
@@ -1092,7 +1117,9 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
           if (op === "import-from" && frame.pool.code.version === 5 && !(receiver instanceof ModuleValue)) { read(attributeTask(receiver, arg, summary(frame, cursor))); return; }
           if (receiver instanceof ModuleValue) {
             const environment = receiver.environment, cell = environment.cells.get(arg);
-            if (frame.pool.code.version !== 5) {
+            if (arg === "__annotations__" && frame.pool.code.version >= 4)
+              read(attributeTask(receiver, arg, summary(frame, cursor), null, 0, op === "import-from" ? "import" : "get"));
+            else if (frame.pool.code.version !== 5) {
               const result = moduleContext.planAttribute(receiver, arg, op === "import-from", owner.name);
               if (result.kind === "value") stack.push(result.value);
               else state.pendingImport = {plan: result.plan, inheritedException: frame.activeException};
@@ -1109,6 +1136,8 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
             stack.push(classes.read(receiver, arg).value);
           } else if (op === "attribute-get" &&
               (classes.lookupMayCallback(receiver) || classes.hasAttributeHook(receiver, "__getattribute__") || classes.hasAttributeHook(receiver, "__getattr__") || userProtocol(receiver) && arg === "__class__" && classes.hasSlot(classes.checkingType(receiver), "__class__")))
+            read(attributeTask(receiver, arg, summary(frame, cursor)));
+          else if (op === "module-get" && receiver instanceof FunctionValue && arg === "__annotations__")
             read(attributeTask(receiver, arg, summary(frame, cursor)));
           else if (op === "attribute-get" && arg === "__class__") stack.push(classes.classAttribute(receiver));
           else if (op === "attribute-get" && frame.pool.code.version === 5 && ["__dict__", "__bases__"].includes(arg) && values.typeName(receiver) !== null)
