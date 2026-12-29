@@ -6,6 +6,20 @@
   },
   "cases": [
     {
+      "id": "direct-module-annotation",
+      "source": "x:missing()=1\nprint(x)",
+      "features": [
+        "source.grammar"
+      ]
+    },
+    {
+      "id": "deferred-parameter-annotation",
+      "source": "def f(a:missing()): return a\nprint(f(7))",
+      "features": [
+        "source.grammar"
+      ]
+    },
+    {
       "id": "empty",
       "source": "",
       "features": [
@@ -618,20 +632,6 @@
       "code": "UNSUPPORTED",
       "features": [
         "source.feature-boundary"
-      ]
-    },
-    {
-      "id": "direct-module-annotation",
-      "source": "x:missing()=1\nprint(x)",
-      "features": [
-        "source.grammar"
-      ]
-    },
-    {
-      "id": "deferred-parameter-annotation",
-      "source": "def f(a:missing()): return a\nprint(f(7))",
-      "features": [
-        "source.grammar"
       ]
     },
     {
