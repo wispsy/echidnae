@@ -9,7 +9,8 @@
     "LA417",
     "LA419",
     "LA421",
-    "LA424"
+    "LA424",
+    "LA427"
   ],
   "cases": [
     {
@@ -469,6 +470,64 @@
       "stage": "LA424",
       "source": "class Meta(type):\n    def __or__(cls, other):\n        return \"left\"\n    def __ror__(cls, other):\n        return \"right\"\nclass Entry(metaclass=Meta):\n    pass\nprint(Entry | int, str | Entry)\n",
       "stdout": "left right\n",
+      "profiles": [
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "type-alias-lazy-value-and-metadata",
+      "stage": "LA427",
+      "source": "calls = []\ndef resolve():\n    calls.append(\"read\")\n    return [3]\ntype Item = resolve()\nprint(Item, Item.__name__, Item.__type_params__, Item.__parameters__, calls, bool(Item))\nprint(Item.__value__, Item.__value__ is Item.__value__, calls)\nprint(Item.evaluate_value(1), calls)\n",
+      "stdout": "Item Item () () [] True\n[3] True ['read']\n[3] ['read', 'read']\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "type-alias-forward-and-recursive",
+      "stage": "LA427",
+      "source": "type Entries = tuple[Entry, ...]\ntype Entry = int | Entries\nprint(Entries.__value__, Entry.__value__)\nprint(Entries.__value__.__args__[0] is Entry)\nprint(Entry.__value__.__args__[1] is Entries)\ntype Self = Self\nprint(Self.__value__ is Self)\n",
+      "stdout": "tuple[Entry, ...] int | Entries\nTrue\nTrue\nTrue\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "type-alias-cache-retries-after-name-error",
+      "stage": "LA427",
+      "source": "type Item = Later\ntry:\n    Item.__value__\nexcept NameError:\n    print(\"not yet\")\nLater = tuple[int, ...]\nfirst = Item.__value__\nLater = str\nprint(first, Item.__value__ is first)\ntype Empty = None\nprint(Empty.__value__ is None)\n",
+      "stdout": "not yet\ntuple[int, ...] True\nTrue\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "type-alias-closure-and-shadowed-keyword",
+      "stage": "LA427",
+      "source": "def make():\n    type T = Local\n    Local = int\n    return T\ntype = \"ordinary binding\"\nfirst = make()\nsecond = make()\nprint(first.__value__ is int, first is second, first == second, type)\n",
+      "stdout": "True False False ordinary binding\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "type-alias-class-namespace-and-private-binding",
+      "stage": "LA427",
+      "source": "class Outer:\n    type __Item = Local\n    type Visible = tuple[__Item, ...]\n    Local = int\naliased = Outer._Outer__Item\nprint(aliased.__name__, aliased.__value__ is int)\nprint(Outer.Visible.__value__, Outer.Visible.__value__.__args__[0] is aliased)\nprint(aliased.__class__.__module__, aliased.__class__.__name__)\n",
+      "stdout": "__Item True\ntuple[__Item, ...] True\ntyping TypeAliasType\n",
+      "profiles": [
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "type-alias-reflected-identity",
+      "stage": "LA427",
+      "source": "type Name = str\ntype OtherName = str\nkeys = {Name: 'first', OtherName: 'second'}\nprint(Name == OtherName, keys[Name], keys[OtherName], hash(Name) == hash(Name))\ntry:\n    Name.__value__ = int\nexcept AttributeError:\n    print(\"read only\")\ntry:\n    isinstance(\"x\", Name)\nexcept TypeError:\n    print(\"alias class info refused\")\n",
+      "stdout": "False first second True\nread only\nalias class info refused\n",
       "profiles": [
         "classes-source/1"
       ]

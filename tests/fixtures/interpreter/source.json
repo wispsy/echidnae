@@ -657,21 +657,13 @@
       ]
     },
     {
-      "id": "unsupported-type-alias-core",
-      "source": "print('must not run')\ntype A=list[int]\n",
-      "code": "UNSUPPORTED",
-      "phase": "parse",
-      "span": [
-        2,
-        1,
-        2,
-        17
-      ],
+      "id": "type-alias-core",
+      "source": "type A = list[Later]\nLater = int\nprint(A.__value__)\n",
       "compileOptions": {
         "languageProfile": "core-source/1"
       },
       "features": [
-        "source.feature-boundary"
+        "source.grammar"
       ]
     },
     {
@@ -711,21 +703,13 @@
       ]
     },
     {
-      "id": "unsupported-type-alias-classes",
-      "source": "print('must not run')\ntype A=list[int]\n",
-      "code": "UNSUPPORTED",
-      "phase": "parse",
-      "span": [
-        2,
-        1,
-        2,
-        17
-      ],
+      "id": "type-alias-classes",
+      "source": "type A = list[Later]\nLater = int\nprint(A.__value__)\n",
       "compileOptions": {
         "languageProfile": "classes-source/1"
       },
       "features": [
-        "source.feature-boundary"
+        "source.grammar"
       ]
     },
     {

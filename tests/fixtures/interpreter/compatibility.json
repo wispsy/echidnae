@@ -509,17 +509,15 @@
     },
     {
       "id": "type-alias",
-      "source": "type A=list[int]\nprint(7)\n",
-      "classification": "deferred",
+      "source": "type A = tuple[Later, ...] | None\nLater = int\nprint(A.__value__)\n",
+      "classification": "supported",
       "reference": {
-        "stdout": "7\n",
+        "stdout": "tuple[int, ...] | None\n",
         "error_type": null
       },
       "engine": {
-        "stdout": "",
-        "error_type": "UnsupportedSyntaxError",
-        "code": "UNSUPPORTED",
-        "phase": "parse"
+        "stdout": "tuple[int, ...] | None\n",
+        "error_type": null
       }
     },
     {
