@@ -1,6 +1,6 @@
 {
   "name": "@echidnae/python",
-  "version": "0.3.0-alpha.8",
+  "version": "0.3.0-alpha.9",
   "description": "An independent Python interpreter in JavaScript for Node.js and browsers, with versioned bytecode and explicit resource limits",
   "keywords": [
     "python-interpreter",
