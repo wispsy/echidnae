@@ -505,3 +505,43 @@ test('exception arguments cannot overflow the formatted result budget', async ()
   assert.equal(result.stdout, '');
   closed(result);
 });
+
+test('exception str keeps its original argument tuple live across a parked repr', async () => {
+  const source = `class Argument:
+ def __repr__(self):
+  err.args = ("replacement",)
+  print("entered")
+  return "argument"
+err = ValueError(Argument(), "tail")
+print("{!s}".format(err), str(err))
+`;
+  const {registry} = await compileSourceModules([unit(source)], profile);
+  try {
+    for (const mode of ['finish', 'close', 'cancel']) {
+      const session = new ModuleSession(registry);
+      let cancelled = false, output = '', parked = false;
+      session.context.begin({shouldCancel: () => cancelled}, text => { output += text; });
+      const execution = Execution.modules(session.context);
+      try {
+        while (execution.state !== 'completed') {
+          execution.advance();
+          if (execution.state === 'paused') session.memory.collect([], {cleanup: true});
+          if (output !== 'entered\n') continue;
+          parked = true;
+          if (mode === 'cancel') {
+            cancelled = true;
+            assert.throws(() => execution.advance(), {code: 'CANCELLED'});
+          }
+          if (mode !== 'finish') break;
+        }
+        assert.ok(parked);
+        assert.equal(output, mode === 'finish' ? "entered\n(argument, 'tail') replacement\n" : 'entered\n');
+      } finally {
+        execution.close();
+        session.context.finish();
+        session.close();
+      }
+      closed({closed: session.stats()});
+    }
+  } finally { registry.close(); }
+});

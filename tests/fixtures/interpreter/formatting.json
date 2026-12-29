@@ -60,7 +60,10 @@
     "LA391",
     "LA392",
     "LA393",
-    "LA394"
+    "LA394",
+    "LA395",
+    "LA396",
+    "LA397"
   ],
   "cases": [
     {
@@ -2810,6 +2813,56 @@
       "stage": "LA394",
       "source": "class Label(str): pass\nclass Field:\n def __format__(self,spec): return Label('d\u00e9mo')\nclass Problem(ValueError): pass\nfield=Field()\nprint(type('{field}'.format_map({'field':field})) is Label)\nprint(type('{field}{empty}'.format(field=field,empty='')) is str)\nprint('{error!r}'.format(error=Problem('d\u00e9mo')))\n",
       "stdout": "True\nTrue\nProblem('d\u00e9mo')\n"
+    },
+    {
+      "id": "exception-tuple-string-display",
+      "stage": "LA395",
+      "source": "for err in (Exception(), ValueError('one'), RuntimeError('\u00e9', 2), KeyError('a', None), ImportError('a', 3)):\n print(str(err), '|', '{}'.format(err), '|', f'{err!s}')\n",
+      "stdout": " |  | \none | one | one\n('\u00e9', 2) | ('\u00e9', 2) | ('\u00e9', 2)\n('a', None) | ('a', None) | ('a', None)\n('a', 3) | ('a', 3) | ('a', 3)\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "exception-tuple-string-containers",
+      "stage": "LA395",
+      "source": "err = ValueError(['x', 1], (True,), {'key': 3})\nprint(err)\nprint(format(err), '{x!s:>2}'.format_map({'x': err}))\n",
+      "stdout": "(['x', 1], (True,), {'key': 3})\n(['x', 1], (True,), {'key': 3}) (['x', 1], (True,), {'key': 3})\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "exception-str-descriptor-owner",
+      "stage": "LA396",
+      "source": "class Key(KeyError): pass\nclass Both:\n def __str__(self): return 'string'\n def __repr__(self): return 'repr'\nfor err in (KeyError(Both()), Key(Both())):\n print(str(err), err.__str__(), KeyError.__str__(err), BaseException.__str__(err))\n err.args = ('a', 'b')\n print(KeyError.__str__(err), BaseException.__str__(err))\n",
+      "stdout": "repr repr repr string\n('a', 'b') ('a', 'b')\nrepr repr repr string\n('a', 'b') ('a', 'b')\n"
+    },
+    {
+      "id": "exception-str-descriptor-validation",
+      "stage": "LA396",
+      "source": "err = KeyError('x')\nfor invoke in (lambda: BaseException.__str__(), lambda: BaseException.__str__(err, 1), lambda: KeyError.__str__(err, extra=1), lambda: KeyError.__str__(None)):\n try: invoke()\n except TypeError as error: print(str(error))\n",
+      "stdout": "descriptor '__str__' of 'BaseException' object needs an argument\nexpected 0 arguments, got 1\nwrapper __str__() takes no keyword arguments\ndescriptor '__str__' requires a 'KeyError' object but received a 'NoneType'\n"
+    },
+    {
+      "id": "exception-str-return-identity",
+      "stage": "LA396",
+      "source": "class Text(str): pass\nvalue = Text('return value')\nclass Item:\n def __str__(self): return value\n def __repr__(self): return value\nprint(BaseException.__str__(KeyError(Item())) is value, KeyError.__str__(KeyError(Item())) is value)\n",
+      "stdout": "True True\n"
+    },
+    {
+      "id": "exception-string-callback-order",
+      "stage": "LA397",
+      "source": "events=[]\nclass Repr:\n def __init__(self, name): self.name=name\n def __repr__(self):\n  events.append(self.name)\n  if self.name == 'first': err.args=('new',)\n  if self.name == 'bad': raise RuntimeError('callback')\n  return self.name\nerr=ValueError(Repr('first'),Repr('second'))\nprint('{!s}'.format(err),str(err),events)\nerr.args=(Repr('bad'),Repr('never'))\ntry: print(f'{err!s}')\nexcept RuntimeError as error: print(str(error),events)\n",
+      "stdout": "(first, second) new ['first', 'second']\ncallback ['first', 'second', 'bad']\n"
+    },
+    {
+      "id": "exception-string-recursive-argument",
+      "stage": "LA397",
+      "source": "err=ValueError()\nerr.args=(err, 1)\nprint(str(err))\n",
+      "stdout": "(ValueError(...), 1)\n"
     }
   ]
 }
