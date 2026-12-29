@@ -6,12 +6,20 @@ const OPEN = 123, CLOSE = 125, DOT = 46, LEFT = 91, RIGHT = 93, BANG = 33, COLON
 const MAX_INDEX = (1n << 63n) - 1n;
 
 export function textFormatting({state: execution, values, classes, charge, python}) {
-  const append = (output, points) => {
-    if (!points.length) return;
-    const size = output.points.length + points.length;
+  const append = (output, points, field = null) => {
+    if (!points.length && (field === null || output.first === null)) return;
+    const first = output.first === null ? [] : classes.payload(output.first).points;
+    const size = output.points.length + first.length + points.length;
     values.limit(size <= VALUE_LIMITS.text, "String format result length budget exceeded.");
     charge(points.length);
+    if (field !== null && first.length === 0 && output.points.length === 0) {
+      values.resize(output, 64, [field]);
+      output.first = field;
+      return;
+    }
     values.resize(output, 64 + 4 * size, []);
+    output.first = null;
+    for (const point of first) output.points.push(point);
     for (const point of points) output.points.push(point);
   };
 
@@ -182,7 +190,7 @@ export function textFormatting({state: execution, values, classes, charge, pytho
       state.position = (spec?.end ?? state.position) + 1;
       return select(start, {state, position, end, conversion, spec, depth, after}, site);
     }
-    return valueTask(state.changed ? values.string(output.points) : state.original, site, after);
+    return valueTask(state.changed ? output.first ?? values.string(output.points) : state.original, site, after);
   };
 
   return Object.freeze({
@@ -197,7 +205,9 @@ export function textFormatting({state: execution, values, classes, charge, pytho
       if (record.kind === "text-format-converted") return renderSpec(value, record, site);
       if (record.kind === "text-format-spec") return format(record.receiver, value, record, site);
       const {state, depth, after} = record;
-      append(state.output, classes.payload(value).points);
+      // Nested specifications use an exact string. The outer writer can keep
+      // its first nonempty field until another field or literal needs a copy.
+      append(state.output, classes.payload(value).points, state.nested ? null : value);
       return next(state, site, after, depth);
     }
   });

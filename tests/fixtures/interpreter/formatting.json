@@ -51,7 +51,8 @@
     "LA356",
     "LA357",
     "LA358",
-    "LA363"
+    "LA363",
+    "LA386"
   ],
   "cases": [
     {
@@ -2657,6 +2658,22 @@
         "classes-source/1"
       ],
       "stdout": "\u00e9 '\u00e9' '\\xe9'\n"
+    },
+    {
+      "id": "str-format-exact-field-result-identity",
+      "stage": "LA386",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "source": "text='wide ' + 'report'\nprint('{}'.format(text) is text)\nprint('{:}'.format(text) is text)\nprint('{x}'.format_map({'x': text}) is text)\nprint('{1}{0}'.format(text,'') is text)\nprint('{0}{1}'.format(text,'') is text)\nprint('prefix{}'.format(text) is text)\nprint('{}tail'.format(text) is text)\n",
+      "stdout": "True\nTrue\nTrue\nTrue\nFalse\nFalse\nFalse\n"
+    },
+    {
+      "id": "str-format-owned-field-result-identity",
+      "stage": "LA386",
+      "source": "class S(str): pass\nclass Field:\n def __init__(self,text): self.text=text\n def __format__(self,spec): return self.text\ntext=S('wide report')\nfield=Field(text)\nprint('{}'.format(field) is text, '{x}'.format_map({'x':field}) is text)\nprint('{1}{0}'.format(field,'') is text)\nprint(type('{0}{1}'.format(field,'')) is str)\nprint(type('{{{}}}'.format(field)) is str)\nprint(type('{}'.format(Field(S('')))) is str)\n",
+      "stdout": "True True\nTrue\nTrue\nTrue\nTrue\n"
     }
   ]
 }

@@ -422,6 +422,11 @@ subscription. Repeated fields repeat the lookup and can observe mutations.
 Dictionary subtype `__missing__` and owned `__getitem__` run through the
 same path as explicit subscription. Positional fields raise `ValueError`.
 
+The first nonempty field can supply the result object directly, including a
+string subtype returned by an owned `__format__`. A later field or nonempty
+literal copies that result into an exact string. Nested specifications are
+always assembled as exact strings.
+
 Conversion flags `!s`, `!r` and `!a` run after field lookup. A literal or
 nested specification then uses the same native and owned format machinery
 as `format()`. One nested specification level is admitted. Nested fields
