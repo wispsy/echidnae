@@ -61,7 +61,8 @@
     "LA392",
     "LA393",
     "LA394",
-    "LA395"
+    "LA395",
+    "LA396"
   ],
   "cases": [
     {
@@ -2831,6 +2832,28 @@
         "classes-source/1",
         "core-source/1"
       ]
+    },
+    {
+      "id": "exception-str-descriptor-owner",
+      "stage": "LA396",
+      "source": "class Key(KeyError): pass\nclass Both:\n def __str__(self): return 'string'\n def __repr__(self): return 'repr'\nfor err in (KeyError(Both()), Key(Both())):\n print(str(err), err.__str__(), KeyError.__str__(err), BaseException.__str__(err))\n err.args = ('a', 'b')\n print(KeyError.__str__(err), BaseException.__str__(err))\n",
+      "stdout": "repr repr repr string\n('a', 'b') ('a', 'b')\nrepr repr repr string\n('a', 'b') ('a', 'b')\n"
+    },
+    {
+      "id": "exception-str-descriptor-validation",
+      "stage": "LA396",
+      "source": "err = KeyError('x')\nfor invoke in (lambda: BaseException.__str__(), lambda: BaseException.__str__(err, 1), lambda: KeyError.__str__(err, extra=1), lambda: KeyError.__str__(None)):\n try: invoke()\n except TypeError as error: print(str(error))\n",
+      "stdout": "descriptor '__str__' of 'BaseException' object needs an argument\nexpected 0 arguments, got 1\nwrapper __str__() takes no keyword arguments\ndescriptor '__str__' requires a 'KeyError' object but received a 'NoneType'\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "exception-str-return-identity",
+      "stage": "LA396",
+      "source": "class Text(str): pass\nvalue = Text('return value')\nclass Item:\n def __str__(self): return value\n def __repr__(self): return value\nprint(BaseException.__str__(KeyError(Item())) is value, KeyError.__str__(KeyError(Item())) is value)\n",
+      "stdout": "True True\n"
     }
   ]
 }
