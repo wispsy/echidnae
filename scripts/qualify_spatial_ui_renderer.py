@@ -19,6 +19,7 @@ from probe_spatial_ui import ROOT, renderer_closure, request, run_browser
 WORKLOAD = ROOT / 'tests/fixtures/interpreter/spatial_ui_renderer_workload.py'
 INPUTS = WORKLOAD.with_name('spatial_ui_fixture_inputs.py')
 STAGES = WORKLOAD.with_name('spatial_ui_renderer_stages.py')
+LAYOUT_GRAPH = WORKLOAD.with_name('spatial_ui_layout_graph.py')
 SHIMIFY_REVISION = '915bb463bbf804c5171e551deebd3effa9a78e90'
 SHIMIFY_VERSION = '0.3.2'
 RENDERER_RESOURCES = ('static/runtime.js', 'static/live.js')
@@ -150,14 +151,14 @@ def interpreter_package_closure(variants, external_imports, target, channel):
             'modules': sorted(item['name'] for item in variants['original'])}
 
 
-def run_interpreter_cases(cases, target, channel=None):
+def run_interpreter_cases(cases, target, channel=None, *, worker_timeout=10_000):
     if target == 'node':
         result = subprocess.check_output(['node', str(ROOT / 'runtime/source-runner.mjs')],
                                          input=json.dumps(cases), text=True, encoding='utf-8', timeout=30)
         response = json.loads(result)
         host, observations = response['host'], response['results']
     else:
-        host, observations = run_browser({'worker': 'source-worker.mjs'}, cases, channel)
+        host, observations = run_browser({'worker': 'source-worker.mjs'}, cases, channel, worker_timeout=worker_timeout)
     if sorted(item['id'] for item in observations) != sorted(item['id'] for item in cases):
         raise ValueError('The interpreter omitted or duplicated a renderer case.')
     return host, {item['id']: item for item in observations}
@@ -260,7 +261,68 @@ def renderer_constructor_programs(sources, expected):
     return programs
 
 
-def interpreter_stages(programs, target, channel, profile_id='renderer-text/1'):
+def renderer_layout_programs(sources, expected):
+    workload = WORKLOAD.read_text(encoding='utf-8')
+    observation = next(node for node in ast.parse(workload).body
+                       if isinstance(node, ast.FunctionDef) and node.name == 'layout_observations')
+    programs = []
+    for variant, layout in sources['spatial_ui.layout'].items():
+        lines = layout.splitlines(keepends=True)
+        sections = []
+        for node in ast.parse(layout).body:
+            if isinstance(node, (ast.Expr, ast.Import)):
+                continue
+            if isinstance(node, ast.ImportFrom) and node.module in ('collections.abc', 'typing'):
+                continue
+            decorators = getattr(node, 'decorator_list', ())
+            start = decorators[0].lineno if decorators else node.lineno
+            section = list(lines[start - 1:node.end_lineno])
+            if isinstance(node, ast.ClassDef):
+                for field in node.body:
+                    if isinstance(field, ast.AnnAssign) and isinstance(field.annotation, ast.Subscript):
+                        annotation = ast.get_source_segment(layout, field.annotation)
+                        offset = field.lineno - start
+                        section[offset] = section[offset].replace(annotation, repr(annotation), 1)
+            sections.append(''.join(section))
+        # The excerpt selects default-width layout. It stitches the pinned
+        # definitions together while leaving their method bodies intact.
+        source = '\n'.join(sections + [ast.get_source_segment(workload, observation), 'layout_observations()\n'])
+        programs.append({'id': f'grid-layout:{variant}', 'source': source, 'stdout': expected})
+    return programs
+
+
+def interpreter_layout(sources, expected, target, channel):
+    programs = renderer_layout_programs(sources, expected)
+    host, observations = stage_observations(programs, target, channel, 'spatial-ui-layout/1', worker_timeout=25_000)
+    variants = {}
+    for program in programs:
+        result = observations[program['id']]
+        error = result.get('error') or {}
+        if any(result['closed'][key] for key in ('bytes', 'objects', 'roots', 'frames', 'external')):
+            raise ValueError('Layout probe retained interpreter state.')
+        comparison = result['ok'] and result['stdout'] == program['stdout']
+        variants[program['id']] = {'equal': comparison, 'ok': result['ok'], 'stdout': result['stdout'],
+                                   'error': {key: error.get(key) for key in ('type', 'code', 'message')}}
+        if result['ok'] and not comparison or not result['ok'] and error.get('code') != 'BUDGET':
+            raise ValueError(f'Unexpected layout observation: {variants[program["id"]]}')
+    original, reduced = variants.values()
+    if original != reduced:
+        raise ValueError('Layout variants reached different boundaries.')
+    return {'host': host, 'equal': original['equal'], 'variants': variants}
+
+
+def layout_graph_program():
+    source = LAYOUT_GRAPH.read_text(encoding='utf-8')
+    return {'id': 'layout-graph', 'source': source, 'stdout': completed_text(process(str(LAYOUT_GRAPH)))}
+
+
+def completed_text(result):
+    if result.returncode:
+        raise RuntimeError(result.stderr.strip())
+    return result.stdout
+
+
+def stage_observations(programs, target, channel, profile_id, *, worker_timeout=10_000):
     lock = ROOT / 'packages/python/echidnae-python/src/echidnae/python/_library_lock.py'
     profile = runpy.run_path(str(lock))['LIBRARY_PROFILES'][profile_id]
     libraries = [{**{key: item[key] for key in ('name', 'package', 'imports')},
@@ -269,7 +331,11 @@ def interpreter_stages(programs, target, channel, profile_id='renderer-text/1'):
     cases = [{'id': item['id'], 'source': item['source'], 'profile': profile_id,
               'libraries': libraries, 'compileOptions': {'languageProfile': 'classes-source/1'},
               'options': {'maxSteps': 100000, 'maxWork': 100000000}} for item in programs]
-    host, observations = run_interpreter_cases(cases, target, channel)
+    return run_interpreter_cases(cases, target, channel, worker_timeout=worker_timeout)
+
+
+def interpreter_stages(programs, target, channel, profile_id='renderer-text/1'):
+    host, observations = stage_observations(programs, target, channel, profile_id)
     checks = []
     for program in programs:
         result = observations[program['id']]
@@ -282,7 +348,7 @@ def interpreter_stages(programs, target, channel, profile_id='renderer-text/1'):
     return {'host': host, 'checks': checks, 'summary': {'pass': len(checks), 'fail': 0}}
 
 
-def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=None, stage_programs=None, constructor_programs=None):
+def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=None, stage_programs=None, constructor_programs=None, layout=False):
     if sys.version_info[:3] != (3, 14, 7):
         raise ValueError('This workload requires CPython 3.14.7.')
     closure = renderer_closure(checkout)
@@ -337,6 +403,10 @@ def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=No
                 report['package_closure'] = interpreter_package_closure(variants, external, interpreter_target, channel)
                 report['interpreter_closure'] = interpreter_closure(sources, interpreter_target, channel)
                 report['interpreter_stages'] = interpreter_stages(programs, interpreter_target, channel)
+            if layout and interpreter_target:
+                report['interpreter_layout'] = interpreter_layout(sources, report['original']['layout'], interpreter_target, channel)
+                graph = layout_graph_program()
+                report['interpreter_layout_graph'] = interpreter_stages([graph], interpreter_target, channel, 'spatial-ui-layout/1')
             constructors = renderer_constructor_programs(sources, report['original']['constructors'])
             if interpreter_target:
                 report['interpreter_constructors'] = interpreter_stages(
@@ -359,10 +429,11 @@ if __name__ == '__main__':
     parser.add_argument('--channel')
     parser.add_argument('--stage-programs', type=Path, help='Save the verified original and reduced stage programs for offline replay.')
     parser.add_argument('--constructor-programs', type=Path, help='Save both pinned constructor cases for offline replay.')
+    parser.add_argument('--layout', action='store_true', help='Compare selected graph paths and the composed layout boundary.')
     args = parser.parse_args()
     report = qualify(args.checkout, args.installed, args.shimify,
                      interpreter_target=args.interpreter_target, channel=args.channel, stage_programs=args.stage_programs,
-                     constructor_programs=args.constructor_programs)
+                     constructor_programs=args.constructor_programs, layout=args.layout)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     if report.get('equal') is not True:
