@@ -195,3 +195,24 @@ The interpreter registry reaches the ungranted `math` import in
 `spatial_ui.layout`. The whole-package registry still reaches the ASGI
 async-definition boundary. Full renderer execution in the interpreter remains
 under #1497.
+
+The staged default-width layout comparison runs the selected, unmodified
+methods from original and verified reduced sources. Both Node and Chromium
+match CPython on seven observations, including the unknown-target and cycle
+witnesses, collision, bounds and enabled overlap. The module initialization
+uses about 90 million work units. Each of the seven calls fits independently
+within the existing limit, including replay after parked cancellation. The
+ordinary console run reaches 100 million units before producing its first
+record. Collection traversal contributes about 99.66 million of those units.
+The installed npm and offline wheel probes replay the staged activations.
+[LA-503](https://github.com/wispsy/echidnae/issues/1615) owns the ordinary
+console gate.
+
+The renderer-only registry now qualifies the selected numeric
+`math.isfinite()` calls and the two string-valued `typing.Literal` class
+annotations against CPython. The `math` grant advances the unchanged layout
+import to `collections.abc`. The registry records the additional `typing`
+grant and the same import boundary. It still uses the empty package parent
+and no binary resource grants. The complete package keeps the ASGI boundary,
+and [#1497](https://github.com/wispsy/echidnae/issues/1497) owns original and
+reduced renderer composition.
