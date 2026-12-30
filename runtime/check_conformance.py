@@ -54,7 +54,7 @@ def run_node(engine, requests):
     return response["host"], response["results"]
 
 
-def run_browser(engine, requests, channel, concurrency=None):
+def run_browser(engine, requests, channel, concurrency=None, *, worker_timeout=10_000):
     from browser_smoke import FixtureServer, Handler
     from playwright.sync_api import sync_playwright
 
@@ -71,11 +71,11 @@ def run_browser(engine, requests, channel, concurrency=None):
             try:
                 page = browser.new_page()
                 page.goto(origin)
-                responses = page.evaluate("""async ({workerPath, requests, concurrency}) => {
+                responses = page.evaluate("""async ({workerPath, requests, concurrency, timeout}) => {
                   const {runWorkerRequests} = await import('/browser-pool.mjs');
-                  return runWorkerRequests(workerPath, requests, {concurrency});
+                  return runWorkerRequests(workerPath, requests, {concurrency, timeout});
                 }""", {"workerPath": "/" + engine["worker"], "requests": requests,
-                       "concurrency": concurrency})
+                       "concurrency": concurrency, "timeout": worker_timeout})
                 return browser.version, responses
             finally:
                 browser.close()
