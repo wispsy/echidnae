@@ -1578,6 +1578,10 @@ class Parser {
     return value;
   }
   subscript() {
+    if (this.typeExpression && this.eat("*")) {
+      const star = this.previous;
+      return this.node("UnpackTypeParameter", star, {value: this.bitwiseOr()});
+    }
     const start = this.peek(); let index = this.at(":") ? null : this.subscriptionOperand(() => this.namedExpression());
     if (!this.eat(":")) return index;
     if (index?.kind === "NamedExpression" && !this.grouped.has(index)) this.fail("A slice-bound assignment expression requires parentheses.", index);

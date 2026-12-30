@@ -51,9 +51,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     value instanceof UnionValue || value instanceof TypeAliasValue || value instanceof TypeVarValue;
   const specializeDefaultedType = (receiver, args, site, after, depth) => {
     const parameters = receiver.parameters.items;
-    if (parameters.some(parameter => parameter.kind !== "TypeVar"))
-      hard("UNSUPPORTED", "UnsupportedOperationError", "Variadic type parameter specialization is outside the adopted profile.");
-    while (parameters[args.length]?.evaluators.default) {
+    while (parameters.every(parameter => parameter.kind === "TypeVar") && parameters[args.length]?.evaluators.default) {
       const parameter = parameters[args.length];
       charge(1);
       if (Object.hasOwn(parameter.cached, "default")) args = [...args, parameter.cached.default];

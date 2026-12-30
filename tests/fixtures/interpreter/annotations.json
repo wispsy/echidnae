@@ -26,7 +26,8 @@
     "LA460",
     "LA477",
     "LA478",
-    "LA481"
+    "LA481",
+    "LA483"
   ],
   "cases": [
     {
@@ -804,6 +805,16 @@
       "stage": "LA481",
       "source": "def candidate():\n    print('read')\n    return target\ndef f[*Ts = *candidate()]():\n    return Ts\nparameter = f()\nprint(parameter.has_default())\ntry:\n    parameter.__default__\nexcept NameError:\n    print('missing')\ntarget = tuple[str, ...]\ndefault = parameter.__default__\ntarget = tuple[int]\nprint(default, parameter.__default__ is default)\n",
       "stdout": "True\nread\nmissing\nread\n*tuple[str, ...] True\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "typevartuple-framed-tuple-specialization",
+      "stage": "LA483",
+      "source": "type Framed[Head, *Pack, Tail] = tuple[Head, *Pack, Tail]\ntemplate = Framed.__value__\nprint(template, template.__parameters__ == Framed.__type_params__)\nprint(template[int, str], template[int, bool, float, str])\nprint(template[int, bool, str].__args__ == (int, bool, str))\ntry:\n    template[int]\nexcept TypeError as exc:\n    print(exc)\ntype Bare[*Pack] = tuple[Pack]\ntry:\n    Bare.__value__[int]\nexcept TypeError as exc:\n    print(exc)\n",
+      "stdout": "tuple[Head, typing.Unpack[Pack], Tail] True\ntuple[int, str] tuple[int, bool, float, str]\nTrue\nToo few arguments for tuple[Head, typing.Unpack[Pack], Tail]; actual 1, expected at least 2\nSubstitution of bare TypeVarTuple is not supported\n",
       "profiles": [
         "core-source/1",
         "classes-source/1"
