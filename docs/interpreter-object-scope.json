@@ -111,12 +111,6 @@
     },
     {
       "corpus": "tests/fixtures/interpreter/function-dictionaries.json",
-      "case": "deferred-__type_params__",
-      "owner": "#125",
-      "boundary": "Annotation and type-parameter metadata/evaluation."
-    },
-    {
-      "corpus": "tests/fixtures/interpreter/function-dictionaries.json",
       "case": "dictionary-structural-collision-deferred",
       "owner": "#116",
       "boundary": "Structural mutation during general dictionary-key comparison requires restart semantics."
@@ -1046,6 +1040,18 @@
       "site": "if (stack.pop() !== 1n) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Namespace annotation evaluation requires the VALUE format.\");",
       "owner": "#125",
       "boundary": "Only direct VALUE access is enrolled for generated class or module annotators."
+    },
+    {
+      "path": "runtime/operation-runtime.mjs",
+      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Variadic type parameter specialization is outside the adopted profile.\");",
+      "owner": "#125",
+      "boundary": "Variadic type parameter specialization"
+    },
+    {
+      "path": "runtime/values.mjs",
+      "site": "this.fail(\"UnsupportedOperationError\", \"Variadic type parameter specialization is outside the adopted profile.\", \"UNSUPPORTED\");",
+      "owner": "#125",
+      "boundary": "Variadic type parameter specialization"
     }
   ],
   "native_tables": {

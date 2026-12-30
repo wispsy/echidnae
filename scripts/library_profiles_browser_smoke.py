@@ -31,7 +31,7 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
     program = None
     annotation_examples = {}
     if annotations:
-        for example in ('type_parameter_report', 'generic_class_report'):
+        for example in ('type_parameter_report', 'generic_class_report', 'variadic_type_parameter_report'):
             source = (ROOT / f'examples/interpreter_{example}.py').read_text(encoding='utf-8')
             expected = subprocess.check_output([sys.executable, '-I', '-X', 'utf8', '-c', source],
                                                text=True, encoding='utf-8', timeout=5)
