@@ -167,15 +167,28 @@ export class ValueRuntime {
   }
   make(bytes, children, create) { return this.memory ? this.memory.allocate(bytes, children, create) : create(); }
   resize(value, bytes, children) { this.memory?.resize(value, bytes, children); }
+  typeParameters(args) {
+    const parameters = new Set();
+    for (const item of args.items) {
+      if (item instanceof TypeVarValue) parameters.add(item);
+      else if (item instanceof GenericAliasValue || item instanceof UnionValue) {
+        for (const parameter of item.parameters.items) {
+          this.charge(1);
+          parameters.add(parameter);
+        }
+      }
+    }
+    return this.tuple([...parameters]);
+  }
   genericAlias(origin, index, isType) {
     const args = index instanceof TupleValue ? index : this.tuple([index]);
     this.charge(args.items.length + 1);
     if (args.items.some(item => !(item === null || item instanceof GenericAliasValue || item instanceof UnionValue || item instanceof TypeAliasValue ||
-        item instanceof EllipsisValue || item instanceof StringValue || isType(item))))
+        item instanceof TypeVarValue || item instanceof EllipsisValue || item instanceof StringValue || isType(item))))
       this.fail("UnsupportedOperationError", "This generic alias argument is outside the adopted type-expression profile.", "UNSUPPORTED");
     const leave = this.memory?.enter(() => [origin, args], {charge: this.charge});
     try {
-      const parameters = this.tuple([]);
+      const parameters = this.typeParameters(args);
       return this.make(72, [origin, args, parameters], () => new GenericAliasValue(origin, args, parameters));
     } finally { leave?.(); }
   }
@@ -192,7 +205,7 @@ export class ValueRuntime {
     const members = this.tuple(args);
     const leave = this.memory?.enter(() => [members], {charge: this.charge});
     try {
-      const parameters = this.tuple([]);
+      const parameters = this.typeParameters(members);
       return this.make(64, [members, parameters], () => new UnionValue(members, parameters));
     } finally { leave?.(); }
   }
@@ -1439,7 +1452,8 @@ export class ValueRuntime {
     this.fail("TypeError", "Ordering requires matching adopted sequences or numeric values.");
   }
   hash(value, depth = 0) {
-    if (value instanceof GenericAliasValue || value instanceof UnionValue || value instanceof TypeAliasValue) return "p:" + this.pythonHash(value, depth);
+    if (value instanceof GenericAliasValue || value instanceof UnionValue || value instanceof TypeAliasValue || value instanceof TypeVarValue)
+      return "p:" + this.pythonHash(value, depth);
     this.depth(depth); this.charge(1);
     if (this.isTemplateValue(value)) return "identity:" + this.identityHash(value);
     if (value instanceof FrameLocalsValue) this.fail("TypeError", "unhashable type: 'FrameLocalsProxy'");

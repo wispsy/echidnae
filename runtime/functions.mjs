@@ -1365,7 +1365,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       }
       else if (Object.hasOwn(ARITHMETIC_SLOTS, op.startsWith("inplace-") ? op.slice(8) : op) &&
           (frame.pool.code.version >= 4 && ["bit-or", "inplace-bit-or"].includes(op) &&
-             [stack.at(-2), stack.at(-1)].some(value => classes.isType(value) || value instanceof GenericAliasValue || value instanceof UnionValue || value instanceof TypeAliasValue) ||
+             [stack.at(-2), stack.at(-1)].some(value => classes.isType(value) || value instanceof GenericAliasValue || value instanceof UnionValue || value instanceof TypeAliasValue || value instanceof TypeVarValue) ||
            ["add", "inplace-add"].includes(op) && (values.isTemplate(stack.at(-2)) || values.isTemplate(stack.at(-1))) ||
            ["bit-and", "bit-or", "bit-xor", "subtract", "inplace-bit-and", "inplace-bit-or", "inplace-bit-xor", "inplace-subtract"].includes(op) &&
              [stack.at(-2), stack.at(-1)].some(value => value instanceof DictionaryViewValue && value.kind !== 1) ||

@@ -45,7 +45,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     typeExpressionType(value) || values.isTemplateValue(value) || templateType(value);
   const typeExpressionType = value => value instanceof BuiltinValue && Object.hasOwn(TYPE_EXPRESSION_MODULES, value.name);
   const templateType = value => value instanceof BuiltinValue && TEMPLATE_TYPE_NAMES.includes(value.name);
-  const unionOperand = value => value === null || classes.isType(value) || value instanceof GenericAliasValue || value instanceof UnionValue || value instanceof TypeAliasValue;
+  const unionOperand = value => value === null || classes.isType(value) || value instanceof GenericAliasValue ||
+    value instanceof UnionValue || value instanceof TypeAliasValue || value instanceof TypeVarValue;
   const exceptionDisplay = value => value instanceof ExceptionValue && (value.name === "KeyError" || ["UnicodeTranslateError", "UnicodeEncodeError", "UnicodeDecodeError"].includes(value.name) || value.nativeFields?.has("msg") || value.args.length > 1 ||
     value.args.length === 1 && !(value.args[0] === null || ["bigint", "boolean"].includes(typeof value.args[0]) || value.args[0] instanceof StringValue));
   const genericHash = value => value === null ? values.pythonHash(null) : typeof value === "boolean" || typeof value === "bigint" ? values.objectId(value) : values.identityHash(value);
