@@ -134,7 +134,7 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
   const templateOutput = "Inventory\n'caf\\xe9': 0007 (total=7)\n";
   const annotationSource = readFileSync(resolve(root, "examples/interpreter_annotation_report.py"), "utf8");
   const annotationOutput = "[('total', 7), ('unit', 'ms')]\n0007 ms\nTrue True\nTrue ['field']\n"
-    + "tuple[int, ...] (7, 11) True\nSampleRow | None True\n";
+    + "tuple[int, ...] (7, 11) True\nSampleRow | None True\ntuple[T, ...] | None True\n";
   const containersCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/practical-containers.json"), "utf8"));
   const nativeViewCase = containersCorpus.cases.find(item => item.id === "dict-view-large-live-native");
   assert.ok(nativeViewCase, "Installed native view fixture is missing");
