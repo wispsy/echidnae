@@ -232,13 +232,41 @@ def renderer_stage_programs(sources, reference):
     return programs
 
 
-def interpreter_stages(programs, target, channel):
+def renderer_constructor_programs(sources, expected):
+    programs = []
+    workload = WORKLOAD.read_text(encoding='utf-8')
+    observation = next(node for node in ast.parse(workload).body
+                       if isinstance(node, ast.FunctionDef) and node.name == 'constructor_observations')
+    for variant, layout in sources['spatial_ui.layout'].items():
+        definitions = {node.name: node for node in ast.parse(layout).body
+                       if isinstance(node, (ast.ClassDef, ast.FunctionDef))}
+        grid = definitions['Grid']
+        members = [node for node in grid.body if isinstance(node, ast.AnnAssign) or
+                   (isinstance(node, ast.FunctionDef) and node.name == '__post_init__')]
+        lines = layout.splitlines(keepends=True)
+        constructor = ''.join(lines[grid.decorator_list[0].lineno - 1:grid.lineno])
+        for member in members:
+            text = ''.join(lines[member.lineno - 1:member.end_lineno])
+            if isinstance(member, ast.AnnAssign) and isinstance(member.annotation, ast.Subscript):
+                # Construction needs only the field and its default. Keep type-only
+                # expressions as strings in this isolated excerpt.
+                annotation = ast.get_source_segment(layout, member.annotation)
+                text = text.replace(annotation, repr(annotation), 1)
+            constructor += text
+        source = ('from dataclasses import dataclass\nfrom spatial_ui.geometry import Rect, Size\n'
+                  + constructor + '\n' + ast.get_source_segment(layout, definitions['at']) + '\n\n'
+                  + ast.get_source_segment(workload, observation) + '\nconstructor_observations()\n')
+        programs.append({'id': f'grid_constructor:{variant}', 'source': source, 'stdout': expected})
+    return programs
+
+
+def interpreter_stages(programs, target, channel, profile_id='renderer-text/1'):
     lock = ROOT / 'packages/python/echidnae-python/src/echidnae/python/_library_lock.py'
-    profile = runpy.run_path(str(lock))['LIBRARY_PROFILES']['renderer-text/1']
+    profile = runpy.run_path(str(lock))['LIBRARY_PROFILES'][profile_id]
     libraries = [{**{key: item[key] for key in ('name', 'package', 'imports')},
                   **{key: (ROOT / 'runtime' / item[key]['path']).read_text(encoding='utf-8') for key in ('source', 'notice')}}
                  for item in profile['modules']]
-    cases = [{'id': item['id'], 'source': item['source'], 'profile': 'renderer-text/1',
+    cases = [{'id': item['id'], 'source': item['source'], 'profile': profile_id,
               'libraries': libraries, 'compileOptions': {'languageProfile': 'classes-source/1'},
               'options': {'maxSteps': 100000, 'maxWork': 100000000}} for item in programs]
     host, observations = run_interpreter_cases(cases, target, channel)
@@ -309,6 +337,9 @@ def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=No
                 report['package_closure'] = interpreter_package_closure(variants, external, interpreter_target, channel)
                 report['interpreter_closure'] = interpreter_closure(sources, interpreter_target, channel)
                 report['interpreter_stages'] = interpreter_stages(programs, interpreter_target, channel)
+                constructors = renderer_constructor_programs(sources, report['original']['constructors'])
+                report['interpreter_constructors'] = interpreter_stages(
+                    constructors, interpreter_target, channel, 'spatial-ui-records/1')
             if stage_programs:
                 stage_programs.parent.mkdir(parents=True, exist_ok=True)
                 stage_programs.write_text(json.dumps({'programs': programs, 'resources': resource_policy}, indent=2) + '\n',
