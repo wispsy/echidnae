@@ -45,6 +45,21 @@ startup. `demo.css` and `py.typed` are separately listed package files. The
 normalized distribution names and reports missing distributions explicitly.
 The metadata cases match the pinned wheel under CPython 3.14.7.
 
+The original-wheel workload compares grid CSS, escaped markup, motion
+attributes and callback identity. It supplies explicit fixture UUID and token
+sequences, verifies missing-input errors and checks that the scoped inputs are
+restored after rendering. It also checks the original live configuration
+constructor and retry-bound failure under CPython.
+
+The pinned Shimify source-closure attempt reports `SHIM101` for
+`collections.abc` and `SHIM113` for the server/ASGI resource reads. The
+package metadata request is declared in the reduction command. The two
+resource reads use computed `.js` names and `read_bytes()`, while Shimify's
+current resource profile admits literal `.txt` paths and `read_text()`.
+The linked whole-class attempt also refuses the graph with `SHIM420`.
+Original and reduced interpreter execution, including the installed offline
+renderer, remains open under [LA-446](https://github.com/wispsy/echidnae/issues/1497).
+
 The renderer reads `Template.values`, `strings` and `interpolations`, checks
 `conversion` and `format_spec`, and compares Template identity through
 `isinstance`. The [template profile](interpreter-templates.md) qualifies
@@ -74,4 +89,5 @@ host/user information, bracketed hosts and port failures. [#126](https://github.
 python scripts/probe_spatial_ui.py /path/to/spatial-ui --report build/spatial-ui-node.json
 python scripts/probe_spatial_ui.py /path/to/spatial-ui --target browser --report build/spatial-ui-browser.json
 python scripts/probe_spatial_ui.py /path/to/spatial-ui --closure --report build/spatial-ui-closure.json
+python scripts/qualify_spatial_ui_renderer.py /path/to/spatial-ui /path/to/installed-wheel /path/to/shimify --report build/spatial-ui-renderer.json
 ```
