@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "suite": "interpreter-spatial-ui-live/1",
+  "profile": "classes-source/1",
+  "library_profile": "spatial-ui-live/1",
+  "reference_version": "3.14.7",
+  "reference_library_modules": [
+    "spatial_ui",
+    "spatial_ui.forms",
+    "spatial_ui.rest",
+    "spatial_ui.live"
+  ],
+  "implemented_stages": [
+    "LA467"
+  ],
+  "cases": [
+    {
+      "id": "spatial-ui-original-live-record",
+      "stage": "LA467",
+      "source": "from spatial_ui.live import LiveConfig\nfrom spatial_ui.rest import BindingError\nconfig = LiveConfig('/records')\nprint(config.path, config.retry_limit, config.retry_delay_ms, config.handshake_timeout_ms)\ntry:\n    LiveConfig('/records', retry_limit=9)\nexcept BindingError as error:\n    print(error)\n",
+      "stdout": "/records 5 500 5000\nSelect a bounded retry_limit.\n",
+      "options": {
+        "maxSteps": 100000,
+        "maxWork": 100000000
+      }
+    },
+    {
+      "id": "spatial-ui-compact-live-json",
+      "stage": "LA467",
+      "source": "from json import dumps\nprint(dumps({'v': 1, 'text': 'café ☕\\n'.replace(chr(10), chr(9)), 'ready': True, 'extra': [None, False]},\n            ensure_ascii=False, allow_nan=False, separators=(',', ':')))\n",
+      "stdout": "{\"v\":1,\"text\":\"café ☕\\t\",\"ready\":true,\"extra\":[null,false]}\n",
+      "options": {
+        "maxSteps": 100000,
+        "maxWork": 100000000
+      }
+    }
+  ]
+}

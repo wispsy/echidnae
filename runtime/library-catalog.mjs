@@ -227,6 +227,145 @@ export const LIBRARY_CATALOG = {
       }
     ]
   },
+  "spatial-ui-live/1": {
+    "fingerprint": "dc969a45b43540b2d88c33bd8cb5be19e73c7cbefe4a9b70ab3386b0d0760952",
+    "id": "spatial-ui-live/1",
+    "language_profile": "classes-source/1",
+    "modules": [
+      {
+        "imports": [],
+        "name": "dataclasses",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/dataclasses.py",
+          "sha256": "72b2317dae53a72bd12aa99b4429a3b9d5621be3c471862e075e8cc915f59bb4",
+          "size_bytes": 8001
+        }
+      },
+      {
+        "imports": [],
+        "name": "json",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/json.py",
+          "sha256": "48279d9ce05717049f1d28e664cde8e2603dc32fa45edec26eb855e2bf520d7f",
+          "size_bytes": 1668
+        }
+      },
+      {
+        "imports": [],
+        "name": "re",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/re.py",
+          "sha256": "ec514f36b7dcd9b70d77696725a09de82ee05471ddecfe21b92b930e2143128f",
+          "size_bytes": 2490
+        }
+      },
+      {
+        "imports": [],
+        "name": "types",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/types.py",
+          "sha256": "064ed39a4f5ce44b6caffe39a67921a57d14c2040aca8c06ee0c4a632da37383",
+          "size_bytes": 108
+        }
+      },
+      {
+        "imports": [],
+        "name": "spatial_ui",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": true,
+        "source": {
+          "path": "library/spatial_ui/__init__.py",
+          "sha256": "3abd24d50612ff05df43065fdca32767ba5cdc2bd0e0db3e7af0effe410974f1",
+          "size_bytes": 50
+        }
+      },
+      {
+        "imports": [
+          "dataclasses",
+          "re"
+        ],
+        "name": "spatial_ui.forms",
+        "notice": {
+          "path": "licenses/SPATIAL-UI.txt",
+          "sha256": "4395db4fa2baa1f061d6f9f47ae36cdeafca8d76ffd6a341e24bb3abb5f66720",
+          "size_bytes": 1065
+        },
+        "package": false,
+        "source": {
+          "path": "library/spatial_ui/forms.py",
+          "sha256": "9239420419cd2bd7739ef1562742389dea03ac40eae85ba298a598b4490e3d5f",
+          "size_bytes": 2111
+        }
+      },
+      {
+        "imports": [
+          "dataclasses",
+          "re",
+          "spatial_ui.forms",
+          "types"
+        ],
+        "name": "spatial_ui.rest",
+        "notice": {
+          "path": "licenses/SPATIAL-UI.txt",
+          "sha256": "4395db4fa2baa1f061d6f9f47ae36cdeafca8d76ffd6a341e24bb3abb5f66720",
+          "size_bytes": 1065
+        },
+        "package": false,
+        "source": {
+          "path": "library/spatial_ui/rest.py",
+          "sha256": "2248e773bb6dbc6c00e8996e8d851a4423024e47c8130d617d67785956c691d2",
+          "size_bytes": 3468
+        }
+      },
+      {
+        "imports": [
+          "dataclasses",
+          "json",
+          "spatial_ui.rest"
+        ],
+        "name": "spatial_ui.live",
+        "notice": {
+          "path": "licenses/SPATIAL-UI.txt",
+          "sha256": "4395db4fa2baa1f061d6f9f47ae36cdeafca8d76ffd6a341e24bb3abb5f66720",
+          "size_bytes": 1065
+        },
+        "package": false,
+        "source": {
+          "path": "library/spatial_ui/live.py",
+          "sha256": "82f48640b01804e43f30f3a2cd6745f62c2588eeede9cb6f1c9663f282267740",
+          "size_bytes": 3080
+        }
+      }
+    ]
+  },
   "spatial-ui-metadata/1": {
     "fingerprint": "b759a4808a6f59e2d4a472c7791789b4137f5b90af211cd54ec4b7d2c02f653b",
     "id": "spatial-ui-metadata/1",
