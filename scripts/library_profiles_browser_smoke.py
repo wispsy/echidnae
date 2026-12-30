@@ -31,7 +31,7 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
     program = None
     annotation_examples = {}
     if annotations:
-        for example in ('type_parameter_report', 'generic_class_report'):
+        for example in ('type_parameter_report', 'generic_class_report', 'variadic_type_parameter_report'):
             source = (ROOT / f'examples/interpreter_{example}.py').read_text(encoding='utf-8')
             expected = subprocess.check_output([sys.executable, '-I', '-X', 'utf8', '-c', source],
                                                text=True, encoding='utf-8', timeout=5)
@@ -44,6 +44,12 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
         program, expected = case['source'], case['stdout']
         assert subprocess.check_output([sys.executable, '-I', '-X', 'utf8', '-c', program],
                                        text=True, encoding='utf-8', timeout=5) == expected
+        for case in corpus['cases']:
+            if case['id'].startswith('installed-forwardref-'):
+                source, stdout = case['source'], case['stdout']
+                assert subprocess.check_output([sys.executable, '-I', '-X', 'utf8', '-c', source],
+                                               text=True, encoding='utf-8', timeout=5) == stdout
+                annotation_examples[case['id'].removeprefix('installed-')] = (source, stdout)
     elif pattern_abcs:
         assert sys.version_info[:3] == (3, 14, 7)
         corpus = json.loads((ROOT / 'tests/fixtures/interpreter/pattern-abcs.json').read_bytes())

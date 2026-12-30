@@ -17,6 +17,31 @@
       "id": "installed-annotation-formats",
       "source": "from annotationlib import Format, ForwardRef, get_annotations\n\ndef render[T](row: T, unit: Units) -> T:\n    return row\n\nprint(get_annotations(render, format=Format.STRING))\nfirst = get_annotations(render, format=Format.FORWARDREF)\nprint(first['row'] is render.__type_params__[0], isinstance(first['unit'], ForwardRef))\nprint(first['unit'].__forward_arg__)\nUnits = str\nvalue = get_annotations(render)\nUnits = bytes\nprint(value['unit'] is str, render.__annotations__['unit'] is str)\n",
       "stdout": "{'row': 'T', 'unit': 'Units', 'return': 'T'}\nTrue True\nUnits\nTrue True\n"
+    },
+    {
+      "id": "forwardref-explicit-namespaces",
+      "source": "from annotationlib import Format, ForwardRef\nref = ForwardRef('Color')\nmissing = ref.evaluate(format=Format.FORWARDREF)\nprint(missing is ref, ref.evaluate(format=Format.STRING))\nglobal_values = {'Color': int}\nlocal_values = {'Color': str}\nprint(ref.evaluate(globals=global_values) is int)\nprint(ref.evaluate(globals=global_values, locals=local_values) is str)\nprint(ref.evaluate(globals=global_values, locals={}) is int)\nprint(list(global_values), list(local_values))\nprint(ForwardRef('int').evaluate() is int)\ntry:\n    ref.evaluate()\nexcept NameError as error:\n    print(error)\n",
+      "stdout": "True Color\nTrue\nTrue\nTrue\n['Color'] ['Color']\nTrue\nname 'Color' is not defined\n"
+    },
+    {
+      "id": "forwardref-defining-owners",
+      "source": "from annotationlib import ForwardRef\nColor = str\ndef choose[T]():\n    pass\nclass Record:\n    Color = int\nref = ForwardRef('Color', owner=choose)\nprint(ref.evaluate() is str)\nprint(ref.evaluate(owner=Record) is int)\nprint(ref.evaluate(owner=Record, globals={'Color': str}, locals={}) is str)\nprint(ForwardRef('Color', module='missing_test_module', owner=choose).evaluate() is str)\nprint(ForwardRef('T', owner=choose).evaluate() is choose.__type_params__[0])\nprint(ForwardRef('T', owner=choose).evaluate(locals={'T': bool}) is bool)\n",
+      "stdout": "True\nTrue\nTrue\nTrue\nTrue\nTrue\n"
+    },
+    {
+      "id": "forwardref-tuple-and-alias-arguments",
+      "source": "from annotationlib import Format, ForwardRef, get_annotations\ndef inspect_pair[T](pair: (Missing, T), table: dict[str, tuple[Missing, Other]]):\n    pass\nresult = get_annotations(inspect_pair, format=Format.FORWARDREF)\npair = result['pair']\ntable = result['table']\nnested = table.__args__[1]\nprint(pair[0].__forward_arg__, pair[1] is inspect_pair.__type_params__[0])\nprint(table.__origin__ is dict, table.__args__[0] is str)\nprint(nested.__origin__ is tuple, nested.__args__[0].__forward_arg__, nested.__args__[1].__forward_arg__)\nprint(nested.__args__[0] == pair[0], nested.__args__[0] is pair[0])\nMissing = int\nprint(nested.__args__[0].evaluate() is int)\nprint(nested.__args__[1].evaluate(format=Format.FORWARDREF) is nested.__args__[1])\n",
+      "stdout": "Missing True\nTrue True\nTrue Missing Other\nTrue False\nTrue\nTrue\n"
+    },
+    {
+      "id": "installed-forwardref-retry",
+      "source": "from annotationlib import Format, get_annotations\ndef report(item: dict[str, tuple[Deferred, int]]):\n    pass\nnested = get_annotations(report, format=Format.FORWARDREF)['item'].__args__[1]\nreference = nested.__args__[0]\nfor attempt in range(2):\n    try:\n        reference.evaluate()\n    except NameError:\n        print('retry', attempt)\nDeferred = bool\nprint(reference.evaluate() is bool, get_annotations(report)['item'].__args__[1].__args__[0] is bool)\nDeferred = str\nprint(reference.evaluate() is str, report.__annotations__['item'].__args__[1].__args__[0] is bool)\n",
+      "stdout": "retry 0\nretry 1\nTrue True\nTrue True\n"
+    },
+    {
+      "id": "installed-forwardref-value-cache",
+      "source": "from annotationlib import Format, get_annotations\neffects = []\ndef measure():\n    effects.append('value')\n    return int\ndef read(item: measure(), other: Missing):\n    pass\nfor attempt in range(2):\n    try:\n        get_annotations(read)\n    except NameError:\n        pass\nMissing = str\nget_annotations(read)\nget_annotations(read)\nprint(effects)\n",
+      "stdout": "['value', 'value', 'value']\n"
     }
   ]
 }

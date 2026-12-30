@@ -3,7 +3,7 @@ import {SourceError, SOURCE_LIMITS, syntaxDiagnostic} from "./source-tokens.mjs"
 import {verifyFunctions, FUNCTION_LIMITS} from "./function-bytecode.mjs";
 import {allowsClassSpecial} from "./class-policy.mjs";
 import {isPythonIdentifier} from "./source-identifiers.mjs";
-import {ValueRuntime} from "./values.mjs";
+import {GENERIC_ALIAS_ORIGINS, ValueRuntime} from "./values.mjs";
 
 const MODULE_NAME = /^[A-Za-z_][A-Za-z_0-9]*(\.[A-Za-z_][A-Za-z_0-9]*)*$/;
 const NONE = Object.freeze({type: "none"});
@@ -299,23 +299,44 @@ class Compiler {
     if (this.options.annotationFormats) {
       const strings = entries.map(([key, value]) => [key, this.annotationText(value)]);
       if (strings.every(([, value]) => value !== null)) annotator.annotationStrings = strings;
-      if (entries.every(([, value]) => ["Name", "Literal", "Ellipsis"].includes(value.kind))) {
+      if (entries.every(([, value]) => this.forwardAnnotationExpression(value))) {
         const {span} = node;
-        const statements = [], resolved = entries.map(([key, value]) => {
-          if (value.kind !== "Name") return [key, value];
+        const statements = [];
+        const bindValue = value => {
+          const target = {kind: "Name", name: "@source:" + this.tempSerial++, span: value.span};
+          statements.push({kind: "Assign", span: value.span, targets: [target], value});
+          return {...target};
+        };
+        const resolve = value => {
+          if (value.kind === "Tuple") return {...value, items: value.items.map(resolve)};
+          if (value.kind === "Subscript") {
+            const origin = bindValue(value.value);
+            return bindValue({...value, kind: "AnnotationForwardAlias", value: origin, index: resolve(value.index)});
+          }
+          if (value.kind !== "Name") return value;
           const target = {kind: "Name", name: "@source:" + this.tempSerial++, span: value.span};
           const assign = item => ({kind: "Assign", span: value.span, targets: [target], value: item});
           statements.push({kind: "Try", span: value.span, body: [assign(value)], otherwise: [], final: [],
             handlers: [{kind: "Handler", span: value.span, alias: null,
               expression: {kind: "Name", name: "NameError", span: value.span},
               body: [assign({kind: "AnnotationForwardRef", name: value.name, span: value.span})]}]});
-          return [key, {...target}];
-        });
+          return {...target};
+        };
+        const resolved = entries.map(([key, value]) => [key, resolve(value)]);
         annotator.body.unshift({kind: "If", span, test: {kind: "AnnotationForwardMode", span}, otherwise: [],
           body: [...statements, {kind: "Return", span, value: {kind: "Dict", span, entries: resolved}}]});
       }
     }
     return annotator;
+  }
+  forwardAnnotationExpression(value) {
+    this.charge(value);
+    if (value.kind === "Tuple") return value.items.every(item => this.forwardAnnotationExpression(item));
+    if (value.kind === "Subscript") {
+      return value.value.kind === "Name" && GENERIC_ALIAS_ORIGINS.includes(value.value.name) &&
+        this.forwardAnnotationExpression(value.index);
+    }
+    return ["Name", "Literal", "Ellipsis"].includes(value.kind);
   }
   annotationText(node) {
     this.charge(node);
@@ -634,7 +655,7 @@ class Compiler {
         this.charge(value);
         if (value.kind === "Literal") emit(value, "const", this.constant(value.literal, value));
         else if (value.kind === "TypeParameter") {
-          let flags = 0;
+          let flags = value.parameterKind === "TypeVarTuple" ? 8 : value.parameterKind === "ParamSpec" ? 16 : 0;
           if (value.bound) {
             emit(value.bound, "function", this.scopeOf.get(this.annotatorOf.get(value.bound)).index);
             flags = value.bound.kind === "Tuple" ? 2 : 1;
@@ -669,6 +690,11 @@ class Compiler {
         }
         else if (value.kind === "AnnotationForwardMode") emit(value, "annotation-forward-mode");
         else if (value.kind === "AnnotationForwardRef") emit(value, "annotation-forward-ref", value.name);
+        else if (value.kind === "AnnotationForwardAlias") {
+          expr(value.value);
+          expr(value.index);
+          emit(value, "annotation-forward-alias");
+        }
         else if (value.kind === "Ellipsis") emit(value, "load-ellipsis");
         else if (["FormattedString", "TemplateString"].includes(value.kind)) {
           if (value.parts.length > 256) this.fail("Formatted string part budget exceeded.", value, "COMPILE_BUDGET");

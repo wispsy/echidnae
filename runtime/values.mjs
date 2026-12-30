@@ -52,11 +52,16 @@ class InterpolationValue {
 }
 export const TEMPLATE_TYPE_NAMES = Object.freeze(["Template", "Interpolation", "TemplateIter"]);
 export const GENERIC_ALIAS_ORIGINS = Object.freeze(["dict", "frozenset", "list", "set", "tuple", "type"]);
-export const TYPE_EXPRESSION_MODULES = Object.freeze({GenericAlias: "types", Union: "typing", TypeAliasType: "typing", TypeVar: "typing", _CallableGenericAlias: "collections.abc"});
+export const TYPE_EXPRESSION_MODULES = Object.freeze({
+  GenericAlias: "types", Union: "typing", TypeAliasType: "typing",
+  TypeVar: "typing", TypeVarTuple: "typing", ParamSpec: "typing",
+  _CallableGenericAlias: "collections.abc",
+});
 export class NoDefaultValue {}
 export class TypeVarValue {
-  constructor(name, bound, constraints, defaultValue, emptyConstraints) {
+  constructor(name, bound, constraints, defaultValue, emptyConstraints, kind) {
     this.name = name;
+    this.kind = kind;
     this.evaluators = {bound, constraints, default: defaultValue};
     this.cached = Object.create(null);
     if (emptyConstraints !== null) this.cached.constraints = emptyConstraints;
@@ -231,6 +236,8 @@ export class ValueRuntime {
   }
   specializeType(receiver, args, isType, noneType) {
     const parameters = receiver.parameters.items;
+    if (parameters.some(parameter => parameter.kind !== "TypeVar"))
+      this.fail("UnsupportedOperationError", "Variadic type parameter specialization is outside the adopted profile.", "UNSUPPORTED");
     if (!parameters.length) this.fail("TypeError", this.typeExpressionText(receiver) + " is not a generic class");
     if (args.length !== parameters.length) {
       const few = args.length < parameters.length;
@@ -1022,7 +1029,7 @@ export class ValueRuntime {
     if (value instanceof GenericAliasValue) return "GenericAlias";
     if (value instanceof UnionValue) return "Union";
     if (value instanceof TypeAliasValue) return "TypeAliasType";
-    if (value instanceof TypeVarValue) return "TypeVar";
+    if (value instanceof TypeVarValue) return value.kind;
     if (value instanceof NoDefaultValue) return "NoDefaultType";
     if (this.isTemplate(value)) return "Template";
     if (this.isInterpolation(value)) return "Interpolation";

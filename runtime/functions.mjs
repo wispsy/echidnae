@@ -292,7 +292,8 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       name === "_abc_register" || name === "_abc_subclass" ? "abc" : null;
     if (libraryModule && moduleContext?.libraryProfile === "pattern-abcs/1" &&
         frame.pool.module?.name === libraryModule && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
-    if (name === "_annotationlib_get" && moduleContext?.libraryProfile === "annotationlib/1" &&
+    if (["_annotationlib_get", "_annotationlib_globals", "_annotationlib_builtin"].includes(name) &&
+        moduleContext?.libraryProfile === "annotationlib/1" &&
         frame.pool.module?.name === "annotationlib" && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
     if (["_renderer_re_validate", "_renderer_re_match"].includes(name) &&
         ["renderer-text/1", "spatial-ui-live/1"].includes(moduleContext?.libraryProfile) && frame.pool.module?.name === "re" &&
@@ -1094,6 +1095,14 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
         state.temporaries.push(reference, name);
         const owner = frame.completion.receiver;
         call(reference, [name], ["owner", "is_class"], [owner, owner instanceof ClassValue], summary(frame, cursor));
+      } else if (op === "annotation-forward-alias") {
+        if (frame.completion?.kind !== "annotation-forward-result" || moduleContext?.libraryProfile !== "annotationlib/1")
+          hard("BYTECODE", "BytecodeError", "Forward annotation alias requires a selected annotator call.");
+        const index = stack.pop(), origin = stack.pop();
+        if (!(origin instanceof BuiltinValue) || !GENERIC_ALIAS_ORIGINS.includes(origin.name) || origin !== nativeBuiltin(origin.name))
+          python("NotImplementedError", "FORWARDREF alias subscription requires a builtin origin");
+        state.temporaries.push(origin, index);
+        stack.push(values.makeGenericAlias(origin, values.isTuple(index) ? index : values.tuple([index])));
       } else if (op === "make-type-var") {
         const capture = () => {
           const evaluator = stack.pop();
@@ -1108,8 +1117,9 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
         const name = values.string(Array.from(arg, char => char.codePointAt(0)));
         state.temporaries.push(name);
         const constraints = extra & 2 ? evaluator : null;
+        const kind = extra & 8 ? "TypeVarTuple" : extra & 16 ? "ParamSpec" : "TypeVar";
         stack.push(allocate(TypeVarValue, name, extra & 1 ? evaluator : null, constraints, defaultValue,
-          constraints === null ? values.tuple([]) : null));
+          kind === "TypeVar" && constraints === null ? values.tuple([]) : null, kind));
       } else if (op === "make-type-alias" || op === "make-generic-type-alias") {
         const parameters = op === "make-generic-type-alias" ? stack.pop() : null;
         const evaluator = stack.pop();
