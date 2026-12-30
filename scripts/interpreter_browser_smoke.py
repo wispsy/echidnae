@@ -46,6 +46,17 @@ class Handler(SimpleHTTPRequestHandler):
 
 class Server(ThreadingHTTPServer):
     request_queue_size = 128
+    daemon_threads = False
+
+    def get_request(self):
+        connection, address = super().get_request()
+        connection.settimeout(5)
+        return connection, address
+
+    def handle_error(self, request, address):
+        # Chromium may abort cached asset requests during shutdown or reload.
+        if not isinstance(sys.exception(), ConnectionError):
+            super().handle_error(request, address)
 
 
 def smoke(channel=None):

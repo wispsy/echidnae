@@ -764,6 +764,11 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     error.context = value.context ? {type: value.context.type?.name ?? value.context.name, message: value.context.message} : null;
     error.cause = value.cause ? {type: value.cause.type?.name ?? value.cause.name, message: value.cause.message} : null;
     error.suppressContext = value.suppressContext === true;
+    // A visible predecessor is detached summary data, just like the direct
+    // cause and context fields. Self-links do not repeat the final diagnostic.
+    if (value.cause && value.cause !== value) error.predecessor = {kind: "cause", ...error.cause};
+    else if (!value.cause && !error.suppressContext && value.context && value.context !== value)
+      error.predecessor = {kind: "context", ...error.context};
     return error;
   };
   const settle = signal => {

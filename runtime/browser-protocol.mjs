@@ -111,8 +111,11 @@ export function diagnostic(error) {
       {filename: input.filename, line: span[0], column: span[1], end_line: span[2], end_column: span[3],
         ...(input.dynamic_source === true ? {dynamic_source: true} : {})} : null;
   };
+  const predecessor = error.predecessor;
   return {...failure(String(error.code || "RUNTIME").slice(0, 64), String(error.message || "Execution failed.").slice(0, 1024), "runtime", String(error.name || "RuntimeError").slice(0, 64)),
     ...(Array.isArray(error.notes) ? {notes: error.notes.slice(0, 16).map(note => note.slice(0, 1024))} : {}),
+    ...(predecessor ? {predecessor: {kind: predecessor.kind, type: predecessor.type.slice(0, 64),
+      message: predecessor.message.slice(0, 1024)}} : {}),
     location: location(error.location), frames: (error.traceback || []).slice(-16).map(frame =>
       ({function: String(frame.function).slice(0, 64), location: location(frame.location)}))};
 }
@@ -120,7 +123,14 @@ export function checkError(value) {
   if (!record(value) || !["protocol", "host", "runtime"].includes(value.domain) ||
       typeof value.code !== "string" || value.code.length > 64 || typeof value.type !== "string" || value.type.length > 64 ||
       typeof value.message !== "string" || value.message.length > 1024 ||
-      Object.keys(value).some(key => !["domain", "code", "type", "message", "location", "frames", "notes"].includes(key))) throw exception(failure("PROTOCOL", "Invalid error record."));
+      Object.keys(value).some(key => !["domain", "code", "type", "message", "location", "frames", "notes", "predecessor"].includes(key))) throw exception(failure("PROTOCOL", "Invalid error record."));
+  if (value.predecessor !== undefined) {
+    const preceding = value.predecessor;
+    if (!exact(preceding, ["kind", "type", "message"]) || !["cause", "context"].includes(preceding.kind) ||
+        typeof preceding.type !== "string" || preceding.type.length > 64 ||
+        typeof preceding.message !== "string" || preceding.message.length > 1024)
+      throw exception(failure("PROTOCOL", "Invalid preceding diagnostic."));
+  }
   if (value.notes !== undefined && (!Array.isArray(value.notes) || value.notes.length > 16 ||
       value.notes.some(note => typeof note !== "string" || note.length > 1024)))
     throw exception(failure("PROTOCOL", "Invalid error notes."));
