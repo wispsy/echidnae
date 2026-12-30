@@ -28,7 +28,10 @@
     "LA478",
     "LA481",
     "LA483",
-    "LA484"
+    "LA484",
+    "LA495",
+    "LA496",
+    "LA497"
   ],
   "cases": [
     {
@@ -834,8 +837,8 @@
     {
       "id": "defaulted-pack-specialization-arity",
       "stage": "LA495",
-      "source": "type Alias[T, *Ts = *tuple[str, bytes]] = tuple[T, *Ts]\nT, Ts = Alias.__type_params__\ntarget = Alias.__value__\nprint(target[int, bool].__args__, target[int, bool, float].__args__)\ntry:\n    target[()]\nexcept TypeError as error:\n    print(error)\nleft, right = target[int].__args__, target[int].__args__\nprint(left[0] is int, left[1] == [str, bytes], left[1] is right[1])\nprint(Ts.__default__ is Ts.__default__)\n",
-      "stdout": "(<class 'int'>, <class 'bool'>) (<class 'int'>, <class 'bool'>, <class 'float'>)\nToo few arguments for tuple[T, typing.Unpack[Ts]]; actual 0, expected at least 1\nTrue True False\nTrue\n",
+      "source": "type Alias[T, *Ts = *tuple[str, bytes]] = tuple[T, *Ts]\nT, Ts = Alias.__type_params__\ntarget = Alias.__value__\nprint(target[int, bool].__args__ == (int, bool), target[int, bool, float].__args__ == (int, bool, float))\ntry:\n    target[()]\nexcept TypeError as error:\n    print(error)\nleft, right = target[int].__args__, target[int].__args__\nprint(left[0] is int, left[1] == [str, bytes], left[1] is right[1])\nprint(Ts.__default__ is Ts.__default__)\n",
+      "stdout": "True True\nToo few arguments for tuple[T, typing.Unpack[Ts]]; actual 0, expected at least 1\nTrue True False\nTrue\n",
       "profiles": [
         "core-source/1",
         "classes-source/1"
@@ -846,6 +849,36 @@
       "stage": "LA495",
       "source": "type Alias[*Ts = *tuple[str], T = float] = tuple[*Ts, T]\nalias = Alias.__value__\ntry:\n    alias[()]\nexcept TypeError as error:\n    print(error)\nprint(alias[int].__args__[0] == [str], alias[int].__args__[1] is int)\nprint(alias[bool, int].__args__ == (bool, int))\n",
       "stdout": "Too few arguments for tuple[typing.Unpack[Ts], T]; actual 0, expected at least 1\nTrue True\nTrue\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "defaulted-pack-specialization-lazy-retry",
+      "stage": "LA496",
+      "source": "def pack_default():\n    print('pack lookup')\n    return Later\ntype Alias[*Ts = *pack_default()] = tuple[*Ts]\nts, = Alias.__type_params__\nalias = Alias.__value__\nprint(alias[int].__args__ == (int,))\ntry:\n    alias[()]\nexcept NameError:\n    print('retry')\nLater = tuple[str, bytes]\nresult = alias[()]\nprint(result.__args__[0] == [str, bytes])\nprint(ts.__default__ is ts.__default__, alias[()].__args__[0] is result.__args__[0])\n",
+      "stdout": "True\npack lookup\nretry\npack lookup\nTrue\nTrue False\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "defaulted-paramspec-specialization-lazy-retry",
+      "stage": "LA496",
+      "source": "def signature_default():\n    print('signature lookup')\n    return Later\ntype Alias[**P = signature_default()] = tuple[int, P]\nalias = Alias.__value__\nparam, = Alias.__type_params__\nprint(alias[bool, float].__args__ == (int, (bool, float)))\ntry:\n    alias[()]\nexcept NameError:\n    print('retry')\nLater = [bytes, str]\nprint(alias[()].__args__ == (int, (bytes, str)))\nprint(param.__default__ is Later)\nprint(alias[()].__args__ == (int, (bytes, str)), alias[[],].__args__ == (int, ()))\n",
+      "stdout": "True\nsignature lookup\nretry\nsignature lookup\nTrue\nTrue\nTrue True\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "installed-nested-variadic-defaults",
+      "stage": "LA497",
+      "source": "type Packet[T, *Ts = *tuple[str, bytes]] = list[tuple[T, *Ts]]\ntype Callback[**P = [int, str]] = list[tuple[bool, P]]\npacket, callback = Packet.__value__, Callback.__value__\nprint(packet[int].__args__[0].__args__[1] == [str, bytes])\nprint(packet[int, float].__args__[0].__args__ == (int, float))\nprint(callback[()].__args__[0].__args__ == (bool, (int, str)))\nprint(callback[bytes].__args__[0].__args__ == (bool, (bytes,)))\n",
+      "stdout": "True\nTrue\nTrue\nTrue\n",
       "profiles": [
         "core-source/1",
         "classes-source/1"
