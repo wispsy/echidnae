@@ -50,7 +50,11 @@ class LiveConfig:
             "maxMessageBytes": self.max_message_bytes, "retryLimit": self.retry_limit,
             "retryDelayMs": self.retry_delay_ms, "handshakeTimeoutMs": self.handshake_timeout_ms},
             ensure_ascii=False, allow_nan=False, separators=(",", ":"))
-        if len(result.encode("utf-8")) > 65536:
+        try:
+            size = _spatial_utf8_length(result)
+        except NameError:
+            size = len(result.encode("utf-8"))
+        if size > 65536:
             raise BindingError("Live configuration exceeds its size limit.")
         return result
 
