@@ -73,7 +73,8 @@
     "LA498",
     "LA499",
     "LA500",
-    "LA510"
+    "LA510",
+    "LA511"
   ],
   "cases": [
     {
@@ -16970,6 +16971,15 @@
       "stage": "LA510",
       "source": "try:\n    raise ValueError('failure')\nexcept ValueError as error:\n    trace = error.__traceback__\nT = type(trace)\nlink, frame, line = T.tb_next, T.tb_frame, T.tb_lineno\nprint(type(link).__name__, type(frame).__name__, line.__objclass__ is T)\nprint(T.__dict__['tb_next'] is link, link.__get__(None, T) is link)\nprint(type(link).__get__(link, trace, T) is trace.tb_next)\nprint(type(frame).__get__(frame, trace) is trace.tb_frame)\nprint(line.__get__(trace, 0) == trace.tb_lineno)\ntests = (\n    lambda: link.__get__(0),\n    lambda: link.__get__(None),\n    lambda: link.__get__(),\n    lambda: link.__get__(trace, T, 0),\n    lambda: link.__get__(obj=trace),\n    lambda: link.__set__(0, None),\n    lambda: link.__set__(trace),\n    lambda: link.__delete__(trace),\n    lambda: frame.__set__(trace, None),\n    lambda: line.__delete__(trace),\n)\nfor invoke in tests:\n    try:\n        invoke()\n    except (TypeError, AttributeError) as problem:\n        print(type(problem).__name__, str(problem))\n",
       "stdout": "getset_descriptor member_descriptor True\nTrue True\nTrue\nTrue\nTrue\nTypeError descriptor 'tb_next' for 'traceback' objects doesn't apply to a 'int' object\nTypeError __get__(None, None) is invalid\nTypeError __get__ expected at least 1 argument, got 0\nTypeError __get__ expected at most 2 arguments, got 3\nTypeError wrapper __get__() takes no keyword arguments\nTypeError descriptor 'tb_next' for 'traceback' objects doesn't apply to a 'int' object\nTypeError __set__ expected 2 arguments, got 1\nTypeError can't delete tb_next attribute\nAttributeError readonly attribute\nAttributeError attribute 'tb_lineno' of 'traceback' objects is not writable\n",
+      "profiles": [
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "traceback-descriptors-own-dynamic-and-generator-frames",
+      "stage": "LA511",
+      "source": "source = \"def generated(value):\\n    marker = value + 1\\n    raise ValueError(marker)\\n\"\nnamespace = {}\nexec(compile(source, 'generated.py', 'exec'), namespace)\ntry:\n    namespace['generated'](7)\nexcept ValueError as error:\n    dynamic = error.__traceback__.tb_next\n\ndef producer():\n    local = 'paused'\n    yield local\n    local = 'stopped'\n    raise RuntimeError(local)\n\niterator = producer()\nprint(next(iterator))\nsuspended = iterator.gi_frame\ntry:\n    next(iterator)\nexcept RuntimeError as error:\n    outer = error.__traceback__\n    trace = outer.tb_next\nprint(iterator.gi_frame is None, type(trace).tb_frame.__get__(trace) is suspended)\nprint(suspended.f_locals['local'], dynamic.tb_frame.f_locals['marker'])\nprint(dynamic.tb_frame.f_code.co_filename, dynamic.tb_frame.f_code.co_name)\nlink = type(trace).tb_next\nlink.__set__(trace, dynamic)\ntry:\n    link.__set__(dynamic, outer)\nexcept ValueError as problem:\n    print(problem)\nprint(link.__get__(trace) is dynamic, link.__get__(dynamic) is None)\nlink.__set__(outer, dynamic)\nprint(link.__get__(outer) is dynamic, trace.tb_frame is suspended)\n",
+      "stdout": "paused\nTrue True\nstopped 8\ngenerated.py generated\ntraceback loop detected\nTrue True\nTrue True\n",
       "profiles": [
         "classes-source/1"
       ]
