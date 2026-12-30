@@ -77,8 +77,14 @@ qualifies private alias binding and late class namespace resolution.
 Applications such as `Series[int]` produce a generic alias without
 evaluating the declaration. A generic alias or union containing TypeVars
 can be specialized with an explicit argument for each distinct TypeVar.
-Bounds, constraints, defaults, variadic parameters, forward references
-created by substitution, and alternate evaluation formats remain under
+Bounds, tuple constraints and defaults evaluate lazily in the declaration
+scope and cache successful reads. Specialization uses trailing defaults in
+parameter order when arguments are omitted. Subscription of the declared
+alias itself preserves the original argument tuple. The
+[type parameter report](../examples/interpreter_type_parameter_report.py)
+exercises these behaviors in the installed packages.
+Variadic parameters, generic class and function declarations, forward
+references created by substitution, and alternate evaluation formats remain under
 [#125](https://github.com/wispsy/echidnae/issues/125).
 
 ## A3–A5 compatibility gates

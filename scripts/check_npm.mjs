@@ -135,6 +135,8 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
   const annotationSource = readFileSync(resolve(root, "examples/interpreter_annotation_report.py"), "utf8");
   const annotationOutput = "[('total', 7), ('unit', 'ms')]\n0007 ms\nTrue True\nTrue ['field']\n"
     + "tuple[int, ...] (7, 11) True\nSampleRow | None True\ntuple[T, ...] | None True\nSeries[int] tuple[int, ...] | None\n";
+  const typeParameterSource = readFileSync(resolve(root, "examples/interpreter_type_parameter_report.py"), "utf8");
+  const typeParameterOutput = "True True True\nSeries[int] tuple[int, str, ...] tuple[bool, str, ...]\n";
   const containersCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/practical-containers.json"), "utf8"));
   const nativeViewCase = containersCorpus.cases.find(item => item.id === "dict-view-large-live-native");
   assert.ok(nativeViewCase, "Installed native view fixture is missing");
@@ -237,7 +239,8 @@ for (const languageProfile of ['core-source/1', 'classes-source/1']) {
   await assert.rejects(compileProfileSource('print(1)', {...options, libraries: [{...record, source: record.source.slice(1)}]}),
     {code: 'LIBRARY_INTEGRITY'});
   const templateProfile = 'templatelib/1';
-  const reports = [[${JSON.stringify(templateSource)}, ${JSON.stringify(templateOutput)}]];
+  const reports = [[${JSON.stringify(templateSource)}, ${JSON.stringify(templateOutput)}],
+    [${JSON.stringify(typeParameterSource)}, ${JSON.stringify(typeParameterOutput)}]];
   if (languageProfile === 'classes-source/1')
     reports.push([${JSON.stringify(annotationSource)}, ${JSON.stringify(annotationOutput)}]);
   for (const [source, expected] of reports) {
