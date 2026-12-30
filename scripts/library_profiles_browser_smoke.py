@@ -20,12 +20,12 @@ from echidnae.python.interpreter import build_interpreter, read_interpreter
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False, annotations=False,
+def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False, annotations=False, annotationlib=False,
           spatial_records=False, renderer_text=False, require_installed=False):
     if require_installed:
         assert not Path(echidnae.python.__file__).resolve().is_relative_to(ROOT)
     profile = 'pattern-abcs/1' if pattern_abcs else 'operator/1'
-    language = {'language_profile': 'classes-source/1'} if pattern_abcs or annotations or spatial_records or renderer_text else {}
+    language = {'language_profile': 'classes-source/1'} if pattern_abcs or annotations or annotationlib or spatial_records or renderer_text else {}
     templates = templatelib or annotations
     missing = 'from collections.abc import Mapping' if pattern_abcs else 'import operator'
     program = None
@@ -36,7 +36,15 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
             expected = subprocess.check_output([sys.executable, '-I', '-X', 'utf8', '-c', source],
                                                text=True, encoding='utf-8', timeout=5)
             annotation_examples[example] = (source, expected)
-    if pattern_abcs:
+    if annotationlib:
+        assert sys.version_info[:3] == (3, 14, 7)
+        profile, missing = 'annotationlib/1', 'from annotationlib import get_annotations'
+        corpus = json.loads((ROOT / 'tests/fixtures/interpreter/annotationlib.json').read_bytes())
+        case = next(case for case in corpus['cases'] if case['id'] == 'installed-annotation-formats')
+        program, expected = case['source'], case['stdout']
+        assert subprocess.check_output([sys.executable, '-I', '-X', 'utf8', '-c', program],
+                                       text=True, encoding='utf-8', timeout=5) == expected
+    elif pattern_abcs:
         assert sys.version_info[:3] == (3, 14, 7)
         corpus = json.loads((ROOT / 'tests/fixtures/interpreter/pattern-abcs.json').read_bytes())
         case = next(case for case in corpus['cases'] if case['id'] == 'abc-pattern-composed-installed-report')
@@ -145,6 +153,7 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
                     if program is not None:
                         run(full_page, program, expected)
                         checks.append({'colorsys-hsv/1': 'installed-colorsys-palette',
+                                       'annotationlib/1': 'installed-annotation-formats',
                                        'pattern-abcs/1': 'installed-abc-eligibility-report',
                                        'spatial-ui-records/1': 'installed-original-spatial-ui-records',
                                        'renderer-text/1': 'installed-renderer-text',
@@ -239,13 +248,14 @@ if __name__ == '__main__':
     selection.add_argument('--colorsys', action='store_true')
     selection.add_argument('--templatelib', action='store_true')
     selection.add_argument('--annotations', action='store_true')
+    selection.add_argument('--annotationlib', action='store_true')
     selection.add_argument('--spatial-records', action='store_true')
     selection.add_argument('--renderer-text', action='store_true')
     parser.add_argument('--require-installed', action='store_true')
     parser.add_argument('--report', type=Path, default=Path('build/library-console-browser-report.json'))
     args = parser.parse_args()
     report = smoke(args.channel, pattern_abcs=args.pattern_abcs, colorsys=args.colorsys, templatelib=args.templatelib,
-                   annotations=args.annotations, spatial_records=args.spatial_records, renderer_text=args.renderer_text,
+                   annotations=args.annotations, annotationlib=args.annotationlib, spatial_records=args.spatial_records, renderer_text=args.renderer_text,
                    require_installed=args.require_installed)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')

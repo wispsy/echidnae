@@ -232,6 +232,8 @@ def checks(costs_path=None):
             '--colorsys', '--target', target, '--report', f'build/colorsys-{target}-report.json', seconds=10)
         add(f'templatelib-{target}', suite, 'python', 'runtime/check_library_profiles.py',
             '--templatelib', '--target', target, '--report', f'build/templatelib-{target}-report.json', seconds=10)
+        add(f'annotationlib-{target}', suite, 'python', 'runtime/check_library_profiles.py',
+            '--annotationlib', '--target', target, '--report', f'build/annotationlib-{target}-report.json', seconds=10)
     add('browser-worker-startup', 'browser-conformance', 'python', 'runtime/browser_smoke.py')
 
     for name, script, weight in (
@@ -252,6 +254,8 @@ def checks(costs_path=None):
         '--templatelib', '--report', 'build/templatelib-console-browser-report.json', seconds=30)
     add('annotations-console-browser', 'browser-integration', 'python', 'scripts/library_profiles_browser_smoke.py',
         '--annotations', '--report', 'build/annotations-console-browser-report.json', seconds=30)
+    add('annotationlib-console-browser', 'browser-integration', 'python', 'scripts/library_profiles_browser_smoke.py',
+        '--annotationlib', '--report', 'build/annotationlib-console-browser-report.json', seconds=30)
     add('micropython-browser', 'browser-integration', 'python', 'scripts/browser_smoke.py', seconds=30)
     add('containers-browser', 'browser-integration', 'python', 'scripts/object_integration_browser_smoke.py',
         '--containers', '--report', 'build/containers-browser-report.json', seconds=20)
