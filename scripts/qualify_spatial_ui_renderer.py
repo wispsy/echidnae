@@ -171,6 +171,38 @@ def interpreter_package_closure(variants, external_imports, target, channel):
             'modules': sorted(item['name'] for item in variants['original'])}
 
 
+def interpreter_renderer_entry(variants, inventory, target, channel):
+    allowed = set(inventory['modules']) | {'spatial_ui'}
+    source = ('from spatial_ui.layout import Grid, at\n'
+              'from spatial_ui.motion import Transition\n'
+              'from spatial_ui.templates import html\n'
+              'from spatial_ui.rendering import render\n'
+              'print("renderer entry ready")\n')
+    entry = {'name': 'app', 'package': False, 'imports': list(RENDERER_ENTRY_MODULES),
+             'notice': 'Spatial UI renderer-only entry probe.', 'source': source}
+    cases = []
+    for variant, modules in variants.items():
+        selected = []
+        for module in modules:
+            if module['name'] in allowed:
+                imports = sorted(set(module['imports']) & allowed)
+                selected.append({**module, 'imports': imports,
+                                 'source': '' if module['name'] == 'spatial_ui' else module['source']})
+        cases.append({'id': variant, 'modules': [entry, *selected],
+                      'compileOptions': {'languageProfile': 'classes-source/1'}})
+    host, observations = run_interpreter_cases(cases, target, channel)
+    results = {}
+    for variant, result in observations.items():
+        error = result.get('error') or {}
+        results[variant] = {'ok': result['ok'], 'stdout': result['stdout'],
+                            'error': {key: error.get(key) for key in ('code', 'type', 'phase', 'message', 'location')}}
+        if result.get('closed') and any(result['closed'][key] for key in ('bytes', 'objects', 'roots', 'frames', 'external')):
+            raise ValueError('Renderer entry probe retained interpreter state.')
+    if results['original'] != results['reduced']:
+        raise ValueError(f'Original and reduced renderer entry observations differ: {results}')
+    return {'host': host, 'variants': results, 'external_imports_granted': []}
+
+
 def run_interpreter_cases(cases, target, channel=None, *, worker_timeout=10_000):
     if target == 'node':
         result = subprocess.check_output(['node', str(ROOT / 'runtime/source-runner.mjs')],
@@ -421,6 +453,8 @@ def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=No
             if interpreter_target:
                 variants, external = renderer_package_sources(installed, reduced_root, records, closure)
                 report['package_closure'] = interpreter_package_closure(variants, external, interpreter_target, channel)
+                report['renderer_entry'] = interpreter_renderer_entry(
+                    variants, report['renderer_entry_inventory'], interpreter_target, channel)
                 report['interpreter_closure'] = interpreter_closure(sources, interpreter_target, channel)
                 report['interpreter_stages'] = interpreter_stages(programs, interpreter_target, channel)
             if layout and interpreter_target:
