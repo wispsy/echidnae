@@ -1094,6 +1094,14 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
         state.temporaries.push(reference, name);
         const owner = frame.completion.receiver;
         call(reference, [name], ["owner", "is_class"], [owner, owner instanceof ClassValue], summary(frame, cursor));
+      } else if (op === "annotation-forward-alias") {
+        if (frame.completion?.kind !== "annotation-forward-result" || moduleContext?.libraryProfile !== "annotationlib/1")
+          hard("BYTECODE", "BytecodeError", "Forward annotation alias requires a selected annotator call.");
+        const index = stack.pop(), origin = stack.pop();
+        if (!(origin instanceof BuiltinValue) || !GENERIC_ALIAS_ORIGINS.includes(origin.name) || origin !== nativeBuiltin(origin.name))
+          python("NotImplementedError", "FORWARDREF alias subscription requires a builtin origin");
+        state.temporaries.push(origin, index);
+        stack.push(values.makeGenericAlias(origin, values.isTuple(index) ? index : values.tuple([index])));
       } else if (op === "make-type-var") {
         const capture = () => {
           const evaluator = stack.pop();

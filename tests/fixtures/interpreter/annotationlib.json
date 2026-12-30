@@ -27,6 +27,11 @@
       "id": "forwardref-defining-owners",
       "source": "from annotationlib import ForwardRef\nColor = str\ndef choose[T]():\n    pass\nclass Record:\n    Color = int\nref = ForwardRef('Color', owner=choose)\nprint(ref.evaluate() is str)\nprint(ref.evaluate(owner=Record) is int)\nprint(ref.evaluate(owner=Record, globals={'Color': str}, locals={}) is str)\nprint(ForwardRef('Color', module='missing_test_module', owner=choose).evaluate() is str)\nprint(ForwardRef('T', owner=choose).evaluate() is choose.__type_params__[0])\nprint(ForwardRef('T', owner=choose).evaluate(locals={'T': bool}) is bool)\n",
       "stdout": "True\nTrue\nTrue\nTrue\nTrue\nTrue\n"
+    },
+    {
+      "id": "forwardref-tuple-and-alias-arguments",
+      "source": "from annotationlib import Format, ForwardRef, get_annotations\ndef inspect_pair[T](pair: (Missing, T), table: dict[str, tuple[Missing, Other]]):\n    pass\nresult = get_annotations(inspect_pair, format=Format.FORWARDREF)\npair = result['pair']\ntable = result['table']\nnested = table.__args__[1]\nprint(pair[0].__forward_arg__, pair[1] is inspect_pair.__type_params__[0])\nprint(table.__origin__ is dict, table.__args__[0] is str)\nprint(nested.__origin__ is tuple, nested.__args__[0].__forward_arg__, nested.__args__[1].__forward_arg__)\nprint(nested.__args__[0] == pair[0], nested.__args__[0] is pair[0])\nMissing = int\nprint(nested.__args__[0].evaluate() is int)\nprint(nested.__args__[1].evaluate(format=Format.FORWARDREF) is nested.__args__[1])\n",
+      "stdout": "Missing True\nTrue True\nTrue Missing Other\nTrue False\nTrue\nTrue\n"
     }
   ]
 }
