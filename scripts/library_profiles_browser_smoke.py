@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False, annotations=False, annotationlib=False,
-          spatial_records=False, spatial_live=False, renderer_text=False, require_installed=False):
+          spatial_records=False, spatial_live=False, spatial_live_case=None, renderer_text=False, require_installed=False):
     if require_installed:
         assert not Path(echidnae.python.__file__).resolve().is_relative_to(ROOT)
     profile = 'pattern-abcs/1' if pattern_abcs else 'operator/1'
@@ -30,6 +30,7 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
     missing = 'from collections.abc import Mapping' if pattern_abcs else 'import operator'
     program = None
     annotation_examples = {}
+    live_case = None
     if annotations:
         for example in ('type_parameter_report', 'generic_class_report', 'variadic_type_parameter_report'):
             source = (ROOT / f'examples/interpreter_{example}.py').read_text(encoding='utf-8')
@@ -61,6 +62,8 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
         profile, missing = 'spatial-ui-live/1', 'from spatial_ui.live import LiveConfig'
         corpus = json.loads((ROOT / 'tests/fixtures/interpreter/spatial-ui-live.json').read_bytes())
         case = next(case for case in corpus['cases'] if case['id'] == 'spatial-ui-original-live-record')
+        if spatial_live_case:
+            live_case = next(case for case in corpus['cases'] if case['id'] == spatial_live_case)
         program, expected = case['source'], case['stdout']
     elif spatial_records:
         assert sys.version_info[:3] == (3, 14, 7)
@@ -206,6 +209,9 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
                     else:
                         run(full_page, 'import operator\nprint(operator.getitem([3,8],1))', '8\n')
                     checks.append('selected-library-offline-reload-stop-and-restart')
+                    if live_case:
+                        run(full_page, live_case['source'], live_case['stdout'])
+                        checks.append(live_case['id'] + '-offline')
                     for example, (example_source, example_stdout) in annotation_examples.items():
                         run(full_page, example_source, example_stdout)
                         checks.append('installed-' + example.replace('_', '-') + '-offline')
@@ -269,12 +275,15 @@ if __name__ == '__main__':
     selection.add_argument('--spatial-records', action='store_true')
     selection.add_argument('--spatial-live', action='store_true')
     selection.add_argument('--renderer-text', action='store_true')
+    parser.add_argument('--spatial-live-case', help='Also run the named live declaration case offline.')
     parser.add_argument('--require-installed', action='store_true')
     parser.add_argument('--report', type=Path, default=Path('build/library-console-browser-report.json'))
     args = parser.parse_args()
+    if args.spatial_live_case and not args.spatial_live:
+        parser.error('--spatial-live-case requires --spatial-live')
     report = smoke(args.channel, pattern_abcs=args.pattern_abcs, colorsys=args.colorsys, templatelib=args.templatelib,
                    annotations=args.annotations, annotationlib=args.annotationlib, spatial_records=args.spatial_records, spatial_live=args.spatial_live, renderer_text=args.renderer_text,
-                   require_installed=args.require_installed)
+                   spatial_live_case=args.spatial_live_case, require_installed=args.require_installed)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     print(json.dumps(report['summary']))

@@ -706,8 +706,9 @@ export class ValueRuntime {
       this.fail("UnsupportedOperationError", "This encoding requires a later codec profile.", "UNSUPPORTED");
     this.fail("LookupError", "unknown encoding: " + name);
   }
-  encodeText(value, encoding, errors, mutable = false, original = value) {
+  encodeText(value, encoding, errors, mutable = false, original = value, countOnly = false) {
     const codec = this.codecName(encoding, errors), result = [];
+    let size = 0;
     if (!(value instanceof StringValue)) this.fail("TypeError", "Encoding requires a string");
     for (let index = 0; index < value.points.length; index++) {
       const point = value.points[index];
@@ -725,12 +726,16 @@ export class ValueRuntime {
         this.fail("UnicodeEncodeError", "Character cannot be encoded by the selected strict codec", "PYTHON", null,
           {encoding: "utf-8", object: original, start: index, end, reason: "surrogates not allowed"});
       }
+      if (countOnly) {
+        size += codec !== "utf8" || point < 128 ? 1 : point < 2048 ? 2 : point < 65536 ? 3 : 4;
+        continue;
+      }
       const bytes = codec !== "utf8" || point < 128 ? [point] : point < 2048 ? [192 | point >> 6, 128 | point & 63] :
         point < 65536 ? [224 | point >> 12, 128 | point >> 6 & 63, 128 | point & 63] :
         [240 | point >> 18, 128 | point >> 12 & 63, 128 | point >> 6 & 63, 128 | point & 63];
       this.limit(result.length + bytes.length <= VALUE_LIMITS.text, "Binary length budget exceeded."); result.push(...bytes);
     }
-    return this.binaryValue(result, mutable);
+    return countOnly ? this.int(BigInt(size)) : this.binaryValue(result, mutable);
   }
   decodeBinary(value, encoding, errors) {
     const codec = this.codecName(encoding, errors), points = [], bytes = value.items;

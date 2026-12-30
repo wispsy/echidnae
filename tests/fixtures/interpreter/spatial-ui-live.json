@@ -12,7 +12,8 @@
   ],
   "implemented_stages": [
     "LA467",
-    "LA472"
+    "LA472",
+    "LA473"
   ],
   "cases": [
     {
@@ -60,6 +61,26 @@
       "stage": "LA472",
       "source": "from spatial_ui.forms import Field, FormError, FormSchema\nfrom spatial_ui.live import LiveConfig\nfrom spatial_ui.rest import BindingError, ResourceSpec, TransportError\ndef projection():\n    try:\n        FormSchema((Field('key'), Field('key')))\n    except FormError as error:\n        print(error)\nprojection()\n",
       "stdout": "Field names must be unique.\n",
+      "options": {
+        "maxSteps": 100000,
+        "maxWork": 100000000
+      }
+    },
+    {
+      "id": "spatial-ui-live-declaration-at-size-limit",
+      "stage": "LA473",
+      "source": "from spatial_ui.forms import Field, FormError, FormSchema\nfrom spatial_ui.live import LiveConfig\nfrom spatial_ui.rest import BindingError, ResourceSpec, TransportError\ndef size_limit():\n    schema = FormSchema((Field('key'),))\n    extra = ('part0', 'part1', 'part2', 'text')\n    spec = ResourceSpec('/records', schema, ('key',) + extra)\n    config = LiveConfig('/records')\n    baseline = {'key': 'r1', 'part0': chr(1) * 4096, 'part1': chr(1) * 4096,\n                'part2': chr(1) * 2682, 'text': 'é'}\n    result = config.declaration(spec, baseline)\n    print(len(result.encode('utf-8')), len(result) < 65536)\nsize_limit()\n",
+      "stdout": "65536 True\n",
+      "options": {
+        "maxSteps": 100000,
+        "maxWork": 100000000
+      }
+    },
+    {
+      "id": "spatial-ui-live-declaration-above-size-limit",
+      "stage": "LA473",
+      "source": "from spatial_ui.forms import Field, FormError, FormSchema\nfrom spatial_ui.live import LiveConfig\nfrom spatial_ui.rest import BindingError, ResourceSpec, TransportError\ndef size_limit():\n    schema = FormSchema((Field('key'),))\n    extra = ('part0', 'part1', 'part2', 'text')\n    spec = ResourceSpec('/records', schema, ('key',) + extra)\n    config = LiveConfig('/records')\n    baseline = {'key': 'r1', 'part0': chr(1) * 4096, 'part1': chr(1) * 4096,\n                'part2': chr(1) * 2682, 'text': 'é'}\n    baseline['part2'] += 'x'\n    try:\n        config.declaration(spec, baseline)\n    except BindingError as error:\n        print(error)\nsize_limit()\n",
+      "stdout": "Live configuration exceeds its size limit.\n",
       "options": {
         "maxSteps": 100000,
         "maxWork": 100000000

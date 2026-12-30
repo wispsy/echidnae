@@ -228,7 +228,7 @@ export const LIBRARY_CATALOG = {
     ]
   },
   "spatial-ui-live/1": {
-    "fingerprint": "c169eacc8768d4660166bd613ff07ee4daa6d8753823e160e3b4a5fc5e9d965f",
+    "fingerprint": "6f550b5922b2baca0dd48d136180360b651ca3ec464c0f6233dda55f2f92eed4",
     "id": "spatial-ui-live/1",
     "language_profile": "classes-source/1",
     "modules": [
@@ -360,8 +360,8 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/spatial_ui/live.py",
-          "sha256": "82f48640b01804e43f30f3a2cd6745f62c2588eeede9cb6f1c9663f282267740",
-          "size_bytes": 3080
+          "sha256": "1fa0fd49f117b290af2504e4b5f7351420ae8d95826f2fe613b741767fad2fe1",
+          "size_bytes": 3191
         }
       }
     ]

@@ -3966,6 +3966,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             task = valueTask(interpolationConstructor(args, keywords, keywordValues), site, completion); continue;
           }
           if (callable.name === "TemplateIter") python("TypeError", "cannot create 'string.templatelib.TemplateIter' instances");
+          if (callable.name === "_spatial_utf8_length") {
+            if (args.length !== 1 || keywords.length || !(args[0] instanceof StringValue))
+              python("TypeError", "expected text for the UTF-8 length");
+            const text = args[0];
+            task = valueTask(values.encodeText(text, undefined, undefined, false, text, true), site, completion); continue;
+          }
           if (callable.name === "_json_quote") {
             if (args.length !== 1 || keywords.length || !(args[0] instanceof StringValue))
               python("TypeError", "expected text to quote");
