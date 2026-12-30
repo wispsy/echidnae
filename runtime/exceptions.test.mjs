@@ -899,3 +899,21 @@ for (const item of corpus.reference_boundaries ?? []) test('safe retained refere
 test('composed import/exhaustion cycles retain native fields through generator cleanup', async () => {
   await lifetime('class Done(StopIteration): pass\ndef work():\n e=ModuleNotFoundError([7],name=[8],path={})\n stop=Done(e)\n try: yield stop\n finally: print(e.msg[0],e.name[0],e.path is stop)\ni=work()\nstop=next(i)\nstop.value.path=stop\nprint("entered")\ni.close()\n', 'entered\n7 8 True\n');
 });
+
+test('traceback retains the original frame while a note callback is parked', async () => {
+  const item = corpus.cases.find(item => item.id === 'traceback-reraise-and-owned-note-order');
+  await lifetime(item.source.replace("print('getter')", "print('entered')"),
+    item.stdout.replace('getter\n', 'entered\n'));
+});
+
+test('traceback exports stored notes without invoking custom getters', async () => {
+  for (const [source, expected] of [
+    ["e = ValueError('bad')\ne.add_note('first')\ne.add_note('é')\nraise e\n", ['first', 'é']],
+    ["class E(ValueError):\n @property\n def __notes__(self): print('unexpected getter')\nraise E('bad')\n", undefined],
+  ]) {
+    const result = await runSourceRequest({modules: [unit(source)], compileOptions: {languageProfile: corpus.profile}});
+    assert.equal(result.stdout, '');
+    assert.deepEqual(result.error?.notes, expected);
+    closed(result.closed);
+  }
+});

@@ -35,7 +35,8 @@ function showError(error){
   const value=error.detail||error;
   const at=value.location?' ('+value.location.filename+':'+value.location.line+':'+value.location.column+')':'';
   byId('status').textContent=(value.type||error.name||'Error')+': '+value.message+at;
-  byId('diagnostic').textContent=(value.frames||[]).map(frame=>frame.function+(frame.location?' at '+frame.location.filename+':'+frame.location.line:'')).join('\\n');
+  const frames=(value.frames||[]).map(frame=>frame.function+(frame.location?' at '+frame.location.filename+':'+frame.location.line:''));
+  byId('diagnostic').textContent=[...frames,...(value.notes||[])].join('\\n');
 }
 let config;
 function start(){

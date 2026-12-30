@@ -11,7 +11,7 @@ export function runFunctionRequest(request) {
     return {ok: true, stdout, result: encodeValue(value), stats: memory.stats()};
   } catch (error) {
     return {ok: false, stdout, error: {code: error.code || "HOST", type: error.name,
-      message: error.message, location: error.location || null, traceback: error.traceback || [], context: error.context || null},
+      message: error.message, location: error.location || null, traceback: error.traceback || [], ...(error.notes ? {notes: error.notes} : {}), context: error.context || null},
       stats: memory?.stats()};
   } finally { memory?.close(); }
 }
