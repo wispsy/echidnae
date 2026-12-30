@@ -228,7 +228,7 @@ export const LIBRARY_CATALOG = {
     ]
   },
   "spatial-ui-live/1": {
-    "fingerprint": "4737e348fddff563a608a852a5a41ad9f22fbeeef66dce3d5ab9ae631a9be872",
+    "fingerprint": "dc969a45b43540b2d88c33bd8cb5be19e73c7cbefe4a9b70ab3386b0d0760952",
     "id": "spatial-ui-live/1",
     "language_profile": "classes-source/1",
     "modules": [
@@ -341,8 +341,8 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/spatial_ui/rest.py",
-          "sha256": "320f842c9a5460c58a70156a3600b78678ba52432249b6f062345d1766859d0f",
-          "size_bytes": 3008
+          "sha256": "2248e773bb6dbc6c00e8996e8d851a4423024e47c8130d617d67785956c691d2",
+          "size_bytes": 3468
         }
       },
       {
