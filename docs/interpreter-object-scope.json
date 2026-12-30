@@ -111,12 +111,6 @@
     },
     {
       "corpus": "tests/fixtures/interpreter/function-dictionaries.json",
-      "case": "deferred-__type_params__",
-      "owner": "#125",
-      "boundary": "Annotation and type-parameter metadata/evaluation."
-    },
-    {
-      "corpus": "tests/fixtures/interpreter/function-dictionaries.json",
       "case": "dictionary-structural-collision-deferred",
       "owner": "#116",
       "boundary": "Structural mutation during general dictionary-key comparison requires restart semantics."
