@@ -34,6 +34,10 @@ def catalog():
             {'name': 'dataclasses', 'package': False, 'imports': [],
              'source': descriptor('library/dataclasses.py'), 'notice': notice},
         ]},
+        {'id': 'renderer-text/1', 'language_profile': 'classes-source/1', 'modules': [
+            {'name': 're', 'package': False, 'imports': [],
+             'source': descriptor('library/re.py'), 'notice': notice},
+        ]},
         {'id': 'spatial-ui-records/1', 'language_profile': 'classes-source/1', 'modules': [
             {'name': 'dataclasses', 'package': False, 'imports': [],
              'source': descriptor('library/dataclasses.py'), 'notice': notice},

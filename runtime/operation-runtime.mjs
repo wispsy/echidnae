@@ -1,5 +1,6 @@
 import {dynamicImporter} from "./dynamic-imports.mjs";
 import {textFormatting} from "./text-formatting.mjs";
+import {isRendererAllowlist, rendererMatch, rendererPattern} from "./renderer-text.mjs";
 import {stableSorting} from "./sorting.mjs";
 import {lazyIteration} from "./lazy-iteration.mjs";
 import {addCompensated, totalCompensated} from "./numeric.mjs";
@@ -3907,6 +3908,35 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             task = valueTask(interpolationConstructor(args, keywords, keywordValues), site, completion); continue;
           }
           if (callable.name === "TemplateIter") python("TypeError", "cannot create 'string.templatelib.TemplateIter' instances");
+          if (["_renderer_re_validate", "_renderer_re_match"].includes(callable.name)) {
+            const match = callable.name === "_renderer_re_match";
+            const pattern = values.text(classes.payload(args[0]));
+            if (args.length !== (match ? 4 : 1) || keywords.length || pattern === null)
+              python("TypeError", "expected a string pattern");
+            if (rendererPattern(pattern) === null) python("NotImplementedError", "pattern is outside the renderer text profile");
+            let result = null;
+            if (match) {
+              const text = values.text(classes.payload(args[1]));
+              const start = args[2];
+              if (text === null || typeof start !== "bigint" || start < 0n || typeof args[3] !== "boolean")
+                python("TypeError", "expected a string match subject and nonnegative position");
+              if (!args[3] && isRendererAllowlist(pattern))
+                python("NotImplementedError", "the selected allowlist patterns require fullmatch");
+              charge(4 * text.length + 1);
+              const hit = rendererMatch(pattern, text, Number(start), args[3]);
+              if (hit) {
+                const groups = [];
+                for (const group of hit[2]) {
+                  const value = values.string(Array.from(group, character => character.codePointAt(0)));
+                  state.temporaries.push(value); groups.push(value);
+                }
+                const groupTuple = values.tuple(groups);
+                state.temporaries.push(groupTuple);
+                result = values.tuple([values.int(BigInt(hit[0])), values.int(BigInt(hit[1])), groupTuple]);
+              }
+            }
+            task = valueTask(result, site, completion); continue;
+          }
           if (callable.name === "_abc_pattern_base") {
             const [type, label] = args, kind = values.text(label);
             if (args.length !== 2 || keywords.length || !(type instanceof ClassValue) || !["sequence", "mapping"].includes(kind))

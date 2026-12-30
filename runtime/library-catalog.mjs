@@ -123,6 +123,28 @@ export const LIBRARY_CATALOG = {
       }
     ]
   },
+  "renderer-text/1": {
+    "fingerprint": "73a74752f931f8fd470591379cb0f5728da6e1104143e0bfea086fe27c6d2a47",
+    "id": "renderer-text/1",
+    "language_profile": "classes-source/1",
+    "modules": [
+      {
+        "imports": [],
+        "name": "re",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/re.py",
+          "sha256": "ec514f36b7dcd9b70d77696725a09de82ee05471ddecfe21b92b930e2143128f",
+          "size_bytes": 2490
+        }
+      }
+    ]
+  },
   "spatial-ui-records/1": {
     "fingerprint": "0b7a2f4e4c3cf2976190d85b5c5953e9138c809aa321b9f1a33449ed6a5f46b6",
     "id": "spatial-ui-records/1",
