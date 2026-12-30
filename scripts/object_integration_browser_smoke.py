@@ -19,11 +19,11 @@ from interpreter_browser_smoke import EXAMPLE, Handler, Server
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def smoke(require_installed=False, containers=False, exceptions=False, syntax_errors=False, tracebacks=False):
+def smoke(require_installed=False, containers=False, exceptions=False, syntax_errors=False, tracebacks=False, traceback_descriptors=False):
     package = Path(echidnae.python.__file__).resolve()
     if require_installed:
         assert not package.is_relative_to(ROOT), 'This check requires an isolated installed distribution.'
-    exceptions = exceptions or tracebacks
+    exceptions = exceptions or tracebacks or traceback_descriptors
     feature = 'syntax-errors' if syntax_errors else 'exceptions' if exceptions else 'practical-containers' if containers else 'object-integration'
     corpus_path = ROOT / f'tests/fixtures/interpreter/{feature}.json'
     corpus = json.loads(corpus_path.read_bytes())
@@ -64,18 +64,25 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                     context.set_offline(True)
                     page.reload()
                     ready()
-                    if tracebacks:
+                    if tracebacks or traceback_descriptors:
+                        stages = {'LA510', 'LA511', 'LA512'} if traceback_descriptors else {'LA498', 'LA499', 'LA500'}
                         for case in corpus['cases']:
-                            if case['stage'] in {'LA498', 'LA499', 'LA500'}:
+                            if case['stage'] in stages:
                                 run(case['source'], case['stdout'], case.get('error_type'))
                                 records.append({'id': case['id'], 'status': 'pass'})
-                        boundary = next(case for case in corpus['reference_boundaries']
-                                        if case['id'] == 'native-key-rejected-sparse-probe')
-                        run(boundary['source'], boundary['interpreter_stdout'], boundary['interpreter_error_type'])
-                        records.append({'id': boundary['id'], 'status': 'pass', 'classification': boundary['classification']})
-                        run("e = ValueError('source failure')\ne.add_note('stored note é')\nraise e\n", '', 'ValueError')
-                        assert page.locator('#diagnostic').inner_text().endswith('\nstored note é')
-                        records.append({'id': 'traceback-offline-note-export', 'status': 'pass'})
+                        if traceback_descriptors:
+                            diagnostic = page.locator('#diagnostic').inner_text()
+                            assert 'retained at sources/app.py:2' in diagnostic and 'discarded at' not in diagnostic
+                            assert diagnostic.endswith('\nafter replacement')
+                            records.append({'id': 'traceback-descriptor-offline-diagnostic', 'status': 'pass'})
+                        else:
+                            boundary = next(case for case in corpus['reference_boundaries']
+                                            if case['id'] == 'native-key-rejected-sparse-probe')
+                            run(boundary['source'], boundary['interpreter_stdout'], boundary['interpreter_error_type'])
+                            records.append({'id': boundary['id'], 'status': 'pass', 'classification': boundary['classification']})
+                            run("e = ValueError('source failure')\ne.add_note('stored note é')\nraise e\n", '', 'ValueError')
+                            assert page.locator('#diagnostic').inner_text().endswith('\nstored note é')
+                            records.append({'id': 'traceback-offline-note-export', 'status': 'pass'})
                         assert not errors, errors
                         context.close()
                         return {'schema_version': 1, 'suite': 'interpreter-tracebacks-offline/1',
@@ -585,10 +592,11 @@ if __name__ == '__main__':
     selection.add_argument('--containers', action='store_true', help='Accept the LA-7 practical-container composition slice.')
     selection.add_argument('--exceptions', action='store_true', help='Accept the ordinary and native-field exception composition slices.')
     selection.add_argument('--syntax-errors', action='store_true', help='Accept generated syntax failure composition slices.')
+    selection.add_argument('--traceback-descriptors', action='store_true', help='Accept selected native traceback descriptors.')
     selection.add_argument('--tracebacks', action='store_true', help='Accept selected ordinary traceback metadata and note export.')
     parser.add_argument('--report', type=Path)
     args = parser.parse_args()
-    report = smoke(args.require_installed, args.containers, args.exceptions, args.syntax_errors, args.tracebacks)
+    report = smoke(args.require_installed, args.containers, args.exceptions, args.syntax_errors, args.tracebacks, args.traceback_descriptors)
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
