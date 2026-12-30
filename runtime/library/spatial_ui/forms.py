@@ -58,8 +58,14 @@ class FormSchema:
 
     def __post_init__(self):
         fields = tuple(self.fields)
-        if not 1 <= len(fields) <= 64 or any(not isinstance(field, Field) for field in fields):
+        if not 1 <= len(fields) <= 64:
             raise FormError("Declare between 1 and 64 typed fields.")
-        if len({field.name for field in fields}) != len(fields):
+        names = set()
+        for field in fields:
+            if not isinstance(field, Field):
+                raise FormError("Declare between 1 and 64 typed fields.")
+        for field in fields:
+            names.add(field.name)
+        if len(names) != len(fields):
             raise FormError("Field names must be unique.")
         object.__setattr__(self, "fields", fields)

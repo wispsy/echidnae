@@ -1674,7 +1674,7 @@ export class ValueRuntime {
     this.charge(1);
     let hash = 14695981039346656037n, length = 0;
     for (const char of name) { this.charge(1); length++; hash = this.combineHash(hash, BigInt(char.codePointAt(0))); }
-    return this.hashResult(BigInt.asIntN(64, hash ^ BigInt(length)));
+    return normalizedHash(BigInt.asIntN(64, hash ^ BigInt(length)));
   }
   callbackKeyMayMatch(dictionary, name) {
     if (!dictionary.ownedKeys) return false;
