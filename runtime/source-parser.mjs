@@ -436,20 +436,23 @@ class Parser {
       do {
         const prefix = this.eat("*") || this.eat("**"), parameter = this.name();
         if (parameter.value === "__debug__") this.fail("Cannot bind __debug__.", parameter);
-        if (names.has(parameter.value)) this.fail("Duplicate type parameter.", parameter);
+        if (names.has(parameter.value)) this.fail("duplicate type parameter '" + parameter.value + "'", prefix || parameter);
         names.add(parameter.value);
-        let bound = null, defaultValue = null;
+        const parameterKind = prefix?.value === "*" ? "TypeVarTuple" : prefix ? "ParamSpec" : "TypeVar";
+        let bound = null, defaultValue = null, starredDefault = false;
         if (prefix) variadic = true;
         if (this.eat(":")) {
-          if (prefix) this.fail("A variadic type parameter cannot have a bound.", parameter);
+          if (prefix) this.fail("cannot use bound with " + parameterKind, parameter);
           bound = this.expression();
         }
         if (this.eat("=")) {
           defaultSeen = true;
-          if (prefix?.value === "*") this.eat("*");
+          starredDefault = prefix?.value === "*" && !!this.eat("*");
           defaultValue = this.expression();
-        } else if (defaultSeen) this.fail("A required type parameter follows a default.", parameter);
-        parameters.push(this.node("TypeParameter", parameter, {name: parameter.value, bound, defaultValue}));
+        } else if (defaultSeen) this.fail("non-default type parameter '" + parameter.value + "' follows default type parameter", parameter);
+        parameters.push(this.node("TypeParameter", parameter, {
+          name: parameter.value, parameterKind, bound, defaultValue, starredDefault,
+        }));
         if (!this.eat(",")) break;
       } while (!this.at("]"));
       this.expect("]");
