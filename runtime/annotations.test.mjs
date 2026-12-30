@@ -19,6 +19,15 @@ test("variadic type parameter errors select the declaration diagnostic", () => {
 });
 
 const cases = [
+  {name: "starred tuple default", result: "*tuple[int]", source: `
+def compute():
+    print("evaluating")
+    return tuple[int]
+type Alias[*Ts = *compute()] = Ts
+parameter = Alias.__type_params__[0]
+print(parameter.__default__)
+print(parameter.__default__)
+`},
   {name: "variadic type parameter default", result: "7", source: `
 def compute():
     print("evaluating")
