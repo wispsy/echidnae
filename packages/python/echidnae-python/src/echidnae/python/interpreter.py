@@ -107,7 +107,7 @@ def _engine_snapshot(engine):
         raise ArtifactError('Expected an immutable independent-engine snapshot.')
     files = dict(engine.files)
     profile = _library_profile(engine.library_profile)
-    optional = {record['source']['path']: record['source'] for record in profile['modules']}
+    optional = {record[key]['path']: record[key] for record in profile['modules'] for key in ('source', 'notice')}
     if len(files) != len(engine.files) or set(files) != {name for name, _, _ in ENGINE_FILES} | set(optional):
         raise ArtifactError('Independent-engine file set differs from the pinned allowlist.')
     digest = hashlib.sha256()
@@ -120,7 +120,7 @@ def _engine_snapshot(engine):
             digest.update(part)
     if digest.hexdigest() != ENGINE_FINGERPRINT:
         raise ArtifactError('Independent-engine fingerprint differs.')
-    for record in [*optional.values(), *(record['notice'] for record in profile['modules'])]:
+    for record in optional.values():
         if record['path'] not in files or type(files[record['path']]) is not bytes or file_record(record['path'], files[record['path']]) != record:
             raise ArtifactError('Library source/notice differs from its reviewed identity.')
     return files
@@ -142,7 +142,10 @@ def read_interpreter(root: str | Path, *, library_profile: str = 'core-only/1') 
     profile = _library_profile(library_profile)
     # Canonicalize checkout line endings only; source inputs retain exact bytes.
     files = tuple((name, read_asset(root, name, max_bytes=max(2 * size, 1)).replace(b'\r\n', b'\n')) for name, size, _ in ENGINE_FILES)
-    files += tuple((record['source']['path'], read_asset(root, record['source']['path'], max_bytes=2 * record['source']['size_bytes']).replace(b'\r\n', b'\n')) for record in profile['modules'])
+    optional = {record[key]['path']: record[key] for record in profile['modules'] for key in ('source', 'notice')}
+    engine_names = {name for name, _, _ in ENGINE_FILES}
+    files += tuple((name, read_asset(root, name, max_bytes=2 * record['size_bytes']).replace(b'\r\n', b'\n'))
+                   for name, record in optional.items() if name not in engine_names)
     result = InterpreterAssets(root, files, library_profile)
     _engine_snapshot(result)
     return result

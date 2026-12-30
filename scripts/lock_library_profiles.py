@@ -34,6 +34,16 @@ def catalog():
             {'name': 'dataclasses', 'package': False, 'imports': [],
              'source': descriptor('library/dataclasses.py'), 'notice': notice},
         ]},
+        {'id': 'spatial-ui-records/1', 'language_profile': 'classes-source/1', 'modules': [
+            {'name': 'dataclasses', 'package': False, 'imports': [],
+             'source': descriptor('library/dataclasses.py'), 'notice': notice},
+            {'name': 'spatial_ui', 'package': True, 'imports': [],
+             'source': descriptor('library/spatial_ui/__init__.py'), 'notice': notice},
+            {'name': 'spatial_ui.geometry', 'package': False, 'imports': ['dataclasses'],
+             'source': descriptor('library/spatial_ui/geometry.py'), 'notice': descriptor('licenses/SPATIAL-UI.txt')},
+            {'name': 'spatial_ui.motion', 'package': False, 'imports': ['dataclasses', 'spatial_ui.geometry'],
+             'source': descriptor('library/spatial_ui/motion.py'), 'notice': descriptor('licenses/SPATIAL-UI.txt')},
+        ]},
         {'id': 'templatelib/1', 'modules': [
             {'name': 'string', 'package': True, 'imports': [],
              'source': descriptor('library/string/__init__.py'), 'notice': notice},

@@ -5,7 +5,8 @@
   "reference_version": "3.14.7",
   "implemented_stages": [
     "LA438",
-    "LA439"
+    "LA439",
+    "LA440"
   ],
   "cases": [
     {
@@ -57,7 +58,30 @@
       "stdout": "",
       "error_type": "ValueError",
       "error_message": "cannot specify both default and default_factory"
+    },
+    {
+      "id": "spatial-ui-original-geometry",
+      "stage": "LA440",
+      "source": "from spatial_ui.geometry import Point, Rect, Size\nrect = Rect(2, 3, 5, 7)\nprint(rect, rect.right, rect.bottom, rect.position == Point(2, 3), rect.size == Size(5, 7))\nprint(rect.contains(Rect(3, 4, 1, 1)), rect.overlaps(Rect(7, 3, 2, 3)))\ntry:\n    Rect(True, 3, 0, 7)\nexcept TypeError as error:\n    print(str(error))\ntry:\n    Size(0, 7)\nexcept ValueError as error:\n    print(str(error))\n",
+      "stdout": "Rect(x=2, y=3, width=5, height=7) 7 10 True True\nTrue False\nx must be an integer\nwidth must be at least 1\n",
+      "options": {
+        "maxWork": 100000000
+      }
+    },
+    {
+      "id": "spatial-ui-original-motion-installed",
+      "stage": "LA440",
+      "source": "from spatial_ui.motion import Transition\nprint(Transition(), Transition(easing='linear', duration=0))\nfor duration, easing in ((True, 'linear'), (2001, 'linear'), (2, 'slow')):\n    try:\n        Transition(duration, easing)\n    except (TypeError, ValueError) as error:\n        print(type(error).__name__, str(error))\n",
+      "stdout": "Transition(duration=260, easing='ease-out') Transition(duration=0, easing='linear')\nTypeError duration must be an integer\nValueError transition duration must not exceed 2000 milliseconds\nValueError unsupported transition easing\n",
+      "options": {
+        "maxWork": 100000000
+      }
     }
   ],
-  "library_profile": "dataclass-records/1"
+  "library_profile": "spatial-ui-records/1",
+  "reference_library_modules": [
+    "spatial_ui",
+    "spatial_ui.geometry",
+    "spatial_ui.motion"
+  ]
 }

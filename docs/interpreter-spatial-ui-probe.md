@@ -21,15 +21,17 @@ admitted, `rendering.py` compiles and first stops at its `secrets` import
 on line 3. Selected generic aliases, unions and lazy `type`
 declarations now admit the alias sites in `templates.py:100` and
 `layout.py:84`. The template module first stops at its explicit `re` import
-on line 3. Layout reaches the class special-method policy at line 34.
-Geometry, forms, live bindings and motion reach that same policy at classes
-with `__post_init__`. The import probes
-retain the boundaries for dataclasses, regular expressions, HTML parsing and
-escaping, URL parsing, UUIDs, package metadata and `collections.abc.Callable`.
+on line 3. The original geometry and motion modules run in
+`spatial-ui-records/1` with selected dataclass construction. Independent
+module-only probes stop at undeclared imports. Layout reaches `math`, forms
+reaches `collections.abc`, and live bindings require the REST and JSON
+closure. The import probes retain the boundaries for regular expressions,
+HTML parsing and escaping, URL parsing, UUIDs, package metadata and
+`collections.abc.Callable`.
 
 | Order | Required slice | Concrete use |
 | --- | --- | --- |
-| 1 | Selected dataclass and collection contracts. | Frozen and slotted records, default factories, field order, callable annotations and the `__post_init__` methods on geometry, live and motion records. [#126](https://github.com/wispsy/echidnae/issues/126) |
+| 1 | Selected dataclass and collection contracts. | `dataclass-records/1` selects ordinary direct-base records with ordered fields, defaults and factories, frozen writes and deletes, slots and explicit `__post_init__` calls. `spatial-ui-records/1` exercises original geometry and motion with the upstream MIT notice. Live binding and callable annotation dependencies remain under [#126](https://github.com/wispsy/echidnae/issues/126). |
 | 2 | Selected text and parser APIs. | `re.compile`, `escape`, `fullmatch`, `finditer` and match access for slot markers and allowlists. Measure `html.parser.HTMLParser` callbacks, `html.escape` and the `urllib.parse.urlsplit` component and failure surface from the original renderer. [#126](https://github.com/wispsy/echidnae/issues/126) |
 | 3 | Explicit package closure and token sources. | `importlib.metadata.version("spatial-ui")`, `uuid.uuid4().hex` and `secrets.token_urlsafe(24)` require explicit reviewed inputs or host contracts. Map the package entry's server, ASGI, table and binding imports when selecting the original and reduced workloads. [#128](https://github.com/wispsy/echidnae/issues/128) |
 

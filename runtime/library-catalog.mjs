@@ -123,6 +123,78 @@ export const LIBRARY_CATALOG = {
       }
     ]
   },
+  "spatial-ui-records/1": {
+    "fingerprint": "0b7a2f4e4c3cf2976190d85b5c5953e9138c809aa321b9f1a33449ed6a5f46b6",
+    "id": "spatial-ui-records/1",
+    "language_profile": "classes-source/1",
+    "modules": [
+      {
+        "imports": [],
+        "name": "dataclasses",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/dataclasses.py",
+          "sha256": "72b2317dae53a72bd12aa99b4429a3b9d5621be3c471862e075e8cc915f59bb4",
+          "size_bytes": 8001
+        }
+      },
+      {
+        "imports": [],
+        "name": "spatial_ui",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": true,
+        "source": {
+          "path": "library/spatial_ui/__init__.py",
+          "sha256": "3abd24d50612ff05df43065fdca32767ba5cdc2bd0e0db3e7af0effe410974f1",
+          "size_bytes": 50
+        }
+      },
+      {
+        "imports": [
+          "dataclasses"
+        ],
+        "name": "spatial_ui.geometry",
+        "notice": {
+          "path": "licenses/SPATIAL-UI.txt",
+          "sha256": "4395db4fa2baa1f061d6f9f47ae36cdeafca8d76ffd6a341e24bb3abb5f66720",
+          "size_bytes": 1065
+        },
+        "package": false,
+        "source": {
+          "path": "library/spatial_ui/geometry.py",
+          "sha256": "af58cd2a2fc5580ea884a12cf4e1bdb6fb05074e4b6649a9c7b152da5c8b5b3e",
+          "size_bytes": 1740
+        }
+      },
+      {
+        "imports": [
+          "dataclasses",
+          "spatial_ui.geometry"
+        ],
+        "name": "spatial_ui.motion",
+        "notice": {
+          "path": "licenses/SPATIAL-UI.txt",
+          "sha256": "4395db4fa2baa1f061d6f9f47ae36cdeafca8d76ffd6a341e24bb3abb5f66720",
+          "size_bytes": 1065
+        },
+        "package": false,
+        "source": {
+          "path": "library/spatial_ui/motion.py",
+          "sha256": "8803208637660ea7d6b5593fe636c1b5702ce783ba570e483cbe5b24fae7d146",
+          "size_bytes": 629
+        }
+      }
+    ]
+  },
   "templatelib/1": {
     "fingerprint": "2f8c9b2e10585bb95a419c7255d03ab639190c3789c6f6ce48403efff5ede4a8",
     "id": "templatelib/1",
