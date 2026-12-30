@@ -105,7 +105,11 @@ Decorators receive the completed function with its ordered
 `__type_params__` tuple. The
 [installed type-parameter report](../examples/interpreter_type_parameter_report.py)
 covers bounds, constraints, defaults and a deferred generic signature.
-Variadic type parameters and async definitions retain their separate scope.
+Selected `*Ts` and `**P` declarations bind fresh values in functions, classes
+and aliases. Ordered metadata, lexical identity and ordinary lazy defaults are
+covered by the [variadic report](../examples/interpreter_variadic_type_parameter_report.py).
+Starred defaults, variadic specialization, parameter forwarding and async
+declarations retain their separate scope.
 
 Ordinary generic classes use a declaration scope for their bases, body and
 methods in classes-source. Their original bases retain the admitted aliases
