@@ -50,6 +50,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     value instanceof UnionValue || value instanceof TypeAliasValue || value instanceof TypeVarValue;
   const specializeDefaultedType = (receiver, args, site, after, depth) => {
     const parameters = receiver.parameters.items;
+    if (parameters.some(parameter => parameter.kind !== "TypeVar"))
+      hard("UNSUPPORTED", "UnsupportedOperationError", "Variadic type parameter specialization is outside the adopted profile.");
     while (parameters[args.length]?.evaluators.default) {
       const parameter = parameters[args.length];
       charge(1);
@@ -74,6 +76,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (!values.isTuple(parameters) || !parameters.items.length) python("TypeError", name + " is not a generic class");
     if (parameters.items.some(parameter => !(parameter instanceof TypeVarValue)))
       python("TypeError", "Generic class parameters must be type variables");
+    if (parameters.items.some(parameter => parameter.kind !== "TypeVar"))
+      hard("UNSUPPORTED", "UnsupportedOperationError", "Variadic type parameter specialization is outside the adopted profile.");
     const args = values.isTuple(key) ? key.items : [key];
     const required = parameters.items.filter(parameter => parameter.evaluators.default === null).length;
     if (args.length < required || args.length > parameters.items.length) {
@@ -4940,9 +4944,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               continuation("type-alias-result", {receiver, after: completion}), depth);
             continue;
           }
-          if (callable.name === "TypeVar.has_default") {
-            if (keywords.length) python("TypeError", "TypeVar.has_default() takes no keyword arguments");
-            if (args.length !== 1) python("TypeError", "TypeVar.has_default() takes no arguments (" + (args.length - 1) + " given)");
+          if (["TypeVar.has_default", "TypeVarTuple.has_default", "ParamSpec.has_default"].includes(callable.name)) {
+            if (keywords.length) python("TypeError", callable.name + "() takes no keyword arguments");
+            if (args.length !== 1) python("TypeError", callable.name + "() takes no arguments (" + (args.length - 1) + " given)");
             task = valueTask(args[0].evaluators.default !== null, site, completion); continue;
           }
           if (callable.name === "specialize-defaulted-type") {

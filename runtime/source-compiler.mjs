@@ -634,7 +634,7 @@ class Compiler {
         this.charge(value);
         if (value.kind === "Literal") emit(value, "const", this.constant(value.literal, value));
         else if (value.kind === "TypeParameter") {
-          let flags = 0;
+          let flags = value.parameterKind === "TypeVarTuple" ? 8 : value.parameterKind === "ParamSpec" ? 16 : 0;
           if (value.bound) {
             emit(value.bound, "function", this.scopeOf.get(this.annotatorOf.get(value.bound)).index);
             flags = value.bound.kind === "Tuple" ? 2 : 1;

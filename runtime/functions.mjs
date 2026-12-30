@@ -1108,8 +1108,9 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
         const name = values.string(Array.from(arg, char => char.codePointAt(0)));
         state.temporaries.push(name);
         const constraints = extra & 2 ? evaluator : null;
+        const kind = extra & 8 ? "TypeVarTuple" : extra & 16 ? "ParamSpec" : "TypeVar";
         stack.push(allocate(TypeVarValue, name, extra & 1 ? evaluator : null, constraints, defaultValue,
-          constraints === null ? values.tuple([]) : null));
+          kind === "TypeVar" && constraints === null ? values.tuple([]) : null, kind));
       } else if (op === "make-type-alias" || op === "make-generic-type-alias") {
         const parameters = op === "make-generic-type-alias" ? stack.pop() : null;
         const evaluator = stack.pop();
