@@ -49,6 +49,18 @@ def completed_output(result):
     return json.loads(result.stdout)
 
 
+def explain_reduction(shimify, workload, installed, resources):
+    explicit_policy = (
+        'import json, sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); '
+        'from shimify.analyzer import analyze; from shimify.resources import ResourcePolicy, TextResource; '
+        'policy = ResourcePolicy(tuple(TextResource("spatial_ui", path) for path in sys.argv[4:]), ("spatial-ui",)); '
+        'graph = analyze(Path(sys.argv[2]), search_paths=(Path(sys.argv[3]),), resource_policy=policy); '
+        'print(json.dumps(graph.to_dict()["diagnostics"]))'
+    )
+    return completed_output(process('-c', explicit_policy, str(shimify / 'src'), str(workload),
+                                    str(installed), *resources))
+
+
 def qualify(checkout, installed, shimify):
     if sys.version_info[:3] != (3, 14, 7):
         raise ValueError('This workload requires CPython 3.14.7.')
@@ -84,8 +96,10 @@ def qualify(checkout, installed, shimify):
                    '--distribution-version', 'spatial-ui')
         grants = [argument for resource in resource_policy for argument in ('--resource', 'spatial_ui:' + resource)]
         with_assets = process(*command, *grants, '--output', str(reduced_root))
+        active_resources = tuple(resource_policy)
         if with_assets.returncode == 2:
             report['resource_policy_refusal'] = {'status': with_assets.returncode, 'message': with_assets.stderr.strip()}
+            active_resources = ()
             reduced = process(*command, '--output', str(reduced_root))
         else:
             reduced = with_assets
@@ -96,9 +110,8 @@ def qualify(checkout, installed, shimify):
             report['reduced_manifest_sha256'] = hashlib.sha256(manifest.read_bytes()).hexdigest()
             report['equal'] = report['original'] == report['reduced']
         else:
-            explain = process(*shimify_args, 'explain', str(workload), '--search-path', str(installed), '--json')
             report['reduction_refusal'] = {'status': reduced.returncode, 'message': reduced.stderr.strip(),
-                                          'diagnostics': json.loads(explain.stdout)['diagnostics']}
+                                          'diagnostics': explain_reduction(shimify, workload, installed, active_resources)}
     return report
 
 
