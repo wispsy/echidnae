@@ -61,6 +61,7 @@ class Compiler {
       this.charge(value);
       if (value.kind === "Class") return {...value, bindingName: name(value.name, owner, value),
         bases: rewrite(value.bases, owner), body: rewrite(value.body, value.name),
+        ...(value.typeParameters ? {typeParameters: rewrite(value.typeParameters, owner)} : {}),
         ...(value.keywords ? {keywords: value.keywords.map(item => ({name: item.name, value: rewrite(item.value, owner)}))} : {}),
         ...(value.metaclass ? {metaclass: rewrite(value.metaclass, owner)} : {}),
         ...(value.decorators ? {decorators: rewrite(value.decorators, owner)} : {})};
@@ -118,7 +119,11 @@ class Compiler {
         "duplicate argument '" + (param.originalName ?? param.name) + "' in function definition");
       scope.locals.add(param.name);
     }
-    if (node.kind === "Class") { scope.locals.add("__module__"); scope.locals.add("__qualname__"); }
+    if (node.kind === "Class") {
+      scope.locals.add("__module__");
+      scope.locals.add("__qualname__");
+      if (node.genericParameters) scope.locals.add("__type_params__");
+    }
     if (this.classes && node.kind === "Class" && docstring(node)) scope.locals.add("__doc__");
     const binding = (name, site) => {
       scope.assigned.add(name);
@@ -169,7 +174,7 @@ class Compiler {
           if (node.kind === "Class") scope.locals.add("@source:class");
           const declaration = {...value, decorators: undefined, firstLine: value.decorators?.[0]?.span[0]};
           const defaults = [], forwarded = [];
-          if (this.runtimeDefaults(value)) declaration.params = Object.fromEntries(
+          if (value.kind === "Function" && this.runtimeDefaults(value)) declaration.params = Object.fromEntries(
             Object.entries(value.params).map(([group, params]) => [group, params.map(param => {
               if (!param.value) return param;
               visit(param.value);
@@ -178,8 +183,8 @@ class Compiler {
               forwarded.push(binding);
               return {...param, value: {kind: "Name", name: binding.name, span: binding.span}};
             })]));
-          const factory = this.typeParameterFactory(value, value.typeParameters,
-            {kind: "GenericDeclaration", span: value.span, declaration}, true);
+          const definition = {kind: "GenericDeclaration", span: value.span, declaration};
+          const factory = this.typeParameterFactory(value, value.typeParameters, definition, true);
           factory.params.posonly = forwarded;
           this.declarationFactories.set(value, {factory, defaults});
           this.bind(factory, scope);
@@ -187,6 +192,12 @@ class Compiler {
         return;
       }
       if (value.kind === "GenericDeclaration") {
+        if (value.declaration.kind === "Class") {
+          value.parameters.forEach(visit);
+          value.declaration.genericParameters = true;
+          value.declaration.bases = [...value.declaration.bases,
+            {kind: "GenericBase", parameters: value.parameters, span: value.span}];
+        }
         bindDeclaration(value.declaration);
         return;
       }
@@ -506,7 +517,7 @@ class Compiler {
       ...(scope.nonlocals.size ? {nonlocals: [...scope.nonlocals].sort()} : {})};
     const staticAttributes = isClass ? this.staticAttributes(node) : [];
     if (staticAttributes.length) fn.staticAttributes = staticAttributes;
-    if (isClass && this.classes) fn.firstLine = node.decorators?.[0]?.span[0] ?? node.span[0];
+    if (isClass && this.classes) fn.firstLine = node.firstLine ?? node.decorators?.[0]?.span[0] ?? node.span[0];
     if (this.classes && !isModule && !isClass) fn.firstLine = node.firstLine ?? node.decorators?.[0]?.span[0] ?? node.span[0];
     if (node.kind === "Function" && document && !stripDocument) fn.doc = this.constant(documentation, document);
     this.program.functions[scope.index] = fn;
@@ -537,6 +548,29 @@ class Compiler {
         const annotator = this.annotatorOf.get(value);
         if (annotator) { emit(value, "function", this.scopeOf.get(annotator).index); emit(value, "attach-annotations"); }
       };
+      const makeClass = value => {
+        if (value.bases.length > 16) this.fail("Class base budget exceeded.", value, "COMPILE_BUDGET");
+        if (value.bases.some(item => item.kind === "StarredArgument") || value.keywords?.some(item => item.name === null)) {
+          pushNone(value); emit(value, "call-start");
+          for (const base of value.bases) {
+            expr(base.kind === "StarredArgument" ? base.value : base);
+            if (base.kind === "StarredArgument" && value.bases.length > 1) emit(base, "call-star", "list");
+            else emit(base, base.kind === "StarredArgument" ? "call-star" : "call-argument");
+          }
+          for (const keyword of value.keywords || []) {
+            expr(keyword.value); emit(value, keyword.name === null ? "call-mapping" : "call-keyword", ...(keyword.name === null ? [] : [keyword.name]));
+          }
+          emit(value, "class-expanded", this.scopeOf.get(value).index);
+        } else if (value.keywords) {
+          value.bases.forEach(expr);
+          value.keywords.forEach(item => expr(item.value));
+          emit(value, "class-keywords", this.scopeOf.get(value).index, value.bases.length, value.keywords.map(item => item.name));
+        } else {
+          value.bases.forEach(expr);
+          if (value.metaclass) expr(value.metaclass);
+          emit(value, value.metaclass ? "class-meta" : "class", this.scopeOf.get(value).index, value.bases.length);
+        }
+      };
       const expr = value => {
         this.charge(value);
         if (value.kind === "Literal") emit(value, "const", this.constant(value.literal, value));
@@ -560,10 +594,19 @@ class Compiler {
           emit(value, "make-generic-type-alias");
         }
         else if (value.kind === "GenericDeclaration") {
-          makeFunction(value.declaration);
+          const declaration = value.declaration;
+          if (declaration.kind === "Class") makeClass(declaration);
+          else {
+            makeFunction(declaration);
+            value.parameters.forEach(expr);
+            emit(value, "build-tuple", value.parameters.length);
+            emit(value, "attach-type-parameters");
+          }
+        }
+        else if (value.kind === "GenericBase") {
           value.parameters.forEach(expr);
           emit(value, "build-tuple", value.parameters.length);
-          emit(value, "attach-type-parameters");
+          emit(value, "make-generic-base");
         }
         else if (value.kind === "Ellipsis") emit(value, "load-ellipsis");
         else if (["FormattedString", "TemplateString"].includes(value.kind)) {
@@ -887,29 +930,7 @@ class Compiler {
             defaults.forEach(expr);
             emit(value, "call", defaults.length, []);
           } else if (value.kind === "Function") makeFunction(value);
-          else {
-            if (value.bases.length > 16) this.fail("Class base budget exceeded.", value, "COMPILE_BUDGET");
-            if (value.bases.some(item => item.kind === "StarredArgument") || value.keywords?.some(item => item.name === null)) {
-              pushNone(value); emit(value, "call-start");
-              for (const base of value.bases) {
-                expr(base.kind === "StarredArgument" ? base.value : base);
-                if (base.kind === "StarredArgument" && value.bases.length > 1) emit(base, "call-star", "list");
-                else emit(base, base.kind === "StarredArgument" ? "call-star" : "call-argument");
-              }
-              for (const keyword of value.keywords || []) {
-                expr(keyword.value); emit(value, keyword.name === null ? "call-mapping" : "call-keyword", ...(keyword.name === null ? [] : [keyword.name]));
-              }
-              emit(value, "class-expanded", this.scopeOf.get(value).index);
-            } else if (value.keywords) {
-              value.bases.forEach(expr);
-              value.keywords.forEach(item => expr(item.value));
-              emit(value, "class-keywords", this.scopeOf.get(value).index, value.bases.length, value.keywords.map(item => item.name));
-            } else {
-              value.bases.forEach(expr);
-              if (value.metaclass) expr(value.metaclass);
-              emit(value, value.metaclass ? "class-meta" : "class", this.scopeOf.get(value).index, value.bases.length);
-            }
-          }
+          else makeClass(value);
           if (decorators.length) {
             const result = this.temporary(scope, value); emit(value, "store", result);
             for (const decorator of decorators.toReversed()) {
@@ -1028,6 +1049,10 @@ class Compiler {
       if (entry && (isClass || isModule) && this.annotatorOf.has(node)) {
         emit(node, "function", this.scopeOf.get(this.annotatorOf.get(node)).index);
         emit(node, "install-annotations");
+      }
+      if (entry && node.genericParameters) {
+        emit(node, "load-class-type-parameters");
+        emit(node, "store", "__type_params__");
       }
       for (const value of nodes) expression ? expr(value) : statement(value);
       emit(nodes.at(-1) || node, "end"); return id;

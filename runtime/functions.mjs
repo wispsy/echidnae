@@ -186,6 +186,14 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       if (name === "object") return classes.root();
       if (name === "Ellipsis") return allocate(EllipsisValue);
       if (name === "NoDefault") return allocate(NoDefaultValue);
+      if (name === "typing.Generic") {
+        const marker = values.string(Array.from("typing", char => char.codePointAt(0))); state.temporaries.push(marker);
+        const slots = values.tuple([]); state.temporaries.push(slots);
+        const hook = allocate(MethodWrapperValue, "classmethod", nativeBuiltin("Generic.__init_subclass__")); state.temporaries.push(hook);
+        return classes.create("Generic", "Generic", "typing", [], new Map([
+          ["__module__", marker], ["__slots__", slots], ["__init_subclass__", hook],
+        ]), objectType(), {dynamic: true, slotNames: [], staticAttributes: null});
+      }
       return allocate(BuiltinValue, name);
     };
     if (moduleContext) return moduleContext.builtin(name, make);
@@ -1061,6 +1069,17 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
         if (!(callable instanceof FunctionValue))
           hard("BYTECODE", "BytecodeError", "Annotation namespace capture requires a function.");
         captureAnnotationNamespace(callable, frame);
+      } else if (op === "make-generic-base") {
+        const parameters = stack.pop();
+        if (!values.isTuple(parameters) || !parameters.items.length || parameters.items.some(item => !(item instanceof TypeVarValue)))
+          hard("BYTECODE", "BytecodeError", "An implicit generic base requires type variables.");
+        state.temporaries.push(parameters);
+        stack.push(values.makeGenericAlias(nativeBuiltin("typing.Generic"), parameters));
+      } else if (op === "load-class-type-parameters") {
+        const base = frame.completion?.originalBases?.items.at(-1);
+        if (!(base instanceof GenericAliasValue) || base.origin !== nativeBuiltin("typing.Generic"))
+          hard("BYTECODE", "BytecodeError", "A generic class body requires its implicit base.");
+        stack.push(values.tuple(base.args.items));
       } else if (op === "make-type-var") {
         const capture = () => {
           const evaluator = stack.pop();

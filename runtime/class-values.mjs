@@ -627,7 +627,8 @@ export class ClassRuntime {
         if (native && base.name === "type" && ["__prepare__", "__new__", "__init__", "__call__", "__instancecheck__", "__subclasscheck__", "__getattribute__", "__setattr__", "__delattr__", "mro", "__subclasses__", "__dir__"].includes(name))
           return {found: true, value: this.builtin("type." + name)};
         if (native && NATIVE_SUBCLASS_BASES.includes(base.name)) {
-          const item = this.nativeEntry(base, name, EXCEPTION_BASES.includes(base.name)); if (item.found) return item;
+          const item = this.nativeEntry(base, name, EXCEPTION_BASES.includes(base.name) || name === "__init_subclass__");
+          if (item.found) return item;
         }
         continue;
       }
@@ -1077,6 +1078,7 @@ export class ClassRuntime {
         return value(this.make(ClassNamespaceValue, receiver));
       }
       if (name === "__class__") return value(receiver.metaclass || this.builtin("type"));
+      if (name === "__type_params__") return value(this.ownNamespaceEntry(receiver, name).value ?? this.values.tuple([]));
       if (name === "__annotate__" || name === "__annotations__") {
         const annotator = this.ownNamespaceEntry(receiver, "__annotate_func__");
         if (name === "__annotate__") return value(annotator.value);

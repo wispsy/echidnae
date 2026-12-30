@@ -174,6 +174,9 @@ export function verifyFunctions(program) {
         else if (modern && ["yield", "yield-from", "list-push", "list-extend", "list-to-tuple", "dict-merge", "dict-insert", "set-insert", "set-extend"].includes(op)) {
           if (["yield", "yield-from"].includes(op) && (functionIndex === 0 || kind === "class")) fail("Yield requires a function body.");
         }
+        else if (classes && ["make-generic-base", "load-class-type-parameters"].includes(op)) {
+          if (op === "load-class-type-parameters" && kind !== "class") fail("Class type parameters require a class body.");
+        }
         else if (modern && ["raise-from", "attach-annotations", "attach-type-parameters", "load-ellipsis", "make-type-alias", "make-generic-type-alias"].includes(op)) {}
         else if (modern && op === "make-type-var") {
           length = instruction.length === 2 ? 2 : 3;
@@ -245,13 +248,13 @@ export function verifyFunctions(program) {
           ["build-string", "build-template"].includes(op) ? arg : op === "build-interpolation" ? 4 :
           op === "make-generic-type-alias" ? 2 :
           op === "make-type-var" ? Number(!!(extra & 3)) + Number(!!(extra & 4)) :
-          UNARY.has(op) || ["make-type-alias", "capture-annotation-namespace", "install-annotations", "check-annotation-format", "format-value", "convert-value", "match-sequence", "match-mapping-shape", "yield", "yield-from", "attribute-get", "attribute-delete", "module-get", "import-from", "store", "display", "pop", "dup", "if", "with", "jump-if-false", "return", "raise"].includes(op) ? 1 : 0;
+          UNARY.has(op) || ["make-generic-base", "make-type-alias", "capture-annotation-namespace", "install-annotations", "check-annotation-format", "format-value", "convert-value", "match-sequence", "match-mapping-shape", "yield", "yield-from", "attribute-get", "attribute-delete", "module-get", "import-from", "store", "display", "pop", "dup", "if", "with", "jump-if-false", "return", "raise"].includes(op) ? 1 : 0;
         if (before < needs) fail("Reachable function stack underflow.");
         if (["end", "return", "raise", "raise-from", "reraise", "break", "continue"].includes(op)) {
           if (before !== (op === "end" ? Number(block.kind === "expression") : needs)) fail("Block completion requires an exact stack height.");
           continue;
         }
-        const after = before + (op === "dict-insert" ? -2 : ["list-push", "list-extend", "dict-merge", "set-insert", "set-extend", "make-generic-type-alias"].includes(op) ? -1 : op === "assertion-error" ? 1 - needs : ["call-argument", "call-star", "call-mapping", "call-keyword"].includes(op) ? -1 : ["class", "class-meta", "class-keywords", "function-defaults", "make-type-var"].includes(op) ? 1 - needs : op === "attribute-set" ? -1 : ["const", "load", "load-ellipsis", "function", "dup", "import"].includes(op) ? 1 :
+        const after = before + (op === "dict-insert" ? -2 : ["list-push", "list-extend", "dict-merge", "set-insert", "set-extend", "make-generic-type-alias"].includes(op) ? -1 : op === "assertion-error" ? 1 - needs : ["call-argument", "call-star", "call-mapping", "call-keyword"].includes(op) ? -1 : ["class", "class-meta", "class-keywords", "function-defaults", "make-type-var"].includes(op) ? 1 - needs : op === "attribute-set" ? -1 : ["const", "load", "load-ellipsis", "load-class-type-parameters", "function", "dup", "import"].includes(op) ? 1 :
           BINARY.has(op) || CONSTRUCT.has(op) || ["build-string", "build-template", "build-interpolation", "format-with-spec", "call", "setitem", "slice", "build-slice", "match-mapping-keys", "match-mapping-rest", "match-class"].includes(op) ? 1 - needs :
           ["attach-annotations", "attach-type-parameters", "install-annotations", "check-annotation-format", "store", "display", "pop", "if", "with", "jump-if-false"].includes(op) ? -1 : 0);
         if (after > FUNCTION_LIMITS.stack) fail("Function stack exceeds 256 values.");

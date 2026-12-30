@@ -886,7 +886,7 @@ class Parser {
     const start = this.expect("class"), name = this.definitionName().value, bases = [];
     let metaclass = null, repeated = null;
     const keywords = [];
-    if (this.at("[")) this.unsupported("Generic classes are not adopted.");
+    const typeParameters = this.typeParameters();
     if (this.eat("(")) {
       const parsed = this.arguments(true);
       bases.push(...parsed.args); keywords.push(...parsed.keywords);
@@ -898,10 +898,11 @@ class Parser {
     let body;
     try { body = this.suite(start); } finally { [this.functionDepth, this.loopDepth] = before; }
     const value = this.node("Class", start, {name, bases, body,
+      ...(typeParameters ? {typeParameters: typeParameters.parameters} : {}),
       ...((keywords.some(item => item.name !== "metaclass") || bases.some(item => item.kind === "StarredArgument")) ? {keywords} : metaclass ? {metaclass} : {}),
       ...(decorators.length ? {decorators} : {})}, body.at(-1));
     if (repeated) this.keywordErrors.push({node: value, site: repeated});
-    return value;
+    return typeParameters?.variadic ? this.defer("Variadic class type parameters are not adopted.", value) : value;
   }
   branch(keyword = "if") {
     const start = this.expect(keyword), completed = this.completedCompound;
