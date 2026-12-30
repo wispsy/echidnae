@@ -181,7 +181,7 @@ export function completion(kind, fields = {}) {
     case "type-specialization-default": record = {kind, receiver: fields.receiver, args: operands(fields.args), depth: fields.depth, after}; depthCheck(record.depth); break;
     case "frame-write":
     case "function-capture":
-    case "type-alias-result": case "function-annotation-result": case "annotation-forward-result": case "namespace-annotation-lookup": case "namespace-annotation-result": case "namespace-annotation-cache":
+    case "type-alias-result": case "function-annotation-result": case "annotation-forward-result": case "generic-instance": case "generic-instance-metadata": case "namespace-annotation-lookup": case "namespace-annotation-result": case "namespace-annotation-cache":
     case "native-not-equal":
     case "native-method-hash":
     case "proxy-repr": case "relay": case "subclass-result": case "vars-result": case "property-name": record = {kind, receiver: fields.receiver, after}; break;
@@ -592,7 +592,7 @@ function visit(record) {
     case "frame-write":
     case "function-capture":
     case "type-var-result":
-    case "type-alias-result": case "function-annotation-result": case "annotation-forward-result": case "namespace-annotation-lookup": case "namespace-annotation-result": case "namespace-annotation-cache":
+    case "type-alias-result": case "function-annotation-result": case "annotation-forward-result": case "generic-instance": case "generic-instance-metadata": case "namespace-annotation-lookup": case "namespace-annotation-result": case "namespace-annotation-cache":
     case "native-not-equal":
     case "native-method-hash":
     case "proxy-repr": case "relay": case "subclass-result": case "protocol-result": case "optional-truth": case "format-result": case "index-result": case "item-result": return [record.receiver, ...completionRoots(record.after)];
