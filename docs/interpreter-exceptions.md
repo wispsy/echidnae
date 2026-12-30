@@ -647,3 +647,22 @@ Core admission and the eight revision-22 resource observations remain unchanged.
 Groups/except*, tracebacks, note export, remaining metadata and library/package/
 candidate gates retain their existing owners; these finite observations do not
 measure overall Python completion.
+
+### Ordinary traceback frames and stored notes
+
+LA-498–LA-500 qualify \`tb_frame\`, \`tb_lineno\` and \`tb_next\` on ordinary
+source exceptions. Frames retain their source code, live locals and back links
+after unwinding. For adopted tracebacks, \`BaseException.with_traceback()\`,
+\`__traceback__\` assignment and writable \`tb_next\` preserve identity. Cyclic
+links and invalid assignments raise the corresponding Python error.
+
+Error reports copy an ordinary stored list of text notes without calling
+an owned getter or formatter. The browser console renders up to 16 notes
+with its existing 1,024-character diagnostic field limit per note. The
+qualification includes parked callbacks, cancellation, close, and a fresh
+offline console. Resource accounting revision 23 records the composed
+observations while preserving instruction counts and zero-owner teardown.
+
+Tracebacks without source frame ownership, CPython bytecode offsets and the
+sparse native type-key probe remain under [#124](https://github.com/wispsy/echidnae/issues/124)
+and [#759](https://github.com/wispsy/echidnae/issues/759).
