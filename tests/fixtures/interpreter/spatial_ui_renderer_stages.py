@@ -18,9 +18,15 @@ class Rect:
 class Layout:
     columns = 2
     rows = 2
+    mode = 'fit'
+    breakpoints = ()
 
     def __init__(self):
         self.rects = {'buy': Rect()}
+
+    def resolve(self, placements):
+        assert list(placements) == ['buy'] and isinstance(placements['buy'], Rect)
+        return self
 
 
 def layout_rules():
@@ -99,3 +105,35 @@ def template_marker():
         _Compiler(template)
     except FixtureInputError as error:
         print(error)
+
+
+class GridElement(Element):
+    tag = 'div'
+    key = None
+
+    def __init__(self, button):
+        self.attributes = ()
+        self.children = (button,)
+        self.layout = Layout()
+        self.motion = None
+        self.on_click = None
+
+
+def composed_grid():
+    global secrets
+    calls = []
+
+    def callback():
+        calls.append('clicked')
+
+    token = 'A' * 32
+    secrets = FixtureInputs((), (token,))
+    button = Element('tea & <milk>', callback)
+    button.place = Rect()
+    renderer = _Renderer()
+    print(renderer.node(GridElement(button)))
+    print('\n'.join(renderer.styles))
+    print(renderer.events[token] is callback)
+    renderer.events[token]()
+    print(calls)
+    secrets.require_exhausted()
