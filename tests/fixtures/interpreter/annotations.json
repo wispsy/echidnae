@@ -23,7 +23,8 @@
     "LA451",
     "LA456",
     "LA457",
-    "LA460"
+    "LA460",
+    "LA477"
   ],
   "cases": [
     {
@@ -762,6 +763,16 @@
       "stage": "LA460",
       "source": "type Alias[**P = Later] = P\nP, = Alias.__type_params__\ntry:\n    print(P.__default__)\nexcept NameError:\n    print('missing')\nLater = [int]\nprint(P.__default__ is Later, Alias.__value__ is P)\n",
       "stdout": "missing\nTrue True\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "paramspec-component-owner-and-identity",
+      "stage": "LA477",
+      "source": "def metadata[**P]():\n    return P.args, P.kwargs\nparts = metadata()\nP, = metadata.__type_params__\nprint(repr(parts[0]), str(parts[1]))\nprint(parts[0].__origin__ is P, parts[1].__origin__ is P)\nprint(parts[0] is P.args, parts[1] is P.kwargs)\nprint(parts[0].__class__, parts[1].__class__)\n",
+      "stdout": "P.args P.kwargs\nTrue True\nFalse False\n<class 'typing.ParamSpecArgs'> <class 'typing.ParamSpecKwargs'>\n",
       "profiles": [
         "core-source/1",
         "classes-source/1"

@@ -55,6 +55,7 @@ export const GENERIC_ALIAS_ORIGINS = Object.freeze(["dict", "frozenset", "list",
 export const TYPE_EXPRESSION_MODULES = Object.freeze({
   GenericAlias: "types", Union: "typing", TypeAliasType: "typing",
   TypeVar: "typing", TypeVarTuple: "typing", ParamSpec: "typing",
+  ParamSpecArgs: "typing", ParamSpecKwargs: "typing",
   _CallableGenericAlias: "collections.abc",
 });
 export class NoDefaultValue {}
@@ -65,6 +66,14 @@ export class TypeVarValue {
     this.evaluators = {bound, constraints, default: defaultValue};
     this.cached = Object.create(null);
     if (emptyConstraints !== null) this.cached.constraints = emptyConstraints;
+  }
+}
+export class ParamSpecPartValue {
+  constructor(origin, part) {
+    this.origin = origin;
+    this.part = part;
+    this.kind = part === "args" ? "ParamSpecArgs" : "ParamSpecKwargs";
+    Object.freeze(this);
   }
 }
 export class GenericAliasValue {
@@ -724,6 +733,8 @@ export class ValueRuntime {
     return this.string(points);
   }
   repr(value) {
+    if (value instanceof ParamSpecPartValue)
+      return this.string([...value.origin.name.points, 46, ...Array.from(value.part, char => char.codePointAt(0))]);
     if (value instanceof TypeAliasValue || value instanceof TypeVarValue) return value.name;
     if (value instanceof NoDefaultValue) return this.string(Array.from("typing.NoDefault", char => char.codePointAt(0)));
     if (value instanceof GenericAliasValue || value instanceof UnionValue)
@@ -1029,7 +1040,7 @@ export class ValueRuntime {
     if (value instanceof GenericAliasValue) return "GenericAlias";
     if (value instanceof UnionValue) return "Union";
     if (value instanceof TypeAliasValue) return "TypeAliasType";
-    if (value instanceof TypeVarValue) return value.kind;
+    if (value instanceof TypeVarValue || value instanceof ParamSpecPartValue) return value.kind;
     if (value instanceof NoDefaultValue) return "NoDefaultType";
     if (this.isTemplate(value)) return "Template";
     if (this.isInterpolation(value)) return "Interpolation";
@@ -2436,6 +2447,7 @@ export function valueLayout(value) {
   }
   if (value instanceof TupleValue || value instanceof ListValue) return {bytes: 64 + 8 * value.items.length, children: value.items};
   if (value instanceof NoDefaultValue) return {bytes: 48, children: []};
+  if (value instanceof ParamSpecPartValue) return {bytes: 56, children: [value.origin]};
   if (value instanceof TypeVarValue) {
     const children = [value.name, ...Object.values(value.evaluators).filter(Boolean), ...Object.values(value.cached)];
     return {bytes: 40 + 8 * children.length, children};
