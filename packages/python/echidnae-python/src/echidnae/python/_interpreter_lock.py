@@ -1,6 +1,6 @@
 """Known source-console assets, canonical LF bytes; refresh with scripts/lock_interpreter.py."""
 
-ENGINE_FINGERPRINT = 'b7dcec8ae64baa516865e280dd996950ae5df62638790da266d2a33f00429622'
+ENGINE_FINGERPRINT = 'ddeec8aa9090fc5f1a29c88a2ab475943b68d0ddd8c5726790233b400638f648'
 ENGINE_FILES = (
     ('browser-protocol.mjs', 11327, '7f8d88b0ee3aa1f3a727e43de13b74ec6c31cfc5d939e4fb3776b2e38c1d7277'),
     ('bytecode.mjs', 6836, 'e76fabeea879bc1da8016283f7e74df5974479666b100199c2d3c31a53b8ecf4'),
@@ -26,8 +26,8 @@ ENGINE_FILES = (
     ('module-session.mjs', 12883, 'b7b7859d18ecfee53cc79fbb3eb92820eabe0ad67ea97f5d317d5c59bd0619f1'),
     ('native-namespaces.mjs', 223688, '2bc19572e1aa72d713a6b5b6466036cfb88221d1ff5f4faf785028bbd47c4470'),
     ('numeric.mjs', 20301, '31bd6f8a327fe9fa4140db11902cccecea7845a253573a1f64adbcd916e6d793'),
-    ('operation-runtime.mjs', 438387, 'd5119a4726bae9f497bea0b3089ab35c51f0d555e87fd819e247a3bfe23dc605'),
-    ('operations.mjs', 75457, '90df8db35db0b2ace9053d7b8692766aa2fc869a1bae4a7587aecdae9e1253c0'),
+    ('operation-runtime.mjs', 441300, '645f1381979e2e42206ba74f923320ae3c4e15cad4d97e4f9fa71dff2253671e'),
+    ('operations.mjs', 75776, '0a677a867826fcbd80a916f5639d81cef6b8841b24643d29e6b0556b29aace8b'),
     ('renderer-text.mjs', 9247, '1b1e9a44c2cac252c91b41d903c956bd87fd03439b6fe577af42884c24bc2da3'),
     ('sorting.mjs', 6221, '4ada6a8eed99eec1d71d438fb0d344a0debbdf0dc8fdeb610ec595b894f6339e'),
     ('source-compiler.mjs', 82214, 'd8c439cbe6f3dfcfe044d338884d1bf6153674c670f16b5b35bb39a9ab3b45fe'),
@@ -37,7 +37,7 @@ ENGINE_FILES = (
     ('source-tokens.mjs', 29439, '8b3346a159b8ddbf4f39ca495c6d55dcc3da72fa3a57e4fa6900fc55971bbdd9'),
     ('string-printability.mjs', 13287, '355a086a142e06822eff821dd0ac6a2ca70c4e06f4ec659236dc3cea1ddd639f'),
     ('text-formatting.mjs', 10500, '4ee9173ad1ff68418c2adeb7bfae1e59f3d67c1aea735fb9a1095302ba2d69ba'),
-    ('values.mjs', 172339, '0b7e3d469bfc002b65ecab4245e9656c0511da20566ebac0ba2be0312920c974'),
+    ('values.mjs', 172782, '3b882acb8c7940720007c74e02d1798f1d65e1972b7c72bfb8d566691ae74b02'),
     ('vm.mjs', 6080, '796eaac2848ee7aa2d740797eb2afbdb3e577918866a88a9f25e5adbc55e985d'),
 )
 ENGINE_IMPORTS = (
