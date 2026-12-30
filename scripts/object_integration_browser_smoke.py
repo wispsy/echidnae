@@ -19,12 +19,14 @@ from interpreter_browser_smoke import EXAMPLE, Handler, Server
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def smoke(require_installed=False, containers=False, exceptions=False, syntax_errors=False, tracebacks=False, traceback_descriptors=False):
+def smoke(require_installed=False, containers=False, exceptions=False, syntax_errors=False, tracebacks=False, traceback_descriptors=False, traceback_chains=False):
     package = Path(echidnae.python.__file__).resolve()
     if require_installed:
         assert not package.is_relative_to(ROOT), 'This check requires an isolated installed distribution.'
-    exceptions = exceptions or tracebacks or traceback_descriptors
+    exceptions = exceptions or tracebacks or traceback_descriptors or traceback_chains
     feature = 'syntax-errors' if syntax_errors else 'exceptions' if exceptions else 'practical-containers' if containers else 'object-integration'
+    if traceback_chains:
+        feature = 'traceback-chains'
     corpus_path = ROOT / f'tests/fixtures/interpreter/{feature}.json'
     corpus = json.loads(corpus_path.read_bytes())
     example = (ROOT / ('examples/interpreter_generated_syntax.py' if syntax_errors else 'examples/interpreter_native_exceptions.py' if exceptions else 'examples/interpreter_containers.py' if containers else 'examples/interpreter_object_integration.py')).read_text(encoding='utf-8')
@@ -64,6 +66,33 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                     context.set_offline(True)
                     page.reload()
                     ready()
+                    if traceback_chains:
+                        for case in corpus['cases']:
+                            run(case['source'], case['stdout'], case['error_type'])
+                            expected = []
+                            if prior := case['predecessor']:
+                                relation = ('The above exception was the direct cause of the following exception:'
+                                            if prior['kind'] == 'cause' else
+                                            'During handling of the above exception, another exception occurred:')
+                                expected.extend([f"{prior['type']}: {prior['message']}", '', relation, ''])
+                            expected.extend(f"{frame['function']} at sources/app.py:{frame['line']}"
+                                            for frame in case['error_frames'])
+                            expected.extend(case['notes'])
+                            actual = page.locator('#diagnostic').inner_text()
+                            assert actual.splitlines() == expected, (case['id'], actual, expected)
+                            records.append({'id': case['id'], 'status': 'pass'})
+                        page.click('#stop')
+                        page.click('#restart')
+                        ready()
+                        run('print("ready again")\n', 'ready again\n')
+                        assert not errors, errors
+                        records.append({'id': 'traceback-chain-offline-restart', 'status': 'pass'})
+                        context.close()
+                        return {'schema_version': 1, 'suite': 'interpreter-traceback-chains-offline/1',
+                                'installed_distribution_required': require_installed, 'package_origin': str(package),
+                                'corpus_sha256': hashlib.sha256(corpus_path.read_bytes()).hexdigest(),
+                                'engine_fingerprint': selected['engine']['fingerprint'], 'cases': records,
+                                'summary': {'pass': len(records), 'fail': 0}}
                     if tracebacks or traceback_descriptors:
                         stages = {'LA510', 'LA511', 'LA512'} if traceback_descriptors else {'LA498', 'LA499', 'LA500'}
                         for case in corpus['cases']:
@@ -592,11 +621,12 @@ if __name__ == '__main__':
     selection.add_argument('--containers', action='store_true', help='Accept the LA-7 practical-container composition slice.')
     selection.add_argument('--exceptions', action='store_true', help='Accept the ordinary and native-field exception composition slices.')
     selection.add_argument('--syntax-errors', action='store_true', help='Accept generated syntax failure composition slices.')
+    selection.add_argument('--traceback-chains', action='store_true', help='Accept visible exception predecessors offline.')
     selection.add_argument('--traceback-descriptors', action='store_true', help='Accept selected native traceback descriptors.')
     selection.add_argument('--tracebacks', action='store_true', help='Accept selected ordinary traceback metadata and note export.')
     parser.add_argument('--report', type=Path)
     args = parser.parse_args()
-    report = smoke(args.require_installed, args.containers, args.exceptions, args.syntax_errors, args.tracebacks, args.traceback_descriptors)
+    report = smoke(args.require_installed, args.containers, args.exceptions, args.syntax_errors, args.tracebacks, args.traceback_descriptors, args.traceback_chains)
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')

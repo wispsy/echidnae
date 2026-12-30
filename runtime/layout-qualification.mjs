@@ -4,9 +4,8 @@ export async function qualifyLayout(session, entries, options) {
   const output = text => { stdout += text; };
   const measure = () => measurements.push({steps: session.context.steps, work: session.context.work});
   let cancelled = false;
-  const activation = session.start(options, output);
   try {
-    activation.drain();
+    session.run(options, output);
     measure();
     const callback = session.register("layout_case");
     const interrupted = session.enqueue(callback, [{type: "int", value: "0"}], options, output);
