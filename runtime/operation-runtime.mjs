@@ -4141,6 +4141,16 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
                 if (rest.length !== 1) python("TypeError", "str.format_map() takes exactly one argument (" + rest.length + " given)");
                 task = textFormat.start(original, [], [], [], site, completion, depth, rest[0]); continue;
               }
+              if (nativeName === "startswith") {
+                if (keywords.length) python("TypeError", "str.startswith() takes no keyword arguments");
+                if (!rest.length) python("TypeError", "startswith() takes at least 1 argument (0 given)");
+                const prefix = classes.payload(rest[0]);
+                if (rest.length > 1 || values.isTuple(prefix))
+                  hard("UNSUPPORTED", "UnsupportedOperationError", "This startswith argument shape is outside the adopted profile.");
+                if (!values.isString(prefix))
+                  python("TypeError", "startswith first arg must be str or a tuple of str, not " + classes.typeOf(rest[0]).name);
+                task = valueTask(values.startsWithText(receiver, prefix), site, completion); continue;
+              }
               if (nativeName === "find") {
                 if (keywords.length || rest.length < 1 || rest.length > 3) python("TypeError", "Invalid find() arguments");
                 const key = classes.payload(rest[0]);

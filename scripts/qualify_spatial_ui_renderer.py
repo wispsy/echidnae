@@ -1,9 +1,11 @@
 """Compare an isolated original Spatial UI installation and its Shimify reduction."""
 
 import argparse
+import ast
 import hashlib
 from importlib.metadata import distributions
 import json
+import runpy
 from pathlib import Path
 import shutil
 import subprocess
@@ -16,6 +18,7 @@ from probe_spatial_ui import ROOT, renderer_closure, request, run_browser
 
 WORKLOAD = ROOT / 'tests/fixtures/interpreter/spatial_ui_renderer_workload.py'
 INPUTS = WORKLOAD.with_name('spatial_ui_fixture_inputs.py')
+STAGES = WORKLOAD.with_name('spatial_ui_renderer_stages.py')
 SHIMIFY_REVISION = '915bb463bbf804c5171e551deebd3effa9a78e90'
 SHIMIFY_VERSION = '0.3.2'
 RENDERER_RESOURCES = ('static/runtime.js', 'static/live.js')
@@ -82,9 +85,9 @@ def explain_reduction(shimify, workload, installed, resources):
 
 def renderer_sources(installed, reduced, manifest):
     entries = {record['module']: record for record in manifest['sources']}
-    fallback = {module: Path(*module.split('.')).with_suffix('.py') for module in INTERPRETER_MODULES}
     sources = {}
-    for module, path in fallback.items():
+    for module in INTERPRETER_MODULES:
+        path = Path(*module.split('.')).with_suffix('.py')
         record = entries[module]
         relative = path.as_posix()
         expected_path = '_sources/' + relative
@@ -132,7 +135,80 @@ def interpreter_closure(sources, target, channel):
     return {'target': target, 'host': host, 'modules': modules}
 
 
-def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=None):
+def renderer_stage_programs(sources, reference):
+    variants = ('original', 'reduced')
+    programs = []
+    for variant in variants:
+        rendering = sources['spatial_ui.rendering'][variant]
+        templates = sources['spatial_ui.templates'][variant]
+        renderer, = (node for node in ast.parse(rendering).body
+                     if isinstance(node, ast.ClassDef) and node.name == '_Renderer')
+        template_tree = ast.parse(templates)
+        definitions = {node.name: ast.get_source_segment(templates, node) for node in template_tree.body
+                       if isinstance(node, (ast.ClassDef, ast.FunctionDef))}
+        constants = {node.targets[0].id: ast.get_source_segment(templates, node) for node in template_tree.body
+                     if isinstance(node, ast.Assign) and len(node.targets) == 1 and isinstance(node.targets[0], ast.Name)}
+        lines = rendering.splitlines(keepends=True)
+        methods = {node.name: ''.join(lines[node.lineno - 1:node.end_lineno])
+                   for node in renderer.body if isinstance(node, ast.FunctionDef)}
+        fixture = STAGES.read_text(encoding='utf-8')
+        inputs = INPUTS.read_text(encoding='utf-8')
+        compiler, = (node for node in template_tree.body if isinstance(node, ast.ClassDef) and node.name == '_Compiler')
+        template_lines = templates.splitlines(keepends=True)
+        compiler_source = 'class _Compiler(HTMLParser):\n' + '\n'.join(
+            ''.join(template_lines[node.lineno - 1:node.end_lineno]) for node in compiler.body
+            if isinstance(node, ast.FunctionDef) and node.name in ('__init__', 'value', 'parts'))
+        css = reference['css'].split('\n', 1)[1] + '\n'
+        markup = reference['markup']
+        button = markup[markup.index('<button'):markup.index('</button>') + len('</button>')]
+        template_helpers = '\n'.join([
+            *(constants[item] for item in ('VOID', 'TAGS', 'BOOLEAN', 'ATTRS', 'URLS', 'KEY', 'DATA')),
+            definitions['validate_tag'], definitions['validate_attribute'], inputs,
+        ])
+        for name, members, setup, expected in (
+            ('layout_rules', ['rules'], '', css),
+            ('escaped_text', ['node'], '', 'tea &amp; &lt;milk&gt;\ngrid children must be keyed elements with placements\n'),
+            ('button_callback', ['__init__', 'children', 'node'],
+             template_helpers,
+             button + '\nTrue\n' + repr(reference['calls']) + '\n' + reference['failures'][1] + '\n'
+             + "unsupported or reserved attribute 'data-sui-fixture'\n"),
+            ('template_marker', [], '\n'.join([inputs, compiler_source]),
+             "sui0123456789abcdef0123456789abcdefx\n['<b>', 'tea & <milk>', '</b>']\n"
+             + reference['failures'][0] + '\n'),
+            ('composed_grid', ['__init__', 'children', 'rules', 'node'], template_helpers,
+             '\n'.join([markup, reference['css'], 'True', repr(reference['calls']), ''])),
+        ):
+            renderer_source = 'class _Renderer:\n' + '\n'.join(methods[item] for item in members) if members else ''
+            source = ('from html import escape\nfrom html.parser import HTMLParser\nimport re\n'
+                      + definitions['TemplateError'] + '\n\n' + setup + '\n\n'
+                      + renderer_source + '\n' + fixture + f'\n{name}()\n')
+            programs.append({'id': f'{name}:{variant}', 'source': source, 'stdout': expected})
+    return programs
+
+
+def interpreter_stages(programs, target, channel):
+    lock = ROOT / 'packages/python/echidnae-python/src/echidnae/python/_library_lock.py'
+    profile = runpy.run_path(str(lock))['LIBRARY_PROFILES']['renderer-text/1']
+    libraries = [{**{key: item[key] for key in ('name', 'package', 'imports')},
+                  **{key: (ROOT / 'runtime' / item[key]['path']).read_text(encoding='utf-8') for key in ('source', 'notice')}}
+                 for item in profile['modules']]
+    cases = [{'id': item['id'], 'source': item['source'], 'profile': 'renderer-text/1',
+              'libraries': libraries, 'compileOptions': {'languageProfile': 'classes-source/1'},
+              'options': {'maxSteps': 100000, 'maxWork': 100000000}} for item in programs]
+    host, observations = run_interpreter_cases(cases, target, channel)
+    checks = []
+    for program in programs:
+        result = observations[program['id']]
+        if not result['ok'] or result['stdout'] != program['stdout']:
+            raise ValueError(f"Renderer stage {program['id']} differs: {result.get('error') or result['stdout']}")
+        if any(result['closed'][key] for key in ('bytes', 'objects', 'roots', 'frames', 'external')):
+            raise ValueError(f"Renderer stage {program['id']} retained interpreter state.")
+        checks.append({'id': program['id'], 'stdout': result['stdout'], 'closed': result['closed'],
+                       'source_sha256': hashlib.sha256(program['source'].encode()).hexdigest()})
+    return {'host': host, 'checks': checks, 'summary': {'pass': len(checks), 'fail': 0}}
+
+
+def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=None, stage_programs=None):
     if sys.version_info[:3] != (3, 14, 7):
         raise ValueError('This workload requires CPython 3.14.7.')
     closure = renderer_closure(checkout)
@@ -177,11 +253,18 @@ def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=No
         report['reduced_manifest_sha256'] = hashlib.sha256(manifest).hexdigest()
         records = json.loads(manifest)
         verify_reduced_resources(reduced_root, records, resource_policy)
-        if interpreter_target:
-            sources = renderer_sources(installed, reduced_root, records)
-            report['interpreter_closure'] = interpreter_closure(sources, interpreter_target, channel)
         report['reduced'] = completed_output(process(str(reduced_root / 'run.py')))
         report['equal'] = report['original'] == report['reduced']
+        if report['equal'] and (interpreter_target or stage_programs):
+            sources = renderer_sources(installed, reduced_root, records)
+            programs = renderer_stage_programs(sources, report['original'])
+            if interpreter_target:
+                report['interpreter_closure'] = interpreter_closure(sources, interpreter_target, channel)
+                report['interpreter_stages'] = interpreter_stages(programs, interpreter_target, channel)
+            if stage_programs:
+                stage_programs.parent.mkdir(parents=True, exist_ok=True)
+                stage_programs.write_text(json.dumps({'programs': programs, 'resources': resource_policy}, indent=2) + '\n',
+                                          encoding='utf-8')
     return report
 
 
@@ -193,9 +276,10 @@ if __name__ == '__main__':
     parser.add_argument('--report', type=Path, required=True)
     parser.add_argument('--interpreter-target', choices=('node', 'browser'))
     parser.add_argument('--channel')
+    parser.add_argument('--stage-programs', type=Path, help='Save the verified original and reduced stage programs for offline replay.')
     args = parser.parse_args()
     report = qualify(args.checkout, args.installed, args.shimify,
-                     interpreter_target=args.interpreter_target, channel=args.channel)
+                     interpreter_target=args.interpreter_target, channel=args.channel, stage_programs=args.stage_programs)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     if report.get('equal') is not True:
