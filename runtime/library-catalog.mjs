@@ -228,7 +228,7 @@ export const LIBRARY_CATALOG = {
     ]
   },
   "spatial-ui-live/1": {
-    "fingerprint": "6f550b5922b2baca0dd48d136180360b651ca3ec464c0f6233dda55f2f92eed4",
+    "fingerprint": "5fa83463691a2437a367e5eec15e8f2ab8cb78a852da1bd607af676cd491e69d",
     "id": "spatial-ui-live/1",
     "language_profile": "classes-source/1",
     "modules": [
@@ -321,8 +321,8 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/spatial_ui/forms.py",
-          "sha256": "9239420419cd2bd7739ef1562742389dea03ac40eae85ba298a598b4490e3d5f",
-          "size_bytes": 2111
+          "sha256": "4db3d5b04f7587500fb9d4f7f95394fc031924cf43ac69d04d6fb850b2d75fa3",
+          "size_bytes": 2260
         }
       },
       {
@@ -341,8 +341,8 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/spatial_ui/rest.py",
-          "sha256": "4ace31283c01728214845c0d24e75050a4d6c9258c18fb1711c298abec649baa",
-          "size_bytes": 3486
+          "sha256": "0608509751cea91421cf13b2c38bd17d7d483eadc551299327def50cb8224155",
+          "size_bytes": 3629
         }
       },
       {

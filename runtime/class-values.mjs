@@ -323,7 +323,12 @@ export class ClassRuntime {
     const value = new Type(...args), layout = valueLayout(value);
     return this.memory ? this.memory.allocate(layout.bytes, layout.children, () => value) : value;
   }
-  touch(value) { this.charge(1); this.memory?.primitive(value); }
+  touch(value) {
+    this.charge(1);
+    // Existing objects already passed arena ownership and layout validation.
+    // New or external objects still take the normal validation path.
+    if (this.memory && !this.memory.hasLiveValue(value)) this.memory.primitive(value);
+  }
   bounded(condition, message) { if (!condition) this.fail("ExecutionLimitError", message, "BUDGET"); }
   key(name) {
     this.charge(typeof name === "string" ? name.length + 1 : 1);
