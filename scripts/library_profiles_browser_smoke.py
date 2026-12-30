@@ -60,6 +60,25 @@ def qualify_offline_layout(page, receipt, programs):
     }""", {'receipt': receipt, 'programs': programs})
 
 
+def observe_ordinary_layout(page, program):
+    page.fill('#input', program['source'] + 'layout_observations()\n')
+    page.click('#run')
+    page.wait_for_function("()=>document.querySelector('#status').textContent!=='Running…'")
+    status = page.locator('#status').inner_text()
+    output = page.locator('#result').inner_text()
+    if status == 'Completed':
+        assert output == program['stdout'], (program['id'], output)
+        outcome = 'complete'
+    elif status.startswith('ExecutionLimitError: Value work budget exceeded.'):
+        outcome = 'value-work'
+    elif status in ('HostError: Source execution deadline expired.', 'HostError: Source execution interrupted.'):
+        outcome = 'console-deadline'
+    else:
+        raise AssertionError((program['id'], status, page.locator('#diagnostic').inner_text()))
+    assert program['stdout'].startswith(output), (program['id'], output)
+    return {'id': program['id'], 'outcome': outcome, 'status': status, 'stdout': output}
+
+
 def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False, annotations=False, annotationlib=False,
           spatial_records=False, spatial_live=False, spatial_live_case=None, spatial_layout=False, renderer_text=False, variadic_forwarding=False,
           renderer_stage=None, layout_programs=None, paramspec_class=False, require_installed=False):
@@ -158,7 +177,7 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
         if not names or sorted(case['id'] for case in selected) != expected_ids:
             raise ValueError('Expected one original and one reduced program for each renderer stage.')
         offline_examples.update((case['id'], (case['source'], case['stdout'])) for case in selected)
-    checks, common, layout = [], [], []
+    checks, common, layout, ordinary_layout = [], [], [], []
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
         source = EXAMPLE.write_source(root / 'input')
@@ -291,10 +310,10 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
                         layout = qualify_offline_layout(full_page, full, programs)
                         checks.append('installed-staged-layout-with-cancellation')
                         for case in programs:
-                            refused(full_page, case['source'] + 'layout_observations()\n',
-                                    'ExecutionLimitError: Value work budget exceeded.')
-                            assert case['stdout'].startswith(full_page.locator('#result').inner_text())
-                        checks.append('installed-ordinary-layout-value-work-boundary')
+                            ordinary_layout.append(observe_ordinary_layout(full_page, case))
+                            full_page.click('#restart')
+                            ready(full_page)
+                        checks.append('installed-ordinary-layout-bounded-outcome')
                     for example, (example_source, example_stdout) in offline_examples.items():
                         run(full_page, example_source, example_stdout)
                         checks.append('installed-' + example.replace('_', '-') + '-offline')
@@ -341,7 +360,7 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
     return {'schema_version': 1, 'suite': 'library-profile-console/1', 'browser': version, 'source_execution': True,
             'engine': core['engine'], 'profiles': [core['library_profile'], full['library_profile']],
             'payload_bytes': {'core': core['size'], profile.split('/')[0]: full['size']}, 'common_cases': common,
-            **({'layout': layout} if layout else {}),
+            **({'layout': layout, 'ordinary_layout': ordinary_layout} if layout else {}),
             'checks': [{'id': item, 'status': 'pass'} for item in checks],
             'script_sha256': hashlib.sha256(Path(__file__).read_bytes().replace(b'\r\n', b'\n')).hexdigest(),
             'summary': {'pass': len(checks) + len(common), 'fail': 0}}

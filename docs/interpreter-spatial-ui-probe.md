@@ -203,7 +203,9 @@ witnesses, collision, bounds and enabled overlap. The module initialization
 uses about 90 million work units. Each of the seven calls fits independently
 within the existing limit, including replay after parked cancellation. The
 ordinary console run reaches 100 million units before producing its first
-record. Collection traversal contributes about 99.66 million of those units.
+record on the source hosts. Collection traversal contributes about 99.66
+million of those units. The installed console can reach its ten-second host
+deadline first, as observed on Windows.
 The installed npm and offline wheel probes replay the staged activations.
 [LA-503](https://github.com/wispsy/echidnae/issues/1615) owns the ordinary
 console gate.
