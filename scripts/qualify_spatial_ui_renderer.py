@@ -20,6 +20,7 @@ WORKLOAD = ROOT / 'tests/fixtures/interpreter/spatial_ui_renderer_workload.py'
 INPUTS = WORKLOAD.with_name('spatial_ui_fixture_inputs.py')
 STAGES = WORKLOAD.with_name('spatial_ui_renderer_stages.py')
 LAYOUT_GRAPH = WORKLOAD.with_name('spatial_ui_layout_graph.py')
+PREREQUISITES = WORKLOAD.with_name('spatial_ui_renderer_prerequisites.py')
 SHIMIFY_REVISION = '915bb463bbf804c5171e551deebd3effa9a78e90'
 SHIMIFY_VERSION = '0.3.2'
 RENDERER_RESOURCES = ('static/runtime.js', 'static/live.js')
@@ -187,6 +188,33 @@ def cpython_renderer_entry(root, app, workload, inventory):
     if outside or missing:
         raise ValueError(f'Renderer-only CPython execution loaded unexpected modules {sorted(outside)} or missed {sorted(missing)}.')
     return report
+
+
+def renderer_prerequisite_modules():
+    notice = (ROOT / 'runtime/licenses/POCKET-PYTHON.txt').read_text(encoding='utf-8')
+    return {name: {'name': name, 'package': False, 'imports': [], 'notice': notice,
+                   'source': (ROOT / f'runtime/library/{name}.py').read_text(encoding='utf-8')}
+            for name in ('math', 'typing')}
+
+
+def interpreter_renderer_prerequisites(modules, target, channel):
+    source = PREREQUISITES.read_text(encoding='utf-8') + '\nobserve()\n'
+    expected = completed_text(process(str(PREREQUISITES)))
+    entry = {'name': 'app', 'package': False, 'imports': list(modules),
+             'notice': 'Spatial UI renderer prerequisite observations.', 'source': source}
+    case = {'id': 'renderer-prerequisites', 'modules': [entry, *modules.values()],
+            'compileOptions': {'languageProfile': 'classes-source/1'},
+            'options': {'maxSteps': 100000, 'maxWork': 100000000}}
+    host, results = run_interpreter_cases([case], target, channel)
+    result = results[case['id']]
+    if not result['ok'] or result['stdout'] != expected:
+        raise ValueError(f'Renderer prerequisite observations differ from CPython: {result}')
+    if any(result['closed'][key] for key in ('bytes', 'objects', 'roots', 'frames', 'external')):
+        raise ValueError('Renderer prerequisite probe retained interpreter state.')
+    return {'host': host, 'stdout': result['stdout'],
+            'sources': {name: hashlib.sha256(module['source'].encode()).hexdigest()
+                        for name, module in modules.items()},
+            'closed': result['closed']}
 
 
 def interpreter_renderer_entry(variants, inventory, target, channel):
@@ -500,6 +528,9 @@ def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=No
             if interpreter_target:
                 variants, external = renderer_package_sources(installed, reduced_root, records, closure)
                 report['package_closure'] = interpreter_package_closure(variants, external, interpreter_target, channel)
+                prerequisites = renderer_prerequisite_modules()
+                report['renderer_prerequisites'] = interpreter_renderer_prerequisites(
+                    prerequisites, interpreter_target, channel)
                 report['renderer_entry'] = interpreter_renderer_entry(
                     variants, report['renderer_entry_inventory'], interpreter_target, channel)
                 report['interpreter_closure'] = interpreter_closure(sources, interpreter_target, channel)

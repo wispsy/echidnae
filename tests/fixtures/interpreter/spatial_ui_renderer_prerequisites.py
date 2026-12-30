@@ -18,7 +18,7 @@ def observe():
         except (TypeError, OverflowError) as error:
             print(type(error).__name__, str(error))
     for name, annotation in LayoutOptions.__annotations__.items():
-        print(name, annotation.__origin__ is Literal, annotation.__args__, repr(annotation))
+        print(name, annotation is LayoutOptions.__annotations__[name], repr(annotation))
 
 
 if __name__ == '__main__':
