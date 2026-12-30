@@ -19,3 +19,8 @@ print(Ts is second.__type_params__[1], [p.__name__ for p in Record.__type_params
 items, signature = Arguments.__type_params__
 print(Arguments.__value__[0] is items, Arguments.__value__[1] is signature)
 print(items.__default__, signature.__default__[0] is str)
+
+positional, keywords = P.args, P.kwargs
+print(positional, keywords)
+print(positional.__origin__ is P, keywords.__origin__ is P)
+print(positional == P.args, positional is P.args, keywords == second.__type_params__[2].kwargs)
