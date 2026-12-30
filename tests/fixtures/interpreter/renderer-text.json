@@ -7,7 +7,8 @@
   "implemented_stages": [
     "LA441",
     "LA442",
-    "LA443"
+    "LA443",
+    "LA494"
   ],
   "cases": [
     {
@@ -51,6 +52,12 @@
       "stage": "LA443",
       "source": "from html import escape\nfrom html.parser import HTMLParser\nimport re\nfrom urllib.parse import urlsplit\n\nkey = re.compile(r'[a-zA-Z][a-zA-Z0-9_-]*\\Z')\nclass Parser(HTMLParser):\n    def handle_starttag(self, tag, attrs):\n        for name, value in attrs:\n            if name == 'href':\n                scheme = urlsplit(value).scheme\n                print(tag, name, scheme, escape(value))\n            if name == 'key':\n                print(name, bool(key.fullmatch(value)))\n    def handle_data(self, text):\n        print(escape(text, quote=False))\nparser = Parser()\nparser.feed('<a href=\"HTTPS://example.org/?x=1&amp;y=2\" key=\"item_2\">a &lt; b</a>')\nparser.close()\n",
       "stdout": "a href https HTTPS://example.org/?x=1&amp;y=2\nkey True\na &lt; b\n"
+    },
+    {
+      "id": "renderer-affix-attribute-validation",
+      "stage": "LA494",
+      "source": "from html.parser import HTMLParser\nclass AttributeTrace(HTMLParser):\n    def handle_starttag(self, tag, attrs):\n        for name, value in attrs:\n            if name.startswith(('aria-', 'data-')) and not name.startswith('data-sui-'):\n                print(name, value.endswith(('.svg', '.png'), 0, len(value)))\ntrace = AttributeTrace()\ntrace.feed('<img data-icon=\"\u00e9.svg\" data-sui-event=\"private.svg\" aria-label=\"caption\" title=\"x.png\">')\ntrace.close()\n",
+      "stdout": "data-icon True\naria-label False\n"
     }
   ]
 }

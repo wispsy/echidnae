@@ -50,7 +50,8 @@
     "LA-264",
     "LA-265",
     "LA-286",
-    "LA-492"
+    "LA-492",
+    "LA-494"
   ],
   "cases": [
     {
@@ -3076,6 +3077,12 @@
       ],
       "source": "class Bound:\n    def __init__(self, label, value):\n        self.label = label\n        self.value = value\n    def __index__(self):\n        print(self.label)\n        return self.value\nclass Broken:\n    def __index__(self):\n        print('broken')\n        raise ValueError('bound failure')\nfor affix in ('😀ab'.startswith, 'ab😀'.endswith):\n    print(affix(('q', '😀', 1), Bound('start', -9), Bound('stop', 9)))\n    try:\n        affix(1, Bound('first', 0), Bound('second', 1))\n    except TypeError as error:\n        print(error)\n    try:\n        affix('a', Broken(), Bound('never', 2))\n    except ValueError as error:\n        print(error)\n    try:\n        affix('a', Bound('bad return', 'bad'))\n    except TypeError as error:\n        print(error)\n",
       "stdout": "start\nstop\nTrue\nfirst\nsecond\nstartswith first arg must be str or a tuple of str, not int\nbroken\nbound failure\nbad return\n__index__ returned non-int (type str)\nstart\nstop\nTrue\nfirst\nsecond\nendswith first arg must be str or a tuple of str, not int\nbroken\nbound failure\nbad return\n__index__ returned non-int (type str)\n"
+    },
+    {
+      "id": "text-affix-bound-and-unbound-descriptors",
+      "stage": "LA-494",
+      "source": "class Text(str):\n    def startswith(self, value):\n        return 'override'\nclass Affixes(tuple):\n    def __iter__(self):\n        raise AssertionError('native tuple walk')\nvalue = Text('aria-label')\nprint(value.startswith('aria'), str.startswith(value, Affixes(('title', Text('aria-')))))\nprint(str.endswith(value, Affixes(('title', 'label')), 5))\nfor call in (str.startswith, str.endswith):\n    try:\n        call(42, 'x')\n    except TypeError as error:\n        print(error)\n",
+      "stdout": "override True\nTrue\ndescriptor 'startswith' for 'str' objects doesn't apply to a 'int' object\ndescriptor 'endswith' for 'str' objects doesn't apply to a 'int' object\n"
     }
   ]
 }
