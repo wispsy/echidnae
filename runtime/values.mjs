@@ -280,7 +280,9 @@ export class ValueRuntime {
     const parameters = receiver.parameters.items;
     const position = parameters.findIndex(parameter => parameter.kind === "TypeVarTuple");
     const pack = parameters[position];
-    const template = this.variadicTupleTemplate(receiver);
+    const declared = receiver instanceof GenericAliasValue && receiver.origin instanceof TypeAliasValue &&
+      receiver.origin.parameters.items.length === 1 && receiver.origin.parameters.items[0].kind === "TypeVarTuple";
+    const template = declared ? receiver : this.variadicTupleTemplate(receiver);
     const typeArguments = template?.args.items;
     if (!template || parameters.some(parameter => parameter !== pack && parameter.kind !== "TypeVar"))
       this.fail("UnsupportedOperationError", "This variadic alias specialization is outside the adopted profile.", "UNSUPPORTED");
