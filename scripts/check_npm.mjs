@@ -140,9 +140,12 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
   const genericClassSource = readFileSync(resolve(root, "examples/interpreter_generic_class_report.py"), "utf8");
   const genericClassOutput = "[7, 11] True\nTrue\nTrue\n[2, 4] True\nTrue True\n";
   const variadicSource = readFileSync(resolve(root, "examples/interpreter_variadic_type_parameter_report.py"), "utf8");
+  const annotationCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/annotations.json"), "utf8"));
+  const nestedVariadic = annotationCorpus.cases.find(item => item.id === "installed-nested-variadic-defaults");
+  assert.ok(nestedVariadic, "Installed nested variadic fixture is missing");
   const variadicOutput = "7 True\nTrue True\nFalse ['Items', 'Signature']\nTrue True\ntuple[int] True\n"
     + "P.args P.kwargs\nTrue True\nTrue False False\n" + "*tuple[int, str] True True\nTrue\n"
-    + "tuple[int, bool, str] True\nTrue True\n";
+    + "tuple[int, bool, str] True\nTrue True\n" + nestedVariadic.stdout;
   const annotationlibCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/annotationlib.json"), "utf8"));
   const annotationlibCases = annotationlibCorpus.cases.filter(item => item.id.startsWith("installed-"));
   assert.ok(annotationlibCases.length, "Installed annotation fixtures are missing");
