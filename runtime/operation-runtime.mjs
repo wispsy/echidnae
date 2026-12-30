@@ -65,6 +65,27 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       classes.builtin("NoneType"));
     return valueTask(result, site, after);
   };
+  const genericClassSubscription = (receiver, key, site, after, depth) => {
+    const hasGenericBase = classes.mro(receiver).some(base => base instanceof ClassValue &&
+      base.module === "typing" && base.name === "Generic" && base === classes.builtin("typing.Generic"));
+    if (!hasGenericBase || receiver === classes.builtin("typing.Generic")) return null;
+    const parameters = classes.lookup(receiver, "__parameters__", false).value;
+    const name = "<class '" + values.typeExpressionText(receiver) + "'>";
+    if (!values.isTuple(parameters) || !parameters.items.length) python("TypeError", name + " is not a generic class");
+    if (parameters.items.some(parameter => !(parameter instanceof TypeVarValue)))
+      python("TypeError", "Generic class parameters must be type variables");
+    const args = values.isTuple(key) ? key.items : [key];
+    const required = parameters.items.filter(parameter => parameter.evaluators.default === null).length;
+    if (args.length < required || args.length > parameters.items.length) {
+      const few = args.length < required;
+      const expected = few ? "at least " + (args.length + 1) : parameters.items.length;
+      python("TypeError", "Too " + (few ? "few" : "many") + " arguments for " + name +
+        "; actual " + args.length + ", expected " + expected);
+    }
+    state.temporaries.push(parameters);
+    const template = values.makeGenericAlias(receiver, parameters); state.temporaries.push(template);
+    return specializeDefaultedType(template, args, site, after, depth);
+  };
   const exceptionDisplay = value => value instanceof ExceptionValue && (value.name === "KeyError" || ["UnicodeTranslateError", "UnicodeEncodeError", "UnicodeDecodeError"].includes(value.name) || value.nativeFields?.has("msg") || value.args.length > 1 ||
     value.args.length === 1 && !(value.args[0] === null || ["bigint", "boolean"].includes(typeof value.args[0]) || value.args[0] instanceof StringValue));
   const genericHash = value => value === null ? values.pythonHash(null) : typeof value === "boolean" || typeof value === "bigint" ? values.objectId(value) : values.identityHash(value);
@@ -1305,6 +1326,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const binding = bindingRecovery(value, completion, site);
     if (binding) return binding;
     for (let current = completion; current; current = current.after) {
+      if (current.kind === "generic-instance-metadata" && isException(value, "Exception"))
+        return valueTask(current.receiver, site, current.after);
       if (current.kind === "sort-inplace") sorting.restore(current);
       if (current.kind === "dict-update-probe" && isException(value, "AttributeError"))
         return valueTask(null, site, continuation("dict-update-pairs", current));
@@ -1666,6 +1689,13 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return valueTask(completion.receiver, site, completion.after);
     }
     if (completion?.kind === "annotation-forward-result") return valueTask(value, site, completion.after);
+    if (completion?.kind === "generic-instance") {
+      if (!(value instanceof InstanceValue)) return valueTask(value, site, completion.after);
+      return attributeTask(value, "__orig_class__", site,
+        continuation("generic-instance-metadata", {receiver: value, after: completion.after}),
+        0, "set", null, null, completion.receiver);
+    }
+    if (completion?.kind === "generic-instance-metadata") return valueTask(completion.receiver, site, completion.after);
     if (completion?.kind === "function-annotation-result") {
       classes.functionMetadata(completion.receiver, "annotations", value);
       return valueTask(value, site, completion.after);
@@ -3120,7 +3150,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           const subclass = task.kind === "subclass", next = subclass ? subclassTask : instanceTask;
           const slot = subclass ? "__subclasscheck__" : "__instancecheck__", tuple = subclass ? "subclass-tuple" : "instance-tuple";
           if (type instanceof GenericAliasValue)
-            python("TypeError", (subclass ? "issubclass" : "isinstance") + "() argument 2 cannot be a parameterized generic");
+            python("TypeError", type.origin instanceof ClassValue ? "Subscripted generics cannot be used with class and instance checks" :
+              (subclass ? "issubclass" : "isinstance") + "() argument 2 cannot be a parameterized generic");
           if (subclass && receiver instanceof GenericAliasValue) python("TypeError", "issubclass() arg 1 must be a class");
           if (values.isSequenceType(type, "tuple")) {
             if (nesting >= 32) hard("BUDGET", "ExecutionLimitError", "Class-info tuple nesting budget exceeded");
@@ -3606,6 +3637,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           const {key} = task;
           if (values.dictionaryNeedsProtocol(receiver, key)) { task = dictionaryTask(receiver, key, site, completion, depth, operation, item); continue; }
+          if (operation === "get" && receiver instanceof ClassValue &&
+              (!receiver.metaclass || !classes.hasSlot(receiver.metaclass, "__getitem__"))) {
+            const subscription = genericClassSubscription(receiver, key, site, completion, depth);
+            if (subscription) { task = subscription; continue; }
+          }
           if (userProtocol(receiver)) {
             charge(1);
             if (++depth > maxDepth) python("RecursionError", "maximum implicit item dispatch depth exceeded");
@@ -3865,6 +3901,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         if (callable instanceof PropertyAccessorValue) {
           if (args.length !== 1 || keywords.length) python("TypeError", "Property accessor copy requires one positional value.");
           task = propertyTask(classes.propertyCopyArguments(callable.property, callable.name, args[0]), callable.property, site, completion, depth); continue;
+        }
+        if (callable instanceof GenericAliasValue && callable.origin instanceof ClassValue) {
+          task = callTask(callable.origin, args, keywords, keywordValues, site,
+            continuation("generic-instance", {receiver: callable, after: completion}), depth);
+          continue;
         }
         if (callable instanceof ClassValue) {
           if (task.kind !== "construct" && callable.metaclass && classes.hasSlot(callable.metaclass, "__call__")) {

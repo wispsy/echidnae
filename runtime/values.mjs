@@ -257,8 +257,11 @@ export class ValueRuntime {
     this.charge(1);
     if (value instanceof TypeAliasValue || value instanceof TypeVarValue) return this.text(value.name);
     if (value instanceof GenericAliasValue) {
-      const name = value.origin instanceof TypeAliasValue ? this.text(value.origin.name) : value.origin.name;
-      const parts = value.args.items.map(item => this.typeExpressionText(item, depth + 1));
+      const classOrigin = value.origin instanceof ClassValue;
+      const name = value.origin instanceof TypeAliasValue ? this.text(value.origin.name) :
+        classOrigin ? this.typeExpressionText(value.origin, depth + 1) : value.origin.name;
+      const parts = value.args.items.map(item =>
+        classOrigin && item instanceof BuiltinValue && item.name === "NoneType" ? "NoneType" : this.typeExpressionText(item, depth + 1));
       const length = parts.reduce((total, part) => total + part.length + 2, name.length + 2);
       this.limit(length <= VALUE_LIMITS.text, "Generic alias representation length budget exceeded.");
       this.charge(length);

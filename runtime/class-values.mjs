@@ -2302,6 +2302,7 @@ export class ClassRuntime {
     this.touch(value);
     if (value instanceof InstanceValue) return this.hasSlot(value.type, "__call__");
     return value instanceof ClassValue || value instanceof FunctionValue || value instanceof BuiltinValue && !["getset_descriptor", "member_descriptor"].includes(value.nativeKind) ||
+      value instanceof GenericAliasValue && value.origin instanceof ClassValue ||
       value instanceof BoundMethodValue || value instanceof MethodWrapperValue && value.kind === "staticmethod";
   }
   propertyArguments(args, keywordNames, keywordValues) {
