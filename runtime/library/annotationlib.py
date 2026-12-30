@@ -50,7 +50,7 @@ class ForwardRef:
         if self._arg in globals:
             return globals[self._arg]
         try:
-            return eval(self._arg, {})
+            return _annotationlib_builtin(self._arg)
         except NameError:
             if format == Format.FORWARDREF:
                 return self
