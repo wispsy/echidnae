@@ -179,3 +179,19 @@ bounds, and overlap. The in-engine excerpt selects default-width layout and
 keeps the method bodies. The composed probe reports host budget exhaustion
 separately from equivalence. Installed graph replay covers ordering and cycle
 errors through offline reload, stop and restart.
+
+### Renderer-only import
+
+The renderer-only registry uses an empty package parent and the exact
+transitive source modules for layout, motion, templates and rendering. Its
+inventory records source digests and external import edges. The registry
+supplies neither host library imports nor binary resources for this probe.
+
+CPython runs the four entry modules with the original wheel files and again
+with the verified reduced files. The comparison covers complete `html()` and
+`render()` output, callback identity, invalid placement and missing fixture
+UUID and token diagnostics. The report records which modules actually loaded.
+The interpreter registry reaches the ungranted `math` import in
+`spatial_ui.layout`. The whole-package registry still reaches the ASGI
+async-definition boundary. Full renderer execution in the interpreter remains
+under #1497.

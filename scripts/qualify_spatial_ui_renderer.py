@@ -171,6 +171,24 @@ def interpreter_package_closure(variants, external_imports, target, channel):
             'modules': sorted(item['name'] for item in variants['original'])}
 
 
+def cpython_renderer_entry(root, app, workload, inventory):
+    launch = (
+        'import json, runpy, sys, types; '
+        'package = types.ModuleType("spatial_ui"); '
+        'package.__path__ = [sys.argv[1]]; sys.modules["spatial_ui"] = package; '
+        'sys.path.insert(0, sys.argv[2]); '
+        'result = runpy.run_path(sys.argv[3])["renderer_observations"](); '
+        'modules = sorted(name for name in sys.modules if name.startswith("spatial_ui.")); '
+        'print(json.dumps({"result": result, "modules": modules}, sort_keys=True))'
+    )
+    report = completed_output(process('-c', launch, str(root / 'spatial_ui'), str(app), str(workload)))
+    outside = set(report['modules']) - inventory['modules'].keys()
+    missing = set(RENDERER_ENTRY_MODULES) - set(report['modules'])
+    if outside or missing:
+        raise ValueError(f'Renderer-only CPython execution loaded unexpected modules {sorted(outside)} or missed {sorted(missing)}.')
+    return report
+
+
 def interpreter_renderer_entry(variants, inventory, target, channel):
     allowed = set(inventory['modules']) | {'spatial_ui'}
     source = ('from spatial_ui.layout import Grid, at\n'
@@ -446,7 +464,12 @@ def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=No
         records = json.loads(manifest)
         verify_reduced_resources(reduced_root, records, resource_policy)
         report['reduced'] = completed_output(process(str(reduced_root / 'run.py')))
-        report['equal'] = report['original'] == report['reduced']
+        inventory = report['renderer_entry_inventory']
+        original_entry = cpython_renderer_entry(installed, app, workload, inventory)
+        reduced_entry = cpython_renderer_entry(reduced_root / '_sources', app, workload, inventory)
+        report['renderer_entry_cpython'] = {'equal': original_entry == reduced_entry,
+                                          'original': original_entry, 'reduced': reduced_entry}
+        report['equal'] = report['original'] == report['reduced'] and original_entry == reduced_entry
         if report['equal'] and (interpreter_target or stage_programs or constructor_programs):
             sources = renderer_sources(installed, reduced_root, records)
             programs = renderer_stage_programs(sources, report['original'])
