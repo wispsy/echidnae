@@ -1437,7 +1437,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
         const index = stack.pop(), receiver = stack.pop();
         state.temporaries.push(receiver, index);
         const args = values.isTuple(index) ? index.items : [index];
-        if (receiver.parameters.items[args.length]?.evaluators.default)
+        if (values.specializationDefault(receiver, args.length))
           dispatch(callTask(nativeBuiltin("specialize-defaulted-type"), [receiver, ...args], [], [], summary(frame, cursor)));
         else stack.push(values.specializeType(receiver, args, value => classes.isType(value) && !(value instanceof ClassValue && value.metaclass),
           classes.builtin("NoneType")));

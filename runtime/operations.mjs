@@ -179,7 +179,7 @@ export function completion(kind, fields = {}) {
       break;
     case "frame-update-boundary": record = {kind, receiver: fields.receiver, inplace: fields.inplace, context: fields.context, after}; break;
     case "type-var-result": record = {kind, receiver: fields.receiver, field: fields.field, after}; break;
-    case "type-specialization-default": record = {kind, receiver: fields.receiver, args: operands(fields.args), depth: fields.depth, after}; depthCheck(record.depth); break;
+    case "type-specialization-default": record = {kind, receiver: fields.receiver, args: operands(fields.args), variadic: fields.variadic, depth: fields.depth, after}; depthCheck(record.depth); break;
     case "frame-write":
     case "function-capture":
     case "type-alias-result": case "function-annotation-result": case "annotation-forward-result": case "generic-instance": case "generic-instance-metadata": case "namespace-annotation-lookup": case "namespace-annotation-result": case "namespace-annotation-cache":

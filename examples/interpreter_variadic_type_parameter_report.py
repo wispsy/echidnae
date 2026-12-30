@@ -38,3 +38,11 @@ print(framed[int, bool, str], framed[int, str].__args__ == (int, str))
 type Signature[**P] = tuple[P, str]
 template = Signature.__value__
 print(template[[int, bool]] == template[int, bool], template[[]].__args__ == ((), str))
+
+type Packet[T, *Ts = *tuple[str, bytes]] = list[tuple[T, *Ts]]
+type Callback[**P = [int, str]] = list[tuple[bool, P]]
+packet, callback = Packet.__value__, Callback.__value__
+print(packet[int].__args__[0].__args__[1] == [str, bytes])
+print(packet[int, float].__args__[0].__args__ == (int, float))
+print(callback[()].__args__[0].__args__ == (bool, (int, str)))
+print(callback[bytes].__args__[0].__args__ == (bool, (bytes,)))
