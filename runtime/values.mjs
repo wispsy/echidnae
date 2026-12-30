@@ -2400,106 +2400,139 @@ export function encodeValue(value) {
 
 // Logical byte costs and explicit edges for the lifetime/accounting layer.
 // Primitive BigInts are conservatively counted per root/edge; object aliases once.
+const layoutTupleValue = value => ({bytes: 64 + 8 * value.items.length, children: value.items});
+const layoutNotImplementedValue = () => ({bytes: 48, children: []});
+const vmLayouts = new Map([
+  [StringValue.prototype, value => ({bytes: 64 + 4 * value.points.length, children: []})],
+  [Cell.prototype, value => ({bytes: 48, children: value.bound ? [value.value] : []})],
+  [PropertyAccessorValue.prototype, value => ({bytes: 64, children: [value.property]})],
+  [AppendValue.prototype, value => ({bytes: 64, children: [value.receiver]})],
+  [ValueMethod.prototype, value => ({bytes: 64 + 2 * value.name.length, children: [value.receiver]})],
+  [BuiltinValue.prototype, value => ({bytes: (value.abcParents ? 16 + 16 * value.abcParents.length : 0) + (value.namespaceKeys ? 8 + 8 * value.namespaceKeys.length : 0) + 48 + 2 * value.name.length + (value.nativeOwner ? 8 : 0) + (value.namespaceDictionary ? 8 : 0) + (value.qualifiedName === undefined ? 0 : 8),
+    children: [...(value.namespaceKeys || []), ...(value.nativeOwner ? [value.nativeOwner] : []), ...(value.namespaceDictionary ? [value.namespaceDictionary] : []), ...(value.qualifiedName === undefined ? [] : [value.qualifiedName])]})],
+  [CodePool.prototype, value => ({bytes: value.bytes + (value.source === null ? 0 : 32 + 2 * value.source.source.length) + (value.codeObjects === null ? 0 : 8 + 8 * value.codeObjects.size), children: [...value.code.constants, ...(value.module ? [value.module] : []), ...(value.codeObjects?.values() ?? [])]})],
+  [DictValue.prototype, value => {
+    let bytes = value.namespace ? 112 : 96;
+    const cellBytes = value.namespace ? 56 : 48;
+    const children = [];
+    for (const entry of value.entries) {
+      bytes += cellBytes + 2 * entry.hash.length;
+      children.push(entry.key, entry.value);
+    }
+    return {bytes, children};
+  }],
+  [Environment.prototype, value => {
+    let bytes = 64;
+    const children = [];
+    if (value.dictionary !== null) {
+      bytes += 8;
+      children.push(value.dictionary);
+      if (value.dictionaryIdentity) {
+        bytes += 8;
+        children.push(value.dictionaryIdentity);
+      }
+    }
+    for (const [key, cell] of value.cells) {
+      bytes += 32 + 2 * key.length;
+      children.push(cell);
+    }
+    return {bytes, children};
+  }],
+  [FunctionValue.prototype, value => {
+      const metadata = [value.identityName, value.identityQualname, value.identityModule, value.builtins, value.closureTuple,
+        value.annotator, value.annotations, value.annotationClass, value.annotationNamespace, value.typeParameters].filter(item => item != null);
+      const defaults = [...(Array.isArray(value.positionalDefaults) ? value.positionalDefaults : [value.positionalDefaults]),
+        ...(value.keywordDefaults instanceof Map ? value.keywordDefaults.values() : [value.keywordDefaults])].filter(item => item != null);
+      return {bytes: 80 + 8 * (value.closure.size + defaults.length + (value.attributes === null ? 0 : 1) + (value.documentation === null ? 0 : 1) + metadata.length),
+        children: [value.pool, value.globals, ...value.closure.values(), ...defaults, ...(value.attributes === null ? [] : [value.attributes]), ...(value.documentation === null ? [] : [value.documentation]), ...metadata]};
+  }],
+  [TupleValue.prototype, layoutTupleValue],
+  [ListValue.prototype, layoutTupleValue],
+  [NoDefaultValue.prototype, () => ({bytes: 48, children: []})],
+  [TypeVarValue.prototype, value => {
+      const children = [value.name, ...Object.values(value.evaluators).filter(Boolean), ...Object.values(value.cached)];
+      return {bytes: 40 + 8 * children.length, children};
+  }],
+  [GenericAliasValue.prototype, value => ({bytes: 72, children: [value.origin, value.args, value.parameters]})],
+  [UnionValue.prototype, value => ({bytes: 64, children: [value.args, value.parameters]})],
+  [TypeAliasValue.prototype, value => {
+      const children = [value.name, value.evaluator, value.module, value.parameters];
+      if (value.cached !== undefined) children.push(value.cached);
+      return {bytes: 48 + 8 * children.length, children};
+  }],
+  [TemplateValue.prototype, value => ({bytes: 80, children: [value.strings, value.interpolations]})],
+  [InterpolationValue.prototype, value => ({bytes: 96, children: [value.value, value.expression, value.conversion, value.format_spec]})],
+  [TextFormatBuffer.prototype, value => ({bytes: 64 + 4 * value.points.length, children: value.first === null ? [] : [value.first]})],
+  [ListSortStorage.prototype, value => ({bytes: 96, children: [value.owner, value.working]})],
+  [IntegerIdentityRecord.prototype, value => ({bytes: 64 + 2 * (value.integer.toString().length + value.identity.toString().length), children: []})],
+  [FloatValue.prototype, value => ({bytes: 64, children: []})],
+  [ComplexValue.prototype, value => ({bytes: 80, children: []})],
+  [RangeValue.prototype, value => ({bytes: 112, children: [value.start, value.stop, value.step, value.length]})],
+  [BinaryValue.prototype, value => ({bytes: 64 + value.items.length, children: []})],
+  [MemoryViewValue.prototype, value => ({bytes: 112 + (value.sourceObject ? 8 : 0), children: value.released ? [] : [value.owner, ...(value.sourceObject ? [value.sourceObject] : [])]})],
+  [SetValue.prototype, value => ({bytes: 64, children: [value.storage]})],
+  [DictionaryViewValue.prototype, value => ({bytes: value.owner === undefined ? 56 : 64,
+    children: value.owner === undefined ? [value.dictionary] : [value.dictionary, value.owner]})],
+  [IteratorValue.prototype, value => value.dictionaryKind !== undefined ? {bytes: value.owner === undefined ? 96 : 104,
+    children: value.value === null ? [] : value.owner === undefined ? [value.value] : [value.value, value.owner]} : value.value?.namespace ? {bytes: 80, children: [value.value]} : value.value instanceof RangeValue ? {bytes: 80, children: [value.value, value.index]} : {bytes: 64, children: [value.value]}],
+  [GeneratorValue.prototype, value => ({bytes: 152 + 8 * ([value.reflector, value.identityName, value.identityQualname].filter(item => item != null).length) + 48 * (value.frame?.tasks.length ?? 0) + 32 * (value.frame?.locals.size ?? value.bindings.size) + 8 * (value.frame?.tasks.reduce((sum, task) => sum + (task.stack?.length ?? 0), 0) ?? 0), children: generatorRoots(value)})],
+  [FrameValue.prototype, value => ({bytes: 128 + 8 * (value.locals.size + value.closure.size + (value.keys === null ? 0 : 1) + (value.extras === null ? 0 : 1)) + (value.nameKeys === null ? 0 : 8 + [...value.nameKeys.keys()].reduce((sum, name) => sum + 32 + 2 * name.length, 0)),
+    children: [value.pool, value.callable, value.back, ...value.locals.values(), ...value.closure.values(), value.keys, value.extras, ...(value.nameKeys?.values() ?? []), ...(value.raw.namespaceEnvironment ? [value.raw.namespaceEnvironment] : [])]})],
+  [FrameLocalsValue.prototype, value => ({bytes: 48, children: [value.frame]})],
+  [LazyIteratorValue.prototype, value => ({bytes: 104 + 8 * value.iterators.length, children: [...value.iterators, value.callable, value.index]})],
+  [ProtocolIteratorValue.prototype, value => ({bytes: 88, children: [value.source, value.sentinel, value.index]})],
+  [NotImplementedValue.prototype, layoutNotImplementedValue],
+  [EllipsisValue.prototype, layoutNotImplementedValue],
+  [SliceValue.prototype, value => ({bytes: 88, children: [value.start, value.stop, value.step]})],
+  [CodeValue.prototype, value => ({bytes: 56 + 24 * value.metadata.size, children: [value.pool, ...value.metadata.values()]})],
+  [ModuleValue.prototype, value => ({bytes: 112 + 2 * value.name.length + (value.type ? 8 : 0) + (value.origin ? 8 : 0), children: [value.environment, value.pool, ...(value.type ? [value.type] : []), ...(value.origin ? [value.origin] : [])]})],
+  [CallArguments.prototype, value => ({bytes: 80 + (value.keywordMap === null ? 0 : 8) + 8 * value.args.length + value.keywords.reduce((sum, key) => sum + 24 + 2 * key.length, 0),
+    children: [value.callable, ...value.args, ...value.keywordValues, ...(value.keywordMap === null ? [] : [value.keywordMap])]})],
+  [ClassValue.prototype, value => ({bytes: (value.abcParents ? 16 + 16 * value.abcParents.length : 0) + (value.storage?.explicit || value.storage?.count ? 48 + value.storage.ownNames.reduce((sum, name) => sum + 8 + 2 * name.length, 0) : 0) + (value.namespaceKeys ? 8 + 8 * value.namespaceKeys.length : 0) + 128 + 2 * (value.name.length + value.qualname.length + value.module.length) +
+    8 * (value.bases.length + value.mro.length + (value.identityName === undefined ? 0 : 1) + (value.identityQualname === undefined ? 0 : 1) + (value.metaclass === null ? 0 : 1) + (value.namespaceDictionary ? 1 : 0)) + (value.protocolNames === null ? 0 : 8 + value.protocolNames.reduce((sum, name) => sum + 8 + 2 * name.length, 0)) + (value.namespaceEntries === null ? 0 : 8 + value.namespaceEntries.reduce((sum, entry) => sum + 40 + 2 * entry.hash.length, 0)) + (value.staticAttributes || []).reduce((sum, name) => sum + 8 + 2 * name.length, 0) + [...value.namespace.keys()].reduce((sum, key) => sum + 32 + (typeof key === "string" ? 2 * key.length : 8), 0),
+    children: [...(value.namespaceKeys || []), ...value.bases, ...value.mro.filter(item => item !== value), ...[...value.namespace.keys()].filter(key => typeof key !== "string"), ...value.namespace.values(), ...(value.namespaceEntries || []).map(entry => entry.key), ...(value.namespaceDictionary ? [value.namespaceDictionary] : []), ...(value.metaclass === null ? [] : [value.metaclass]), ...(value.identityName === undefined ? [] : [value.identityName]), ...(value.identityQualname === undefined ? [] : [value.identityQualname])]})],
+  [NamespaceLookupCache.prototype, value => ({bytes: 64 + value.entries.reduce((sum, entry) => sum + 48 + 2 * entry.name.length, 0),
+    children: value.entries.flatMap(entry => [entry.owner, entry.dictionary, entry.key])})],
+  [HierarchyTransaction.prototype, value => ({bytes: 96 + 8 * value.bases.length + value.snapshots.reduce((sum, entry) => sum + 64 + 8 * (entry.bases.length + entry.mro.length + (entry.installed?.length || 0)), 0),
+    children: [value.type, ...value.bases, ...value.snapshots.flatMap(entry => [entry.type, ...entry.bases, ...entry.mro, ...(entry.installed || [])])]})],
+  [ClassNamespaceValue.prototype, value => ({bytes: 48, children: [value.owner]})],
+  [InstanceValue.prototype, value => value.attributes instanceof Map ?
+    {bytes: 80 + (value.nativePayload === undefined ? 0 : 8) + (value.slotValues ? 8 + 8 * value.type.storage.count : 0) + [...value.attributes.keys()].reduce((sum, key) => sum + 32 + 2 * key.length, 0),
+      children: [value.type, ...(value.nativePayload === undefined ? [] : [value.nativePayload]), ...value.attributes.values(), ...(value.slotValues?.values() || [])]} : {bytes: 88 + (value.nativePayload === undefined ? 0 : 8) + (value.slotValues ? 8 + 8 * value.type.storage.count : 0), children: [value.type, value.attributes, ...(value.nativePayload === undefined ? [] : [value.nativePayload]), ...(value.slotValues?.values() || [])]}],
+  [BoundMethodValue.prototype, value => ({bytes: 64, children: [value.callable, value.receiver]})],
+  [SuperValue.prototype, value => ({bytes: 72, children: [value.thisclass, value.self, value.selfClass]})],
+  [PropertyValue.prototype, value => ({bytes: 80 + (value.propertyName === undefined ? 0 : 8) + (value.documentation == null ? 0 : 8),
+    children: [value.fget, value.fset, value.fdel, ...(value.propertyName === undefined ? [] : [value.propertyName]), ...(value.documentation == null ? [] : [value.documentation])]})],
+  [MethodWrapperValue.prototype, value => ({bytes: 64 + (value.attributes === null ? 0 : 8), children: [value.callable, ...(value.attributes === null ? [] : [value.attributes])]})],
+  [TracebackValue.prototype, value => ({bytes: 48, children: value.next === null ? [] : [value.next]})],
+  [ExceptionValue.prototype, value => {
+      const entries = value.attributes instanceof Map ? [...value.attributes] : null;
+      return {bytes: 96 + Math.max(0, value.args.length - 1) * 8 + (value.argsTuple === undefined ? 0 : 8) +
+        (value.type ? 8 : 0) + (value.attributes === null ? 0 : entries ? 32 + entries.reduce((sum, [key]) => sum + 32 + 2 * key.length, 0) : 8) +
+        (value.slotValues ? 8 + 8 * value.type.storage.count : 0) +
+        (value.cause === undefined ? 0 : 8) + (Object.hasOwn(value, "stopValue") ? 8 : 0) + 2 * (value.name.length + value.message.length) +
+        (value.tracebackView ? 8 : 0) + (value.nativeFields ? 32 + 8 * value.nativeFields.size : 0) +
+        (value.nativeFieldBoundaries ? 32 + 8 * value.nativeFieldBoundaries.size : 0) +
+        value.traceback.reduce((sum, frame) => sum + 64 + 2 * (frame.function.length + (frame.location?.filename.length || 0)), 0),
+        children: [...value.args, ...(value.argsTuple === undefined ? [] : [value.argsTuple]), ...(value.context ? [value.context] : []),
+          ...(value.cause == null ? [] : [value.cause]), ...(Object.hasOwn(value, "stopValue") ? [value.stopValue] : []),
+          ...(value.tracebackView ? [value.tracebackView] : []), ...(value.nativeFields?.values() || []),
+          ...(value.type ? [value.type] : []), ...(value.attributes === null ? [] : entries ? entries.map(([, item]) => item) : [value.attributes]),
+          ...(value.slotValues?.values() || [])]};
+  }],
+]);
+
 export function valueLayout(value) {
   if (value === null || typeof value === "boolean") return {bytes: 8, children: []};
   if (typeof value === "bigint") {
     const digits = (value < 0n ? -value : value).toString().length;
     return {bytes: 24 + 2 * digits, children: [], work: digits};
   }
-  if (value instanceof StringValue) return {bytes: 64 + 4 * value.points.length, children: []};
-  if (value instanceof Cell) return {bytes: 48, children: value.bound ? [value.value] : []};
-  if (value instanceof PropertyAccessorValue) return {bytes: 64, children: [value.property]};
-  if (value instanceof AppendValue) return {bytes: 64, children: [value.receiver]};
-  if (value instanceof ValueMethod) return {bytes: 64 + 2 * value.name.length, children: [value.receiver]};
-  if (value instanceof BuiltinValue) return {bytes: (value.abcParents ? 16 + 16 * value.abcParents.length : 0) + (value.namespaceKeys ? 8 + 8 * value.namespaceKeys.length : 0) + 48 + 2 * value.name.length + (value.nativeOwner ? 8 : 0) + (value.namespaceDictionary ? 8 : 0) + (value.qualifiedName === undefined ? 0 : 8),
-    children: [...(value.namespaceKeys || []), ...(value.nativeOwner ? [value.nativeOwner] : []), ...(value.namespaceDictionary ? [value.namespaceDictionary] : []), ...(value.qualifiedName === undefined ? [] : [value.qualifiedName])]};
-  if (value instanceof CodePool) return {bytes: value.bytes + (value.source === null ? 0 : 32 + 2 * value.source.source.length) + (value.codeObjects === null ? 0 : 8 + 8 * value.codeObjects.size), children: [...value.code.constants, ...(value.module ? [value.module] : []), ...(value.codeObjects?.values() ?? [])]};
-  if (value instanceof DictValue) return {bytes: 96 + (value.namespace ? 16 : 0) + value.entries.reduce((bytes, entry) => bytes + (value.namespace ? 56 : 48) + 2 * entry.hash.length, 0),
-    children: value.entries.flatMap(entry => [entry.key, entry.value])};
-  if (value instanceof Environment) return value.dictionary === null ?
-    {bytes: 64 + [...value.cells.keys()].reduce((sum, key) => sum + 32 + 2 * key.length, 0), children: [...value.cells.values()]} :
-    {bytes: 72 + (value.dictionaryIdentity ? 8 : 0) + [...value.cells.keys()].reduce((sum, key) => sum + 32 + 2 * key.length, 0), children: [value.dictionary, ...(value.dictionaryIdentity ? [value.dictionaryIdentity] : []), ...value.cells.values()]};
-  if (value instanceof FunctionValue) {
-    const metadata = [value.identityName, value.identityQualname, value.identityModule, value.builtins, value.closureTuple,
-      value.annotator, value.annotations, value.annotationClass, value.annotationNamespace, value.typeParameters].filter(item => item != null);
-    const defaults = [...(Array.isArray(value.positionalDefaults) ? value.positionalDefaults : [value.positionalDefaults]),
-      ...(value.keywordDefaults instanceof Map ? value.keywordDefaults.values() : [value.keywordDefaults])].filter(item => item != null);
-    return {bytes: 80 + 8 * (value.closure.size + defaults.length + (value.attributes === null ? 0 : 1) + (value.documentation === null ? 0 : 1) + metadata.length),
-      children: [value.pool, value.globals, ...value.closure.values(), ...defaults, ...(value.attributes === null ? [] : [value.attributes]), ...(value.documentation === null ? [] : [value.documentation]), ...metadata]};
-  }
-  if (value instanceof TupleValue || value instanceof ListValue) return {bytes: 64 + 8 * value.items.length, children: value.items};
-  if (value instanceof NoDefaultValue) return {bytes: 48, children: []};
-  if (value instanceof TypeVarValue) {
-    const children = [value.name, ...Object.values(value.evaluators).filter(Boolean), ...Object.values(value.cached)];
-    return {bytes: 40 + 8 * children.length, children};
-  }
-  if (value instanceof GenericAliasValue) return {bytes: 72, children: [value.origin, value.args, value.parameters]};
-  if (value instanceof UnionValue) return {bytes: 64, children: [value.args, value.parameters]};
-  if (value instanceof TypeAliasValue) {
-    const children = [value.name, value.evaluator, value.module, value.parameters];
-    if (value.cached !== undefined) children.push(value.cached);
-    return {bytes: 48 + 8 * children.length, children};
-  }
-  if (value instanceof TemplateValue) return {bytes: 80, children: [value.strings, value.interpolations]};
-  if (value instanceof InterpolationValue) return {bytes: 96, children: [value.value, value.expression, value.conversion, value.format_spec]};
-  if (value instanceof TextFormatBuffer)
-    return {bytes: 64 + 4 * value.points.length, children: value.first === null ? [] : [value.first]};
-  if (value instanceof ListSortStorage) return {bytes: 96, children: [value.owner, value.working]};
-  if (value instanceof IntegerIdentityRecord) return {bytes: 64 + 2 * (value.integer.toString().length + value.identity.toString().length), children: []};
-  if (value instanceof FloatValue) return {bytes: 64, children: []};
-  if (value instanceof ComplexValue) return {bytes: 80, children: []};
-  if (value instanceof RangeValue) return {bytes: 112, children: [value.start, value.stop, value.step, value.length]};
-  if (value instanceof BinaryValue) return {bytes: 64 + value.items.length, children: []};
-  if (value instanceof MemoryViewValue) return {bytes: 112 + (value.sourceObject ? 8 : 0), children: value.released ? [] : [value.owner, ...(value.sourceObject ? [value.sourceObject] : [])]};
-  if (value instanceof SetValue) return {bytes: 64, children: [value.storage]};
-  if (value instanceof DictionaryViewValue) return {bytes: value.owner === undefined ? 56 : 64,
-    children: value.owner === undefined ? [value.dictionary] : [value.dictionary, value.owner]};
-  if (value instanceof IteratorValue && value.dictionaryKind !== undefined) return {bytes: value.owner === undefined ? 96 : 104,
-    children: value.value === null ? [] : value.owner === undefined ? [value.value] : [value.value, value.owner]};
-  if (value instanceof IteratorValue) return value.value?.namespace ? {bytes: 80, children: [value.value]} : value.value instanceof RangeValue ? {bytes: 80, children: [value.value, value.index]} : {bytes: 64, children: [value.value]};
-  if (value instanceof GeneratorValue) return {bytes: 152 + 8 * ([value.reflector, value.identityName, value.identityQualname].filter(item => item != null).length) + 48 * (value.frame?.tasks.length ?? 0) + 32 * (value.frame?.locals.size ?? value.bindings.size) + 8 * (value.frame?.tasks.reduce((sum, task) => sum + (task.stack?.length ?? 0), 0) ?? 0), children: generatorRoots(value)};
-  if (value instanceof FrameValue) return {bytes: 128 + 8 * (value.locals.size + value.closure.size + (value.keys === null ? 0 : 1) + (value.extras === null ? 0 : 1)) + (value.nameKeys === null ? 0 : 8 + [...value.nameKeys.keys()].reduce((sum, name) => sum + 32 + 2 * name.length, 0)),
-    children: [value.pool, value.callable, value.back, ...value.locals.values(), ...value.closure.values(), value.keys, value.extras, ...(value.nameKeys?.values() ?? []), ...(value.raw.namespaceEnvironment ? [value.raw.namespaceEnvironment] : [])]};
-  if (value instanceof FrameLocalsValue) return {bytes: 48, children: [value.frame]};
-  if (value instanceof LazyIteratorValue) return {bytes: 104 + 8 * value.iterators.length, children: [...value.iterators, value.callable, value.index]};
-  if (value instanceof ProtocolIteratorValue) return {bytes: 88, children: [value.source, value.sentinel, value.index]};
-  if (value instanceof NotImplementedValue || value instanceof EllipsisValue) return {bytes: 48, children: []};
-  if (value instanceof SliceValue) return {bytes: 88, children: [value.start, value.stop, value.step]};
-  if (value instanceof CodeValue) return {bytes: 56 + 24 * value.metadata.size, children: [value.pool, ...value.metadata.values()]};
-  if (value instanceof ModuleValue) return {bytes: 112 + 2 * value.name.length + (value.type ? 8 : 0) + (value.origin ? 8 : 0), children: [value.environment, value.pool, ...(value.type ? [value.type] : []), ...(value.origin ? [value.origin] : [])]};
-  if (value instanceof CallArguments) return {bytes: 80 + (value.keywordMap === null ? 0 : 8) + 8 * value.args.length + value.keywords.reduce((sum, key) => sum + 24 + 2 * key.length, 0),
-    children: [value.callable, ...value.args, ...value.keywordValues, ...(value.keywordMap === null ? [] : [value.keywordMap])]};
-  if (value instanceof ClassValue) return {bytes: (value.abcParents ? 16 + 16 * value.abcParents.length : 0) + (value.storage?.explicit || value.storage?.count ? 48 + value.storage.ownNames.reduce((sum, name) => sum + 8 + 2 * name.length, 0) : 0) + (value.namespaceKeys ? 8 + 8 * value.namespaceKeys.length : 0) + 128 + 2 * (value.name.length + value.qualname.length + value.module.length) +
-    8 * (value.bases.length + value.mro.length + (value.identityName === undefined ? 0 : 1) + (value.identityQualname === undefined ? 0 : 1) + (value.metaclass === null ? 0 : 1) + (value.namespaceDictionary ? 1 : 0)) + (value.protocolNames === null ? 0 : 8 + value.protocolNames.reduce((sum, name) => sum + 8 + 2 * name.length, 0)) + (value.namespaceEntries === null ? 0 : 8 + value.namespaceEntries.reduce((sum, entry) => sum + 40 + 2 * entry.hash.length, 0)) + (value.staticAttributes || []).reduce((sum, name) => sum + 8 + 2 * name.length, 0) + [...value.namespace.keys()].reduce((sum, key) => sum + 32 + (typeof key === "string" ? 2 * key.length : 8), 0),
-    children: [...(value.namespaceKeys || []), ...value.bases, ...value.mro.filter(item => item !== value), ...[...value.namespace.keys()].filter(key => typeof key !== "string"), ...value.namespace.values(), ...(value.namespaceEntries || []).map(entry => entry.key), ...(value.namespaceDictionary ? [value.namespaceDictionary] : []), ...(value.metaclass === null ? [] : [value.metaclass]), ...(value.identityName === undefined ? [] : [value.identityName]), ...(value.identityQualname === undefined ? [] : [value.identityQualname])]};
-  if (value instanceof NamespaceLookupCache) return {bytes: 64 + value.entries.reduce((sum, entry) => sum + 48 + 2 * entry.name.length, 0),
-    children: value.entries.flatMap(entry => [entry.owner, entry.dictionary, entry.key])};
-  if (value instanceof HierarchyTransaction) return {bytes: 96 + 8 * value.bases.length + value.snapshots.reduce((sum, entry) => sum + 64 + 8 * (entry.bases.length + entry.mro.length + (entry.installed?.length || 0)), 0),
-    children: [value.type, ...value.bases, ...value.snapshots.flatMap(entry => [entry.type, ...entry.bases, ...entry.mro, ...(entry.installed || [])])]};
-  if (value instanceof ClassNamespaceValue) return {bytes: 48, children: [value.owner]};
-  if (value instanceof InstanceValue) return value.attributes instanceof Map ?
-    {bytes: 80 + (value.nativePayload === undefined ? 0 : 8) + (value.slotValues ? 8 + 8 * value.type.storage.count : 0) + [...value.attributes.keys()].reduce((sum, key) => sum + 32 + 2 * key.length, 0),
-      children: [value.type, ...(value.nativePayload === undefined ? [] : [value.nativePayload]), ...value.attributes.values(), ...(value.slotValues?.values() || [])]} : {bytes: 88 + (value.nativePayload === undefined ? 0 : 8) + (value.slotValues ? 8 + 8 * value.type.storage.count : 0), children: [value.type, value.attributes, ...(value.nativePayload === undefined ? [] : [value.nativePayload]), ...(value.slotValues?.values() || [])]};
-  if (value instanceof BoundMethodValue) return {bytes: 64, children: [value.callable, value.receiver]};
-  if (value instanceof SuperValue) return {bytes: 72, children: [value.thisclass, value.self, value.selfClass]};
-  if (value instanceof PropertyValue) return {bytes: 80 + (value.propertyName === undefined ? 0 : 8) + (value.documentation == null ? 0 : 8),
-    children: [value.fget, value.fset, value.fdel, ...(value.propertyName === undefined ? [] : [value.propertyName]), ...(value.documentation == null ? [] : [value.documentation])]};
-  if (value instanceof MethodWrapperValue) return {bytes: 64 + (value.attributes === null ? 0 : 8), children: [value.callable, ...(value.attributes === null ? [] : [value.attributes])]};
-  if (value instanceof TracebackValue) return {bytes: 48, children: value.next === null ? [] : [value.next]};
-  if (value instanceof ExceptionValue) {
-    const entries = value.attributes instanceof Map ? [...value.attributes] : null;
-    return {bytes: 96 + Math.max(0, value.args.length - 1) * 8 + (value.argsTuple === undefined ? 0 : 8) +
-      (value.type ? 8 : 0) + (value.attributes === null ? 0 : entries ? 32 + entries.reduce((sum, [key]) => sum + 32 + 2 * key.length, 0) : 8) +
-      (value.slotValues ? 8 + 8 * value.type.storage.count : 0) +
-      (value.cause === undefined ? 0 : 8) + (Object.hasOwn(value, "stopValue") ? 8 : 0) + 2 * (value.name.length + value.message.length) +
-      (value.tracebackView ? 8 : 0) + (value.nativeFields ? 32 + 8 * value.nativeFields.size : 0) +
-      (value.nativeFieldBoundaries ? 32 + 8 * value.nativeFieldBoundaries.size : 0) +
-      value.traceback.reduce((sum, frame) => sum + 64 + 2 * (frame.function.length + (frame.location?.filename.length || 0)), 0),
-      children: [...value.args, ...(value.argsTuple === undefined ? [] : [value.argsTuple]), ...(value.context ? [value.context] : []),
-        ...(value.cause == null ? [] : [value.cause]), ...(Object.hasOwn(value, "stopValue") ? [value.stopValue] : []),
-        ...(value.tracebackView ? [value.tracebackView] : []), ...(value.nativeFields?.values() || []),
-        ...(value.type ? [value.type] : []), ...(value.attributes === null ? [] : entries ? entries.map(([, item]) => item) : [value.attributes]),
-        ...(value.slotValues?.values() || [])]};
+  if (value !== null && typeof value === "object") {
+    for (let prototype = Object.getPrototypeOf(value); prototype !== null; prototype = Object.getPrototypeOf(prototype)) {
+      const layout = vmLayouts.get(prototype);
+      if (layout) return layout(value);
+    }
   }
   throw new TypeError("Only adopted VM values have an allocation layout.");
 }
