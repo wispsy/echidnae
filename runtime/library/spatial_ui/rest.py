@@ -1,6 +1,6 @@
 """Selected record dependencies from Spatial UI 0.2.1."""
 
-from dataclasses import dataclass
+from dataclasses import FrozenInstanceError
 import re
 from types import MappingProxyType
 
@@ -18,12 +18,21 @@ class TransportError(RuntimeError):
     """A bounded REST exchange did not produce a usable response."""
 
 
-@dataclass(frozen=True, slots=True)
 class ResourceSpec:
-    path: str
-    schema: "FormSchema"
-    visible: tuple[str, ...]
-    key_field: str = "key"
+    __slots__ = ("path", "schema", "visible", "key_field")
+
+    def __init__(self, path, schema, visible, key_field="key"):
+        object.__setattr__(self, "path", path)
+        object.__setattr__(self, "schema", schema)
+        object.__setattr__(self, "visible", visible)
+        object.__setattr__(self, "key_field", key_field)
+        self.__post_init__()
+
+    def __setattr__(self, name, value):
+        raise FrozenInstanceError("cannot assign to field " + repr(name))
+
+    def __delattr__(self, name):
+        raise FrozenInstanceError("cannot delete field " + repr(name))
 
     def __post_init__(self):
         from spatial_ui.forms import FormSchema
