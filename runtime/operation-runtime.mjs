@@ -3220,7 +3220,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           const writing = ["set", "delete", "native-set", "native-delete"].includes(operation), removing = operation.endsWith("delete");
           const advertisedWrite = writing && name === "__class__" && userProtocol(receiver) && classes.hasSlot(classes.checkingType(receiver), "__class__");
           const identityWrite = writing && classes.isPythonMethod(receiver) && ["__name__", "__qualname__", "__module__"].includes(name);
-          const aliasAttribute = receiver instanceof TypeAliasValue || !writing && (receiver instanceof TypeVarValue || receiver instanceof ParamSpecPartValue ||
+          const aliasAttribute = receiver instanceof TypeAliasValue || receiver instanceof ParamSpecPartValue || !writing && (receiver instanceof TypeVarValue ||
             receiver instanceof GenericAliasValue && receiver.origin instanceof TypeAliasValue);
           if (!(aliasAttribute || receiver instanceof ModuleValue && name === "__path__" || receiver instanceof FrameValue || receiver instanceof FrameLocalsValue || receiver instanceof GeneratorValue || receiver instanceof FunctionValue || classes.isPythonMethod(receiver) || receiver instanceof ClassValue && writing && name === "__mro__" || (receiver instanceof InstanceValue || receiver instanceof ClassValue) && name === "__dict__" || (writing ? classes.isReflectiveValue(receiver) || advertisedWrite || identityWrite || allowsClassSpecial(name, "mutate") : allowsClassSpecial(name, "attribute") || ["__class__", "__name__", "__qualname__", "__module__", "__bases__", "__mro__"].includes(name))))
             hard("UNSUPPORTED", "UnsupportedOperationError", "This special attribute is outside classes-source/1.");

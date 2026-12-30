@@ -24,7 +24,8 @@
     "LA456",
     "LA457",
     "LA460",
-    "LA477"
+    "LA477",
+    "LA478"
   ],
   "cases": [
     {
@@ -775,6 +776,15 @@
       "stdout": "P.args P.kwargs\nTrue True\nFalse False\n<class 'typing.ParamSpecArgs'> <class 'typing.ParamSpecKwargs'>\n",
       "profiles": [
         "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "paramspec-component-equality-and-refusals",
+      "stage": "LA478",
+      "source": "def one[**P]():\n    return P\ndef other[**P]():\n    return P\np, q = one(), other()\na, k = p.args, p.kwargs\nprint(a == p.args, k == p.kwargs, a != q.args, a != k)\nprint(bool(a), bool(k), getattr(k, '__origin__') is p)\nprint(type(a).__module__, type(k).__name__)\ntry:\n    hash(a)\nexcept TypeError as error:\n    print(error)\ntry:\n    {k: 1}\nexcept TypeError as error:\n    print(error)\ntry:\n    setattr(a, '__origin__', q)\nexcept AttributeError as error:\n    print(error)\n",
+      "stdout": "True True True True\nTrue True True\ntyping ParamSpecKwargs\nunhashable type: 'typing.ParamSpecArgs'\ncannot use 'typing.ParamSpecKwargs' as a dict key (unhashable type: 'typing.ParamSpecKwargs')\nreadonly attribute\n",
+      "profiles": [
         "classes-source/1"
       ]
     }

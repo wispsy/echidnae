@@ -1207,6 +1207,10 @@ export class ClassRuntime {
       ["__hash__", "__eq__"].some(slot => this.hasSlot(key.type, slot));
   }
   write(receiver, name, value, remove = false, key = null) {
+    if (receiver instanceof ParamSpecPartValue && name !== "__class__") {
+      if (name === "__origin__") this.fail("AttributeError", "readonly attribute");
+      this.fail("AttributeError", "'typing." + receiver.kind + "' object has no attribute '" + name + "'");
+    }
     if (receiver instanceof TypeAliasValue && name !== "__class__") {
       if (["__name__", "__module__", "__type_params__", "__parameters__", "__value__", "evaluate_value"].includes(name))
         this.fail("AttributeError", "readonly attribute");
