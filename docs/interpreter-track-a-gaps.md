@@ -106,3 +106,10 @@ Decorators receive the completed function with its ordered
 [installed type-parameter report](../examples/interpreter_type_parameter_report.py)
 covers bounds, constraints, defaults and a deferred generic signature.
 Variadic type parameters and async definitions retain their separate scope.
+
+Ordinary generic classes use a declaration scope for their bases, body and
+methods in classes-source. Their original bases retain the admitted aliases
+and the implicit Generic base. Cooperative subclass initializers run in
+method resolution order. The [generic class report](../examples/interpreter_generic_class_report.py)
+compares a list-derived class, deferred field annotations and original
+base identity in fresh installed runtimes.

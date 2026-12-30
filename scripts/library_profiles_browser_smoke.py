@@ -29,10 +29,13 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
     templates = templatelib or annotations
     missing = 'from collections.abc import Mapping' if pattern_abcs else 'import operator'
     program = None
+    annotation_examples = {}
     if annotations:
-        type_parameter_program = (ROOT / 'examples/interpreter_type_parameter_report.py').read_text(encoding='utf-8')
-        type_parameter_stdout = subprocess.check_output([sys.executable, '-I', '-X', 'utf8', '-c', type_parameter_program],
-                                                         text=True, encoding='utf-8', timeout=5)
+        for example in ('type_parameter_report', 'generic_class_report'):
+            source = (ROOT / f'examples/interpreter_{example}.py').read_text(encoding='utf-8')
+            expected = subprocess.check_output([sys.executable, '-I', '-X', 'utf8', '-c', source],
+                                               text=True, encoding='utf-8', timeout=5)
+            annotation_examples[example] = (source, expected)
     if pattern_abcs:
         assert sys.version_info[:3] == (3, 14, 7)
         corpus = json.loads((ROOT / 'tests/fixtures/interpreter/pattern-abcs.json').read_bytes())
@@ -177,9 +180,9 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
                     else:
                         run(full_page, 'import operator\nprint(operator.getitem([3,8],1))', '8\n')
                     checks.append('selected-library-offline-reload-stop-and-restart')
-                    if annotations:
-                        run(full_page, type_parameter_program, type_parameter_stdout)
-                        checks.append('installed-type-parameter-report-offline')
+                    for example, (example_source, example_stdout) in annotation_examples.items():
+                        run(full_page, example_source, example_stdout)
+                        checks.append('installed-' + example.replace('_', '-') + '-offline')
                     context.set_offline(False)
                     damaged = context.new_page()
                     damaged.goto(origin + '/bad/')
