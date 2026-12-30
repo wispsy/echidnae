@@ -179,6 +179,8 @@ export function completion(kind, fields = {}) {
       break;
     case "frame-update-boundary": record = {kind, receiver: fields.receiver, inplace: fields.inplace, context: fields.context, after}; break;
     case "type-var-result": record = {kind, receiver: fields.receiver, field: fields.field, after}; break;
+    case "paramspec-class-default": record = {kind, receiver: fields.receiver, key: fields.key,
+      parameter: fields.parameter, depth: fields.depth, after}; depthCheck(record.depth); break;
     case "type-specialization-default": record = {kind, receiver: fields.receiver, args: operands(fields.args), variadic: fields.variadic, depth: fields.depth, after}; depthCheck(record.depth); break;
     case "frame-write":
     case "function-capture":
@@ -589,6 +591,7 @@ function visit(record) {
     case "frame-result": return [record.receiver, ...(record.task ? operationRoots(record.task) : []), ...completionRoots(record.after)];
     case "function-defaults": return [record.receiver, record.dictionary, ...record.items, ...completionRoots(record.after)];
     case "frame-update-boundary": return [record.receiver, record.context, ...completionRoots(record.after)];
+    case "paramspec-class-default": return [record.receiver, record.key, record.parameter, ...completionRoots(record.after)];
     case "type-specialization-default": return [record.receiver, ...record.args, ...completionRoots(record.after)];
     case "frame-write":
     case "function-capture":

@@ -34,7 +34,10 @@
     "LA497",
     "LA507",
     "LA508",
-    "LA509"
+    "LA509",
+    "LA519",
+    "LA520",
+    "LA521"
   ],
   "cases": [
     {
@@ -914,6 +917,33 @@
       "stdout": "True\nTrue\nTrue True\nTrue\n",
       "profiles": [
         "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "paramspec-class-cache-keys",
+      "stage": "LA519",
+      "source": "class Signature[**P = [int, str]]:\n    pass\n\nomitted = Signature[()]\nempty = Signature[[]]\nexplicit_empty = Signature[(),]\nconcrete = Signature[int, str]\nprint(omitted.__origin__ is Signature, omitted.__args__ == ((int, str),))\nprint(omitted.__parameters__, repr(omitted).endswith(\"Signature[[int, str]]\"))\nprint(empty.__args__, empty == explicit_empty, explicit_empty is Signature[(),])\nprint(omitted is Signature[()], omitted == concrete, omitted is concrete)\nprint(Signature[int] is Signature[int], Signature[int] is Signature[int,])\nprint(Signature[(int,),] is Signature[(int,),], Signature[int] == Signature[int,])\nprint(Signature[[int]] == Signature[int], Signature[[int]] is Signature[[int]])\nprint(Signature[...].__args__ == (...,), Signature[...] is Signature[...])\n",
+      "stdout": "True True\n() True\n((),) True True\nTrue True False\nTrue False\nTrue True\nTrue False\nTrue True\n",
+      "profiles": [
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "paramspec-class-lazy-default",
+      "stage": "LA520",
+      "source": "attempts = []\ndef load():\n    attempts.append('load')\n    return Later\n\nclass Signature[**P = load()]:\n    pass\n\nprint(Signature[[]].__args__, attempts)\ntry:\n    Signature[()]\nexcept NameError as error:\n    print(error.name, attempts)\nLater = [int, str]\nfirst = Signature[()]\nLater.append(bool)\nprint(first.__args__ == ((int, str),), first is Signature[()], attempts)\nprint(Signature[int, str] == first, Signature[[int, str]] is first)\n\nclass Required[**P]:\n    pass\n\ntry:\n    Required[()]\nexcept TypeError as error:\n    print(str(error).split(\" for \")[0], \"Required\" in str(error))\ntry:\n    Required[[int], str]\nexcept TypeError as error:\n    print(str(error).split(\" for \")[0], str(error).endswith(\"actual 2, expected 1\"))\n",
+      "stdout": "((),) []\nLater ['load']\nTrue True ['load', 'load']\nTrue False\nToo few arguments True\nToo many arguments True\n",
+      "profiles": [
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "installed-paramspec-class",
+      "stage": "LA521",
+      "source": "def signature():\n    print('default')\n    return [bytes, str]\n\nclass Callback[**P = signature()]:\n    pass\n\nempty = Callback[[],]\nexplicit = Callback[bytes, str]\nprint(empty.__args__, explicit.__origin__ is Callback)\nomitted = Callback[()]\nprint(omitted.__args__ == ((bytes, str),), omitted is Callback[()], omitted == explicit)\nprint(Callback[[bytes, str]] is explicit, Callback[bytes, str] is explicit)\n",
+      "stdout": "((),) True\ndefault\nTrue True True\nFalse True\n",
+      "profiles": [
         "classes-source/1"
       ]
     }
