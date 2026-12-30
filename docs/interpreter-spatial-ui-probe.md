@@ -144,3 +144,22 @@ the verified reduction manifest.
 The full renderer still requires an interpreter library profile that can load
 the original package closure with all of its imports and initializers.
 [#1497](https://github.com/wispsy/echidnae/issues/1497) tracks that integration.
+
+### Complete package import and selected constructors
+
+The complete package probe verifies the module set and bytes of the pinned
+original wheel and the reduced bundle before submitting both registries to the
+interpreter. Each variant includes 14 Spatial UI modules and reports the first
+source boundary at the same `async def` in `spatial_ui.asgi`. The package
+initializer imports the ASGI and HTTP server surfaces. Full package execution
+needs the asynchronous source work in [#34](https://github.com/wispsy/echidnae/issues/34)
+and the outstanding imports tracked in [#1497](https://github.com/wispsy/echidnae/issues/1497).
+
+The constructor stage independently compares both variants against the full
+CPython workload. It joins the exact `Grid.__post_init__` and `at()` bodies to
+the existing `spatial-ui-records/1` geometry profile. Type-only generic field
+annotations are stringified in this constructor excerpt. The cases cover
+positive placements, invalid dimensions and mode, and boolean validation.
+Node, Chromium, and the offline console replay the two cases with the selected
+library profile. The full template and layout composition is still tracked
+under #1497.
