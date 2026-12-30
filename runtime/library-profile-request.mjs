@@ -5,7 +5,7 @@ import {compileSourceModules} from "./source-modules.mjs";
 
 export async function runLibraryProfileRequest(request) {
   let registry = null, session = null, stdout = "", response;
-  let parked = 0;
+  let parked = 0, collectionWork = 0;
   try {
     const result = request.modules
       ? await compileSourceModules(request.modules, request.compileOptions)
@@ -17,6 +17,14 @@ export async function runLibraryProfileRequest(request) {
       const observations = await qualifyLayout(session, request.layoutEntries, request.options);
       response = {ok: true, ...observations};
       return response;
+    }
+    if (request.measureWork) {
+      const collect = session.memory.collect.bind(session.memory);
+      session.memory.collect = (...args) => {
+        const before = session.context.work;
+        try { return collect(...args); }
+        finally { collectionWork += session.context.work - before; }
+      };
     }
     const activation = session.start(request.options, text => { stdout += text; });
     if (request.quantum) {
@@ -31,10 +39,16 @@ export async function runLibraryProfileRequest(request) {
       stats: session.stats(), parked};
   } catch (error) {
     response = {ok: false, stdout, error: {type: error.name, code: error.code || "HOST", message: error.message,
-      location: error.location || null, traceback: error.traceback || [], ...(error.notes ? {notes: error.notes} : {})}, stats: session?.stats() || null, parked};
+      location: error.location || null, traceback: error.traceback || [],
+      ...(error.notes ? {notes: error.notes} : {})}, stats: session?.stats() || null, parked};
   } finally {
     session?.close(); registry?.close();
-    if (session) response.closed = session.stats();
+    if (session) {
+      response.closed = session.stats();
+      if (request.measureWork) response.measurement = {
+        steps: session.context.steps, work: session.context.work, collectionWork,
+      };
+    }
   }
   return response;
 }

@@ -380,6 +380,7 @@ def interpreter_layout(sources, expected, target, channel):
     complete = [{key: value for key, value in program.items() if key != 'layout_entries'} for program in programs]
     for program in complete:
         program['source'] += 'layout_observations()\n'
+        program['measure_work'] = True
     _, observations = stage_observations(complete, target, channel, 'spatial-ui-layout/1', worker_timeout=25_000)
     variants = {}
     for program in programs:
@@ -389,8 +390,11 @@ def interpreter_layout(sources, expected, target, channel):
             raise ValueError('Layout probe retained interpreter state.')
         comparison = result['ok'] and result['stdout'] == program['stdout']
         variants[program['id']] = {'equal': comparison, 'ok': result['ok'], 'stdout': result['stdout'],
-                                   'error': {key: error.get(key) for key in ('type', 'code', 'message')}}
-        if result['ok'] and not comparison or not result['ok'] and error.get('code') != 'BUDGET':
+                                   'error': {key: error.get(key) for key in ('type', 'code', 'message', 'location')},
+                                   'measurement': result['measurement']}
+        if (not result['ok'] and (error.get('code') != 'BUDGET' or
+                                  error.get('message') != 'Value work budget exceeded.' or
+                                  not expected.startswith(result['stdout']))) or (result['ok'] and not comparison):
             raise ValueError(f'Unexpected layout observation: {variants[program["id"]]}')
     original, reduced = variants.values()
     if original != reduced:
@@ -418,7 +422,8 @@ def stage_observations(programs, target, channel, profile_id, *, worker_timeout=
     cases = [{'id': item['id'], 'source': item['source'], 'profile': profile_id,
               'libraries': libraries, 'compileOptions': {'languageProfile': 'classes-source/1'},
               'options': {'maxSteps': 100000, 'maxWork': 100000000},
-              **({'layoutEntries': item['layout_entries']} if 'layout_entries' in item else {})}
+              **({'layoutEntries': item['layout_entries']} if 'layout_entries' in item else {}),
+              **({'measureWork': True} if item.get('measure_work') else {})}
              for item in programs]
     return run_interpreter_cases(cases, target, channel, worker_timeout=worker_timeout)
 
