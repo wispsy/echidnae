@@ -24,6 +24,7 @@ SHIMIFY_REVISION = '915bb463bbf804c5171e551deebd3effa9a78e90'
 SHIMIFY_VERSION = '0.3.2'
 RENDERER_RESOURCES = ('static/runtime.js', 'static/live.js')
 INTERPRETER_MODULES = ('spatial_ui.templates', 'spatial_ui.rendering', 'spatial_ui.layout', 'spatial_ui.motion')
+RENDERER_ENTRY_MODULES = ('spatial_ui.layout', 'spatial_ui.motion', 'spatial_ui.rendering', 'spatial_ui.templates')
 
 
 def verify_install(root, closure):
@@ -130,6 +131,25 @@ def renderer_package_sources(installed, reduced, manifest, closure):
         for variant, source in (('original', (installed / relative).read_bytes()), ('reduced', content)):
             modules[variant].append({**record, 'source': source.decode('utf-8')})
     return modules, sorted(external)
+
+
+def renderer_entry_inventory(closure):
+    """Select exact renderer modules behind an explicit empty package parent."""
+    pending = list(RENDERER_ENTRY_MODULES)
+    selected = {}
+    package_modules = closure['modules']
+    while pending:
+        name = pending.pop()
+        if name in selected:
+            continue
+        selected[name] = package_modules[name]
+        pending.extend(item['module'] for item in package_modules[name]['imports']
+                       if item['module'] in package_modules and item['module'] != 'spatial_ui')
+    external = sorted({item['module'] for record in selected.values() for item in record['imports']
+                       if item['module'] not in selected and item['module'] != 'spatial_ui'})
+    return {'entry_modules': RENDERER_ENTRY_MODULES, 'package_parent': 'empty',
+            'modules': dict(sorted(selected.items())), 'external_imports': external,
+            'resource_grants': []}
 
 
 def interpreter_package_closure(variants, external_imports, target, channel):
@@ -363,7 +383,7 @@ def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=No
     report = {'spatial_ui_revision': closure['revision'], 'shimify_revision': revision, 'shimify_version': version,
               'workload_sha256': hashlib.sha256(WORKLOAD.read_bytes()).hexdigest(),
               'fixture_inputs_sha256': hashlib.sha256(INPUTS.read_bytes()).hexdigest(),
-              'resource_policy': resource_policy}
+              'resource_policy': resource_policy, 'renderer_entry_inventory': renderer_entry_inventory(closure)}
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         app = root / 'app'
