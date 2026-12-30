@@ -24,3 +24,9 @@ positional, keywords = P.args, P.kwargs
 print(positional, keywords)
 print(positional.__origin__ is P, keywords.__origin__ is P)
 print(positional == P.args, positional is P.args, keywords == second.__type_params__[2].kwargs)
+
+type Defaulted[*Pack = *tuple[int, str]] = Pack
+pack = Defaulted.__type_params__[0]
+default = pack.__default__
+print(default, default.__unpacked__, default is pack.__default__)
+print(default.__typing_unpacked_tuple_args__ == (int, str))

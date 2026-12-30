@@ -108,7 +108,9 @@ covers bounds, constraints, defaults and a deferred generic signature.
 Selected `*Ts` and `**P` declarations bind fresh values in functions, classes
 and aliases. Ordered metadata, lexical identity and ordinary lazy defaults are
 covered by the [variadic report](../examples/interpreter_variadic_type_parameter_report.py).
-Starred defaults, variadic specialization, parameter forwarding and async
+Starred defaults of built-in tuple aliases are evaluated lazily. The
+unpacked alias preserves the origin and argument identities and caches a
+successful result. Variadic specialization, parameter forwarding and async
 declarations retain their separate scope.
 
 Ordinary generic classes use a declaration scope for their bases, body and
