@@ -91,3 +91,18 @@ python scripts/probe_spatial_ui.py /path/to/spatial-ui --target browser --report
 python scripts/probe_spatial_ui.py /path/to/spatial-ui --closure --report build/spatial-ui-closure.json
 python scripts/qualify_spatial_ui_renderer.py /path/to/spatial-ui /path/to/installed-wheel /path/to/shimify --report build/spatial-ui-renderer.json
 ```
+
+
+### Renderer resource qualification
+
+The renderer comparison snapshots `static/runtime.js` and `static/live.js`
+from the pinned wheel. Shimify at the pinned revision accepts normalized
+relative `.txt` resources, so the explicit JavaScript grants are refused
+before bundling. An independent graph pass with the distribution metadata
+grant reports `collections.abc` resolution and the computed ASGI and server
+resource reads. Both original reads use `joinpath("static", name).read_bytes()`.
+
+The original wheel still passes the renderer, event, fixture-input and
+live-record workload. A reduced renderer counts toward acceptance only when
+its manifest and copied resources match the pinned bytes and its output
+matches the original workload.
