@@ -620,6 +620,14 @@ export class ValueRuntime {
       }
     }
   }
+  startsWithText(receiver, prefix) {
+    this.charge(1);
+    if (prefix.points.length > receiver.points.length) return false;
+    return prefix.points.every((point, index) => {
+      this.charge(1);
+      return receiver.points[index] === point;
+    });
+  }
   findText(receiver, needle, lower, upper) {
     const length = BigInt(receiver.points.length);
     const relative = index => index < -length ? 0n : index < 0n ? index + length : index;
