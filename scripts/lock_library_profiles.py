@@ -37,6 +37,10 @@ def catalog():
         {'id': 'renderer-text/1', 'language_profile': 'classes-source/1', 'modules': [
             {'name': 're', 'package': False, 'imports': [],
              'source': descriptor('library/re.py'), 'notice': notice},
+            {'name': 'html', 'package': True, 'imports': [],
+             'source': descriptor('library/html/__init__.py'), 'notice': notice},
+            {'name': 'html.parser', 'package': False, 'imports': [],
+             'source': descriptor('library/html/parser.py'), 'notice': notice},
         ]},
         {'id': 'spatial-ui-records/1', 'language_profile': 'classes-source/1', 'modules': [
             {'name': 'dataclasses', 'package': False, 'imports': [],

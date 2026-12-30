@@ -5,7 +5,8 @@
   "reference_version": "3.14.7",
   "library_profile": "renderer-text/1",
   "implemented_stages": [
-    "LA441"
+    "LA441",
+    "LA442"
   ],
   "cases": [
     {
@@ -19,6 +20,18 @@
       "stage": "LA441",
       "source": "import re\nprefix = 'sui0d2a778f621bf2b04c24449b50df761bx'\npattern = re.compile(re.escape(prefix) + r'(\\d+)z')\ntext = 'é🙂' + prefix + '12z middle ' + prefix + '٢z'\nfor match in pattern.finditer(text):\n    print(match.start(), match.end(), match[1], match.span(1), match.group(0, 1)[1])\nprint(pattern.fullmatch(text), pattern.search('none'), pattern.fullmatch(prefix + '7z').group(1))\ntry:\n    pattern.search(text).group(2)\nexcept IndexError as error:\n    print(str(error))\n",
       "stdout": "2 41 12 (38, 40) 12\n49 87 ٢ (85, 86) ٢\nNone None 7\nno such group\n"
+    },
+    {
+      "id": "renderer-parser-literals-and-callbacks",
+      "stage": "LA442",
+      "source": "from html.parser import HTMLParser\nclass Tracing(HTMLParser):\n    def handle_starttag(self, tag, attrs):\n        print('start', tag, attrs, self.get_starttag_text())\n    def handle_endtag(self, tag):\n        print('end', tag)\n    def handle_startendtag(self, tag, attrs):\n        print('empty', tag, attrs)\n    def handle_data(self, data):\n        print('data', repr(data))\n    def handle_comment(self, data):\n        print('comment', data)\n    def handle_decl(self, data):\n        print('decl', data)\n    def handle_pi(self, data):\n        print('pi', data)\np = Tracing(convert_charrefs=True)\np.feed('<!DOCTYPE html><?x?><DIV TiTle=\"x &amp; y\" DATA-a=')\np.feed(\"'v' disabled title=last>text &#x1f642; &nbsp;<BR/><!--marker--></DIV>\")\np.close()\n",
+      "stdout": "decl DOCTYPE html\npi x?\nstart div [('title', 'x & y'), ('data-a', 'v'), ('disabled', None), ('title', 'last')] <DIV TiTle=\"x &amp; y\" DATA-a='v' disabled title=last>\ndata 'text 🙂 \\xa0'\nempty br []\ncomment marker\nend div\n"
+    },
+    {
+      "id": "renderer-escape-and-buffered-charrefs",
+      "stage": "LA442",
+      "source": "from html import escape\nfrom html.parser import HTMLParser\nclass Text(HTMLParser):\n    def handle_data(self, data):\n        print(repr(data), escape(data), escape(data, quote=False))\np = Text()\np.feed('<p>a &am')\np.feed('p; &lt; &quot; &#39; </p>')\np.close()\np.reset()\np.feed('literal <')\np.close()\n",
+      "stdout": "'a & < \" \\' ' a &amp; &lt; &quot; &#x27;  a &amp; &lt; \" ' \n'literal ' literal  literal \n'<' &lt; &lt;\n"
     }
   ]
 }

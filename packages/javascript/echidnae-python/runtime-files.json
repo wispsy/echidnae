@@ -20,6 +20,8 @@
   "library/collections/__init__.py",
   "library/collections/abc.py",
   "library/dataclasses.py",
+  "library/html/__init__.py",
+  "library/html/parser.py",
   "library/operator.py",
   "library/re.py",
   "library/spatial_ui/__init__.py",
