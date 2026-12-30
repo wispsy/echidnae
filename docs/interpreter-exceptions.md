@@ -674,3 +674,9 @@ generator frames retain their source and local variables after unwinding.
 Replacing a chain link changes the frame order exported by the installed
 console and preserves stored notes. CPython instruction offsets remain a
 separate qualification.
+
+The offline console shows a bounded summary of one visible predecessor.
+An explicit cause has priority. An unsuppressed context supplies the
+summary when no cause is present. A suppressed context or direct self-link
+adds no preceding summary. The selected final traceback still shows the
+retained source frames and stored text notes after link replacement.
