@@ -10,7 +10,8 @@
     "LA419",
     "LA421",
     "LA424",
-    "LA427"
+    "LA427",
+    "LA429"
   ],
   "cases": [
     {
@@ -528,6 +529,35 @@
       "stage": "LA427",
       "source": "type Name = str\ntype OtherName = str\nkeys = {Name: 'first', OtherName: 'second'}\nprint(Name == OtherName, keys[Name], keys[OtherName], hash(Name) == hash(Name))\ntry:\n    Name.__value__ = int\nexcept AttributeError:\n    print(\"read only\")\ntry:\n    isinstance(\"x\", Name)\nexcept TypeError:\n    print(\"alias class info refused\")\n",
       "stdout": "False first second True\nread only\nalias class info refused\n",
+      "profiles": [
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "type-parameter-lexical-scope",
+      "stage": "LA429",
+      "source": "T = 'outer'\ntype One[T, U] = (T, U, T)\ntype Two[T] = T\nt, u = One.__type_params__\nprint(T, t, u, t.__class__, t.__name__, t.__module__)\nprint(t.__infer_variance__, t.__covariant__, t.__contravariant__)\nprint(t.__bound__, t.__constraints__)\nprint(One.__value__[0] is t, One.__value__[1] is u, One.__value__[2] is t)\nprint(Two.__value__ is t, Two.__value__ is Two.__type_params__[0])\nprint(One.evaluate_value(1) == One.__value__)\n",
+      "stdout": "outer T U <class 'typing.TypeVar'> T typing\nTrue False False\nNone ()\nTrue True True\nFalse True\nTrue\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "type-parameter-lazy-factory",
+      "stage": "LA429",
+      "source": "def make(value):\n    type Alias[T] = (value, Later, lambda: T)\n    value = value + 1\n    return Alias\nfirst = make(10)\nsecond = make(20)\ntry:\n    first.__value__\nexcept NameError:\n    print('retry')\nLater = 5\nvalue = first.__value__\nLater = 9\nprint(value[:2], second.__value__[:2], first.__value__ is value)\nprint(value[2]() is first.__type_params__[0], value[2]() is second.__type_params__[0])\n",
+      "stdout": "retry\n(11, 5) (21, 9) True\nTrue False\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "type-parameter-class-namespace",
+      "stage": "LA429",
+      "source": "class Container:\n    T = 'class value'\n    Other = 7\n    type Alias[T] = (T, Other, lambda: T)\n    type __Private[__T] = __T\nprint(Container.Alias.__value__[:2])\nprint(Container.Alias.__value__[2]() is Container.Alias.__type_params__[0])\nprint(Container._Container__Private.__name__, Container._Container__Private.__value__.__name__)\n",
+      "stdout": "('class value', 7)\nTrue\n__Private __T\n",
       "profiles": [
         "classes-source/1"
       ]
