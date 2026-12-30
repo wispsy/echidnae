@@ -32,15 +32,35 @@ def request(identity, source):
             'compileOptions': {'languageProfile': 'classes-source/1'}}
 
 
+def record_declarations(tree):
+    records = {}
+    for node in tree.body:
+        if not isinstance(node, ast.ClassDef):
+            continue
+        decorators = [ast.unparse(decorator) for decorator in node.decorator_list]
+        if not any(item == 'dataclass' or item.startswith('dataclass(') for item in decorators):
+            continue
+        records[node.name] = {
+            'decorators': decorators,
+            'fields': [ast.unparse(item) for item in node.body if isinstance(item, ast.AnnAssign)],
+            'post_init_line': next((item.lineno for item in node.body
+                                    if isinstance(item, ast.FunctionDef) and item.name == '__post_init__'), None),
+        }
+    return records
+
+
 def probe(checkout, target, channel):
     requests, observations, hashes = [], {}, {}
+    declarations = {}
     for path in ('LICENSE', 'tests/test_templates.py', *(f'src/spatial_ui/{module}.py' for module in MODULES)):
         raw = git_source(checkout, path)
         hashes[path] = hashlib.sha256(raw).hexdigest()
         if not path.startswith('src/'):
             continue
         source = raw.decode('utf-8')
-        observations[path] = [ast.unparse(node) for node in ast.parse(source).body if isinstance(node, (ast.Import, ast.ImportFrom))]
+        tree = ast.parse(source)
+        observations[path] = [ast.unparse(node) for node in tree.body if isinstance(node, (ast.Import, ast.ImportFrom))]
+        declarations[path] = record_declarations(tree)
         requests.append(request(path, source))
     requests.extend(request(source, source + '\n') for source in IMPORTS)
     if target == 'node':
@@ -53,7 +73,7 @@ def probe(checkout, target, channel):
     if len(results) != len(requests) or {item['id'] for item in results} != {item['id'] for item in requests}:
         raise ValueError('Incomplete independent source probe')
     return {'revision': REVISION, 'target': target, 'host': host, 'source_sha256': hashes,
-            'top_level_imports': observations,
+            'top_level_imports': observations, 'record_declarations': declarations,
             'results': [{'id': item['id'], 'ok': item['ok'], 'error': item.get('error')} for item in results]}
 
 

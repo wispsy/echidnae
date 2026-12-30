@@ -42,7 +42,7 @@ export const CLASS_PROTOCOL_NAMES = Object.freeze([
 ]);
 export function allowsClassSpecial(name, context) {
   if (typeof name !== "string" || !contexts.has(context)) throw new TypeError("Invalid special-method policy query.");
-  if (["__annotate__", "__annotations__", "__annotate_func__", "__annotations_cache__"].includes(name)) return ordinarySlot[context];
+  if (["__annotate__", "__annotations__", "__annotate_func__", "__annotations_cache__", "__post_init__"].includes(name)) return ordinarySlot[context];
   return !isSpecialName(name) || Object.hasOwn(CLASS_SPECIAL_POLICY, name) && CLASS_SPECIAL_POLICY[name][context] === true;
 }
 

@@ -1,0 +1,25 @@
+{
+  "schema_version": 1,
+  "suite": "interpreter-records/1",
+  "profile": "classes-source/1",
+  "reference_version": "3.14.7",
+  "implemented_stages": [
+    "LA438"
+  ],
+  "cases": [
+    {
+      "id": "bound-post-init-reads-initialized-slots",
+      "stage": "LA438",
+      "source": "class Point:\n    __slots__ = ('x', 'y')\n    def __init__(self, x, y):\n        object.__setattr__(self, 'x', x)\n        object.__setattr__(self, 'y', y)\n        self.__post_init__()\n    def __post_init__(self):\n        if type(self.x) is not int:\n            raise TypeError('x must be an integer')\n        print(self.x, self.y, hasattr(self, '__dict__'))\nPoint(2, 5)\nPoint(True, 7)\n",
+      "stdout": "2 5 False\n",
+      "error_type": "TypeError",
+      "error_message": "x must be an integer"
+    },
+    {
+      "id": "post-init-is-an-explicit-bound-call",
+      "stage": "LA438",
+      "source": "class Record:\n    def __post_init__(self):\n        print('original')\nclass Derived(Record):\n    def __post_init__(self):\n        print('derived')\nrecord = Derived()\nprint('constructed')\nrecord.__post_init__()\nRecord.__post_init__(record)\nDerived.__post_init__ = lambda self: print('replacement')\ngetattr(record, '__post_init__')()\n",
+      "stdout": "constructed\nderived\noriginal\nreplacement\n"
+    }
+  ]
+}
