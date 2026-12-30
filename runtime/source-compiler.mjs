@@ -122,10 +122,7 @@ class Compiler {
     if (node.kind === "Class") {
       scope.locals.add("__module__");
       scope.locals.add("__qualname__");
-      if (node.genericParameters) {
-        scope.locals.add("__type_params__");
-        node.genericParameters.forEach(parameter => scope.uses.add(parameter.name));
-      }
+      if (node.genericParameters) scope.locals.add("__type_params__");
     }
     if (this.classes && node.kind === "Class" && docstring(node)) scope.locals.add("__doc__");
     const binding = (name, site) => {
@@ -197,7 +194,7 @@ class Compiler {
       if (value.kind === "GenericDeclaration") {
         if (value.declaration.kind === "Class") {
           value.parameters.forEach(visit);
-          value.declaration.genericParameters = value.parameters;
+          value.declaration.genericParameters = true;
           value.declaration.bases = [...value.declaration.bases,
             {kind: "GenericBase", parameters: value.parameters, span: value.span}];
         }
@@ -1054,8 +1051,7 @@ class Compiler {
         emit(node, "install-annotations");
       }
       if (entry && node.genericParameters) {
-        for (const parameter of node.genericParameters) emit(parameter, "load", parameter.name);
-        emit(node, "build-tuple", node.genericParameters.length);
+        emit(node, "load-class-type-parameters");
         emit(node, "store", "__type_params__");
       }
       for (const value of nodes) expression ? expr(value) : statement(value);

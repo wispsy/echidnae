@@ -186,10 +186,14 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       if (name === "object") return classes.root();
       if (name === "Ellipsis") return allocate(EllipsisValue);
       if (name === "NoDefault") return allocate(NoDefaultValue);
-      if (name === "typing.Generic") return classes.create("Generic", "Generic", "typing", [], new Map([
-        ["__module__", values.string(Array.from("typing", char => char.codePointAt(0)))],
-        ["__slots__", values.tuple([])],
-      ]), objectType(), {dynamic: true, slotNames: [], staticAttributes: null});
+      if (name === "typing.Generic") {
+        const marker = values.string(Array.from("typing", char => char.codePointAt(0))); state.temporaries.push(marker);
+        const slots = values.tuple([]); state.temporaries.push(slots);
+        const hook = allocate(MethodWrapperValue, "classmethod", nativeBuiltin("Generic.__init_subclass__")); state.temporaries.push(hook);
+        return classes.create("Generic", "Generic", "typing", [], new Map([
+          ["__module__", marker], ["__slots__", slots], ["__init_subclass__", hook],
+        ]), objectType(), {dynamic: true, slotNames: [], staticAttributes: null});
+      }
       return allocate(BuiltinValue, name);
     };
     if (moduleContext) return moduleContext.builtin(name, make);
@@ -928,14 +932,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
             const cell = allocate(Cell); state.temporaries.push(cell); setCell(cell, bodyDictionary); entries.push(["__classdictcell__", cell]);
           }
           const cell = frame.locals.get("@source:class"); if (cell) entries.push(["__classcell__", cell]);
-          const originalBases = frame.completion.originalBases;
-          if (originalBases) {
-            entries.push(["__orig_bases__", originalBases]);
-            const last = originalBases.items.at(-1);
-            if (last instanceof GenericAliasValue && last.origin instanceof ClassValue &&
-                last.origin.module === "typing" && last.origin === nativeBuiltin("typing.Generic"))
-              entries.push(["__parameters__", last.args]);
-          }
+          if (frame.completion.originalBases) entries.push(["__orig_bases__", frame.completion.originalBases]);
           const pending = classEnd({names: entries.map(([name]) => name), items: entries.map(([,value]) => value), position: 0, signal: signal.kind, value: returned});
           if (pending) dispatch(pending); return;
         }
@@ -1078,6 +1075,11 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
           hard("BYTECODE", "BytecodeError", "An implicit generic base requires type variables.");
         state.temporaries.push(parameters);
         stack.push(values.makeGenericAlias(nativeBuiltin("typing.Generic"), parameters));
+      } else if (op === "load-class-type-parameters") {
+        const base = frame.completion?.originalBases?.items.at(-1);
+        if (!(base instanceof GenericAliasValue) || base.origin !== nativeBuiltin("typing.Generic"))
+          hard("BYTECODE", "BytecodeError", "A generic class body requires its implicit base.");
+        stack.push(values.tuple(base.args.items));
       } else if (op === "make-type-var") {
         const capture = () => {
           const evaluator = stack.pop();

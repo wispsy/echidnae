@@ -19,7 +19,8 @@
     "LA436",
     "LA447",
     "LA448",
-    "LA450"
+    "LA450",
+    "LA451"
   ],
   "cases": [
     {
@@ -703,6 +704,15 @@
       "stage": "LA450",
       "source": "T = 'outer'\ndef make():\n    class Record[T, U: int = int]:\n        initial = T\n        item: U\n        def method(self):\n            return T, U\n    return Record\nrecord = make()\nt, u = record.__type_params__\nprint(T, record.__qualname__, record.initial is t, record().method() == (t, u))\nprint(record.__annotations__['item'] is u, record.__parameters__ == (t, u))\nbase, = record.__bases__\nprint(base.__module__, base.__name__, record.__orig_bases__[0].__origin__ is base)\nprint(make().__type_params__[0] is t, u.__bound__ is int, u.__default__ is int)\n",
       "stdout": "outer make.<locals>.Record True True\nTrue True\ntyping Generic True\nFalse True True\n",
+      "profiles": [
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "generic-class-bases-and-subclass-initializers",
+      "stage": "LA451",
+      "source": "events = []\nclass Parent:\n    def __init_subclass__(cls):\n        events.append((cls.__name__, hasattr(cls, '__parameters__')))\n        super().__init_subclass__()\nclass Record[T](Parent, list[T]):\n    T = 'class'\n    own = __type_params__\n    item: T\n    def method(self):\n        return T\nt, = Record.__type_params__\nbases = Record.__bases__\noriginal = Record.__orig_bases__\nprint(bases[0] is Parent, bases[1] is list, bases[2].__name__)\nprint(original[1].__origin__ is list, original[1].__args__[0] is t)\nprint(Record.own is Record.__type_params__, Record.__parameters__ is Record.__type_params__)\nprint(Record.__annotations__['item'], Record().method() is t, events)\nclass Stop:\n    def __init_subclass__(cls):\n        pass\nclass Stopped[T](Stop):\n    pass\nprint(hasattr(Stopped, '__parameters__'), Parent.__type_params__)\n",
+      "stdout": "True True Generic\nTrue True\nTrue False\nclass True [('Record', False)]\nFalse ()\n",
       "profiles": [
         "classes-source/1"
       ]

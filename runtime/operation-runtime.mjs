@@ -84,8 +84,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     }
     while (record.position < record.bases.length) {
       const base = record.bases[record.position];
-      if (base instanceof GenericAliasValue && base.origin instanceof ClassValue &&
-          base.origin.module === "typing" && base.origin.name === "Generic" && base.origin === classes.builtin("typing.Generic")) {
+      if (base instanceof GenericAliasValue && classes.isType(base.origin)) {
         record = {...record, resolved: [...record.resolved, base.origin],
           position: record.position + 1, changed: true};
         continue;
@@ -4556,6 +4555,17 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           if (callable.name === "object.__init_subclass__") {
             if (args.length !== 1 || keywords.length || !classes.isType(args[0])) python("TypeError", "__init_subclass__ takes no arguments");
             task = valueTask(null, site, completion); continue;
+          }
+          if (callable.name === "Generic.__init_subclass__") {
+            const [receiver] = args;
+            if (!(receiver instanceof ClassValue) || args.length !== 1 || keywords.length)
+              python("TypeError", receiver?.name + ".__init_subclass__() takes no keyword arguments");
+            const original = receiver.namespace.get("__orig_bases__"), own = receiver.namespace.get("__type_params__");
+            const parameters = values.isTuple(own) ? values.tuple(own.items) :
+              values.isTuple(original) ? values.typeParameters(original) : values.tuple([]);
+            task = attributeTask(receiver, "__parameters__", site, continuation("relay", {receiver: null, after: completion}),
+              depth, "set", null, null, parameters);
+            continue;
           }
           if (callable.name === "isinstance" && (args.length === 2 && !classes.isType(args[1]) || classes.needsAdvertised(args[0]) || classes.customCheck(args[1], "__instancecheck__") ||
               state.frames.at(-1).pool.code.version === 5 && values.isSequenceType(args[1], "tuple"))) {
