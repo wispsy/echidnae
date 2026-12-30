@@ -620,12 +620,18 @@ export class ValueRuntime {
       }
     }
   }
-  startsWithText(receiver, prefix) {
+  textHasAffix(receiver, affix, lower, upper, suffix) {
     this.charge(1);
-    if (prefix.points.length > receiver.points.length) return false;
-    return prefix.points.every((point, index) => {
+    const length = BigInt(receiver.points.length);
+    const relative = index => index < -length ? 0n : index < 0n ? index + length : index;
+    const start = relative(lower), stop = upper === null ? length : relative(upper);
+    const end = stop > length ? length : stop;
+    const size = BigInt(affix.points.length);
+    if (size > end - start) return false;
+    const offset = Number(suffix ? end - size : start);
+    return affix.points.every((point, index) => {
       this.charge(1);
-      return receiver.points[index] === point;
+      return receiver.points[offset + index] === point;
     });
   }
   findText(receiver, needle, lower, upper) {

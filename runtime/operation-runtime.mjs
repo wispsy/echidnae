@@ -546,6 +546,20 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (typeof raw === "bigint") return valueTask(raw, site, after);
     return unaryTask("index", operand, site, after, depth);
   };
+  const textAffix = (receiver, key, start, stop, name, site, after) => {
+    const suffix = name === "endswith", text = classes.payload(receiver), operand = classes.payload(key);
+    if (values.isString(operand)) return valueTask(values.textHasAffix(text, operand, start, stop, suffix), site, after);
+    if (!values.isTuple(operand))
+      python("TypeError", name + " first arg must be str or a tuple of str, not " + classes.typeOf(key).name);
+    for (const candidate of operand.items) {
+      charge(1);
+      const affix = classes.payload(candidate);
+      if (!values.isString(affix))
+        python("TypeError", "tuple for " + name + " must only contain str, not " + classes.typeOf(candidate).name);
+      if (values.textHasAffix(text, affix, start, stop, suffix)) return valueTask(true, site, after);
+    }
+    return valueTask(false, site, after);
+  };
   const textCount = value => {
     if (value < -(1n << 63n) || value >= 1n << 63n) python("OverflowError", "Python int too large to convert to C ssize_t");
     return value;
@@ -1507,8 +1521,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       } else if (completion.kind === "subclass-result") value = completion.receiver;
       else if (completion.kind === "item-result") value = null;
       else if (completion.kind === "index-result") {
+        const type = completion.after?.kind === "text-affix-bound" ? classes.typeOf(value).name : null;
         value = classes.payload(value);
-        if (typeof value !== "bigint" && typeof value !== "boolean") python("TypeError", "__index__ returned a non-integer value");
+        if (typeof value !== "bigint" && typeof value !== "boolean")
+          python("TypeError", type === null ? "__index__ returned a non-integer value" : "__index__ returned non-int (type " + type + ")");
         if (typeof value === "boolean") value = values.int(BigInt(value));
       } else if (completion.kind === "format-result") {
         if (!values.isString(classes.payload(value))) {
@@ -2021,6 +2037,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         return textIndex(stop, site, continuation("text-find-bound", {...completion, start: value}), depth);
       const index = values.findText(classes.payload(receiver), key, start ?? value, start === null ? null : value);
       return valueTask(index, site, after);
+    }
+    if (completion?.kind === "text-affix-bound") {
+      const {receiver, key, start, stop, name, depth, after} = completion;
+      if (start === null && stop !== null)
+        return textIndex(stop, site, continuation("text-affix-bound", {...completion, start: value}), depth);
+      return textAffix(receiver, key, start ?? value, start === null ? null : value, name, site, after);
     }
     if (completion?.kind === "text-replace-count") {
       const {receiver, oldText, newText, after} = completion, text = classes.payload(receiver);
@@ -3779,14 +3801,16 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             continue;
           }
           if (operation === "index") {
+            const sliceError = completion?.kind === "text-affix-bound" ?
+              "slice indices must be integers or None or have an __index__ method" : null;
             if (!userProtocol(value)) {
-              if (typeof value !== "bigint" && typeof value !== "boolean") python("TypeError", "An integer index is required");
+              if (typeof value !== "bigint" && typeof value !== "boolean") python("TypeError", sliceError ?? "An integer index is required");
               task = deliver(typeof value === "boolean" ? values.int(BigInt(value)) : value, completion, site); continue;
             }
             charge(1);
             if (++depth > maxDepth) python("RecursionError", "maximum implicit index dispatch depth exceeded");
             const plan = classes.special(value, "__index__");
-            if (!plan) python("TypeError", "Instance has no integer-index type slot");
+            if (!plan) python("TypeError", sliceError ?? "Instance has no integer-index type slot");
             const finish = continuation("index-result", {receiver: value, after: completion});
             if (plan.kind === "value") task = callTask(plan.value, [], [], [], site, finish, depth);
             else task = callTask(plan.callable, plan.args, [], [], site,
@@ -4141,15 +4165,15 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
                 if (rest.length !== 1) python("TypeError", "str.format_map() takes exactly one argument (" + rest.length + " given)");
                 task = textFormat.start(original, [], [], [], site, completion, depth, rest[0]); continue;
               }
-              if (nativeName === "startswith") {
-                if (keywords.length) python("TypeError", "str.startswith() takes no keyword arguments");
-                if (!rest.length) python("TypeError", "startswith() takes at least 1 argument (0 given)");
-                const prefix = classes.payload(rest[0]);
-                if (rest.length > 1 || values.isTuple(prefix))
-                  hard("UNSUPPORTED", "UnsupportedOperationError", "This startswith argument shape is outside the adopted profile.");
-                if (!values.isString(prefix))
-                  python("TypeError", "startswith first arg must be str or a tuple of str, not " + classes.typeOf(rest[0]).name);
-                task = valueTask(values.startsWithText(receiver, prefix), site, completion); continue;
+              if (nativeName === "startswith" || nativeName === "endswith") {
+                if (keywords.length) python("TypeError", "str." + nativeName + "() takes no keyword arguments");
+                if (!rest.length) python("TypeError", nativeName + " expected at least 1 argument, got 0");
+                if (rest.length > 3) python("TypeError", nativeName + " expected at most 3 arguments, got " + rest.length);
+                const [key, start, stop = null] = rest;
+                task = start == null && stop === null ? textAffix(original, key, 0n, null, nativeName, site, completion) :
+                  textIndex(start ?? 0n, site, continuation("text-affix-bound", {receiver: original, key, stop,
+                    start: null, name: nativeName, depth, after: completion}), depth);
+                continue;
               }
               if (nativeName === "find") {
                 if (keywords.length || rest.length < 1 || rest.length > 3) python("TypeError", "Invalid find() arguments");
