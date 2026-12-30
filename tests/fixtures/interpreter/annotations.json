@@ -31,7 +31,8 @@
     "LA484",
     "LA495",
     "LA496",
-    "LA497"
+    "LA497",
+    "LA507"
   ],
   "cases": [
     {
@@ -879,6 +880,16 @@
       "stage": "LA497",
       "source": "type Packet[T, *Ts = *tuple[str, bytes]] = list[tuple[T, *Ts]]\ntype Callback[**P = [int, str]] = list[tuple[bool, P]]\npacket, callback = Packet.__value__, Callback.__value__\nprint(packet[int].__args__[0].__args__[1] == [str, bytes])\nprint(packet[int, float].__args__[0].__args__ == (int, float))\nprint(callback[()].__args__[0].__args__ == (bool, (int, str)))\nprint(callback[bytes].__args__[0].__args__ == (bool, (bytes,)))\n",
       "stdout": "True\nTrue\nTrue\nTrue\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "declared-variadic-forwarding-defers-substitution",
+      "stage": "LA507",
+      "source": "type Target[*Args] = tuple[*Args]\ntype Forward[*Pack = *tuple[str]] = Target[*Pack]\nparameter, = Forward.__type_params__\nprint(Forward[()].__args__ == (), Forward[int].__args__ == (int,))\nprint(Forward.__value__.__origin__ is Target)\nprint(Forward.__value__.__parameters__ == (parameter,))\nprint(Forward.__value__ is Forward.__value__)\n",
+      "stdout": "True True\nTrue\nTrue\nTrue\n",
       "profiles": [
         "core-source/1",
         "classes-source/1"
