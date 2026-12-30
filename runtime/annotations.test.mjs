@@ -18,6 +18,16 @@ test("variadic type parameter errors select the declaration diagnostic", () => {
 });
 
 const cases = [
+  {name: "variadic type parameter default", result: "7", source: `
+def compute():
+    print("evaluating")
+    return [7]
+def read[**P = compute()]():
+    return P
+parameter = read()
+print(parameter.__default__[0])
+print(parameter.__default__[0])
+`},
   {name: "class annotation", result: "{'row': [7]}", source: `
 def compute():
     print("evaluating")

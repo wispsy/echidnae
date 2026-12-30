@@ -139,6 +139,8 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
   const typeParameterOutput = "True True True\nSeries[int] tuple[int, str, ...] tuple[bool, str, ...]\n(7, 'ms') True\nTrue True\n";
   const genericClassSource = readFileSync(resolve(root, "examples/interpreter_generic_class_report.py"), "utf8");
   const genericClassOutput = "[7, 11] True\nTrue\nTrue\n[2, 4] True\nTrue True\n";
+  const variadicSource = readFileSync(resolve(root, "examples/interpreter_variadic_type_parameter_report.py"), "utf8");
+  const variadicOutput = "7 True\nTrue True\nFalse ['Items', 'Signature']\nTrue True\ntuple[int] True\n";
   const annotationlibCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/annotationlib.json"), "utf8"));
   const annotationlibCase = annotationlibCorpus.cases.find(item => item.id === "installed-annotation-formats");
   assert.ok(annotationlibCase, "Installed annotation formats fixture is missing");
@@ -257,7 +259,8 @@ for (const languageProfile of ['core-source/1', 'classes-source/1']) {
     [${JSON.stringify(typeParameterSource)}, ${JSON.stringify(typeParameterOutput)}]];
   if (languageProfile === 'classes-source/1')
     reports.push([${JSON.stringify(annotationSource)}, ${JSON.stringify(annotationOutput)}],
-      [${JSON.stringify(genericClassSource)}, ${JSON.stringify(genericClassOutput)}]);
+      [${JSON.stringify(genericClassSource)}, ${JSON.stringify(genericClassOutput)}],
+      [${JSON.stringify(variadicSource)}, ${JSON.stringify(variadicOutput)}]);
   for (const [source, expected] of reports) {
     const compiled = await compileProfileSource(source, {
       languageProfile, profile: templateProfile, libraries: loadLibraries(templateProfile)

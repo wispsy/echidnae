@@ -424,14 +424,14 @@ class Parser {
     try { this.expect("="); value = this.expression(); }
     finally { this.typeExpression = before; }
     const alias = this.node("TypeAlias", start, {name: name.value, value, parameters: typeParameters?.parameters ?? []});
-    return typeParameters?.variadic ? this.defer("Type alias parameters are not adopted.", alias) : alias;
+    return typeParameters?.starredDefault ? this.defer("Starred type parameter defaults are not adopted.", alias) : alias;
   }
   typeParameters() {
     if (!this.eat("[")) return null;
     const before = this.typeExpression; this.typeExpression = true;
     const parameters = [];
     const names = new Set();
-    let variadic = false, defaultSeen = false;
+    let defaultSeen = false;
     try {
       do {
         const prefix = this.eat("*") || this.eat("**"), parameter = this.name();
@@ -440,7 +440,6 @@ class Parser {
         names.add(parameter.value);
         const parameterKind = prefix?.value === "*" ? "TypeVarTuple" : prefix ? "ParamSpec" : "TypeVar";
         let bound = null, defaultValue = null, starredDefault = false;
-        if (prefix) variadic = true;
         if (this.eat(":")) {
           if (prefix) this.fail("cannot use bound with " + parameterKind, parameter);
           bound = this.expression();
@@ -457,7 +456,7 @@ class Parser {
       } while (!this.at("]"));
       this.expect("]");
     } finally { this.typeExpression = before; }
-    return {parameters, variadic};
+    return {parameters, starredDefault: parameters.some(parameter => parameter.starredDefault)};
   }
   qualified() {
     let name = this.name().value;
@@ -633,7 +632,7 @@ class Parser {
     const definition = this.node("Function", start, {name, params, body,
       ...(typeParameters ? {typeParameters: typeParameters.parameters} : {}),
       ...(returns ? {returns} : {}), ...(decorators.length ? {decorators} : {})}, body.at(-1));
-    return typeParameters?.variadic ? this.defer("Variadic function type parameters are not adopted.", definition) : definition;
+    return typeParameters?.starredDefault ? this.defer("Starred type parameter defaults are not adopted.", definition) : definition;
   }
   delimitedDiagnostic(message, token, end, joined = false) {
     const syntax = this.diagnostic(message, token.span);
@@ -905,7 +904,7 @@ class Parser {
       ...((keywords.some(item => item.name !== "metaclass") || bases.some(item => item.kind === "StarredArgument")) ? {keywords} : metaclass ? {metaclass} : {}),
       ...(decorators.length ? {decorators} : {})}, body.at(-1));
     if (repeated) this.keywordErrors.push({node: value, site: repeated});
-    return typeParameters?.variadic ? this.defer("Variadic class type parameters are not adopted.", value) : value;
+    return typeParameters?.starredDefault ? this.defer("Starred type parameter defaults are not adopted.", value) : value;
   }
   branch(keyword = "if") {
     const start = this.expect(keyword), completed = this.completedCompound;
