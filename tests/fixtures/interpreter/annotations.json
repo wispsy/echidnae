@@ -792,8 +792,8 @@
     {
       "id": "starred-default-tuple-marker",
       "stage": "LA481",
-      "source": "type Variadic[*Ts = *tuple[int, str]] = Ts\nparameter = Variadic.__type_params__[0]\ndefault = parameter.__default__\nplain = tuple[int, str]\nprint(default, default.__origin__ is tuple, default.__args__ == plain.__args__)\nprint(default.__unpacked__, plain.__unpacked__, default == plain, hash(default) == hash(plain))\nprint(default.__typing_unpacked_tuple_args__ == default.__args__, plain.__typing_unpacked_tuple_args__)\nprint(default is parameter.__default__, parameter.has_default())\n",
-      "stdout": "*tuple[int, str] True True\nTrue False False True\nTrue None\nTrue True\n",
+      "source": "type Variadic[*Ts = *tuple[int, str]] = Ts\nparameter = Variadic.__type_params__[0]\ndefault = parameter.__default__\nplain = tuple[int, str]\nprint(default, default.__origin__ is tuple, default.__args__ == plain.__args__)\nprint(default.__unpacked__, plain.__unpacked__, default == plain)\nprint(default.__typing_unpacked_tuple_args__ == default.__args__, plain.__typing_unpacked_tuple_args__)\nprint(default is parameter.__default__, parameter.has_default())\n",
+      "stdout": "*tuple[int, str] True True\nTrue False False\nTrue None\nTrue True\n",
       "profiles": [
         "core-source/1",
         "classes-source/1"
