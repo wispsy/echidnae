@@ -36,34 +36,45 @@ def constructor_observations():
             raise AssertionError('Expected invalid renderer placement or grid.')
 
 
-def layout_observations():
+def layout_case(index):
     grid = Grid(8, 5)
-    layout = grid.resolve({
-        'child': right_of('anchor', width=2, height=1, gap=1),
-        'anchor': at(1, 0, 2, 1),
-        'center': center_in(width=2, height=1),
-    })
-    for name, rect in layout.rects.items():
-        print(name, rect.x, rect.y, rect.width, rect.height)
-    print(layout.columns, layout.rows)
-    tests = (
-        {'first': right_of('missing', width=1, height=1)},
-        {'first': right_of('second', width=1, height=1),
-         'second': right_of('first', width=1, height=1)},
-        {'first': right_of('first', width=1, height=1)},
-        {'first': at(0, 0, 2, 2), 'second': at(1, 0, 2, 2)},
-        {'first': at(7, 0, 2, 1)},
-    )
-    for placements in tests:
-        try:
-            grid.resolve(placements)
-        except LayoutError as error:
-            print(type(error).__name__, str(error))
-        else:
-            raise AssertionError('Invalid layout resolved.')
-    overlapping = Grid(2, 2, allow_overlap=True).resolve(
-        {'first': at(0, 0, 1, 1), 'second': at(0, 0, 1, 1)})
-    print(tuple(overlapping.rects), overlapping.rects['second'].x)
+    if index == 0:
+        layout = grid.resolve({
+            'child': right_of('anchor', width=2, height=1, gap=1),
+            'anchor': at(1, 0, 2, 1),
+            'center': center_in(width=2, height=1),
+        })
+        for name, rect in layout.rects.items():
+            print(name, rect.x, rect.y, rect.width, rect.height)
+        print(layout.columns, layout.rows)
+        return
+    if index == 6:
+        overlapping = Grid(2, 2, allow_overlap=True).resolve(
+            {'first': at(0, 0, 1, 1), 'second': at(0, 0, 1, 1)})
+        print(tuple(overlapping.rects), overlapping.rects['second'].x)
+        return
+    if index == 1:
+        placements = {'first': right_of('missing', width=1, height=1)}
+    elif index == 2:
+        placements = {'first': right_of('second', width=1, height=1),
+                      'second': right_of('first', width=1, height=1)}
+    elif index == 3:
+        placements = {'first': right_of('first', width=1, height=1)}
+    elif index == 4:
+        placements = {'first': at(0, 0, 2, 2), 'second': at(1, 0, 2, 2)}
+    else:
+        placements = {'first': at(7, 0, 2, 1)}
+    try:
+        grid.resolve(placements)
+    except LayoutError as error:
+        print(type(error).__name__, str(error))
+    else:
+        raise AssertionError('Invalid layout resolved.')
+
+
+def layout_observations():
+    for index in range(7):
+        layout_case(index)
 
 
 def renderer_observations():

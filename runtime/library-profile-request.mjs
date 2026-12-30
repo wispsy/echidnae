@@ -1,4 +1,5 @@
 import {compileProfileSource} from "./library-profiles.mjs";
+import {qualifyLayout} from "./layout-qualification.mjs";
 import {ModuleSession} from "./module-session.mjs";
 import {compileSourceModules} from "./source-modules.mjs";
 
@@ -12,6 +13,11 @@ export async function runLibraryProfileRequest(request) {
         libraries: request.libraries, host: request.host, ...request.compileOptions});
     registry = result.registry;
     session = new ModuleSession(registry, {memoryLimits: request.memoryLimits});
+    if (request.layoutEntries) {
+      const observations = await qualifyLayout(session, request.layoutEntries, request.options);
+      response = {ok: true, ...observations};
+      return response;
+    }
     const activation = session.start(request.options, text => { stdout += text; });
     if (request.quantum) {
       while (activation.advance(request.quantum).state === "parked") {

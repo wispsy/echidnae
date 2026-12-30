@@ -333,13 +333,16 @@ def renderer_constructor_programs(sources, expected):
 
 def renderer_layout_programs(sources, expected):
     workload = WORKLOAD.read_text(encoding='utf-8')
-    observation = next(node for node in ast.parse(workload).body
-                       if isinstance(node, ast.FunctionDef) and node.name == 'layout_observations')
+    observation = [ast.get_source_segment(workload, node) for node in ast.parse(workload).body
+                   if isinstance(node, ast.FunctionDef) and node.name in ('layout_case', 'layout_observations')]
     programs = []
     for variant, layout in sources['spatial_ui.layout'].items():
         lines = layout.splitlines(keepends=True)
         sections = []
         for node in ast.parse(layout).body:
+            # These declarations are outside the selected default-width workload.
+            if getattr(node, 'name', None) in {'Breakpoint', '_dimension', 'left_of', 'above', 'below'}:
+                continue
             if isinstance(node, (ast.Expr, ast.Import)):
                 continue
             if isinstance(node, ast.ImportFrom) and node.module in ('collections.abc', 'typing'):
@@ -356,14 +359,28 @@ def renderer_layout_programs(sources, expected):
             sections.append(''.join(section))
         # The excerpt selects default-width layout. It stitches the pinned
         # definitions together while leaving their method bodies intact.
-        source = '\n'.join(sections + [ast.get_source_segment(workload, observation), 'layout_observations()\n'])
-        programs.append({'id': f'grid-layout:{variant}', 'source': source, 'stdout': expected})
+        source = '\n'.join(sections + observation) + '\n'
+        programs.append({'id': f'grid-layout:{variant}', 'source': source, 'stdout': expected, 'layout_entries': 7})
     return programs
 
 
 def interpreter_layout(sources, expected, target, channel):
     programs = renderer_layout_programs(sources, expected)
-    host, observations = stage_observations(programs, target, channel, 'spatial-ui-layout/1', worker_timeout=25_000)
+    host, observations = stage_observations(programs, target, channel, 'spatial-ui-layout/1', worker_timeout=45_000)
+    staged = {}
+    for program in programs:
+        result = observations[program['id']]
+        if (not result['ok'] or result['stdout'] != expected or not result['cancelled'] or
+                len(result['measurements']) != 8):
+            raise ValueError(f"Unexpected staged layout observation: {result}")
+        if any(result['closed'][key] for key in ('bytes', 'objects', 'roots', 'frames', 'external')):
+            raise ValueError('Staged layout probe retained interpreter state.')
+        staged[program['id']] = result['measurements']
+
+    complete = [{key: value for key, value in program.items() if key != 'layout_entries'} for program in programs]
+    for program in complete:
+        program['source'] += 'layout_observations()\n'
+    _, observations = stage_observations(complete, target, channel, 'spatial-ui-layout/1', worker_timeout=25_000)
     variants = {}
     for program in programs:
         result = observations[program['id']]
@@ -378,7 +395,7 @@ def interpreter_layout(sources, expected, target, channel):
     original, reduced = variants.values()
     if original != reduced:
         raise ValueError('Layout variants reached different boundaries.')
-    return {'host': host, 'equal': original['equal'], 'variants': variants}
+    return {'host': host, 'equal': original['equal'], 'variants': variants, 'staged': staged}
 
 
 def layout_graph_program():
@@ -400,7 +417,9 @@ def stage_observations(programs, target, channel, profile_id, *, worker_timeout=
                  for item in profile['modules']]
     cases = [{'id': item['id'], 'source': item['source'], 'profile': profile_id,
               'libraries': libraries, 'compileOptions': {'languageProfile': 'classes-source/1'},
-              'options': {'maxSteps': 100000, 'maxWork': 100000000}} for item in programs]
+              'options': {'maxSteps': 100000, 'maxWork': 100000000},
+              **({'layoutEntries': item['layout_entries']} if 'layout_entries' in item else {})}
+             for item in programs]
     return run_interpreter_cases(cases, target, channel, worker_timeout=worker_timeout)
 
 
