@@ -20,11 +20,12 @@ from echidnae.python.interpreter import build_interpreter, read_interpreter
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False, annotations=False, require_installed=False):
+def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False, annotations=False,
+          spatial_records=False, require_installed=False):
     if require_installed:
         assert not Path(echidnae.python.__file__).resolve().is_relative_to(ROOT)
     profile = 'pattern-abcs/1' if pattern_abcs else 'operator/1'
-    language = {'language_profile': 'classes-source/1'} if pattern_abcs or annotations else {}
+    language = {'language_profile': 'classes-source/1'} if pattern_abcs or annotations or spatial_records else {}
     templates = templatelib or annotations
     missing = 'from collections.abc import Mapping' if pattern_abcs else 'import operator'
     program = None
@@ -38,6 +39,12 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
         case = next(case for case in corpus['cases'] if case['id'] == 'abc-pattern-composed-installed-report')
         program, expected = case['source'], case['stdout']
         assert subprocess.check_output([sys.executable, '-I', '-c', program], text=True, timeout=5) == expected
+    elif spatial_records:
+        assert sys.version_info[:3] == (3, 14, 7)
+        profile, missing = 'spatial-ui-records/1', 'from spatial_ui.motion import Transition'
+        corpus = json.loads((ROOT / 'tests/fixtures/interpreter/records.json').read_bytes())
+        case = next(case for case in corpus['cases'] if case['id'] == 'spatial-ui-original-motion-installed')
+        program, expected = case['source'], case['stdout']
     elif colorsys:
         assert sys.version_info[:3] == (3, 14, 7)
         profile, missing = 'colorsys-hsv/1', 'from colorsys import rgb_to_hsv'
@@ -70,6 +77,11 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
             assert not package['imports'] and not module['imports']
             notice_path = root / 'site/nested/full' / module['notice']['path']
             assert notice_path.read_bytes() == (ROOT / 'runtime/licenses/CPYTHON.txt').read_text(encoding='utf-8').encode()
+        if spatial_records:
+            for record in full['libraries']:
+                if record['name'] in ('spatial_ui.geometry', 'spatial_ui.motion'):
+                    notice_path = root / 'site/nested/full' / record['notice']['path']
+                    assert notice_path.read_bytes() == (ROOT / 'runtime/licenses/SPATIAL-UI.txt').read_text(encoding='utf-8').encode()
         reduced = build_interpreter(source, core_engine, root / 'reduced', title='Reduced library profile', **language)
         bad = build_interpreter(source, full_engine, root / 'site/bad', title='Changed library', **language)
         damaged_record = bad['libraries'][-1] if templates else bad['libraries'][0]
@@ -123,6 +135,7 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
                         run(full_page, program, expected)
                         checks.append({'colorsys-hsv/1': 'installed-colorsys-palette',
                                        'pattern-abcs/1': 'installed-abc-eligibility-report',
+                                       'spatial-ui-records/1': 'installed-original-spatial-ui-records',
                                        'templatelib/1': 'installed-annotation-report' if annotations else 'installed-template-report'}[profile])
                     else:
                         run(full_page, 'import operator\nprint(operator.add(9007199254740993,1))', '9007199254740994\n')
@@ -214,11 +227,12 @@ if __name__ == '__main__':
     selection.add_argument('--colorsys', action='store_true')
     selection.add_argument('--templatelib', action='store_true')
     selection.add_argument('--annotations', action='store_true')
+    selection.add_argument('--spatial-records', action='store_true')
     parser.add_argument('--require-installed', action='store_true')
     parser.add_argument('--report', type=Path, default=Path('build/library-console-browser-report.json'))
     args = parser.parse_args()
     report = smoke(args.channel, pattern_abcs=args.pattern_abcs, colorsys=args.colorsys, templatelib=args.templatelib,
-                   annotations=args.annotations, require_installed=args.require_installed)
+                   annotations=args.annotations, spatial_records=args.spatial_records, require_installed=args.require_installed)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     print(json.dumps(report['summary']))

@@ -19,19 +19,37 @@ ROOT = Path(__file__).resolve().parent
 CORPUS = ROOT.parent / 'tests/fixtures/interpreter/classes.json'
 
 
-def reference_case(case):
-    if not case.get('modules'):
+def reference_case(case, profile_modules=()):
+    modules = [*case.get('modules', ()), *profile_modules]
+    if not modules:
         return reference(case['source'], 'sources/app.py')
     # Trusted synthetic registry fixtures get real isolated Python imports.
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
-        for module in case['modules']:
+        for module in modules:
             parts = module['name'].split('.')
             path = root.joinpath(*parts, '__init__.py') if module.get('package') else root.joinpath(*parts).with_suffix('.py')
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(module['source'], encoding='utf-8')
         source = "__import__('sys').path.insert(0, " + repr(str(root)) + ')\n' + case['source']
         return reference(source, 'sources/app.py')
+
+
+def reference_library_modules(corpus):
+    names = corpus.get('reference_library_modules', ())
+    if not names:
+        return []
+    lock = ROOT.parent / 'packages/python/echidnae-python/src/echidnae/python/_library_lock.py'
+    profile = runpy.run_path(str(lock))['LIBRARY_PROFILES'][corpus['library_profile']]
+    modules = {module['name']: module for module in profile['modules']}
+    result = []
+    for name in names:
+        module = modules[name]
+        source = (ROOT / module['source']['path']).read_bytes().replace(b'\r\n', b'\n')
+        if hashlib.sha256(source).hexdigest() != module['source']['sha256']:
+            raise ValueError(f'Reference module {name!r} differs from its profile lock.')
+        result.append({'name': name, 'package': module['package'], 'source': source.decode('utf-8')})
+    return result
 
 
 def case_partition(cases, index=1, count=1):
@@ -49,10 +67,11 @@ def references(corpus_path=CORPUS, case_shard=1, case_shards=1):
     if corpus.get('reference_version') and platform.python_version() != corpus['reference_version']:
         raise AssertionError('The corpus requires its explicitly pinned reference version.')
     selected = case_partition(corpus['cases'], case_shard, case_shards)
+    modules = reference_library_modules(corpus)
     records = []
     for case in selected:
         try:
-            actual = reference_case(case)
+            actual = reference_case(case, modules)
         except (subprocess.CalledProcessError, subprocess.TimeoutExpired) as error:
             detail = f'exit {error.returncode}' if isinstance(error, subprocess.CalledProcessError) else f'timeout after {error.timeout}s'
             raise RuntimeError(f"Reference case {case['id']!r} failed ({detail})") from error
@@ -85,7 +104,8 @@ def cached_references(corpus_path, cache_dir=None, case_shard=1, case_shards=1):
     cache_dir = Path(cache_dir or os.environ.get('POCKET_PYTHON_REFERENCE_CACHE',
                                                 ROOT.parent / 'build/reference-cache'))
     raw = corpus_path.read_bytes()
-    selected = case_partition(json.loads(raw)['cases'], case_shard, case_shards)
+    corpus = json.loads(raw)
+    selected = case_partition(corpus['cases'], case_shard, case_shards)
     identity = {
         'corpus': hashlib.sha256(raw).hexdigest(),
         'case_partition': {'index': case_shard, 'count': case_shards},
@@ -97,6 +117,8 @@ def cached_references(corpus_path, cache_dir=None, case_shard=1, case_shards=1):
     def digest(value):
         return hashlib.sha256(json.dumps(value, sort_keys=True).encode('utf-8')).hexdigest()
 
+    if corpus.get('reference_library_modules'):
+        identity['reference_library_modules'] = digest(reference_library_modules(corpus))
     key = digest(identity)
     prefix = f'{corpus_path.stem}-part-{case_shard}-of-{case_shards}'
     path = cache_dir / f'{prefix}-{key}.json'
@@ -151,7 +173,8 @@ def check(target, channel=None, corpus_path=CORPUS, stages=None, stepped=False, 
         'notice': 'Synthetic class fixture notice\n', 'source': case['source']}] +
         [{**module, 'notice': 'Synthetic class fixture notice\n'} for module in case.get('modules', [])],
         'compileOptions': {'languageProfile': report['profile']},
-        'options': {'maxSteps': 50000, 'maxWork': 20000000}, **({'parked': True} if parked else {})} for case in cases]
+        'options': {'maxSteps': 50000, 'maxWork': 20000000, **case.get('options', {})},
+        **({'parked': True} if parked else {})} for case in cases]
     if library_profile := corpus.get('library_profile'):
         lock = ROOT.parent / 'packages/python/echidnae-python/src/echidnae/python/_library_lock.py'
         profiles = runpy.run_path(str(lock))['LIBRARY_PROFILES']

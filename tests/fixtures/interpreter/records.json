@@ -1,0 +1,87 @@
+{
+  "schema_version": 1,
+  "suite": "interpreter-records/1",
+  "profile": "classes-source/1",
+  "reference_version": "3.14.7",
+  "implemented_stages": [
+    "LA438",
+    "LA439",
+    "LA440"
+  ],
+  "cases": [
+    {
+      "id": "bound-post-init-reads-initialized-slots",
+      "stage": "LA438",
+      "source": "class Point:\n    __slots__ = ('x', 'y')\n    def __init__(self, x, y):\n        object.__setattr__(self, 'x', x)\n        object.__setattr__(self, 'y', y)\n        self.__post_init__()\n    def __post_init__(self):\n        if type(self.x) is not int:\n            raise TypeError('x must be an integer')\n        print(self.x, self.y, hasattr(self, '__dict__'))\nPoint(2, 5)\nPoint(True, 7)\n",
+      "stdout": "2 5 False\n",
+      "error_type": "TypeError",
+      "error_message": "x must be an integer"
+    },
+    {
+      "id": "post-init-is-an-explicit-bound-call",
+      "stage": "LA438",
+      "source": "class Record:\n    def __post_init__(self):\n        print('original')\nclass Derived(Record):\n    def __post_init__(self):\n        print('derived')\nrecord = Derived()\nprint('constructed')\nrecord.__post_init__()\nRecord.__post_init__(record)\nDerived.__post_init__ = lambda self: print('replacement')\ngetattr(record, '__post_init__')()\n",
+      "stdout": "constructed\nderived\noriginal\nreplacement\n"
+    },
+    {
+      "id": "frozen-slotted-record",
+      "stage": "LA439",
+      "source": "from dataclasses import dataclass, fields, FrozenInstanceError\n@dataclass(frozen=True, slots=True)\nclass Point:\n    x: int\n    y: int = 5\n    def __post_init__(self):\n        if type(self.x) is not int:\n            raise TypeError('x must be an integer')\n        print('post', self.x, self.y)\np = Point(y=7, x=2)\nprint(p, repr(p), p == Point(2, 7), hash(p) == hash((2, 7)))\nprint(p.__slots__, Point.__match_args__, hasattr(p, '__dict__'), fields(p)[1].default)\ntry:\n    p.x = 9\nexcept FrozenInstanceError as error:\n    print(str(error))\ntry:\n    del p.y\nexcept FrozenInstanceError as error:\n    print(str(error))\nPoint(True)\n",
+      "stdout": "post 2 7\npost 2 7\nPoint(x=2, y=7) Point(x=2, y=7) True True\n('x', 'y') ('x', 'y') False 5\ncannot assign to field 'x'\ncannot delete field 'y'\n",
+      "error_type": "TypeError",
+      "error_message": "x must be an integer"
+    },
+    {
+      "id": "record-factories-and-init-false",
+      "stage": "LA439",
+      "source": "from dataclasses import dataclass, field, fields\n\ndef make():\n    print('factory')\n    return []\n\n@dataclass(frozen=True, slots=True)\nclass Entry:\n    name: str\n    items: list = field(default_factory=make)\n    note: int = field(init=False, default=8)\n    size: int = field(init=False, repr=False, compare=False)\n    def __post_init__(self):\n        object.__setattr__(self, 'size', len(self.items))\na = Entry('a')\nb = Entry('b', [3])\nc = Entry('c')\nprint(a, b, c, a.items is c.items)\nprint(a.size, b.size, tuple(member.name for member in fields(a)))\n",
+      "stdout": "factory\nfactory\nEntry(name='a', items=[], note=8) Entry(name='b', items=[3], note=8) Entry(name='c', items=[], note=8) False\n0 1 ('name', 'items', 'note', 'size')\n"
+    },
+    {
+      "id": "plain-record-with-factory",
+      "stage": "LA439",
+      "source": "from dataclasses import dataclass, field\n@dataclass\nclass Builder:\n    count: int\n    nodes: list = field(default_factory=list)\na = Builder(2)\nb = Builder(2)\nprint(a == b, a.nodes is b.nodes, hasattr(a, '__dict__'))\na.nodes.append(4)\na.count = 3\nprint(a, b, a == b)\n",
+      "stdout": "True False True\nBuilder(count=3, nodes=[4]) Builder(count=2, nodes=[]) False\n"
+    },
+    {
+      "id": "record-default-order",
+      "stage": "LA439",
+      "source": "from dataclasses import dataclass\n@dataclass\nclass Invalid:\n    first: int = 1\n    second: int\n",
+      "stdout": "",
+      "error_type": "TypeError",
+      "error_message": "non-default argument 'second' follows default argument"
+    },
+    {
+      "id": "record-field-exclusive-defaults",
+      "stage": "LA439",
+      "source": "from dataclasses import field\nfield(default=None, default_factory=list)\n",
+      "stdout": "",
+      "error_type": "ValueError",
+      "error_message": "cannot specify both default and default_factory"
+    },
+    {
+      "id": "spatial-ui-original-geometry",
+      "stage": "LA440",
+      "source": "from spatial_ui.geometry import Point, Rect, Size\nrect = Rect(2, 3, 5, 7)\nprint(rect, rect.right, rect.bottom, rect.position == Point(2, 3), rect.size == Size(5, 7))\nprint(rect.contains(Rect(3, 4, 1, 1)), rect.overlaps(Rect(7, 3, 2, 3)))\ntry:\n    Rect(True, 3, 0, 7)\nexcept TypeError as error:\n    print(str(error))\ntry:\n    Size(0, 7)\nexcept ValueError as error:\n    print(str(error))\n",
+      "stdout": "Rect(x=2, y=3, width=5, height=7) 7 10 True True\nTrue False\nx must be an integer\nwidth must be at least 1\n",
+      "options": {
+        "maxWork": 100000000
+      }
+    },
+    {
+      "id": "spatial-ui-original-motion-installed",
+      "stage": "LA440",
+      "source": "from spatial_ui.motion import Transition\nprint(Transition(), Transition(easing='linear', duration=0))\nfor duration, easing in ((True, 'linear'), (2001, 'linear'), (2, 'slow')):\n    try:\n        Transition(duration, easing)\n    except (TypeError, ValueError) as error:\n        print(type(error).__name__, str(error))\n",
+      "stdout": "Transition(duration=260, easing='ease-out') Transition(duration=0, easing='linear')\nTypeError duration must be an integer\nValueError transition duration must not exceed 2000 milliseconds\nValueError unsupported transition easing\n",
+      "options": {
+        "maxWork": 100000000
+      }
+    }
+  ],
+  "library_profile": "spatial-ui-records/1",
+  "reference_library_modules": [
+    "spatial_ui",
+    "spatial_ui.geometry",
+    "spatial_ui.motion"
+  ]
+}
