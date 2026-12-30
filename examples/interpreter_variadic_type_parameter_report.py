@@ -30,3 +30,11 @@ pack = Defaulted.__type_params__[0]
 default = pack.__default__
 print(default, default.__unpacked__, default is pack.__default__)
 print(default.__typing_unpacked_tuple_args__ == (int, str))
+
+type Framed[Head, *Pack, Tail] = tuple[Head, *Pack, Tail]
+framed = Framed.__value__
+print(framed[int, bool, str], framed[int, str].__args__ == (int, str))
+
+type Signature[**P] = tuple[P, str]
+template = Signature.__value__
+print(template[[int, bool]] == template[int, bool], template[[]].__args__ == ((), str))

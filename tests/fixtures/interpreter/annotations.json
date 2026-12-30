@@ -27,7 +27,8 @@
     "LA477",
     "LA478",
     "LA481",
-    "LA483"
+    "LA483",
+    "LA484"
   ],
   "cases": [
     {
@@ -815,6 +816,16 @@
       "stage": "LA483",
       "source": "type Framed[Head, *Pack, Tail] = tuple[Head, *Pack, Tail]\ntemplate = Framed.__value__\nprint(template, template.__parameters__ == Framed.__type_params__)\nprint(template[int, str], template[int, bool, float, str])\nprint(template[int, bool, str].__args__ == (int, bool, str))\ntry:\n    template[int]\nexcept TypeError as exc:\n    print(exc)\ntype Bare[*Pack] = tuple[Pack]\ntry:\n    Bare.__value__[int]\nexcept TypeError as exc:\n    print(exc)\n",
       "stdout": "tuple[Head, typing.Unpack[Pack], Tail] True\ntuple[int, str] tuple[int, bool, float, str]\nTrue\nToo few arguments for tuple[Head, typing.Unpack[Pack], Tail]; actual 1, expected at least 2\nSubstitution of bare TypeVarTuple is not supported\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "paramspec-tuple-specialization",
+      "stage": "LA484",
+      "source": "type Signature[**P] = tuple[P, str]\ntemplate = Signature.__value__\nprint(template.__parameters__ == Signature.__type_params__)\nflat = template[int, bool]\nexplicit = template[[int, bool]]\nprint(flat, explicit == flat, explicit.__args__ == ((int, bool), str))\nprint(template[[int]], template[[]].__args__ == ((), str))\ntry:\n    template[()]\nexcept TypeError as exc:\n    print(exc)\n",
+      "stdout": "True\ntuple[(<class 'int'>, <class 'bool'>), str] True True\ntuple[(<class 'int'>,), str] True\nToo few arguments for tuple[P, str]\n",
       "profiles": [
         "core-source/1",
         "classes-source/1"
