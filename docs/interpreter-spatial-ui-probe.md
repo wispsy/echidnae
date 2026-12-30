@@ -108,14 +108,14 @@ acceptance remain separate from the live-record check.
 
 ### Renderer resource qualification
 
-The renderer comparison snapshots `static/runtime.js` and `static/live.js`
-from the pinned wheel. Shimify at the pinned revision accepts normalized
-relative `.txt` resources, so the explicit JavaScript grants are refused
-before bundling. An independent graph pass with the distribution metadata
-grant reports `collections.abc` resolution and the computed ASGI and server
-resource reads. Both original reads use `joinpath("static", name).read_bytes()`.
+The renderer comparison pins Shimify 0.3.2 and checks the digest and size of
+`static/runtime.js` and `static/live.js` against the original Spatial UI wheel.
+Shimify resolves the CPython `collections.abc` alias and admits the ASGI and
+development server's finite `joinpath("static", name).read_bytes()` expressions
+under two explicit binary grants.
 
-The original wheel still passes the renderer, event, fixture-input and
-live-record workload. A reduced renderer counts toward acceptance only when
-its manifest and copied resources match the pinned bytes and its output
-matches the original workload.
+On CPython 3.14.7, the original and reduced runs match markup, CSS, event
+bindings, callback execution, live configuration and fixture failure messages.
+The comparison runs the reduced entry point in isolation and verifies both
+copied assets before executing it. Renderer parity in Node, Chromium and the
+installed offline console is tracked in [#1497](https://github.com/wispsy/echidnae/issues/1497).
