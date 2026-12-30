@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "suite": "interpreter-renderer-text/1",
+  "profile": "classes-source/1",
+  "reference_version": "3.14.7",
+  "library_profile": "renderer-text/1",
+  "implemented_stages": [
+    "LA441",
+    "LA442",
+    "LA443"
+  ],
+  "cases": [
+    {
+      "id": "renderer-keys-and-attributes",
+      "stage": "LA441",
+      "source": "import re\nkey = re.compile(r'[a-zA-Z][a-zA-Z0-9_-]*\\Z')\ndata = re.compile(r'(?:aria|data)-[a-z][a-z0-9_.-]*\\Z')\nprint([bool(key.fullmatch(value)) for value in ('Title_1', '9Title', 'line\\n', 'é', '')])\nprint([bool(data.fullmatch(value)) for value in ('aria-label', 'data-a.b', 'data-A', 'metadata-a', 'data-a\\n')])\nprint(re.escape('a#-&é'))\n",
+      "stdout": "[True, False, False, False, False]\n[True, True, False, False, False]\na\\#\\-\\&é\n"
+    },
+    {
+      "id": "renderer-marker-unicode-offsets",
+      "stage": "LA441",
+      "source": "import re\nprefix = 'sui0d2a778f621bf2b04c24449b50df761bx'\npattern = re.compile(re.escape(prefix) + r'(\\d+)z')\ntext = 'é🙂' + prefix + '12z middle ' + prefix + '٢z'\nfor match in pattern.finditer(text):\n    print(match.start(), match.end(), match[1], match.span(1), match.group(0, 1)[1])\nprint(pattern.fullmatch(text), pattern.search('none'), pattern.fullmatch(prefix + '7z').group(1))\ntry:\n    pattern.search(text).group(2)\nexcept IndexError as error:\n    print(str(error))\n",
+      "stdout": "2 41 12 (38, 40) 12\n49 87 ٢ (85, 86) ٢\nNone None 7\nno such group\n"
+    },
+    {
+      "id": "renderer-parser-literals-and-callbacks",
+      "stage": "LA442",
+      "source": "from html.parser import HTMLParser\nclass Tracing(HTMLParser):\n    def handle_starttag(self, tag, attrs):\n        print('start', tag, attrs, self.get_starttag_text())\n    def handle_endtag(self, tag):\n        print('end', tag)\n    def handle_startendtag(self, tag, attrs):\n        print('empty', tag, attrs)\n    def handle_data(self, data):\n        print('data', repr(data))\n    def handle_comment(self, data):\n        print('comment', data)\n    def handle_decl(self, data):\n        print('decl', data)\n    def handle_pi(self, data):\n        print('pi', data)\np = Tracing(convert_charrefs=True)\np.feed('<!DOCTYPE html><?x?><DIV TiTle=\"x &amp; y\" DATA-a=')\np.feed(\"'v' disabled title=last>text &#x1f642; &nbsp;<BR/><!--marker--></DIV>\")\np.close()\n",
+      "stdout": "decl DOCTYPE html\npi x?\nstart div [('title', 'x & y'), ('data-a', 'v'), ('disabled', None), ('title', 'last')] <DIV TiTle=\"x &amp; y\" DATA-a='v' disabled title=last>\ndata 'text 🙂 \\xa0'\nempty br []\ncomment marker\nend div\n"
+    },
+    {
+      "id": "renderer-escape-and-buffered-charrefs",
+      "stage": "LA442",
+      "source": "from html import escape\nfrom html.parser import HTMLParser\nclass Text(HTMLParser):\n    def handle_data(self, data):\n        print(repr(data), escape(data), escape(data, quote=False))\np = Text()\np.feed('<p>a &am')\np.feed('p; &lt; &quot; &#39; </p>')\np.close()\np.reset()\np.feed('literal <')\np.close()\n",
+      "stdout": "'a & < \" \\' ' a &amp; &lt; &quot; &#x27;  a &amp; &lt; \" ' \n'literal ' literal  literal \n'<' &lt; &lt;\n"
+    },
+    {
+      "id": "renderer-url-components",
+      "stage": "LA443",
+      "source": "from urllib.parse import urlsplit\nfor value in ('HtTpS://Us:Pass@EXAMPLE.COM:443/a%2Fb?q=1#top', '  /guide?q=2#page', 'mailto:a@example.org', '//[FE80::1%Zone]:8443/a', 'h\\ttps://host/path '):\n    result = urlsplit(value)\n    print(result.scheme, result.netloc, result.path, result.query, result.fragment, result.username, result.password, result.hostname, result.port)\nprint(urlsplit('/path?x#frag', scheme=' CUSTOM ', allow_fragments=False))\n",
+      "stdout": "https Us:Pass@EXAMPLE.COM:443 /a%2Fb q=1 top Us Pass example.com 443\n  /guide q=2 page None None None None\nmailto  a@example.org   None None None None\n [FE80::1%Zone]:8443 /a   None None fe80::1%Zone 8443\nhtps host /path    None None host None\nSplitResult(scheme='CUSTOM', netloc='', path='/path', query='x#frag', fragment='')\n"
+    },
+    {
+      "id": "renderer-url-failures",
+      "stage": "LA443",
+      "source": "from urllib.parse import urlsplit\nfor value in ('http://[::1', 'http://[127.0.0.1]', 'http://[v8.invalid]:4', 'http://bad：port/', 'http://host:65536/', 'http://host:bad/'):\n    try:\n        result = urlsplit(value)\n        print(result.hostname)\n        print(result.port)\n    except ValueError as error:\n        print(str(error))\n",
+      "stdout": "Invalid IPv6 URL\nAn IPv4 address cannot be in brackets\nv8.invalid\n4\nnetloc 'bad：port' contains invalid characters under NFKC normalization\nhost\nPort out of range 0-65535\nhost\nPort could not be cast to integer value as 'bad'\n"
+    },
+    {
+      "id": "renderer-text-composed-installed",
+      "stage": "LA443",
+      "source": "from html import escape\nfrom html.parser import HTMLParser\nimport re\nfrom urllib.parse import urlsplit\n\nkey = re.compile(r'[a-zA-Z][a-zA-Z0-9_-]*\\Z')\nclass Parser(HTMLParser):\n    def handle_starttag(self, tag, attrs):\n        for name, value in attrs:\n            if name == 'href':\n                scheme = urlsplit(value).scheme\n                print(tag, name, scheme, escape(value))\n            if name == 'key':\n                print(name, bool(key.fullmatch(value)))\n    def handle_data(self, text):\n        print(escape(text, quote=False))\nparser = Parser()\nparser.feed('<a href=\"HTTPS://example.org/?x=1&amp;y=2\" key=\"item_2\">a &lt; b</a>')\nparser.close()\n",
+      "stdout": "a href https HTTPS://example.org/?x=1&amp;y=2\nkey True\na &lt; b\n"
+    }
+  ]
+}
