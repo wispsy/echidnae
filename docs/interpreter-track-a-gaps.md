@@ -115,9 +115,13 @@ unpacked TypeVarTuple between ordinary parameters, or normalize a sole
 ParamSpec from direct type arguments or an explicit tuple or list. Selected
 declared aliases forward a single pack into an alias with one TypeVarTuple.
 Direct subscriptions retain their arguments. Specializing the alias value uses
-the measured arity and retries and caches the declaration default. Variadic
-class subscription, mixed packs and async declarations retain their separate
-scope.
+the measured arity and retries and caches the declaration default. One
+ParamSpec on a generic class accepts concrete types, explicit empty tuples
+or lists, ellipsis and a lazy default from an omitted pack. A failed default
+lookup can be retried. The finite class cache keys the original hashable
+argument shape and keeps list subscriptions uncached. The cache retains up
+to 128 entries per class under the normal arena limits. Other class packs,
+mixed parameters and async declarations retain their separate scope.
 
 Ordinary generic classes use a declaration scope for their bases, body and
 methods in classes-source. Their original bases retain the admitted aliases

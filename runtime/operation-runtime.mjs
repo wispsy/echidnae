@@ -68,6 +68,51 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       classes.builtin("NoneType"), defaultValue);
     return valueTask(result, site, after);
   };
+  const paramSpecClassSubscription = (receiver, key, parameter, site, after, depth, defaultValue) => {
+    const args = values.isTuple(key) ? key.items : [key];
+    const first = args[0];
+    const packed = values.isTuple(first) || values.isList(first);
+    const cacheable = !values.isList(first);
+    const cache = receiver.parameterAliases ?? [];
+    const type = value => classes.isType(value) && !(value instanceof ClassValue && value.metaclass);
+    const className = "<class '" + values.typeExpressionText(receiver) + "'>";
+    if (packed && args.length > 1)
+      python("TypeError", "Too many arguments for " + className + "; actual " + args.length + ", expected 1");
+    if (cacheable) {
+      const cached = cache.find(([previous]) => values.equal(key, previous));
+      if (cached) return valueTask(cached[1], site, after);
+    }
+    if (!args.length && defaultValue === undefined) {
+      if (!parameter.evaluators.default) python("TypeError", "Too few arguments for " + className);
+      if (!Object.hasOwn(parameter.cached, "default")) {
+        const resume = continuation("paramspec-class-default", {receiver, key, parameter, depth, after});
+        return callTask(parameter.evaluators.default, [1n], [], [], site,
+          continuation("type-var-result", {receiver: parameter, field: "default", after: resume}), depth);
+      }
+      defaultValue = parameter.cached.default;
+    }
+    const argument = defaultValue === undefined ? first : defaultValue;
+    const sequence = values.isList(argument) || values.isTuple(argument);
+    const ellipsis = argument instanceof EllipsisValue && args.length <= 1;
+    const items = sequence ? argument.items : args;
+    if (!ellipsis && (defaultValue !== undefined && !sequence || items.some(item => !type(item))))
+      hard("UNSUPPORTED", "UnsupportedOperationError", "This ParamSpec class argument is outside the adopted profile.");
+    state.temporaries.push(receiver, key, argument);
+    const pack = ellipsis ? argument : values.tuple(items);
+    state.temporaries.push(pack);
+    const alias = values.makeGenericAlias(receiver, values.tuple([pack]), {parameterList: true});
+    if (cacheable) {
+      state.temporaries.push(alias);
+      mutate(receiver, () => {
+        receiver.parameterAliases = [...cache.slice(-127), [key, alias]];
+        return () => {
+          if (cache.length) receiver.parameterAliases = cache;
+          else delete receiver.parameterAliases;
+        };
+      });
+    }
+    return valueTask(alias, site, after);
+  };
   const genericClassSubscription = (receiver, key, site, after, depth) => {
     const hasGenericBase = classes.mro(receiver).some(base => base instanceof ClassValue &&
       base.module === "typing" && base.name === "Generic" && base === classes.builtin("typing.Generic"));
@@ -77,6 +122,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (!values.isTuple(parameters) || !parameters.items.length) python("TypeError", name + " is not a generic class");
     if (parameters.items.some(parameter => !(parameter instanceof TypeVarValue)))
       python("TypeError", "Generic class parameters must be type variables");
+    if (parameters.items.length === 1 && parameters.items[0].kind === "ParamSpec")
+      return paramSpecClassSubscription(receiver, key, parameters.items[0], site, after, depth);
     if (parameters.items.some(parameter => parameter.kind !== "TypeVar"))
       hard("UNSUPPORTED", "UnsupportedOperationError", "Variadic type parameter specialization is outside the adopted profile.");
     const args = values.isTuple(key) ? key.items : [key];
@@ -1755,6 +1802,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         };
       });
       return valueTask(value, site, after);
+    }
+    if (completion?.kind === "paramspec-class-default") {
+      return paramSpecClassSubscription(completion.receiver, completion.key, completion.parameter,
+        site, completion.after, completion.depth, value);
     }
     if (completion?.kind === "type-specialization-default") {
       const args = completion.variadic ? completion.args : [...completion.args, value];

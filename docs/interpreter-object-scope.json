@@ -1037,6 +1037,12 @@
     },
     {
       "path": "runtime/operation-runtime.mjs",
+      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"This ParamSpec class argument is outside the adopted profile.\");",
+      "owner": "#125",
+      "boundary": "Sole ParamSpec classes select direct type arguments, tuple and list packs, and ellipsis. Other argument shapes and defaults remain unqualified."
+    },
+    {
+      "path": "runtime/operation-runtime.mjs",
       "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Variadic type parameter specialization is outside the adopted profile.\");",
       "owner": "#125",
       "boundary": "Variadic type parameter specialization"

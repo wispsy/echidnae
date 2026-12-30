@@ -77,11 +77,12 @@ export class ParamSpecPartValue {
   }
 }
 export class GenericAliasValue {
-  constructor(origin, args, parameters, unpacked = false) {
+  constructor(origin, args, parameters, unpacked = false, parameterList = false) {
     this.origin = origin;
     this.unpacked = unpacked;
     this.args = args;
     this.parameters = parameters;
+    if (parameterList) this.parameterList = true;
     Object.freeze(this);
   }
 }
@@ -230,11 +231,11 @@ export class ValueRuntime {
       return this.make(80, [origin, args, parameters], () => new CallableAliasValue(origin, args, parameters));
     } finally { leave?.(); }
   }
-  makeGenericAlias(origin, args) {
+  makeGenericAlias(origin, args, {parameterList = false} = {}) {
     const leave = this.memory?.enter(() => [origin, args], {charge: this.charge});
     try {
       const parameters = this.typeParameters(args);
-      return this.make(80, [origin, args, parameters], () => new GenericAliasValue(origin, args, parameters));
+      return this.make(80, [origin, args, parameters], () => new GenericAliasValue(origin, args, parameters, false, parameterList));
     } finally { leave?.(); }
   }
   typeUnion(left, right, noneType) {
@@ -405,8 +406,12 @@ export class ValueRuntime {
       const classOrigin = value.origin instanceof ClassValue;
       const name = value.origin instanceof TypeAliasValue ? this.text(value.origin.name) :
         classOrigin ? this.typeExpressionText(value.origin, depth + 1) : value.origin.name;
-      const parts = value.args.items.map(item =>
-        classOrigin && item instanceof BuiltinValue && item.name === "NoneType" ? "NoneType" : this.typeExpressionText(item, depth + 1));
+      const parts = value.args.items.map(item => {
+        if (value.parameterList && item instanceof TupleValue)
+          return "[" + item.items.map(type => this.typeExpressionText(type, depth + 1)).join(", ") + "]";
+        if (classOrigin && item instanceof BuiltinValue && item.name === "NoneType") return "NoneType";
+        return this.typeExpressionText(item, depth + 1);
+      });
       const length = parts.reduce((total, part) => total + part.length + 2, name.length + 2 + Number(value.unpacked));
       this.limit(length <= VALUE_LIMITS.text, "Generic alias representation length budget exceeded.");
       this.charge(length);
@@ -2679,9 +2684,9 @@ const vmLayouts = new Map([
   [ModuleValue.prototype, value => ({bytes: 112 + 2 * value.name.length + (value.type ? 8 : 0) + (value.origin ? 8 : 0), children: [value.environment, value.pool, ...(value.type ? [value.type] : []), ...(value.origin ? [value.origin] : [])]})],
   [CallArguments.prototype, value => ({bytes: 80 + (value.keywordMap === null ? 0 : 8) + 8 * value.args.length + value.keywords.reduce((sum, key) => sum + 24 + 2 * key.length, 0),
     children: [value.callable, ...value.args, ...value.keywordValues, ...(value.keywordMap === null ? [] : [value.keywordMap])]})],
-  [ClassValue.prototype, value => ({bytes: (value.abcParents ? 16 + 16 * value.abcParents.length : 0) + (value.storage?.explicit || value.storage?.count ? 48 + value.storage.ownNames.reduce((sum, name) => sum + 8 + 2 * name.length, 0) : 0) + (value.namespaceKeys ? 8 + 8 * value.namespaceKeys.length : 0) + 128 + 2 * (value.name.length + value.qualname.length + value.module.length) +
+  [ClassValue.prototype, value => ({bytes: (value.parameterAliases ? 8 + 16 * value.parameterAliases.length : 0) + (value.abcParents ? 16 + 16 * value.abcParents.length : 0) + (value.storage?.explicit || value.storage?.count ? 48 + value.storage.ownNames.reduce((sum, name) => sum + 8 + 2 * name.length, 0) : 0) + (value.namespaceKeys ? 8 + 8 * value.namespaceKeys.length : 0) + 128 + 2 * (value.name.length + value.qualname.length + value.module.length) +
     8 * (value.bases.length + value.mro.length + (value.identityName === undefined ? 0 : 1) + (value.identityQualname === undefined ? 0 : 1) + (value.metaclass === null ? 0 : 1) + (value.namespaceDictionary ? 1 : 0)) + (value.protocolNames === null ? 0 : 8 + value.protocolNames.reduce((sum, name) => sum + 8 + 2 * name.length, 0)) + (value.namespaceEntries === null ? 0 : 8 + value.namespaceEntries.reduce((sum, entry) => sum + 40 + 2 * entry.hash.length, 0)) + (value.staticAttributes || []).reduce((sum, name) => sum + 8 + 2 * name.length, 0) + [...value.namespace.keys()].reduce((sum, key) => sum + 32 + (typeof key === "string" ? 2 * key.length : 8), 0),
-    children: [...(value.namespaceKeys || []), ...value.bases, ...value.mro.filter(item => item !== value), ...[...value.namespace.keys()].filter(key => typeof key !== "string"), ...value.namespace.values(), ...(value.namespaceEntries || []).map(entry => entry.key), ...(value.namespaceDictionary ? [value.namespaceDictionary] : []), ...(value.metaclass === null ? [] : [value.metaclass]), ...(value.identityName === undefined ? [] : [value.identityName]), ...(value.identityQualname === undefined ? [] : [value.identityQualname])]})],
+    children: [...(value.parameterAliases || []).flat(), ...(value.namespaceKeys || []), ...value.bases, ...value.mro.filter(item => item !== value), ...[...value.namespace.keys()].filter(key => typeof key !== "string"), ...value.namespace.values(), ...(value.namespaceEntries || []).map(entry => entry.key), ...(value.namespaceDictionary ? [value.namespaceDictionary] : []), ...(value.metaclass === null ? [] : [value.metaclass]), ...(value.identityName === undefined ? [] : [value.identityName]), ...(value.identityQualname === undefined ? [] : [value.identityQualname])]})],
   [NamespaceLookupCache.prototype, value => ({bytes: 64 + value.entries.reduce((sum, entry) => sum + 48 + 2 * entry.name.length, 0),
     children: value.entries.flatMap(entry => [entry.owner, entry.dictionary, entry.key])})],
   [HierarchyTransaction.prototype, value => ({bytes: 96 + 8 * value.bases.length + value.snapshots.reduce((sum, entry) => sum + 64 + 8 * (entry.bases.length + entry.mro.length + (entry.installed?.length || 0)), 0),
