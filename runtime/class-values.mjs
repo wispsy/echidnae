@@ -1007,6 +1007,7 @@ export class ClassRuntime {
       if (receiver.annotations == null) this.functionMetadata(receiver, "annotations", this.values.dict([]));
       return value(receiver.annotations);
     }
+    if (receiver instanceof FunctionValue && name === "__type_params__") return value(receiver.typeParameters ?? this.values.tuple([]));
     if (receiver instanceof FunctionValue && ["__defaults__", "__kwdefaults__"].includes(name)) return value(this.functionDefaults(receiver, name));
     if (receiver instanceof FunctionValue && name === "__dict__") return value(this.functionDictionary(receiver));
     if (receiver instanceof FunctionValue && !FUNCTION_DATA.has(name)) return this.functionEntry(receiver, name, "get", null, key);

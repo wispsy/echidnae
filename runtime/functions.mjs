@@ -1037,8 +1037,15 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
         const annotator = stack.pop(), callable = stack.at(-1);
         if (!(annotator instanceof FunctionValue) || !(callable instanceof FunctionValue))
           hard("BYTECODE", "BytecodeError", "Function annotation attachment requires two functions.");
-        captureAnnotationNamespace(annotator, frame);
+        if (frame.fn.kind === "class") captureAnnotationNamespace(annotator, frame);
+        else inheritAnnotationNamespace(annotator, frame.callable);
         classes.functionMetadata(callable, "annotator", annotator);
+      } else if (op === "attach-type-parameters") {
+        const parameters = stack.pop(), callable = stack.at(-1);
+        if (!(callable instanceof FunctionValue) || !values.isTuple(parameters) ||
+            !parameters.items.length || parameters.items.some(item => !(item instanceof TypeVarValue)))
+          hard("BYTECODE", "BytecodeError", "A generic function requires type variables.");
+        classes.functionMetadata(callable, "typeParameters", parameters);
       } else if (op === "install-annotations") {
         const annotator = stack.pop();
         const name = frame.fn.kind === "class" ? "__annotate_func__" : "__annotate__";
