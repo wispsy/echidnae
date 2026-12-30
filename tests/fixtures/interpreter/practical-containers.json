@@ -3046,6 +3046,35 @@
       "stage": "LA-286",
       "source": "class Value:\n def __eq__(self, other):\n  print(\"compare\")\n  return True\n def __hash__(self): raise AssertionError(\"cancelled pair was hashed\")\na={0: Value()}\nb={0: Value()}\nfor n in range(1, 33):\n a[n]=n\n b[n]=n\nprint(len(a.items() ^ b.items()))\n",
       "stdout": "compare\n0\n"
+    },
+    {
+      "id": "text-affix-positional-bounds",
+      "stage": "LA-492",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "source": "s = '😀aé😀'\nprint(s.startswith('aé', 1, -1), s.endswith('aé', 1, -1))\nprint(s.startswith('😀', -100), s.endswith('😀', None, None))\nprint(s.startswith('', 4), s.startswith('', 5), s.endswith('', 4), s.endswith('', 5))\nprint(s.startswith('', -1, -2), s.endswith('', -1, -2))\nprint(s.startswith('😀', -2**100, 2**100), s.endswith('😀', -2**100, 2**100))\nprint(s.startswith('😀', True), s.endswith('😀', False, -1))\n",
+      "stdout": "True True\nTrue True\nTrue False True False\nFalse False\nTrue True\nFalse False\n"
+    },
+    {
+      "id": "text-affix-short-circuit",
+      "stage": "LA-492",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "source": "s = '😀abc'\nprint(s.startswith(()), s.endswith(()))\nprint(s.startswith(('z', '😀', 1)), s.endswith(('z', 'c', 1)))\nfor method in (s.startswith, s.endswith):\n    for operands in ((('z', 1, ''),), (1,), (1, 1.0), (), ('a', 0, 4, 5)):\n        try:\n            method(*operands)\n        except TypeError as error:\n            print(error)\n    try:\n        method(prefix='a')\n    except TypeError as error:\n        print(error)\n",
+      "stdout": "False False\nTrue True\ntuple for startswith must only contain str, not int\nstartswith first arg must be str or a tuple of str, not int\nslice indices must be integers or None or have an __index__ method\nstartswith expected at least 1 argument, got 0\nstartswith expected at most 3 arguments, got 4\nstr.startswith() takes no keyword arguments\ntuple for endswith must only contain str, not int\nendswith first arg must be str or a tuple of str, not int\nslice indices must be integers or None or have an __index__ method\nendswith expected at least 1 argument, got 0\nendswith expected at most 3 arguments, got 4\nstr.endswith() takes no keyword arguments\n"
+    },
+    {
+      "id": "text-affix-owned-bound-order",
+      "stage": "LA-492",
+      "profiles": [
+        "classes-source/1"
+      ],
+      "source": "class Bound:\n    def __init__(self, label, value):\n        self.label = label\n        self.value = value\n    def __index__(self):\n        print(self.label)\n        return self.value\nclass Broken:\n    def __index__(self):\n        print('broken')\n        raise ValueError('bound failure')\nfor affix in ('😀ab'.startswith, 'ab😀'.endswith):\n    print(affix(('q', '😀', 1), Bound('start', -9), Bound('stop', 9)))\n    try:\n        affix(1, Bound('first', 0), Bound('second', 1))\n    except TypeError as error:\n        print(error)\n    try:\n        affix('a', Broken(), Bound('never', 2))\n    except ValueError as error:\n        print(error)\n    try:\n        affix('a', Bound('bad return', 'bad'))\n    except TypeError as error:\n        print(error)\n",
+      "stdout": "start\nstop\nTrue\nfirst\nsecond\nstartswith first arg must be str or a tuple of str, not int\nbroken\nbound failure\nbad return\n__index__ returned non-int (type str)\nstart\nstop\nTrue\nfirst\nsecond\nendswith first arg must be str or a tuple of str, not int\nbroken\nbound failure\nbad return\n__index__ returned non-int (type str)\n"
     }
   ]
 }
