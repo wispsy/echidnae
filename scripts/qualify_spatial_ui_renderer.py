@@ -217,7 +217,7 @@ def interpreter_renderer_prerequisites(modules, target, channel):
             'closed': result['closed']}
 
 
-def interpreter_renderer_entry(variants, inventory, target, channel):
+def interpreter_renderer_entry(variants, inventory, prerequisites, target, channel):
     allowed = set(inventory['modules']) | {'spatial_ui'}
     source = ('from spatial_ui.layout import Grid, at\n'
               'from spatial_ui.motion import Transition\n'
@@ -226,27 +226,48 @@ def interpreter_renderer_entry(variants, inventory, target, channel):
               'print("renderer entry ready")\n')
     entry = {'name': 'app', 'package': False, 'imports': list(RENDERER_ENTRY_MODULES),
              'notice': 'Spatial UI renderer-only entry probe.', 'source': source}
+    stages = (
+        ('original-grants', (), 'math'),
+        ('math', ('math',), 'collections.abc'),
+        ('math-and-literal', ('math', 'typing'), 'collections.abc'),
+    )
     cases = []
-    for variant, modules in variants.items():
-        selected = []
-        for module in modules:
-            if module['name'] in allowed:
-                imports = sorted(set(module['imports']) & allowed)
-                selected.append({**module, 'imports': imports,
-                                 'source': '' if module['name'] == 'spatial_ui' else module['source']})
-        cases.append({'id': variant, 'modules': [entry, *selected],
-                      'compileOptions': {'languageProfile': 'classes-source/1'}})
+    for stage, grants, _ in stages:
+        if not set(grants) <= set(inventory['external_imports']):
+            raise ValueError(f'Unexpected external renderer grant in {stage}.')
+        for variant, modules in variants.items():
+            selected = []
+            for module in modules:
+                name = module['name']
+                if name not in allowed:
+                    continue
+                if name == 'spatial_ui':
+                    selected.append({**module, 'imports': [], 'source': ''})
+                    continue
+                lexical = {item['module'] for item in inventory['modules'][name]['imports']}
+                imports = sorted(lexical & (allowed | set(grants)))
+                selected.append({**module, 'imports': imports})
+            cases.append({'id': f'{stage}:{variant}',
+                          'modules': [entry, *selected, *(prerequisites[name] for name in grants)],
+                          'compileOptions': {'languageProfile': 'classes-source/1'}})
     host, observations = run_interpreter_cases(cases, target, channel)
-    results = {}
-    for variant, result in observations.items():
-        error = result.get('error') or {}
-        results[variant] = {'ok': result['ok'], 'stdout': result['stdout'],
-                            'error': {key: error.get(key) for key in ('code', 'type', 'phase', 'message', 'location')}}
-        if result.get('closed') and any(result['closed'][key] for key in ('bytes', 'objects', 'roots', 'frames', 'external')):
-            raise ValueError('Renderer entry probe retained interpreter state.')
-    if results['original'] != results['reduced']:
-        raise ValueError(f'Original and reduced renderer entry observations differ: {results}')
-    return {'host': host, 'variants': results, 'external_imports_granted': []}
+    comparisons = {}
+    for stage, grants, next_import in stages:
+        results = {}
+        for variant in variants:
+            result = observations[f'{stage}:{variant}']
+            error = result.get('error') or {}
+            results[variant] = {'ok': result['ok'], 'stdout': result['stdout'],
+                                'error': {key: error.get(key) for key in ('code', 'type', 'phase', 'message', 'location')}}
+            if any(result['closed'][key] for key in ('bytes', 'objects', 'roots', 'frames', 'external')):
+                raise ValueError('Renderer entry probe retained interpreter state.')
+            if (result['ok'] or result['stdout'] or error.get('type') != 'ImportError' or
+                    error.get('message') != f'Import is not declared for spatial_ui.layout: {next_import}'):
+                raise ValueError(f'Unexpected boundary at {stage}:{variant}: {results[variant]}')
+        if results['original'] != results['reduced']:
+            raise ValueError(f'Original and reduced renderer entry observations differ at {stage}: {results}')
+        comparisons[stage] = {'variants': results, 'external_imports_granted': list(grants)}
+    return {'host': host, **comparisons['math-and-literal'], 'stages': comparisons}
 
 
 def run_interpreter_cases(cases, target, channel=None, *, worker_timeout=10_000):
@@ -532,7 +553,7 @@ def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=No
                 report['renderer_prerequisites'] = interpreter_renderer_prerequisites(
                     prerequisites, interpreter_target, channel)
                 report['renderer_entry'] = interpreter_renderer_entry(
-                    variants, report['renderer_entry_inventory'], interpreter_target, channel)
+                    variants, report['renderer_entry_inventory'], prerequisites, interpreter_target, channel)
                 report['interpreter_closure'] = interpreter_closure(sources, interpreter_target, channel)
                 report['interpreter_stages'] = interpreter_stages(programs, interpreter_target, channel)
             if layout_programs:
