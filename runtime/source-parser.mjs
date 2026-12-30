@@ -419,24 +419,28 @@ class Parser {
     const start = this.take(), name = this.name();
     if (name.value === "__debug__") this.fail("Cannot bind __debug__.", name);
     const before = this.typeExpression; this.typeExpression = true;
-    let value, parameterized = false;
+    let value, unsupportedParameters = false;
+    const parameters = [];
     try {
       if (this.eat("[")) {
-        parameterized = true;
         const names = new Set(); let defaultSeen = false;
         do {
           const variadic = this.eat("*") || this.eat("**"), parameter = this.name();
           if (parameter.value === "__debug__") this.fail("Cannot bind __debug__.", parameter);
           if (names.has(parameter.value)) this.fail("Duplicate type parameter.", parameter);
           names.add(parameter.value);
+          parameters.push(this.node("TypeParameter", parameter, {name: parameter.value}));
+          if (variadic) unsupportedParameters = true;
           if (this.eat(":")) {
             if (variadic) this.fail("A variadic type parameter cannot have a bound.", parameter);
             this.expression();
+            unsupportedParameters = true;
           }
           if (this.eat("=")) {
             defaultSeen = true;
             if (variadic?.value === "*") this.eat("*");
             this.expression();
+            unsupportedParameters = true;
           } else if (defaultSeen) this.fail("A required type parameter follows a default.", parameter);
           if (!this.eat(",")) break;
         } while (!this.at("]"));
@@ -444,8 +448,8 @@ class Parser {
       }
       this.expect("="); value = this.expression();
     } finally { this.typeExpression = before; }
-    const alias = this.node("TypeAlias", start, {name: name.value, value});
-    return parameterized ? this.defer("Type alias parameters are not adopted.", alias) : alias;
+    const alias = this.node("TypeAlias", start, {name: name.value, value, parameters});
+    return unsupportedParameters ? this.defer("Type alias parameters are not adopted.", alias) : alias;
   }
   qualified() {
     let name = this.name().value;

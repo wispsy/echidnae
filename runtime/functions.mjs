@@ -2,7 +2,7 @@ import {ARITHMETIC_SLOTS, NATIVE_PROTOCOL_KEYS, ORDERING_SLOTS} from "./class-po
 import {verifyFunctions} from "./function-bytecode.mjs";
 import {GeneratorValue, FrameValue, FrameLocalsValue, Cell, Environment, environmentCell, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
 import {ClassRuntime, CONTAINER_METHODS, CONTAINER_METHOD_NAMES} from "./class-values.mjs";
-import {ValueRuntime, valueLayout, IteratorValue, GenericAliasValue, UnionValue, TypeAliasValue, GENERIC_ALIAS_ORIGINS, TEMPLATE_TYPE_NAMES} from "./values.mjs";
+import {ValueRuntime, valueLayout, IteratorValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, GENERIC_ALIAS_ORIGINS, TEMPLATE_TYPE_NAMES} from "./values.mjs";
 import {MemoryArena} from "./memory.mjs";
 import {ExecutionError} from "./vm.mjs";
 import {isModuleContext} from "./module-context.mjs";
@@ -1031,16 +1031,35 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
         if (task) dispatch(task);
       } else if (op === "check-annotation-format") {
         if (stack.pop() !== 1n) hard("UNSUPPORTED", "UnsupportedOperationError", "Namespace annotation evaluation requires the VALUE format.");
-      } else if (op === "make-type-alias") {
+      } else if (op === "capture-annotation-namespace") {
+        const callable = stack.at(-1);
+        if (!(callable instanceof FunctionValue))
+          hard("BYTECODE", "BytecodeError", "Annotation namespace capture requires a function.");
+        captureAnnotationNamespace(callable, frame);
+      } else if (op === "make-type-var") {
+        const name = values.string(Array.from(arg, char => char.codePointAt(0)));
+        state.temporaries.push(name);
+        stack.push(allocate(TypeVarValue, name));
+      } else if (op === "make-type-alias" || op === "make-generic-type-alias") {
+        const parameters = op === "make-generic-type-alias" ? stack.pop() : null;
         const evaluator = stack.pop();
         if (!(evaluator instanceof FunctionValue))
           hard("BYTECODE", "BytecodeError", "A type alias requires an evaluator function.");
+        if (op === "make-generic-type-alias" && (!values.isTuple(parameters) ||
+            !parameters.items.length || parameters.items.some(item => !(item instanceof TypeVarValue))))
+          hard("BYTECODE", "BytecodeError", "A generic type alias requires type variables.");
         state.temporaries.push(evaluator);
-        captureAnnotationNamespace(evaluator, frame);
+        if (parameters !== null) {
+          state.temporaries.push(parameters);
+          if (frame.callable.annotationClass) {
+            classes.functionMetadata(evaluator, "annotationClass", frame.callable.annotationClass);
+            classes.functionMetadata(evaluator, "annotationNamespace", frame.callable.annotationNamespace);
+          }
+        } else captureAnnotationNamespace(evaluator, frame);
         const module = environmentCell(frame.callable.globals, "__name__")?.value ?? null;
         const name = values.string(Array.from(evaluator.pool.code.functions[evaluator.index].name, char => char.codePointAt(0)));
         state.temporaries.push(name, module);
-        stack.push(allocate(TypeAliasValue, name, evaluator, module, values.tuple([])));
+        stack.push(allocate(TypeAliasValue, name, evaluator, module, parameters ?? values.tuple([])));
       }
       else if (op === "function" || op === "function-defaults" || op === "class" || op === "class-meta" || op === "class-keywords" || op === "class-expanded") {
         const owner = frame.pool;
@@ -1141,7 +1160,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
               if (result.kind === "value") stack.push(result.value);
               else state.pendingImport = {plan: result.plan, inheritedException: frame.activeException};
             } else read(attributeTask(receiver, arg, summary(frame, cursor), null, 0, op === "import-from" ? "import" : "get"));
-          } else if (op !== "import-from" && (receiver instanceof GenericAliasValue || receiver instanceof UnionValue || receiver instanceof TypeAliasValue)) {
+          } else if (op !== "import-from" && (receiver instanceof GenericAliasValue || receiver instanceof UnionValue || receiver instanceof TypeAliasValue || receiver instanceof TypeVarValue)) {
             const plan = classes.read(receiver, arg);
             if (plan.kind === "value") stack.push(plan.value);
             else read(attributeTask(receiver, arg, summary(frame, cursor)));
@@ -1346,7 +1365,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       }
       else if (Object.hasOwn(ARITHMETIC_SLOTS, op.startsWith("inplace-") ? op.slice(8) : op) &&
           (frame.pool.code.version >= 4 && ["bit-or", "inplace-bit-or"].includes(op) &&
-             [stack.at(-2), stack.at(-1)].some(value => classes.isType(value) || value instanceof GenericAliasValue || value instanceof UnionValue || value instanceof TypeAliasValue) ||
+             [stack.at(-2), stack.at(-1)].some(value => classes.isType(value) || value instanceof GenericAliasValue || value instanceof UnionValue || value instanceof TypeAliasValue || value instanceof TypeVarValue) ||
            ["add", "inplace-add"].includes(op) && (values.isTemplate(stack.at(-2)) || values.isTemplate(stack.at(-1))) ||
            ["bit-and", "bit-or", "bit-xor", "subtract", "inplace-bit-and", "inplace-bit-or", "inplace-bit-xor", "inplace-subtract"].includes(op) &&
              [stack.at(-2), stack.at(-1)].some(value => value instanceof DictionaryViewValue && value.kind !== 1) ||

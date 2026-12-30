@@ -52,7 +52,13 @@ class InterpolationValue {
 }
 export const TEMPLATE_TYPE_NAMES = Object.freeze(["Template", "Interpolation", "TemplateIter"]);
 export const GENERIC_ALIAS_ORIGINS = Object.freeze(["dict", "frozenset", "list", "set", "tuple", "type"]);
-export const TYPE_EXPRESSION_MODULES = Object.freeze({GenericAlias: "types", Union: "typing", TypeAliasType: "typing"});
+export const TYPE_EXPRESSION_MODULES = Object.freeze({GenericAlias: "types", Union: "typing", TypeAliasType: "typing", TypeVar: "typing"});
+export class TypeVarValue {
+  constructor(name) {
+    this.name = name;
+    Object.freeze(this);
+  }
+}
 export class GenericAliasValue {
   constructor(origin, args, parameters) {
     this.origin = origin;
@@ -161,15 +167,28 @@ export class ValueRuntime {
   }
   make(bytes, children, create) { return this.memory ? this.memory.allocate(bytes, children, create) : create(); }
   resize(value, bytes, children) { this.memory?.resize(value, bytes, children); }
+  typeParameters(args) {
+    const parameters = new Set();
+    for (const item of args.items) {
+      if (item instanceof TypeVarValue) parameters.add(item);
+      else if (item instanceof GenericAliasValue || item instanceof UnionValue) {
+        for (const parameter of item.parameters.items) {
+          this.charge(1);
+          parameters.add(parameter);
+        }
+      }
+    }
+    return this.tuple([...parameters]);
+  }
   genericAlias(origin, index, isType) {
     const args = index instanceof TupleValue ? index : this.tuple([index]);
     this.charge(args.items.length + 1);
     if (args.items.some(item => !(item === null || item instanceof GenericAliasValue || item instanceof UnionValue || item instanceof TypeAliasValue ||
-        item instanceof EllipsisValue || item instanceof StringValue || isType(item))))
+        item instanceof TypeVarValue || item instanceof EllipsisValue || item instanceof StringValue || isType(item))))
       this.fail("UnsupportedOperationError", "This generic alias argument is outside the adopted type-expression profile.", "UNSUPPORTED");
     const leave = this.memory?.enter(() => [origin, args], {charge: this.charge});
     try {
-      const parameters = this.tuple([]);
+      const parameters = this.typeParameters(args);
       return this.make(72, [origin, args, parameters], () => new GenericAliasValue(origin, args, parameters));
     } finally { leave?.(); }
   }
@@ -186,14 +205,14 @@ export class ValueRuntime {
     const members = this.tuple(args);
     const leave = this.memory?.enter(() => [members], {charge: this.charge});
     try {
-      const parameters = this.tuple([]);
+      const parameters = this.typeParameters(members);
       return this.make(64, [members, parameters], () => new UnionValue(members, parameters));
     } finally { leave?.(); }
   }
   typeExpressionText(value, depth = 0) {
     this.depth(depth);
     this.charge(1);
-    if (value instanceof TypeAliasValue) return this.text(value.name);
+    if (value instanceof TypeAliasValue || value instanceof TypeVarValue) return this.text(value.name);
     if (value instanceof GenericAliasValue) {
       const parts = value.args.items.map(item => this.typeExpressionText(item, depth + 1));
       const length = parts.reduce((total, part) => total + part.length + 2, value.origin.name.length + 2);
@@ -632,7 +651,7 @@ export class ValueRuntime {
     return this.string(points);
   }
   repr(value) {
-    if (value instanceof TypeAliasValue) return value.name;
+    if (value instanceof TypeAliasValue || value instanceof TypeVarValue) return value.name;
     if (value instanceof GenericAliasValue || value instanceof UnionValue)
       return this.string(Array.from(this.typeExpressionText(value), char => char.codePointAt(0)));
     if (value instanceof FloatValue) return this.string(Array.from(reprReal(value.value, this.charge), char => char.codePointAt(0)));
@@ -912,6 +931,7 @@ export class ValueRuntime {
     this.fail("UnsupportedOperationError", "This slice attribute requires a later sequence stage.", "UNSUPPORTED");
   }
   isList(value) { this.charge(1); return value instanceof ListValue; }
+  isTuple(value) { return value instanceof TupleValue; }
   representationKind(value) {
     return value instanceof ListValue ? "list" : value instanceof TupleValue ? "tuple" : value instanceof DictValue ? "dict" : null;
   }
@@ -934,6 +954,7 @@ export class ValueRuntime {
     if (value instanceof GenericAliasValue) return "GenericAlias";
     if (value instanceof UnionValue) return "Union";
     if (value instanceof TypeAliasValue) return "TypeAliasType";
+    if (value instanceof TypeVarValue) return "TypeVar";
     if (this.isTemplate(value)) return "Template";
     if (this.isInterpolation(value)) return "Interpolation";
     if (value instanceof EllipsisValue) return "ellipsis";
@@ -1431,7 +1452,8 @@ export class ValueRuntime {
     this.fail("TypeError", "Ordering requires matching adopted sequences or numeric values.");
   }
   hash(value, depth = 0) {
-    if (value instanceof GenericAliasValue || value instanceof UnionValue || value instanceof TypeAliasValue) return "p:" + this.pythonHash(value, depth);
+    if (value instanceof GenericAliasValue || value instanceof UnionValue || value instanceof TypeAliasValue || value instanceof TypeVarValue)
+      return "p:" + this.pythonHash(value, depth);
     this.depth(depth); this.charge(1);
     if (this.isTemplateValue(value)) return "identity:" + this.identityHash(value);
     if (value instanceof FrameLocalsValue) this.fail("TypeError", "unhashable type: 'FrameLocalsProxy'");
@@ -2310,6 +2332,7 @@ export function encodeValue(value) {
 // Logical byte costs and explicit edges for the lifetime/accounting layer.
 // Primitive BigInts are conservatively counted per root/edge; object aliases once.
 export function valueLayout(value) {
+  if (value instanceof TypeVarValue) return {bytes: 48, children: [value.name]};
   if (value instanceof GenericAliasValue) return {bytes: 72, children: [value.origin, value.args, value.parameters]};
   if (value instanceof UnionValue) return {bytes: 64, children: [value.args, value.parameters]};
   if (value instanceof TypeAliasValue) {

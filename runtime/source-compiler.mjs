@@ -78,7 +78,7 @@ class Compiler {
           bindingName: name(alias.asname || (value.specifier === null ? alias.name.split(".")[0] : alias.name), owner, value)}))};
       const result = Object.fromEntries(Object.entries(value).map(([key, child]) => [key, key === "span" ? child : rewrite(child, owner)]));
       if (["Name", "Attribute", "NamedExpression"].includes(value.kind)) result.name = name(value.name, owner, value);
-      if (value.kind === "TypeAlias") result.bindingName = name(value.name, owner, value);
+      if (["TypeAlias", "TypeParameter"].includes(value.kind)) result.bindingName = name(value.name, owner, value);
       if (value.kind === "Attribute") result.staticAttributeName = value.name;
       if (value.kind === "Handler" && value.alias) result.alias = name(value.alias, owner, value);
       if (value.kind === "MatchCapture" && value.name !== null) result.name = name(value.name, owner, value);
@@ -170,8 +170,26 @@ class Compiler {
         binding(value.bindingName ?? value.name, value);
         if (node.kind === "Class") scope.locals.add("@source:class");
         const evaluator = this.deferredValueFunction(value, value.name, value.value, true);
-        this.annotatorOf.set(value, evaluator);
-        this.bind(evaluator, scope);
+        if (value.parameters.length) {
+          const {span} = value;
+          const name = parameter => ({kind: "Name", span: parameter.span, name: parameter.bindingName ?? parameter.name});
+          const initializers = value.parameters.map(parameter => ({
+            kind: "Assign", span: parameter.span, targets: [name(parameter)], value: parameter,
+          }));
+          const definition = {kind: "GenericTypeAlias", span, evaluator, parameters: value.parameters.map(name)};
+          const factory = {kind: "Function", name: value.name, span, params: {posonly: [], positional: [], kwonly: []},
+            body: [...initializers, {kind: "Return", span, value: definition}]};
+          this.annotatorOf.set(value, factory);
+          this.bind(factory, scope);
+        } else {
+          this.annotatorOf.set(value, evaluator);
+          this.bind(evaluator, scope);
+        }
+        return;
+      }
+      if (value.kind === "GenericTypeAlias") {
+        this.bind(value.evaluator, scope);
+        value.parameters.forEach(visit);
         return;
       }
       if (value.kind === "AnnotatedAssign") {
@@ -478,6 +496,13 @@ class Compiler {
       const expr = value => {
         this.charge(value);
         if (value.kind === "Literal") emit(value, "const", this.constant(value.literal, value));
+        else if (value.kind === "TypeParameter") emit(value, "make-type-var", value.name);
+        else if (value.kind === "GenericTypeAlias") {
+          emit(value, "function", this.scopeOf.get(value.evaluator).index);
+          value.parameters.forEach(expr);
+          emit(value, "build-tuple", value.parameters.length);
+          emit(value, "make-generic-type-alias");
+        }
         else if (value.kind === "Ellipsis") emit(value, "load-ellipsis");
         else if (["FormattedString", "TemplateString"].includes(value.kind)) {
           if (value.parts.length > 256) this.fail("Formatted string part budget exceeded.", value, "COMPILE_BUDGET");
@@ -749,7 +774,10 @@ class Compiler {
           value.targets.forEach((target, index) => { if (index < value.targets.length - 1) emit(value, "dup"); assign(target); });
         } else if (value.kind === "TypeAlias") {
           emit(value, "function", this.scopeOf.get(this.annotatorOf.get(value)).index);
-          emit(value, "make-type-alias");
+          if (value.parameters.length) {
+            if (isClass) emit(value, "capture-annotation-namespace");
+            emit(value, "call", 0, []);
+          } else emit(value, "make-type-alias");
           emit(value, "store", value.bindingName ?? value.name);
         } else if (value.kind === "AnnotatedAssign") {
           const target = value.target;

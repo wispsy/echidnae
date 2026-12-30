@@ -61,3 +61,8 @@ def report_samples():
 
 
 report_samples()
+
+type Series[T] = tuple[T, ...] | None
+
+parameter = Series.__type_params__[0]
+print(Series.__value__, Series.__value__.__parameters__[0] is parameter)
