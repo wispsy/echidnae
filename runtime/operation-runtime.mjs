@@ -1,6 +1,6 @@
 import {dynamicImporter} from "./dynamic-imports.mjs";
 import {textFormatting} from "./text-formatting.mjs";
-import {isRendererAllowlist, rendererMatch, rendererPattern} from "./renderer-text.mjs";
+import {isRendererAllowlist, rendererHtmlToken, rendererMatch, rendererPattern, rendererUrlHostInfo, rendererUrlSplit} from "./renderer-text.mjs";
 import {stableSorting} from "./sorting.mjs";
 import {lazyIteration} from "./lazy-iteration.mjs";
 import {addCompensated, totalCompensated} from "./numeric.mjs";
@@ -3936,6 +3936,33 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               }
             }
             task = valueTask(result, site, completion); continue;
+          }
+          if (callable.name === "_renderer_html_token") {
+            const text = values.text(classes.payload(args[0]));
+            if (args.length !== 2 || keywords.length || text === null || typeof args[1] !== "boolean")
+              python("TypeError", "expected HTML parser text and final-input flag");
+            charge(4 * text.length + 1);
+            const [count, kind, data, attrs] = rendererHtmlToken(text, args[1]);
+            const own = value => { state.temporaries.push(value); return value; };
+            const string = value => own(values.string(Array.from(value, character => character.codePointAt(0))));
+            const attributes = own(values.list(attrs.map(([key, value]) =>
+              own(values.tuple([string(key), value === null ? null : string(value)])))));
+            const consumed = values.int(BigInt(Array.from(text.slice(0, count)).length));
+            task = valueTask(values.tuple([consumed, string(kind), string(data), attributes]), site, completion); continue;
+          }
+          if (["_renderer_urlsplit", "_renderer_url_hostinfo"].includes(callable.name)) {
+            const split = callable.name === "_renderer_urlsplit";
+            const text = values.text(classes.payload(args[0]));
+            const scheme = split ? values.text(classes.payload(args[1])) : '';
+            if (args.length !== (split ? 3 : 1) || keywords.length || text === null || scheme === null)
+              python("TypeError", "the renderer text profile requires string URL and scheme values");
+            charge(8 * (text.length + scheme.length) + 1);
+            const parts = split ? rendererUrlSplit(text, scheme, args[2], message => python("ValueError", message)) : rendererUrlHostInfo(text);
+            const items = parts.map(part => {
+              const value = part === null ? null : values.string(Array.from(part, character => character.codePointAt(0)));
+              state.temporaries.push(value); return value;
+            });
+            task = valueTask(values.tuple(items), site, completion); continue;
           }
           if (callable.name === "_abc_pattern_base") {
             const [type, label] = args, kind = values.text(label);

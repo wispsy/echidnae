@@ -124,7 +124,7 @@ export const LIBRARY_CATALOG = {
     ]
   },
   "renderer-text/1": {
-    "fingerprint": "73a74752f931f8fd470591379cb0f5728da6e1104143e0bfea086fe27c6d2a47",
+    "fingerprint": "31220baaeb5bb167b6494b89edac6dafce605f508aa200073236f5d0c5ed91d9",
     "id": "renderer-text/1",
     "language_profile": "classes-source/1",
     "modules": [
@@ -141,6 +141,66 @@ export const LIBRARY_CATALOG = {
           "path": "library/re.py",
           "sha256": "ec514f36b7dcd9b70d77696725a09de82ee05471ddecfe21b92b930e2143128f",
           "size_bytes": 2490
+        }
+      },
+      {
+        "imports": [],
+        "name": "html",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": true,
+        "source": {
+          "path": "library/html/__init__.py",
+          "sha256": "f9eaf5ef4d295827d23e6ee82274e32b34a238e05a7cdb3225337f17c6493508",
+          "size_bytes": 299
+        }
+      },
+      {
+        "imports": [],
+        "name": "html.parser",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/html/parser.py",
+          "sha256": "e8937955bb7966f17f8a53fefb6b775c0ad00c7ce7ac8e2c71b0bef1f8e11058",
+          "size_bytes": 2038
+        }
+      },
+      {
+        "imports": [],
+        "name": "urllib",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": true,
+        "source": {
+          "path": "library/urllib/__init__.py",
+          "sha256": "c51178949aaaf23a522136d5d76065d6ab32b39dd6a284ea60ff3da48b60ac65",
+          "size_bytes": 36
+        }
+      },
+      {
+        "imports": [],
+        "name": "urllib.parse",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/urllib/parse.py",
+          "sha256": "e5d32e07af30be4838edae5793f263c5703851b9343d2328e35876e8209c999d",
+          "size_bytes": 1488
         }
       }
     ]

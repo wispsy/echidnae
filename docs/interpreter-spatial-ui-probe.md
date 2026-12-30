@@ -32,7 +32,7 @@ HTML parsing and escaping, URL parsing, UUIDs, package metadata and
 | Order | Required slice | Concrete use |
 | --- | --- | --- |
 | 1 | Selected dataclass and collection contracts. | `dataclass-records/1` selects ordinary direct-base records with ordered fields, defaults and factories, frozen writes and deletes, slots and explicit `__post_init__` calls. `spatial-ui-records/1` exercises original geometry and motion with the upstream MIT notice. Live binding and callable annotation dependencies remain under [#126](https://github.com/wispsy/echidnae/issues/126). |
-| 2 | Selected text and parser APIs. | `re.compile`, `escape`, `fullmatch`, `finditer` and match access for slot markers and allowlists. Measure `html.parser.HTMLParser` callbacks, `html.escape` and the `urllib.parse.urlsplit` component and failure surface from the original renderer. [#126](https://github.com/wispsy/echidnae/issues/126) |
+| 2 | Selected text and parser APIs. | `renderer-text/1` selects the measured allowlists and marker expressions, HTML fragment callbacks with selected character references and escaping, and string URL splitting with component access and failures. It runs composed text checks independently of the package closure. [#126](https://github.com/wispsy/echidnae/issues/126) |
 | 3 | Explicit package closure and token sources. | `importlib.metadata.version("spatial-ui")`, `uuid.uuid4().hex` and `secrets.token_urlsafe(24)` require explicit reviewed inputs or host contracts. Map the package entry's server, ASGI, table and binding imports when selecting the original and reduced workloads. [#128](https://github.com/wispsy/echidnae/issues/128) |
 
 The renderer reads `Template.values`, `strings` and `interpolations`, checks
@@ -48,6 +48,17 @@ qualifies bounds, constraints and defaults independently of Spatial UI.
 Full HTML parsing, browser adapters, package
 initialization and original/reduced workload acceptance retain their separate
 checks.
+
+The text profile admits the exact Spatial UI key, data/ARIA, form and REST
+allowlist patterns through `fullmatch`. Slot markers also use `search`,
+`finditer` and numbered group access. The HTML parser covers start, end and
+self-closing tags, ordered attributes, data, comments and declarations in the
+measured fragments with `convert_charrefs=True`. The selected entity set is
+the common markup characters, nonbreaking space, copyright, selected URL
+separators and numeric references. Raw-text elements, other entity families,
+malformed HTML recovery and the complete `HTMLParser` API retain their library
+scope. `urlsplit` covers string components, optional fragment splitting,
+host/user information, bracketed hosts and port failures. [#126](https://github.com/wispsy/echidnae/issues/126)
 
 ```sh
 python scripts/probe_spatial_ui.py /path/to/spatial-ui --report build/spatial-ui-node.json
