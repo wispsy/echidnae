@@ -130,3 +130,64 @@ export function rendererHtmlToken(text, final) {
   }
   return pending();
 }
+
+const urlControls = /^[\u0000-\u0020]+/u;
+const trailingUrlControls = /[\u0000-\u0020]+$/u;
+const urlWhitespace = /[\t\r\n]/gu;
+
+function splitAt(text, delimiter) {
+  const index = text.indexOf(delimiter);
+  return index < 0 ? [text, null] : [text.slice(0, index), text.slice(index + delimiter.length)];
+}
+
+export function rendererUrlSplit(input, defaultScheme, allowFragments, fail) {
+  let path = input.replace(urlControls, '').replace(urlWhitespace, '');
+  let scheme = defaultScheme.replace(urlControls, '').replace(trailingUrlControls, '').replace(urlWhitespace, '');
+  let netloc = '', fragment = '', query = '';
+  const schemePrefix = /^[a-zA-Z][a-zA-Z0-9+.-]*:/u.exec(path);
+  if (schemePrefix) {
+    scheme = schemePrefix[0].slice(0, -1).toLowerCase();
+    path = path.slice(schemePrefix[0].length);
+  }
+  if (path.startsWith('//')) {
+    const end = path.slice(2).search(/[/?#]/u);
+    netloc = end < 0 ? path.slice(2) : path.slice(2, end + 2);
+    path = end < 0 ? '' : path.slice(end + 2);
+    if (netloc.includes('[') !== netloc.includes(']')) fail('Invalid IPv6 URL');
+    if (netloc.includes('[')) {
+      const hostAndPort = netloc.slice(netloc.lastIndexOf('@') + 1);
+      const bracketed = /^\[([^\]]*)\](:.*)?$/u.exec(hostAndPort);
+      if (!bracketed) fail('Invalid IPv6 URL');
+      const literal = bracketed[1];
+      if (/^v/iu.test(literal)) {
+        if (!/^v[0-9a-f]+\..+$/iu.test(literal)) fail('IPvFuture address is invalid');
+      } else {
+        if (/^(?:[0-9]{1,3}\.){3}[0-9]{1,3}$/u.test(literal) && literal.split('.').every(part => Number(part) <= 255 && String(Number(part)) === part))
+          fail('An IPv4 address cannot be in brackets');
+        const [address, zone] = splitAt(literal, '%');
+        if (!address || zone === '' || zone?.includes('%')) fail(`'${literal}' does not appear to be an IPv4 or IPv6 address`);
+        try { new URL(`http://[${address}]/`); }
+        catch { fail(`'${literal}' does not appear to be an IPv4 or IPv6 address`); }
+      }
+    }
+    const stripped = netloc.replace(/[@:#?]/gu, ''), normalized = stripped.normalize('NFKC');
+    if (normalized !== stripped && /[/#?@:]/u.test(normalized))
+      fail(`netloc '${netloc}' contains invalid characters under NFKC normalization`);
+  }
+  if (allowFragments) [path, fragment] = splitAt(path, '#');
+  [path, query] = splitAt(path, '?');
+  return [scheme, netloc, path, query ?? '', fragment ?? ''];
+}
+
+export function rendererUrlHostInfo(netloc) {
+  const at = netloc.lastIndexOf('@');
+  const [username, password] = at < 0 ? [null, null] : splitAt(netloc.slice(0, at), ':');
+  const hostAndPort = netloc.slice(at + 1);
+  const bracket = hostAndPort.indexOf(']');
+  const [host, port] = hostAndPort.startsWith('[') && bracket >= 0
+    ? [hostAndPort.slice(1, bracket), splitAt(hostAndPort.slice(bracket + 1), ':')[1]]
+    : splitAt(hostAndPort, ':');
+  const [address, zone] = splitAt(host, '%');
+  const hostname = host ? address.toLowerCase() + (zone === null ? '' : '%' + zone) : null;
+  return [username, password, hostname, port || null];
+}

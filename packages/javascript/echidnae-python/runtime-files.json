@@ -29,6 +29,8 @@
   "library/spatial_ui/motion.py",
   "library/string/__init__.py",
   "library/string/templatelib.py",
+  "library/urllib/__init__.py",
+  "library/urllib/parse.py",
   "licenses/CPYTHON.txt",
   "licenses/POCKET-PYTHON.txt",
   "licenses/SPATIAL-UI.txt",

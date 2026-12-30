@@ -41,6 +41,10 @@ def catalog():
              'source': descriptor('library/html/__init__.py'), 'notice': notice},
             {'name': 'html.parser', 'package': False, 'imports': [],
              'source': descriptor('library/html/parser.py'), 'notice': notice},
+            {'name': 'urllib', 'package': True, 'imports': [],
+             'source': descriptor('library/urllib/__init__.py'), 'notice': notice},
+            {'name': 'urllib.parse', 'package': False, 'imports': [],
+             'source': descriptor('library/urllib/parse.py'), 'notice': notice},
         ]},
         {'id': 'spatial-ui-records/1', 'language_profile': 'classes-source/1', 'modules': [
             {'name': 'dataclasses', 'package': False, 'imports': [],
