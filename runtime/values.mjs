@@ -181,10 +181,13 @@ export class ValueRuntime {
     return this.tuple([...parameters]);
   }
   genericAlias(origin, index, isType) {
+    const declaredAlias = origin instanceof TypeAliasValue;
+    if (declaredAlias && !origin.parameters.items.length) this.fail("TypeError", "Only generic type aliases are subscriptable");
     const args = index instanceof TupleValue ? index : this.tuple([index]);
     this.charge(args.items.length + 1);
     if (args.items.some(item => !(item === null || item instanceof GenericAliasValue || item instanceof UnionValue || item instanceof TypeAliasValue ||
-        item instanceof TypeVarValue || item instanceof EllipsisValue || item instanceof StringValue || isType(item))))
+        item instanceof TypeVarValue || item instanceof EllipsisValue || item instanceof StringValue || isType(item) ||
+        declaredAlias && (typeof item === "bigint" || typeof item === "boolean"))))
       this.fail("UnsupportedOperationError", "This generic alias argument is outside the adopted type-expression profile.", "UNSUPPORTED");
     const leave = this.memory?.enter(() => [origin, args], {charge: this.charge});
     try {
@@ -214,11 +217,12 @@ export class ValueRuntime {
     this.charge(1);
     if (value instanceof TypeAliasValue || value instanceof TypeVarValue) return this.text(value.name);
     if (value instanceof GenericAliasValue) {
+      const name = value.origin instanceof TypeAliasValue ? this.text(value.origin.name) : value.origin.name;
       const parts = value.args.items.map(item => this.typeExpressionText(item, depth + 1));
-      const length = parts.reduce((total, part) => total + part.length + 2, value.origin.name.length + 2);
+      const length = parts.reduce((total, part) => total + part.length + 2, name.length + 2);
       this.limit(length <= VALUE_LIMITS.text, "Generic alias representation length budget exceeded.");
       this.charge(length);
-      return value.origin.name + "[" + (parts.length ? parts.join(", ") : "()") + "]";
+      return name + "[" + (parts.length ? parts.join(", ") : "()") + "]";
     }
     if (value instanceof UnionValue) {
       const parts = value.args.items.map(item => item instanceof BuiltinValue && item.name === "NoneType" ?

@@ -1341,8 +1341,8 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
             [receiver, start, stop, step].some(value => userProtocol(value)))
           dispatch(sliceTask(receiver, [start, stop, step], summary(frame, cursor)));
         else stack.push(values.slice(receiver, start, stop, step));
-      } else if (op === "getitem" && frame.pool.code.version >= 4 && stack.at(-2) instanceof BuiltinValue &&
-          GENERIC_ALIAS_ORIGINS.includes(stack.at(-2).name)) {
+      } else if (op === "getitem" && frame.pool.code.version >= 4 && (stack.at(-2) instanceof TypeAliasValue ||
+          stack.at(-2) instanceof BuiltinValue && GENERIC_ALIAS_ORIGINS.includes(stack.at(-2).name))) {
         const index = stack.pop(), origin = stack.pop();
         stack.push(values.genericAlias(origin, index, value => classes.isType(value) && !(value instanceof ClassValue && value.metaclass)));
       } else if (op === "getitem" && (stack.at(-2) instanceof FrameLocalsValue || stack.at(-2) instanceof ClassNamespaceValue || userProtocol(stack.at(-2)) || userProtocol(stack.at(-1)) || values.isSlice(stack.at(-1)) ||
