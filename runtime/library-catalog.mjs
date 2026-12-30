@@ -92,7 +92,7 @@ export const LIBRARY_CATALOG = {
     ]
   },
   "pattern-abcs/1": {
-    "fingerprint": "b53aa4125361196476e7a27d621935edc8945acb4955eccf1945df5a43dfc945",
+    "fingerprint": "1c96c5a981626553d5bfe945e3a88ab68ce2a7ae05a7e91783f9daba7c1b0d08",
     "id": "pattern-abcs/1",
     "language_profile": "classes-source/1",
     "modules": [
@@ -139,8 +139,8 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/collections/abc.py",
-          "sha256": "e5c65757113f0ba058eca7796d9070bb236fb97fec209d901d5370ae52272e9c",
-          "size_bytes": 1636
+          "sha256": "f41b718915bc41253a11099608b6fabbcd9876545fe0061ecfec616fbddd6309",
+          "size_bytes": 1786
         }
       }
     ]

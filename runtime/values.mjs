@@ -52,7 +52,7 @@ class InterpolationValue {
 }
 export const TEMPLATE_TYPE_NAMES = Object.freeze(["Template", "Interpolation", "TemplateIter"]);
 export const GENERIC_ALIAS_ORIGINS = Object.freeze(["dict", "frozenset", "list", "set", "tuple", "type"]);
-export const TYPE_EXPRESSION_MODULES = Object.freeze({GenericAlias: "types", Union: "typing", TypeAliasType: "typing", TypeVar: "typing"});
+export const TYPE_EXPRESSION_MODULES = Object.freeze({GenericAlias: "types", Union: "typing", TypeAliasType: "typing", TypeVar: "typing", _CallableGenericAlias: "collections.abc"});
 export class NoDefaultValue {}
 export class TypeVarValue {
   constructor(name, bound, constraints, defaultValue, emptyConstraints) {
@@ -70,6 +70,7 @@ export class GenericAliasValue {
     Object.freeze(this);
   }
 }
+class CallableAliasValue extends GenericAliasValue {}
 export class UnionValue {
   constructor(args, parameters) {
     this.args = args;
@@ -194,6 +195,13 @@ export class ValueRuntime {
       this.fail("UnsupportedOperationError", "This generic alias argument is outside the adopted type-expression profile.", "UNSUPPORTED");
     return this.makeGenericAlias(origin, args);
   }
+  makeCallableAlias(origin, args) {
+    const leave = this.memory?.enter(() => [origin, args]);
+    try {
+      const parameters = this.tuple([]);
+      return this.make(72, [origin, args, parameters], () => new CallableAliasValue(origin, args, parameters));
+    } finally { leave?.(); }
+  }
   makeGenericAlias(origin, args) {
     const leave = this.memory?.enter(() => [origin, args], {charge: this.charge});
     try {
@@ -256,6 +264,16 @@ export class ValueRuntime {
     this.depth(depth);
     this.charge(1);
     if (value instanceof TypeAliasValue || value instanceof TypeVarValue) return this.text(value.name);
+    if (value instanceof CallableAliasValue) {
+      const items = value.args.items;
+      const render = part => this.typeExpressionText(part, depth + 1);
+      const parameters = items[0] instanceof EllipsisValue ? "..." :
+        "[" + items.slice(0, -1).map(render).join(", ") + "]";
+      const text = this.typeExpressionText(value.origin, depth + 1) + "[" + parameters + ", " + render(items.at(-1)) + "]";
+      this.limit(text.length <= VALUE_LIMITS.text, "Callable alias representation length budget exceeded.");
+      this.charge(text.length);
+      return text;
+    }
     if (value instanceof GenericAliasValue) {
       const classOrigin = value.origin instanceof ClassValue;
       const name = value.origin instanceof TypeAliasValue ? this.text(value.origin.name) :
@@ -1000,6 +1018,7 @@ export class ValueRuntime {
   }
   typeName(value) {
     this.charge(1);
+    if (value instanceof CallableAliasValue) return "_CallableGenericAlias";
     if (value instanceof GenericAliasValue) return "GenericAlias";
     if (value instanceof UnionValue) return "Union";
     if (value instanceof TypeAliasValue) return "TypeAliasType";

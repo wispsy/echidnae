@@ -2,7 +2,7 @@
 
 from abc import ABC, abstractmethod
 
-__all__ = ["Sequence", "Mapping", "KeysView"]
+__all__ = ["Sequence", "Mapping", "KeysView", "Callable"]
 
 
 class Sequence(ABC):
@@ -82,3 +82,11 @@ class KeysView:
 
 _abc_pattern_base(Sequence, "sequence")
 _abc_pattern_base(Mapping, "mapping")
+
+
+class Callable(ABC):
+    __slots__ = ()
+
+    @abstractmethod
+    def __call__(self, *args, **kwargs):
+        raise NotImplementedError
