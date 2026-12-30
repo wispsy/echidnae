@@ -49,6 +49,20 @@ def completed_output(result):
     return json.loads(result.stdout)
 
 
+def verify_reduced_resources(root, manifest, expected):
+    mapped = {item['path']: item for item in manifest['resources'] if item['package'] == 'spatial_ui'}
+    if len(manifest['resources']) != len(expected) or set(mapped) != set(expected):
+        raise ValueError('Reduced renderer resource scope differs from the pinned requirements.')
+    for name, identity in expected.items():
+        record = mapped[name]
+        path = '_sources/spatial_ui/' + name
+        if record['output'] != path or any(record[key] != identity[key] for key in ('sha256', 'size_bytes')):
+            raise ValueError(f'Reduced renderer resource identity differs for {name}.')
+        content = (root / path).read_bytes()
+        if len(content) != identity['size_bytes'] or hashlib.sha256(content).hexdigest() != identity['sha256']:
+            raise ValueError(f'Reduced renderer resource bytes differ for {name}.')
+
+
 def explain_reduction(shimify, workload, installed, resources):
     explicit_policy = (
         'import json, sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); '
@@ -104,11 +118,13 @@ def qualify(checkout, installed, shimify):
         else:
             reduced = with_assets
         if reduced.returncode == 0:
-            manifest = reduced_root / 'SHIMIFY-MANIFEST.json'
-            result = process(str(reduced_root / 'run.py'))
-            report['reduced'] = completed_output(result)
-            report['reduced_manifest_sha256'] = hashlib.sha256(manifest.read_bytes()).hexdigest()
-            report['equal'] = report['original'] == report['reduced']
+            manifest = (reduced_root / 'SHIMIFY-MANIFEST.json').read_bytes()
+            report['reduced_manifest_sha256'] = hashlib.sha256(manifest).hexdigest()
+            if active_resources:
+                verify_reduced_resources(reduced_root, json.loads(manifest), resource_policy)
+                result = process(str(reduced_root / 'run.py'))
+                report['reduced'] = completed_output(result)
+                report['equal'] = report['original'] == report['reduced']
         else:
             report['reduction_refusal'] = {'status': reduced.returncode, 'message': reduced.stderr.strip(),
                                           'diagnostics': explain_reduction(shimify, workload, installed, active_resources)}
