@@ -232,13 +232,41 @@ def renderer_stage_programs(sources, reference):
     return programs
 
 
-def interpreter_stages(programs, target, channel):
+def renderer_constructor_programs(sources, expected):
+    programs = []
+    workload = WORKLOAD.read_text(encoding='utf-8')
+    observation = next(node for node in ast.parse(workload).body
+                       if isinstance(node, ast.FunctionDef) and node.name == 'constructor_observations')
+    for variant, layout in sources['spatial_ui.layout'].items():
+        definitions = {node.name: node for node in ast.parse(layout).body
+                       if isinstance(node, (ast.ClassDef, ast.FunctionDef))}
+        grid = definitions['Grid']
+        members = [node for node in grid.body if isinstance(node, ast.AnnAssign) or
+                   (isinstance(node, ast.FunctionDef) and node.name == '__post_init__')]
+        lines = layout.splitlines(keepends=True)
+        constructor = ''.join(lines[grid.decorator_list[0].lineno - 1:grid.lineno])
+        for member in members:
+            text = ''.join(lines[member.lineno - 1:member.end_lineno])
+            if isinstance(member, ast.AnnAssign) and isinstance(member.annotation, ast.Subscript):
+                # Construction needs only the field and its default. Keep type-only
+                # expressions as strings in this isolated excerpt.
+                annotation = ast.get_source_segment(layout, member.annotation)
+                text = text.replace(annotation, repr(annotation), 1)
+            constructor += text
+        source = ('from dataclasses import dataclass\nfrom spatial_ui.geometry import Rect, Size\n'
+                  + constructor + '\n' + ast.get_source_segment(layout, definitions['at']) + '\n\n'
+                  + ast.get_source_segment(workload, observation) + '\nconstructor_observations()\n')
+        programs.append({'id': f'grid_constructor:{variant}', 'source': source, 'stdout': expected})
+    return programs
+
+
+def interpreter_stages(programs, target, channel, profile_id='renderer-text/1'):
     lock = ROOT / 'packages/python/echidnae-python/src/echidnae/python/_library_lock.py'
-    profile = runpy.run_path(str(lock))['LIBRARY_PROFILES']['renderer-text/1']
+    profile = runpy.run_path(str(lock))['LIBRARY_PROFILES'][profile_id]
     libraries = [{**{key: item[key] for key in ('name', 'package', 'imports')},
                   **{key: (ROOT / 'runtime' / item[key]['path']).read_text(encoding='utf-8') for key in ('source', 'notice')}}
                  for item in profile['modules']]
-    cases = [{'id': item['id'], 'source': item['source'], 'profile': 'renderer-text/1',
+    cases = [{'id': item['id'], 'source': item['source'], 'profile': profile_id,
               'libraries': libraries, 'compileOptions': {'languageProfile': 'classes-source/1'},
               'options': {'maxSteps': 100000, 'maxWork': 100000000}} for item in programs]
     host, observations = run_interpreter_cases(cases, target, channel)
@@ -254,7 +282,7 @@ def interpreter_stages(programs, target, channel):
     return {'host': host, 'checks': checks, 'summary': {'pass': len(checks), 'fail': 0}}
 
 
-def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=None, stage_programs=None):
+def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=None, stage_programs=None, constructor_programs=None):
     if sys.version_info[:3] != (3, 14, 7):
         raise ValueError('This workload requires CPython 3.14.7.')
     closure = renderer_closure(checkout)
@@ -301,7 +329,7 @@ def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=No
         verify_reduced_resources(reduced_root, records, resource_policy)
         report['reduced'] = completed_output(process(str(reduced_root / 'run.py')))
         report['equal'] = report['original'] == report['reduced']
-        if report['equal'] and (interpreter_target or stage_programs):
+        if report['equal'] and (interpreter_target or stage_programs or constructor_programs):
             sources = renderer_sources(installed, reduced_root, records)
             programs = renderer_stage_programs(sources, report['original'])
             if interpreter_target:
@@ -309,10 +337,15 @@ def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=No
                 report['package_closure'] = interpreter_package_closure(variants, external, interpreter_target, channel)
                 report['interpreter_closure'] = interpreter_closure(sources, interpreter_target, channel)
                 report['interpreter_stages'] = interpreter_stages(programs, interpreter_target, channel)
-            if stage_programs:
-                stage_programs.parent.mkdir(parents=True, exist_ok=True)
-                stage_programs.write_text(json.dumps({'programs': programs, 'resources': resource_policy}, indent=2) + '\n',
-                                          encoding='utf-8')
+            constructors = renderer_constructor_programs(sources, report['original']['constructors'])
+            if interpreter_target:
+                report['interpreter_constructors'] = interpreter_stages(
+                    constructors, interpreter_target, channel, 'spatial-ui-records/1')
+            for path, selected in ((stage_programs, programs), (constructor_programs, constructors)):
+                if path:
+                    path.parent.mkdir(parents=True, exist_ok=True)
+                    path.write_text(json.dumps({'programs': selected, 'resources': resource_policy}, indent=2) + '\n',
+                                    encoding='utf-8')
     return report
 
 
@@ -325,9 +358,11 @@ if __name__ == '__main__':
     parser.add_argument('--interpreter-target', choices=('node', 'browser'))
     parser.add_argument('--channel')
     parser.add_argument('--stage-programs', type=Path, help='Save the verified original and reduced stage programs for offline replay.')
+    parser.add_argument('--constructor-programs', type=Path, help='Save both pinned constructor cases for offline replay.')
     args = parser.parse_args()
     report = qualify(args.checkout, args.installed, args.shimify,
-                     interpreter_target=args.interpreter_target, channel=args.channel, stage_programs=args.stage_programs)
+                     interpreter_target=args.interpreter_target, channel=args.channel, stage_programs=args.stage_programs,
+                     constructor_programs=args.constructor_programs)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     if report.get('equal') is not True:
