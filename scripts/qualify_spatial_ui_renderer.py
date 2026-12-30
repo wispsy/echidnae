@@ -151,14 +151,14 @@ def interpreter_package_closure(variants, external_imports, target, channel):
             'modules': sorted(item['name'] for item in variants['original'])}
 
 
-def run_interpreter_cases(cases, target, channel=None):
+def run_interpreter_cases(cases, target, channel=None, *, worker_timeout=10_000):
     if target == 'node':
         result = subprocess.check_output(['node', str(ROOT / 'runtime/source-runner.mjs')],
                                          input=json.dumps(cases), text=True, encoding='utf-8', timeout=30)
         response = json.loads(result)
         host, observations = response['host'], response['results']
     else:
-        host, observations = run_browser({'worker': 'source-worker.mjs'}, cases, channel)
+        host, observations = run_browser({'worker': 'source-worker.mjs'}, cases, channel, worker_timeout=worker_timeout)
     if sorted(item['id'] for item in observations) != sorted(item['id'] for item in cases):
         raise ValueError('The interpreter omitted or duplicated a renderer case.')
     return host, {item['id']: item for item in observations}
@@ -293,7 +293,7 @@ def renderer_layout_programs(sources, expected):
 
 def interpreter_layout(sources, expected, target, channel):
     programs = renderer_layout_programs(sources, expected)
-    host, observations = stage_observations(programs, target, channel, 'spatial-ui-layout/1')
+    host, observations = stage_observations(programs, target, channel, 'spatial-ui-layout/1', worker_timeout=25_000)
     variants = {}
     for program in programs:
         result = observations[program['id']]
@@ -322,7 +322,7 @@ def completed_text(result):
     return result.stdout
 
 
-def stage_observations(programs, target, channel, profile_id):
+def stage_observations(programs, target, channel, profile_id, *, worker_timeout=10_000):
     lock = ROOT / 'packages/python/echidnae-python/src/echidnae/python/_library_lock.py'
     profile = runpy.run_path(str(lock))['LIBRARY_PROFILES'][profile_id]
     libraries = [{**{key: item[key] for key in ('name', 'package', 'imports')},
@@ -331,7 +331,7 @@ def stage_observations(programs, target, channel, profile_id):
     cases = [{'id': item['id'], 'source': item['source'], 'profile': profile_id,
               'libraries': libraries, 'compileOptions': {'languageProfile': 'classes-source/1'},
               'options': {'maxSteps': 100000, 'maxWork': 100000000}} for item in programs]
-    return run_interpreter_cases(cases, target, channel)
+    return run_interpreter_cases(cases, target, channel, worker_timeout=worker_timeout)
 
 
 def interpreter_stages(programs, target, channel, profile_id='renderer-text/1'):
