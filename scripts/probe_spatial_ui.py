@@ -3,10 +3,12 @@
 import argparse
 import ast
 import hashlib
+from importlib.util import resolve_name
 import json
 from pathlib import Path
 import subprocess
 import sys
+import tomllib
 
 ROOT = Path(__file__).resolve().parents[1]
 RUNTIME = ROOT / 'runtime'
@@ -20,10 +22,56 @@ IMPORTS = (
     'import re', 'from html.parser import HTMLParser', 'from html import escape',
     'from urllib.parse import urlsplit', 'from uuid import uuid4', 'from collections.abc import Callable',
 )
+RENDERER_ENTRY = ('spatial_ui', 'spatial_ui.rendering', 'spatial_ui.templates')
+PACKAGE_RESOURCES = ('static/runtime.js', 'static/live.js', 'static/demo.css', 'py.typed')
 
 
 def git_source(checkout, path):
     return subprocess.check_output(['git', '-C', str(checkout), 'show', f'{REVISION}:{path}'])
+
+
+def renderer_closure(checkout):
+    paths = subprocess.check_output(['git', '-C', str(checkout), 'ls-tree', '-r', '--name-only',
+                                     REVISION, '--', 'src/spatial_ui'], text=True, encoding='utf-8').splitlines()
+    sources = {}
+    for path in paths:
+        if path.endswith('.py'):
+            key = path.removeprefix('src/').removesuffix('.py').removesuffix('/__init__').replace('/', '.')
+            sources[key] = path
+    pending, modules = list(RENDERER_ENTRY), {}
+    while pending:
+        name = pending.pop()
+        if name in modules:
+            continue
+        path = sources[name]
+        raw = git_source(checkout, path)
+        package = name if path.endswith('/__init__.py') else name.rpartition('.')[0]
+        imports = []
+        for node in ast.walk(ast.parse(raw)):
+            if isinstance(node, ast.Import):
+                targets = [alias.name for alias in node.names]
+            elif isinstance(node, ast.ImportFrom):
+                target = node.module or ''
+                if node.level:
+                    target = resolve_name('.' * node.level + target, package)
+                targets = [target, *(f'{target}.{alias.name}' for alias in node.names
+                                     if f'{target}.{alias.name}' in sources)]
+            else:
+                continue
+            imports.extend({'line': node.lineno, 'module': target} for target in targets)
+            pending.extend(target for target in targets if target in sources and target not in modules)
+        modules[name] = {'path': path, 'sha256': hashlib.sha256(raw).hexdigest(),
+                         'imports': sorted(imports, key=lambda item: (item['line'], item['module']))}
+    metadata = git_source(checkout, 'pyproject.toml')
+    project = tomllib.loads(metadata.decode('utf-8'))['project']
+    resources = {}
+    for path in (*('src/spatial_ui/' + item for item in PACKAGE_RESOURCES), 'LICENSE'):
+        raw = git_source(checkout, path)
+        resources[path] = {'sha256': hashlib.sha256(raw).hexdigest(), 'size_bytes': len(raw)}
+    return {'revision': REVISION, 'entry_modules': RENDERER_ENTRY,
+            'distribution': {key: project[key] for key in ('name', 'version', 'dependencies', 'license-files')},
+            'pyproject_sha256': hashlib.sha256(metadata).hexdigest(),
+            'modules': dict(sorted(modules.items())), 'package_files': resources}
 
 
 def request(identity, source):
@@ -83,8 +131,10 @@ if __name__ == '__main__':
     parser.add_argument('--target', choices=('node', 'browser'), default='node')
     parser.add_argument('--channel')
     parser.add_argument('--report', type=Path)
+    parser.add_argument('--closure', action='store_true', help='Record pinned renderer source and package files.')
     args = parser.parse_args()
-    report = json.dumps(probe(args.checkout, args.target, args.channel), indent=2) + '\n'
+    data = renderer_closure(args.checkout) if args.closure else probe(args.checkout, args.target, args.channel)
+    report = json.dumps(data, indent=2) + '\n'
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(report, encoding='utf-8')

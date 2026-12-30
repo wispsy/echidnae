@@ -17,6 +17,20 @@ async function run(source, options = {}) {
   finally { session.close(); registry.close(); assert.equal(session.stats().bytes, 0); assert.equal(session.stats().roots, 0); }
 }
 
+test("the pinned Spatial UI metadata profile resolves only its declared distribution", async () => {
+  const profile = "spatial-ui-metadata/1";
+  const source = `from importlib.metadata import version, PackageNotFoundError
+print(version('spatial-ui'), version('Spatial_UI'), version('Spatial.UI'))
+for name in ('unknown-render-fixture', ''):
+    try:
+        version(name)
+    except (ValueError, PackageNotFoundError) as error:
+        print(type(error).__name__, str(error))
+`;
+  const result = await run(source, {profile, libraries: await supplied(profile), languageProfile: "classes-source/1"});
+  assert.equal(result.stdout, "0.2.1 0.2.1 0.2.1\nPackageNotFoundError No package metadata was found for unknown-render-fixture\nValueError A distribution name is required.\n");
+});
+
 test("full and reduced library selections preserve common core computation", async () => {
   const libraries = await supplied();
   const source = "def count(text):\n    value=0\n    for char in text:\n        value+=1\n    return value\nprint(count('A😀 é'),9007199254740993+1)\n";

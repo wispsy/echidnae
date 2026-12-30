@@ -46,6 +46,12 @@ def catalog():
             {'name': 'urllib.parse', 'package': False, 'imports': [],
              'source': descriptor('library/urllib/parse.py'), 'notice': notice},
         ]},
+        {'id': 'spatial-ui-metadata/1', 'language_profile': 'classes-source/1', 'modules': [
+            {'name': 'importlib', 'package': True, 'imports': [],
+             'source': descriptor('library/importlib/__init__.py'), 'notice': notice},
+            {'name': 'importlib.metadata', 'package': False, 'imports': [],
+             'source': descriptor('library/importlib/metadata.py'), 'notice': notice},
+        ]},
         {'id': 'spatial-ui-records/1', 'language_profile': 'classes-source/1', 'modules': [
             {'name': 'dataclasses', 'package': False, 'imports': [],
              'source': descriptor('library/dataclasses.py'), 'notice': notice},

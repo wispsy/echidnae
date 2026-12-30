@@ -35,6 +35,16 @@ HTML parsing and escaping, URL parsing, UUIDs, package metadata and
 | 2 | Selected text and parser APIs. | `renderer-text/1` selects the measured allowlists and marker expressions, HTML fragment callbacks with selected character references and escaping, and string URL splitting with component access and failures. It runs composed text checks independently of the package closure. [#126](https://github.com/wispsy/echidnae/issues/126) |
 | 3 | Explicit package closure and token sources. | `importlib.metadata.version("spatial-ui")`, `uuid.uuid4().hex` and `secrets.token_urlsafe(24)` require explicit reviewed inputs or host contracts. Map the package entry's server, ASGI, table and binding imports when selecting the original and reduced workloads. [#128](https://github.com/wispsy/echidnae/issues/128) |
 
+The closure inspection follows the original package initializer as well as the
+template and renderer modules. It finds 14 local modules and records the
+lexical imports, source hashes, package files and MIT notice. The package
+initializer reaches server and ASGI code even for a renderer-only entry point.
+Both server integrations load `static/runtime.js` and `static/live.js` at
+startup. `demo.css` and `py.typed` are separately listed package files. The
+`spatial-ui-metadata/1` profile supplies `spatial-ui` version `0.2.1` under its
+normalized distribution names and reports missing distributions explicitly.
+The metadata cases match the pinned wheel under CPython 3.14.7.
+
 The renderer reads `Template.values`, `strings` and `interpolations`, checks
 `conversion` and `format_spec`, and compares Template identity through
 `isinstance`. The [template profile](interpreter-templates.md) qualifies
@@ -63,4 +73,5 @@ host/user information, bracketed hosts and port failures. [#126](https://github.
 ```sh
 python scripts/probe_spatial_ui.py /path/to/spatial-ui --report build/spatial-ui-node.json
 python scripts/probe_spatial_ui.py /path/to/spatial-ui --target browser --report build/spatial-ui-browser.json
+python scripts/probe_spatial_ui.py /path/to/spatial-ui --closure --report build/spatial-ui-closure.json
 ```
