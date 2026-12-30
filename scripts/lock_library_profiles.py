@@ -30,6 +30,10 @@ def catalog():
             {'name': 'colorsys', 'package': False, 'imports': [],
              'source': descriptor('library/colorsys.py'), 'notice': descriptor('licenses/CPYTHON.txt')},
         ]},
+        {'id': 'dataclass-records/1', 'language_profile': 'classes-source/1', 'modules': [
+            {'name': 'dataclasses', 'package': False, 'imports': [],
+             'source': descriptor('library/dataclasses.py'), 'notice': notice},
+        ]},
         {'id': 'templatelib/1', 'modules': [
             {'name': 'string', 'package': True, 'imports': [],
              'source': descriptor('library/string/__init__.py'), 'notice': notice},

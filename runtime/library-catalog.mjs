@@ -26,6 +26,28 @@ export const LIBRARY_CATALOG = {
     "id": "core-only/1",
     "modules": []
   },
+  "dataclass-records/1": {
+    "fingerprint": "3bdba1e57ded5c73a685445add59d5fd55376bbbb281348928c16dc2fd252177",
+    "id": "dataclass-records/1",
+    "language_profile": "classes-source/1",
+    "modules": [
+      {
+        "imports": [],
+        "name": "dataclasses",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/dataclasses.py",
+          "sha256": "72b2317dae53a72bd12aa99b4429a3b9d5621be3c471862e075e8cc915f59bb4",
+          "size_bytes": 8001
+        }
+      }
+    ]
+  },
   "operator/1": {
     "fingerprint": "8fae1499faa7ae0fe071de23902082c4a7c979cdc71990d877ca537e941cae40",
     "id": "operator/1",
