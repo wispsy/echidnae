@@ -189,6 +189,9 @@ export class ValueRuntime {
         item instanceof TypeVarValue || item instanceof EllipsisValue || item instanceof StringValue || isType(item) ||
         declaredAlias && (typeof item === "bigint" || typeof item === "boolean"))))
       this.fail("UnsupportedOperationError", "This generic alias argument is outside the adopted type-expression profile.", "UNSUPPORTED");
+    return this.makeGenericAlias(origin, args);
+  }
+  makeGenericAlias(origin, args) {
     const leave = this.memory?.enter(() => [origin, args], {charge: this.charge});
     try {
       const parameters = this.typeParameters(args);
@@ -196,8 +199,11 @@ export class ValueRuntime {
     } finally { leave?.(); }
   }
   typeUnion(left, right, noneType) {
+    return this.makeTypeUnion([left, right], noneType);
+  }
+  makeTypeUnion(operands, noneType) {
     const args = [];
-    for (const operand of [left, right]) {
+    for (const operand of operands) {
       const members = operand instanceof UnionValue ? operand.args.items : [operand ?? noneType];
       for (const item of members) {
         this.charge(1);
@@ -211,6 +217,38 @@ export class ValueRuntime {
       const parameters = this.typeParameters(members);
       return this.make(64, [members, parameters], () => new UnionValue(members, parameters));
     } finally { leave?.(); }
+  }
+  specializeType(receiver, index, isType, noneType) {
+    const parameters = receiver.parameters.items;
+    const args = index instanceof TupleValue ? index.items : [index];
+    if (!parameters.length) this.fail("TypeError", this.typeExpressionText(receiver) + " is not a generic class");
+    if (args.length !== parameters.length) {
+      const few = args.length < parameters.length;
+      const expected = few ? "at least " + (args.length ? parameters.length : 1) : parameters.length;
+      this.fail("TypeError", "Too " + (few ? "few" : "many") + " arguments for " + this.typeExpressionText(receiver) +
+        "; actual " + args.length + ", expected " + expected);
+    }
+    const substitutions = new Map();
+    for (const [index, item] of args.entries()) {
+      this.charge(1);
+      if (!(item === null || item instanceof GenericAliasValue || item instanceof UnionValue || item instanceof TypeAliasValue ||
+          item instanceof TypeVarValue || isType(item) || typeof item === "bigint" || typeof item === "boolean"))
+        this.fail("UnsupportedOperationError", "This type parameter substitution is outside the adopted profile.", "UNSUPPORTED");
+      substitutions.set(parameters[index], item ?? noneType);
+    }
+    const substitute = (part, depth) => {
+      this.depth(depth);
+      this.charge(1);
+      if (part instanceof TypeVarValue) return substitutions.get(part);
+      if (!(part instanceof GenericAliasValue || part instanceof UnionValue) || !part.parameters.items.length) return part;
+      const items = [];
+      const leave = this.memory?.enter(() => items, {charge: this.charge});
+      try {
+        for (const item of part.args.items) items.push(substitute(item, depth + 1));
+        return part instanceof UnionValue ? this.makeTypeUnion(items, noneType) : this.makeGenericAlias(part.origin, this.tuple(items));
+      } finally { leave?.(); }
+    };
+    return substitute(receiver, 0);
   }
   typeExpressionText(value, depth = 0) {
     this.depth(depth);
@@ -233,6 +271,7 @@ export class ValueRuntime {
       return parts.join(" | ");
     }
     if (value instanceof BuiltinValue) {
+      if (value.name === "NoneType") return "None";
       const module = TYPE_EXPRESSION_MODULES[value.name];
       return module ? module + "." + value.name : value.name;
     }
