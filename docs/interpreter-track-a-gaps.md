@@ -112,9 +112,12 @@ Starred defaults of built-in tuple aliases are evaluated lazily. The
 unpacked alias preserves the origin and argument identities and caches a
 successful result. Selected built-in tuple aliases can specialize one
 unpacked TypeVarTuple between ordinary parameters, or normalize a sole
-ParamSpec from direct type arguments or an explicit tuple or list. Parameter
-forwarding, variadic class subscription, mixed variadic specialization and
-async declarations retain their separate scope.
+ParamSpec from direct type arguments or an explicit tuple or list. Selected
+declared aliases forward a single pack into an alias with one TypeVarTuple.
+Direct subscriptions retain their arguments. Specializing the alias value uses
+the measured arity and retries and caches the declaration default. Variadic
+class subscription, mixed packs and async declarations retain their separate
+scope.
 
 Ordinary generic classes use a declaration scope for their bases, body and
 methods in classes-source. Their original bases retain the admitted aliases

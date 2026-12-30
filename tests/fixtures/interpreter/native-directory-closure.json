@@ -8,7 +8,8 @@
     "LA197",
     "LA199",
     "LA200",
-    "LA203"
+    "LA203",
+    "LA510"
   ],
   "cases": [
     {
@@ -1394,6 +1395,18 @@
       "stage": "O78",
       "source": "value=...\nprint(*object.__dir__(value))\nprint(*dir(value))\n",
       "stdout": "__new__ __repr__ __reduce__ __doc__ __hash__ __str__ __getattribute__ __setattr__ __delattr__ __lt__ __le__ __eq__ __ne__ __gt__ __ge__ __init__ __reduce_ex__ __getstate__ __subclasshook__ __init_subclass__ __format__ __sizeof__ __dir__ __class__\n__class__ __delattr__ __dir__ __doc__ __eq__ __format__ __ge__ __getattribute__ __getstate__ __gt__ __hash__ __init__ __init_subclass__ __le__ __lt__ __ne__ __new__ __reduce__ __reduce_ex__ __repr__ __setattr__ __sizeof__ __str__ __subclasshook__\n"
+    },
+    {
+      "id": "type-traceback-selected-descriptors",
+      "stage": "LA510",
+      "source": "try:\n    raise ValueError()\nexcept ValueError as error:\n    trace = error.__traceback__\nT = type(trace)\nfor key in ('tb_frame', 'tb_lasti', 'tb_next', 'tb_lineno'):\n    entry = T.__dict__[key]\n    print(key, type(entry).__name__, getattr(T, key) is entry)\n",
+      "stdout": "tb_frame member_descriptor True\ntb_lasti member_descriptor True\ntb_next getset_descriptor True\ntb_lineno getset_descriptor True\n"
+    },
+    {
+      "id": "instance-traceback-selected-descriptors",
+      "stage": "LA510",
+      "source": "try:\n    raise ValueError()\nexcept ValueError as error:\n    trace = error.__traceback__\nT = type(trace)\nprint(T.tb_frame.__get__(trace) is trace.tb_frame)\nprint(T.tb_lineno.__get__(trace) == trace.tb_lineno)\nprint(T.tb_next.__get__(trace) is trace.tb_next)\n",
+      "stdout": "True\nTrue\nTrue\n"
     }
   ]
 }

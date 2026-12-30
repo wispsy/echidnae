@@ -666,3 +666,11 @@ observations while preserving instruction counts and zero-owner teardown.
 Tracebacks without source frame ownership, CPython bytecode offsets and the
 sparse native type-key probe remain under [#124](https://github.com/wispsy/echidnae/issues/124)
 and [#759](https://github.com/wispsy/echidnae/issues/759).
+
+LA-510–LA-512 expose the selected native traceback storage descriptors. Bound
+and unbound access agree with ordinary source attributes, including receiver
+checks, arity, read-only fields and writable next links. Dynamic code and
+generator frames retain their source and local variables after unwinding.
+Replacing a chain link changes the frame order exported by the installed
+console and preserves stored notes. CPython instruction offsets remain a
+separate qualification.

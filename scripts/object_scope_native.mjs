@@ -14,7 +14,7 @@ function fieldOwner(type, key) {
   if (key === '__abstractmethods__') return '#126';
   const owner = classes.nativeFieldOwner(key);
   if (owner) return owner;
-  if (type.endsWith('Error') || type === 'BaseException' || type === 'StopIteration') return '#124';
+  if (type.endsWith('Error') || ['BaseException', 'StopIteration', 'traceback'].includes(type)) return '#124';
   if (type === 'memoryview') return '#117';
   if (['int', 'float', 'complex'].includes(type)) return '#184';
   if (['range', 'slice', 'dict_keys', 'dict_values', 'dict_items'].includes(type)) return '#116';

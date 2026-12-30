@@ -419,6 +419,12 @@
       "instance_case": "instance-super"
     },
     {
+      "type": "traceback",
+      "type_case": "type-traceback-selected-descriptors",
+      "instance_case": "instance-traceback-selected-descriptors",
+      "stage": "LA510"
+    },
+    {
       "type": "tuple",
       "type_case": "type-tuple",
       "instance_case": "instance-tuple"
