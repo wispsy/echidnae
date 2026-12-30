@@ -830,6 +830,26 @@
         "core-source/1",
         "classes-source/1"
       ]
+    },
+    {
+      "id": "defaulted-pack-specialization-arity",
+      "stage": "LA495",
+      "source": "type Alias[T, *Ts = *tuple[str, bytes]] = tuple[T, *Ts]\nT, Ts = Alias.__type_params__\ntarget = Alias.__value__\nprint(target[int, bool].__args__, target[int, bool, float].__args__)\ntry:\n    target[()]\nexcept TypeError as error:\n    print(error)\nleft, right = target[int].__args__, target[int].__args__\nprint(left[0] is int, left[1] == [str, bytes], left[1] is right[1])\nprint(Ts.__default__ is Ts.__default__)\n",
+      "stdout": "(<class 'int'>, <class 'bool'>) (<class 'int'>, <class 'bool'>, <class 'float'>)\nToo few arguments for tuple[T, typing.Unpack[Ts]]; actual 0, expected at least 1\nTrue True False\nTrue\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "defaulted-pack-specialization-empty-with-suffix",
+      "stage": "LA495",
+      "source": "type Alias[*Ts = *tuple[str], T = float] = tuple[*Ts, T]\nalias = Alias.__value__\ntry:\n    alias[()]\nexcept TypeError as error:\n    print(error)\nprint(alias[int].__args__[0] == [str], alias[int].__args__[1] is int)\nprint(alias[bool, int].__args__ == (bool, int))\n",
+      "stdout": "Too few arguments for tuple[typing.Unpack[Ts], T]; actual 0, expected at least 1\nTrue True\nTrue\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
     }
   ]
 }
