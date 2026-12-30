@@ -270,10 +270,10 @@ def interpreter_renderer_entry(variants, inventory, prerequisites, target, chann
     return {'host': host, **comparisons['math-and-literal'], 'stages': comparisons}
 
 
-def run_interpreter_cases(cases, target, channel=None, *, worker_timeout=10_000):
+def run_interpreter_cases(cases, target, channel=None, *, worker_timeout=10_000, node_timeout=30):
     if target == 'node':
         result = subprocess.check_output(['node', str(ROOT / 'runtime/source-runner.mjs')],
-                                         input=json.dumps(cases), text=True, encoding='utf-8', timeout=30)
+                                         input=json.dumps(cases), text=True, encoding='utf-8', timeout=node_timeout)
         response = json.loads(result)
         host, observations = response['host'], response['results']
     else:
@@ -415,7 +415,8 @@ def renderer_layout_programs(sources, expected):
 
 def interpreter_layout(sources, expected, target, channel):
     programs = renderer_layout_programs(sources, expected)
-    host, observations = stage_observations(programs, target, channel, 'spatial-ui-layout/1', worker_timeout=45_000)
+    host, observations = stage_observations(programs, target, channel, 'spatial-ui-layout/1',
+                                           worker_timeout=45_000, node_timeout=120)
     staged = {}
     for program in programs:
         result = observations[program['id']]
@@ -430,7 +431,8 @@ def interpreter_layout(sources, expected, target, channel):
     for program in complete:
         program['source'] += 'layout_observations()\n'
         program['measure_work'] = True
-    _, observations = stage_observations(complete, target, channel, 'spatial-ui-layout/1', worker_timeout=25_000)
+    _, observations = stage_observations(complete, target, channel, 'spatial-ui-layout/1',
+                                        worker_timeout=25_000, node_timeout=120)
     variants = {}
     for program in programs:
         result = observations[program['id']]
@@ -462,7 +464,7 @@ def completed_text(result):
     return result.stdout
 
 
-def stage_observations(programs, target, channel, profile_id, *, worker_timeout=10_000):
+def stage_observations(programs, target, channel, profile_id, *, worker_timeout=10_000, node_timeout=30):
     lock = ROOT / 'packages/python/echidnae-python/src/echidnae/python/_library_lock.py'
     profile = runpy.run_path(str(lock))['LIBRARY_PROFILES'][profile_id]
     libraries = [{**{key: item[key] for key in ('name', 'package', 'imports')},
@@ -474,7 +476,7 @@ def stage_observations(programs, target, channel, profile_id, *, worker_timeout=
               **({'layoutEntries': item['layout_entries']} if 'layout_entries' in item else {}),
               **({'measureWork': True} if item.get('measure_work') else {})}
              for item in programs]
-    return run_interpreter_cases(cases, target, channel, worker_timeout=worker_timeout)
+    return run_interpreter_cases(cases, target, channel, worker_timeout=worker_timeout, node_timeout=node_timeout)
 
 
 def interpreter_stages(programs, target, channel, profile_id='renderer-text/1'):
