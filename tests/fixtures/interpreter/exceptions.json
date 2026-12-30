@@ -74,7 +74,8 @@
     "LA499",
     "LA500",
     "LA510",
-    "LA511"
+    "LA511",
+    "LA512"
   ],
   "cases": [
     {
@@ -16982,6 +16983,30 @@
       "stdout": "paused\nTrue True\nstopped 8\ngenerated.py generated\ntraceback loop detected\nTrue True\nTrue True\n",
       "profiles": [
         "classes-source/1"
+      ]
+    },
+    {
+      "id": "traceback-descriptor-diagnostic-order",
+      "stage": "LA512",
+      "source": "def retained():\n    raise ValueError('retained failure')\n\ndef discarded():\n    retained()\n\ntry:\n    discarded()\nexcept ValueError as caught:\n    error = caught\n    chain = caught.__traceback__\n    link = type(chain).tb_next\n    replaced = link.__get__(chain).tb_next\n    type(link).__set__(link, chain, replaced)\n    print(link.__get__(chain) is replaced, replaced.tb_frame.f_code.co_name)\n    caught.add_note('after replacement')\nraise error\n",
+      "stdout": "True retained\n",
+      "profiles": [
+        "classes-source/1"
+      ],
+      "error_type": "ValueError",
+      "error_frames": [
+        {
+          "function": "<module>",
+          "line": 17
+        },
+        {
+          "function": "<module>",
+          "line": 8
+        },
+        {
+          "function": "retained",
+          "line": 2
+        }
       ]
     }
   ],
