@@ -192,6 +192,15 @@ class Compiler {
         value.parameters.forEach(visit);
         return;
       }
+      if (value.kind === "TypeParameter") {
+        for (const expression of [value.bound, value.defaultValue]) {
+          if (!expression) continue;
+          const evaluator = this.deferredValueFunction(expression, value.name, expression, true);
+          this.annotatorOf.set(expression, evaluator);
+          this.bind(evaluator, scope);
+        }
+        return;
+      }
       if (value.kind === "AnnotatedAssign") {
         if (value.target.kind === "Name") {
           if (value.simple) annotatedNames.set(value.target.name, value);
@@ -496,7 +505,19 @@ class Compiler {
       const expr = value => {
         this.charge(value);
         if (value.kind === "Literal") emit(value, "const", this.constant(value.literal, value));
-        else if (value.kind === "TypeParameter") emit(value, "make-type-var", value.name);
+        else if (value.kind === "TypeParameter") {
+          let flags = 0;
+          if (value.bound) {
+            emit(value.bound, "function", this.scopeOf.get(this.annotatorOf.get(value.bound)).index);
+            flags = value.bound.kind === "Tuple" ? 2 : 1;
+          }
+          if (value.defaultValue) {
+            emit(value.defaultValue, "function", this.scopeOf.get(this.annotatorOf.get(value.defaultValue)).index);
+            flags |= 4;
+          }
+          if (flags) emit(value, "make-type-var", value.name, flags);
+          else emit(value, "make-type-var", value.name);
+        }
         else if (value.kind === "GenericTypeAlias") {
           emit(value, "function", this.scopeOf.get(value.evaluator).index);
           value.parameters.forEach(expr);

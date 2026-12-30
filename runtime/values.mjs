@@ -53,10 +53,13 @@ class InterpolationValue {
 export const TEMPLATE_TYPE_NAMES = Object.freeze(["Template", "Interpolation", "TemplateIter"]);
 export const GENERIC_ALIAS_ORIGINS = Object.freeze(["dict", "frozenset", "list", "set", "tuple", "type"]);
 export const TYPE_EXPRESSION_MODULES = Object.freeze({GenericAlias: "types", Union: "typing", TypeAliasType: "typing", TypeVar: "typing"});
+export class NoDefaultValue {}
 export class TypeVarValue {
-  constructor(name) {
+  constructor(name, bound, constraints, defaultValue, emptyConstraints) {
     this.name = name;
-    Object.freeze(this);
+    this.evaluators = {bound, constraints, default: defaultValue};
+    this.cached = Object.create(null);
+    if (emptyConstraints !== null) this.cached.constraints = emptyConstraints;
   }
 }
 export class GenericAliasValue {
@@ -218,13 +221,12 @@ export class ValueRuntime {
       return this.make(64, [members, parameters], () => new UnionValue(members, parameters));
     } finally { leave?.(); }
   }
-  specializeType(receiver, index, isType, noneType) {
+  specializeType(receiver, args, isType, noneType) {
     const parameters = receiver.parameters.items;
-    const args = index instanceof TupleValue ? index.items : [index];
     if (!parameters.length) this.fail("TypeError", this.typeExpressionText(receiver) + " is not a generic class");
     if (args.length !== parameters.length) {
       const few = args.length < parameters.length;
-      const expected = few ? "at least " + (args.length ? parameters.length : 1) : parameters.length;
+      const expected = few ? "at least " + (args.length + 1) : parameters.length;
       this.fail("TypeError", "Too " + (few ? "few" : "many") + " arguments for " + this.typeExpressionText(receiver) +
         "; actual " + args.length + ", expected " + expected);
     }
@@ -695,6 +697,7 @@ export class ValueRuntime {
   }
   repr(value) {
     if (value instanceof TypeAliasValue || value instanceof TypeVarValue) return value.name;
+    if (value instanceof NoDefaultValue) return this.string(Array.from("typing.NoDefault", char => char.codePointAt(0)));
     if (value instanceof GenericAliasValue || value instanceof UnionValue)
       return this.string(Array.from(this.typeExpressionText(value), char => char.codePointAt(0)));
     if (value instanceof FloatValue) return this.string(Array.from(reprReal(value.value, this.charge), char => char.codePointAt(0)));
@@ -998,6 +1001,7 @@ export class ValueRuntime {
     if (value instanceof UnionValue) return "Union";
     if (value instanceof TypeAliasValue) return "TypeAliasType";
     if (value instanceof TypeVarValue) return "TypeVar";
+    if (value instanceof NoDefaultValue) return "NoDefaultType";
     if (this.isTemplate(value)) return "Template";
     if (this.isInterpolation(value)) return "Interpolation";
     if (value instanceof EllipsisValue) return "ellipsis";
@@ -1354,7 +1358,7 @@ export class ValueRuntime {
   truth(value) {
     this.charge(1);
     if (this.isTemplateValue(value) || value instanceof GenericAliasValue || value instanceof UnionValue ||
-        value instanceof TypeAliasValue || value instanceof EllipsisValue) return true;
+        value instanceof TypeAliasValue || value instanceof TypeVarValue || value instanceof NoDefaultValue || value instanceof EllipsisValue) return true;
     if (value instanceof MemoryViewValue) { this.liveView(value); return value.length !== 0; }
     if (value instanceof NotImplementedValue) this.fail("TypeError", "NotImplemented should not be used in a boolean context");
     if (value === null) return false;
@@ -2375,7 +2379,11 @@ export function encodeValue(value) {
 // Logical byte costs and explicit edges for the lifetime/accounting layer.
 // Primitive BigInts are conservatively counted per root/edge; object aliases once.
 export function valueLayout(value) {
-  if (value instanceof TypeVarValue) return {bytes: 48, children: [value.name]};
+  if (value instanceof NoDefaultValue) return {bytes: 48, children: []};
+  if (value instanceof TypeVarValue) {
+    const children = [value.name, ...Object.values(value.evaluators).filter(Boolean), ...Object.values(value.cached)];
+    return {bytes: 40 + 8 * children.length, children};
+  }
   if (value instanceof GenericAliasValue) return {bytes: 72, children: [value.origin, value.args, value.parameters]};
   if (value instanceof UnionValue) return {bytes: 64, children: [value.args, value.parameters]};
   if (value instanceof TypeAliasValue) {

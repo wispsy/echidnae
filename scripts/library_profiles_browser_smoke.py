@@ -28,6 +28,10 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
     templates = templatelib or annotations
     missing = 'from collections.abc import Mapping' if pattern_abcs else 'import operator'
     program = None
+    if annotations:
+        type_parameter_program = (ROOT / 'examples/interpreter_type_parameter_report.py').read_text(encoding='utf-8')
+        type_parameter_stdout = subprocess.check_output([sys.executable, '-I', '-X', 'utf8', '-c', type_parameter_program],
+                                                         text=True, encoding='utf-8', timeout=5)
     if pattern_abcs:
         assert sys.version_info[:3] == (3, 14, 7)
         corpus = json.loads((ROOT / 'tests/fixtures/interpreter/pattern-abcs.json').read_bytes())
@@ -151,6 +155,9 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
                     else:
                         run(full_page, 'import operator\nprint(operator.getitem([3,8],1))', '8\n')
                     checks.append('selected-library-offline-reload-stop-and-restart')
+                    if annotations:
+                        run(full_page, type_parameter_program, type_parameter_stdout)
+                        checks.append('installed-type-parameter-report-offline')
                     context.set_offline(False)
                     damaged = context.new_page()
                     damaged.goto(origin + '/bad/')

@@ -14,7 +14,9 @@
     "LA429",
     "LA430",
     "LA432",
-    "LA433"
+    "LA433",
+    "LA435",
+    "LA436"
   ],
   "cases": [
     {
@@ -620,6 +622,45 @@
       "stage": "LA433",
       "source": "type Param[T, U] = (T, U)\nt, u = Param.__value__\nfor value, args in ((list[int], int), (int | str, int), (tuple[t, u], ()), (tuple[t, u], int), (list[t], (int, str))):\n    try:\n        value[args]\n    except TypeError as exc:\n        print(str(exc))\n",
       "stdout": "list[int] is not a generic class\nint | str is not a generic class\nToo few arguments for tuple[T, U]; actual 0, expected at least 1\nToo few arguments for tuple[T, U]; actual 1, expected at least 2\nToo many arguments for list[T]; actual 2, expected 1\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "type-parameter-lazy-bound-and-constraints",
+      "stage": "LA435",
+      "source": "events = []\ndef observe(value):\n    events.append(value)\n    return value\ntype Aliased[T: observe(Later), U: (observe(T), str)] = U\nt, u = Aliased.__type_params__\nprint(events, t.__constraints__, u.__bound__)\ntry:\n    t.__bound__\nexcept NameError:\n    print('missing')\nLater = []\nbound = t.__bound__\nLater = [1]\nprint(t.__bound__ is bound, t.evaluate_bound(1) is Later)\nconstraints = u.__constraints__\nprint(constraints[0] is t, constraints[1] is str, u.__constraints__ is constraints, len(events))\n",
+      "stdout": "[] () None\nmissing\nTrue True\nTrue True True 3\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "type-parameter-class-bound-namespace",
+      "stage": "LA435",
+      "source": "def outer():\n    Earlier = 2\n    class Box:\n        Spec = 3\n        type Alias[T: (Spec, Earlier), U: U, V: W, W] = int\n    return Box\nbox = outer()\nt, u, v, w = box.Alias.__type_params__\nprint(t.__constraints__, u.__bound__ is u, v.__bound__ is w)\nprint(w.__bound__, w.evaluate_bound, w.evaluate_constraints)\n",
+      "stdout": "(3, 2) True True\nNone None None\n",
+      "profiles": [
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "type-parameter-defaults-and-sentinel",
+      "stage": "LA436",
+      "source": "events = []\ndef observe(value):\n    events.append(value)\n    return value\ntype Alias[T: int, U = observe(Later), V = T] = tuple[T, U, V]\nt, u, v = Alias.__type_params__\nprint(t.has_default(), u.has_default(), v.has_default(), len(events))\nprint(t.__default__, t.evaluate_default, t.__constraints__ is t.__constraints__)\ntry:\n    u.__default__\nexcept NameError:\n    print('missing')\nLater = []\nprint(u.__default__ is Later, v.__default__ is t, len(events))\nLater = [2]\nprint(u.__default__ is Later, u.evaluate_default(1) is Later, len(events))\nabsent = t.__default__\nprint(absent is t.__default__, absent.__class__() is absent)\ntry:\n    u.has_default(3)\nexcept TypeError as exc:\n    print(str(exc))\n",
+      "stdout": "False True True 0\ntyping.NoDefault None True\nmissing\nTrue True 1\nFalse True 2\nTrue True\nTypeVar.has_default() takes no arguments (1 given)\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "generic-alias-specialization-defaults-in-order",
+      "stage": "LA436",
+      "source": "events = []\ndef observe(label, value):\n    events.append(label)\n    return value\ntype Pair[T, U = observe('U', Later), V = observe('V', T)] = tuple[T, U, V]\nshape = Pair.__value__\nt, u, v = Pair.__type_params__\nprint(Pair[()], shape[int, str, bool], events)\ntry:\n    shape[()]\nexcept TypeError as exc:\n    print(str(exc))\ntry:\n    shape[int]\nexcept NameError:\n    print('retry', events)\nLater = str\nprint(shape[int], events, u.__default__ is str, v.__default__ is t)\nprint(shape[bool, int], events)\nprint((u | v)[()], events)\ntype Fully[A = B, B = float] = tuple[A, B]\nprint(Fully.__value__[()])\n",
+      "stdout": "Pair[()] tuple[int, str, bool] []\nToo few arguments for tuple[T, U, V]; actual 0, expected at least 1\nretry []\ntuple[int, str, T] ['U', 'V'] True True\ntuple[bool, int, T] ['U', 'V']\nstr | T ['U', 'V']\ntuple[B, float]\n",
       "profiles": [
         "core-source/1",
         "classes-source/1"

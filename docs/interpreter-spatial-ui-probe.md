@@ -18,7 +18,7 @@ The Node and Chromium probes take source bytes directly from that Git object
 and agree on all 16 outcomes. The package entry compiles and first stops at
 `importlib.metadata.version` on line 3. With deferred annotations and Ellipsis
 admitted, `rendering.py` compiles and first stops at its `secrets` import
-on line 3. Selected generic aliases, unions and non-parameterized `type`
+on line 3. Selected generic aliases, unions and lazy `type`
 declarations now admit the alias sites in `templates.py:100` and
 `layout.py:84`. The template module first stops at its explicit `re` import
 on line 3. Layout reaches the class special-method policy at line 34.
@@ -40,7 +40,10 @@ these prerequisites. The [annotation example](../examples/interpreter_annotation
 qualifies a class decorator reading ordered deferred fields, a method
 reading its late-bound signature and composed type aliases with forward
 references and unions. The downstream workload is still blocked by
-the prerequisites above. Full HTML parsing, browser adapters, package
+the prerequisites above. The
+[type parameter report](../examples/interpreter_type_parameter_report.py)
+qualifies bounds, constraints and defaults independently of Spatial UI.
+Full HTML parsing, browser adapters, package
 initialization and original/reduced workload acceptance retain their separate
 checks.
 
