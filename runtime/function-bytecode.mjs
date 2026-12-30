@@ -201,7 +201,8 @@ export function verifyFunctions(program) {
         else if (modern && ["raise-from", "attach-annotations", "attach-type-parameters", "load-ellipsis", "make-type-alias", "make-generic-type-alias"].includes(op)) {}
         else if (modern && op === "make-type-var") {
           length = instruction.length === 2 ? 2 : 3;
-          if (!validName(arg) || length === 3 && ![1, 2, 4, 5, 6].includes(extra)) fail("Invalid type variable operands.");
+          if (!validName(arg) || length === 3 && ![1, 2, 4, 5, 6, 8, 12, 16, 20].includes(extra))
+            fail("Invalid type variable operands.");
         }
         else if (classes && op === "capture-annotation-namespace") {
           if (kind !== "class" || !locals.includes("@source:class")) fail("Annotation namespace capture requires a class body.");
