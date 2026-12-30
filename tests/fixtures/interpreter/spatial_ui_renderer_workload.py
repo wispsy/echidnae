@@ -6,6 +6,7 @@ from io import StringIO
 from unittest.mock import patch
 
 from spatial_ui import Grid, Transition, __version__, at, html, render
+from spatial_ui.layout import LayoutError, center_in, right_of
 from spatial_ui import templates, rendering
 from spatial_ui.live import LiveConfig
 
@@ -31,6 +32,36 @@ def constructor_observations():
             print(error.__class__.__name__, str(error))
         else:
             raise AssertionError('Expected invalid renderer placement or grid.')
+
+
+def layout_observations():
+    grid = Grid(8, 5)
+    layout = grid.resolve({
+        'child': right_of('anchor', width=2, height=1, gap=1),
+        'anchor': at(1, 0, 2, 1),
+        'center': center_in(width=2, height=1),
+    })
+    for name, rect in layout.rects.items():
+        print(name, rect.x, rect.y, rect.width, rect.height)
+    print(layout.columns, layout.rows)
+    tests = (
+        {'first': right_of('missing', width=1, height=1)},
+        {'first': right_of('second', width=1, height=1),
+         'second': right_of('first', width=1, height=1)},
+        {'first': right_of('first', width=1, height=1)},
+        {'first': at(0, 0, 2, 2), 'second': at(1, 0, 2, 2)},
+        {'first': at(7, 0, 2, 1)},
+    )
+    for placements in tests:
+        try:
+            grid.resolve(placements)
+        except LayoutError as error:
+            print(type(error).__name__, str(error))
+        else:
+            raise AssertionError('Invalid layout resolved.')
+    overlapping = Grid(2, 2, allow_overlap=True).resolve(
+        {'first': at(0, 0, 1, 1), 'second': at(0, 0, 1, 1)})
+    print(tuple(overlapping.rects), overlapping.rects['second'].x)
 
 
 def main():
@@ -76,7 +107,10 @@ def main():
     constructors = StringIO()
     with redirect_stdout(constructors):
         constructor_observations()
-    print(json.dumps({'constructors': constructors.getvalue(), 'version': __version__, 'markup': rendered.markup, 'css': rendered.css,
+    layout = StringIO()
+    with redirect_stdout(layout):
+        layout_observations()
+    print(json.dumps({'constructors': constructors.getvalue(), 'layout': layout.getvalue(), 'version': __version__, 'markup': rendered.markup, 'css': rendered.css,
                       'events': list(rendered.events), 'calls': calls,
                       'live_configuration': [live.path, live.retry_limit], 'failures': failures}, sort_keys=True))
 
