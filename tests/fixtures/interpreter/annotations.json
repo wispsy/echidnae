@@ -25,7 +25,8 @@
     "LA457",
     "LA460",
     "LA477",
-    "LA478"
+    "LA478",
+    "LA481"
   ],
   "cases": [
     {
@@ -785,6 +786,26 @@
       "source": "def one[**P]():\n    return P\ndef other[**P]():\n    return P\np, q = one(), other()\na, k = p.args, p.kwargs\nprint(a == p.args, k == p.kwargs, a != q.args, a != k)\nprint(bool(a), bool(k), getattr(k, '__origin__') is p)\nprint(type(a).__module__, type(k).__name__)\ntry:\n    hash(a)\nexcept TypeError as error:\n    print(error)\ntry:\n    {k: 1}\nexcept TypeError as error:\n    print(error)\ntry:\n    setattr(a, '__origin__', q)\nexcept AttributeError as error:\n    print(error)\n",
       "stdout": "True True True True\nTrue True True\ntyping ParamSpecKwargs\nunhashable type: 'typing.ParamSpecArgs'\ncannot use 'typing.ParamSpecKwargs' as a dict key (unhashable type: 'typing.ParamSpecKwargs')\nreadonly attribute\n",
       "profiles": [
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "starred-default-tuple-marker",
+      "stage": "LA481",
+      "source": "type Variadic[*Ts = *tuple[int, str]] = Ts\nparameter = Variadic.__type_params__[0]\ndefault = parameter.__default__\nplain = tuple[int, str]\nprint(default, default.__origin__ is tuple, default.__args__ == plain.__args__)\nprint(default.__unpacked__, plain.__unpacked__, default == plain, hash(default) == hash(plain))\nprint(default.__typing_unpacked_tuple_args__ == default.__args__, plain.__typing_unpacked_tuple_args__)\nprint(default is parameter.__default__, parameter.has_default())\n",
+      "stdout": "*tuple[int, str] True True\nTrue False False True\nTrue None\nTrue True\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "starred-default-lazy-retry",
+      "stage": "LA481",
+      "source": "def candidate():\n    print('read')\n    return target\ndef f[*Ts = *candidate()]():\n    return Ts\nparameter = f()\nprint(parameter.has_default())\ntry:\n    parameter.__default__\nexcept NameError:\n    print('missing')\ntarget = tuple[str, ...]\ndefault = parameter.__default__\ntarget = tuple[int]\nprint(default, parameter.__default__ is default)\n",
+      "stdout": "True\nread\nmissing\nread\n*tuple[str, ...] True\n",
+      "profiles": [
+        "core-source/1",
         "classes-source/1"
       ]
     }

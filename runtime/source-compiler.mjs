@@ -654,6 +654,10 @@ class Compiler {
       const expr = value => {
         this.charge(value);
         if (value.kind === "Literal") emit(value, "const", this.constant(value.literal, value));
+        else if (value.kind === "StarredTypeDefault") {
+          expr(value.value);
+          emit(value, "unpack-type-default");
+        }
         else if (value.kind === "TypeParameter") {
           let flags = value.parameterKind === "TypeVarTuple" ? 8 : value.parameterKind === "ParamSpec" ? 16 : 0;
           if (value.bound) {

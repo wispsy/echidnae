@@ -747,7 +747,9 @@ export class ClassRuntime {
       if (name === "__origin__") return value(receiver.origin);
       if (name === "__args__") return value(receiver.args);
       if (name === "__parameters__") return value(receiver.parameters);
-      if (name === "__unpacked__") return value(false);
+      if (name === "__unpacked__") return value(receiver.unpacked);
+      if (name === "__typing_unpacked_tuple_args__")
+        return value(receiver.unpacked && receiver.origin instanceof BuiltinValue && receiver.origin.name === "tuple" ? receiver.args : null);
       return this.read(receiver.origin, name);
     }
     if (receiver instanceof UnionValue) {

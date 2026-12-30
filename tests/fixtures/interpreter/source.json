@@ -607,6 +607,46 @@
       "features": [
         "source.grammar"
       ]
+    },
+    {
+      "id": "type-generic-core-starred-default",
+      "source": "type A[*Ts = *tuple[int]] = tuple\nprint(A.__type_params__[0].__default__)\n",
+      "compileOptions": {
+        "languageProfile": "core-source/1"
+      },
+      "features": [
+        "source.grammar"
+      ]
+    },
+    {
+      "id": "type-variadic-core-starred-default",
+      "source": "type A[*Ts = *tuple[int], **P = [int]] = tuple[Ts,P]\nprint(A.__type_params__[0].__default__)\n",
+      "compileOptions": {
+        "languageProfile": "core-source/1"
+      },
+      "features": [
+        "source.grammar"
+      ]
+    },
+    {
+      "id": "type-generic-classes-starred-default",
+      "source": "type A[*Ts = *tuple[int]] = tuple\nprint(A.__type_params__[0].__default__)\n",
+      "compileOptions": {
+        "languageProfile": "classes-source/1"
+      },
+      "features": [
+        "source.grammar"
+      ]
+    },
+    {
+      "id": "type-variadic-classes-starred-default",
+      "source": "type A[*Ts = *tuple[int], **P = [int]] = tuple[Ts,P]\nprint(A.__type_params__[0].__default__)\n",
+      "compileOptions": {
+        "languageProfile": "classes-source/1"
+      },
+      "features": [
+        "source.grammar"
+      ]
     }
   ],
   "boundaries": [
@@ -667,42 +707,6 @@
       ]
     },
     {
-      "id": "unsupported-type-generic-core",
-      "source": "print('must not run')\ntype A[*Ts = *tuple[int]] = tuple\n",
-      "code": "UNSUPPORTED",
-      "phase": "parse",
-      "span": [
-        2,
-        1,
-        2,
-        34
-      ],
-      "compileOptions": {
-        "languageProfile": "core-source/1"
-      },
-      "features": [
-        "source.feature-boundary"
-      ]
-    },
-    {
-      "id": "unsupported-type-variadic-core",
-      "source": "print('must not run')\ntype A[*Ts = *tuple[int], **P = [int]] = tuple[Ts,P]\n",
-      "code": "UNSUPPORTED",
-      "phase": "parse",
-      "span": [
-        2,
-        1,
-        2,
-        53
-      ],
-      "compileOptions": {
-        "languageProfile": "core-source/1"
-      },
-      "features": [
-        "source.feature-boundary"
-      ]
-    },
-    {
       "id": "type-alias-classes",
       "source": "type A = list[Later]\nLater = int\nprint(A.__value__)\n",
       "compileOptions": {
@@ -710,42 +714,6 @@
       },
       "features": [
         "source.grammar"
-      ]
-    },
-    {
-      "id": "unsupported-type-generic-classes",
-      "source": "print('must not run')\ntype A[*Ts = *tuple[int]] = tuple\n",
-      "code": "UNSUPPORTED",
-      "phase": "parse",
-      "span": [
-        2,
-        1,
-        2,
-        34
-      ],
-      "compileOptions": {
-        "languageProfile": "classes-source/1"
-      },
-      "features": [
-        "source.feature-boundary"
-      ]
-    },
-    {
-      "id": "unsupported-type-variadic-classes",
-      "source": "print('must not run')\ntype A[*Ts = *tuple[int], **P = [int]] = tuple[Ts,P]\n",
-      "code": "UNSUPPORTED",
-      "phase": "parse",
-      "span": [
-        2,
-        1,
-        2,
-        53
-      ],
-      "compileOptions": {
-        "languageProfile": "classes-source/1"
-      },
-      "features": [
-        "source.feature-boundary"
       ]
     }
   ],

@@ -77,8 +77,9 @@ export class ParamSpecPartValue {
   }
 }
 export class GenericAliasValue {
-  constructor(origin, args, parameters) {
+  constructor(origin, args, parameters, unpacked = false) {
     this.origin = origin;
+    this.unpacked = unpacked;
     this.args = args;
     this.parameters = parameters;
     Object.freeze(this);
@@ -209,18 +210,24 @@ export class ValueRuntime {
       this.fail("UnsupportedOperationError", "This generic alias argument is outside the adopted type-expression profile.", "UNSUPPORTED");
     return this.makeGenericAlias(origin, args);
   }
+  unpackTypeDefault(value) {
+    if (!(value instanceof GenericAliasValue && value.origin instanceof BuiltinValue && value.origin.name === "tuple"))
+      this.fail("UnsupportedOperationError", "Starred defaults require a built-in tuple alias in this profile.", "UNSUPPORTED");
+    return this.make(80, [value.origin, value.args, value.parameters],
+      () => new GenericAliasValue(value.origin, value.args, value.parameters, true));
+  }
   makeCallableAlias(origin, args) {
     const leave = this.memory?.enter(() => [origin, args]);
     try {
       const parameters = this.tuple([]);
-      return this.make(72, [origin, args, parameters], () => new CallableAliasValue(origin, args, parameters));
+      return this.make(80, [origin, args, parameters], () => new CallableAliasValue(origin, args, parameters));
     } finally { leave?.(); }
   }
   makeGenericAlias(origin, args) {
     const leave = this.memory?.enter(() => [origin, args], {charge: this.charge});
     try {
       const parameters = this.typeParameters(args);
-      return this.make(72, [origin, args, parameters], () => new GenericAliasValue(origin, args, parameters));
+      return this.make(80, [origin, args, parameters], () => new GenericAliasValue(origin, args, parameters));
     } finally { leave?.(); }
   }
   typeUnion(left, right, noneType) {
@@ -271,7 +278,9 @@ export class ValueRuntime {
       const leave = this.memory?.enter(() => items, {charge: this.charge});
       try {
         for (const item of part.args.items) items.push(substitute(item, depth + 1));
-        return part instanceof UnionValue ? this.makeTypeUnion(items, noneType) : this.makeGenericAlias(part.origin, this.tuple(items));
+        if (part instanceof UnionValue) return this.makeTypeUnion(items, noneType);
+        const alias = this.makeGenericAlias(part.origin, this.tuple(items));
+        return part.unpacked ? this.unpackTypeDefault(alias) : alias;
       } finally { leave?.(); }
     };
     return substitute(receiver, 0);
@@ -296,10 +305,10 @@ export class ValueRuntime {
         classOrigin ? this.typeExpressionText(value.origin, depth + 1) : value.origin.name;
       const parts = value.args.items.map(item =>
         classOrigin && item instanceof BuiltinValue && item.name === "NoneType" ? "NoneType" : this.typeExpressionText(item, depth + 1));
-      const length = parts.reduce((total, part) => total + part.length + 2, name.length + 2);
+      const length = parts.reduce((total, part) => total + part.length + 2, name.length + 2 + Number(value.unpacked));
       this.limit(length <= VALUE_LIMITS.text, "Generic alias representation length budget exceeded.");
       this.charge(length);
-      return name + "[" + (parts.length ? parts.join(", ") : "()") + "]";
+      return (value.unpacked ? "*" : "") + name + "[" + (parts.length ? parts.join(", ") : "()") + "]";
     }
     if (value instanceof UnionValue) {
       const parts = value.args.items.map(item => item instanceof BuiltinValue && item.name === "NoneType" ?
@@ -1464,7 +1473,7 @@ export class ValueRuntime {
         left.args.items.every(item => right.args.items.some(other => this.equal(item, other, depth + 1)));
     if (left instanceof GenericAliasValue || right instanceof GenericAliasValue)
       return left === right || left instanceof GenericAliasValue && right instanceof GenericAliasValue &&
-        left.origin === right.origin && this.equal(left.args, right.args, depth + 1);
+        left.origin === right.origin && left.unpacked === right.unpacked && this.equal(left.args, right.args, depth + 1);
     if (this.isTemplateValue(left) || this.isTemplateValue(right) || left instanceof EllipsisValue || right instanceof EllipsisValue) return left === right;
     const nativeLeft = this.nativeMethodIdentity(left), nativeRight = this.nativeMethodIdentity(right);
     if (nativeLeft && nativeRight) return nativeLeft[0] === nativeRight[0] && nativeLeft[1] === nativeRight[1];
@@ -2518,7 +2527,7 @@ const vmLayouts = new Map([
       const children = [value.name, ...Object.values(value.evaluators).filter(Boolean), ...Object.values(value.cached)];
       return {bytes: 40 + 8 * children.length, children};
   }],
-  [GenericAliasValue.prototype, value => ({bytes: 72, children: [value.origin, value.args, value.parameters]})],
+  [GenericAliasValue.prototype, value => ({bytes: 80, children: [value.origin, value.args, value.parameters]})],
   [UnionValue.prototype, value => ({bytes: 64, children: [value.args, value.parameters]})],
   [ParamSpecPartValue.prototype, value => ({bytes: 56, children: [value.origin]})],
   [TypeAliasValue.prototype, value => {
