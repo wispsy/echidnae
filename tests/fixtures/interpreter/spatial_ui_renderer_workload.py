@@ -5,9 +5,11 @@ from contextlib import redirect_stdout
 from io import StringIO
 from unittest.mock import patch
 
-from spatial_ui import Grid, Transition, __version__, at, html, render
-from spatial_ui.layout import LayoutError, center_in, right_of
 from spatial_ui import templates, rendering
+from spatial_ui.layout import Grid, LayoutError, at, center_in, right_of
+from spatial_ui.motion import Transition
+from spatial_ui.rendering import render
+from spatial_ui.templates import html
 from spatial_ui.live import LiveConfig
 
 from spatial_ui_fixture_inputs import FixtureInputError, FixtureInputs
@@ -64,7 +66,7 @@ def layout_observations():
     print(tuple(overlapping.rects), overlapping.rects['second'].x)
 
 
-def main():
+def renderer_observations():
     marker = '0123456789abcdef0123456789abcdef'
     token = 'A' * 32
     fixture = FixtureInputs((marker,), (token,))
@@ -97,22 +99,35 @@ def main():
                 raise AssertionError('Expected a missing renderer fixture input.')
     assert templates.uuid is not fixture and rendering.secrets is not fixture
 
+    with patch.object(templates, 'uuid', FixtureInputs((marker,), ())):
+        try:
+            render(html(t'<div layout={Grid(2, 2)}><span key="bad" place={at(2, 0, 1, 1)}>bad</span></div>'))
+        except LayoutError as error:
+            invalid_placement = [type(error).__name__, str(error)]
+        else:
+            raise AssertionError('Expected out-of-bounds placement.')
+    return {'markup': rendered.markup, 'css': rendered.css, 'events': list(rendered.events),
+            'calls': calls, 'failures': failures, 'invalid_placement': invalid_placement}
+
+
+def main():
+    from spatial_ui import __version__
+
+    observations = renderer_observations()
     live = LiveConfig('/records')
     try:
         LiveConfig('/records', retry_limit=9)
     except ValueError as error:
-        failures.append(str(error))
+        observations['failures'].append(str(error))
     else:
         raise AssertionError('Expected invalid live configuration to fail.')
-    constructors = StringIO()
-    with redirect_stdout(constructors):
+    with redirect_stdout(constructors := StringIO()):
         constructor_observations()
-    layout = StringIO()
-    with redirect_stdout(layout):
+    with redirect_stdout(layout := StringIO()):
         layout_observations()
-    print(json.dumps({'constructors': constructors.getvalue(), 'layout': layout.getvalue(), 'version': __version__, 'markup': rendered.markup, 'css': rendered.css,
-                      'events': list(rendered.events), 'calls': calls,
-                      'live_configuration': [live.path, live.retry_limit], 'failures': failures}, sort_keys=True))
+    observations.update(constructors=constructors.getvalue(), layout=layout.getvalue(), version=__version__,
+                        live_configuration=[live.path, live.retry_limit])
+    print(json.dumps(observations, sort_keys=True))
 
 
 if __name__ == '__main__':

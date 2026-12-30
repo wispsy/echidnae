@@ -171,6 +171,56 @@ def interpreter_package_closure(variants, external_imports, target, channel):
             'modules': sorted(item['name'] for item in variants['original'])}
 
 
+def cpython_renderer_entry(root, app, workload, inventory):
+    launch = (
+        'import json, runpy, sys, types; '
+        'package = types.ModuleType("spatial_ui"); '
+        'package.__path__ = [sys.argv[1]]; sys.modules["spatial_ui"] = package; '
+        'sys.path.insert(0, sys.argv[2]); '
+        'result = runpy.run_path(sys.argv[3])["renderer_observations"](); '
+        'modules = sorted(name for name in sys.modules if name.startswith("spatial_ui.")); '
+        'print(json.dumps({"result": result, "modules": modules}, sort_keys=True))'
+    )
+    report = completed_output(process('-c', launch, str(root / 'spatial_ui'), str(app), str(workload)))
+    outside = set(report['modules']) - inventory['modules'].keys()
+    missing = set(RENDERER_ENTRY_MODULES) - set(report['modules'])
+    if outside or missing:
+        raise ValueError(f'Renderer-only CPython execution loaded unexpected modules {sorted(outside)} or missed {sorted(missing)}.')
+    return report
+
+
+def interpreter_renderer_entry(variants, inventory, target, channel):
+    allowed = set(inventory['modules']) | {'spatial_ui'}
+    source = ('from spatial_ui.layout import Grid, at\n'
+              'from spatial_ui.motion import Transition\n'
+              'from spatial_ui.templates import html\n'
+              'from spatial_ui.rendering import render\n'
+              'print("renderer entry ready")\n')
+    entry = {'name': 'app', 'package': False, 'imports': list(RENDERER_ENTRY_MODULES),
+             'notice': 'Spatial UI renderer-only entry probe.', 'source': source}
+    cases = []
+    for variant, modules in variants.items():
+        selected = []
+        for module in modules:
+            if module['name'] in allowed:
+                imports = sorted(set(module['imports']) & allowed)
+                selected.append({**module, 'imports': imports,
+                                 'source': '' if module['name'] == 'spatial_ui' else module['source']})
+        cases.append({'id': variant, 'modules': [entry, *selected],
+                      'compileOptions': {'languageProfile': 'classes-source/1'}})
+    host, observations = run_interpreter_cases(cases, target, channel)
+    results = {}
+    for variant, result in observations.items():
+        error = result.get('error') or {}
+        results[variant] = {'ok': result['ok'], 'stdout': result['stdout'],
+                            'error': {key: error.get(key) for key in ('code', 'type', 'phase', 'message', 'location')}}
+        if result.get('closed') and any(result['closed'][key] for key in ('bytes', 'objects', 'roots', 'frames', 'external')):
+            raise ValueError('Renderer entry probe retained interpreter state.')
+    if results['original'] != results['reduced']:
+        raise ValueError(f'Original and reduced renderer entry observations differ: {results}')
+    return {'host': host, 'variants': results, 'external_imports_granted': []}
+
+
 def run_interpreter_cases(cases, target, channel=None, *, worker_timeout=10_000):
     if target == 'node':
         result = subprocess.check_output(['node', str(ROOT / 'runtime/source-runner.mjs')],
@@ -414,13 +464,20 @@ def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=No
         records = json.loads(manifest)
         verify_reduced_resources(reduced_root, records, resource_policy)
         report['reduced'] = completed_output(process(str(reduced_root / 'run.py')))
-        report['equal'] = report['original'] == report['reduced']
+        inventory = report['renderer_entry_inventory']
+        original_entry = cpython_renderer_entry(installed, app, workload, inventory)
+        reduced_entry = cpython_renderer_entry(reduced_root / '_sources', app, workload, inventory)
+        report['renderer_entry_cpython'] = {'equal': original_entry == reduced_entry,
+                                          'original': original_entry, 'reduced': reduced_entry}
+        report['equal'] = report['original'] == report['reduced'] and original_entry == reduced_entry
         if report['equal'] and (interpreter_target or stage_programs or constructor_programs):
             sources = renderer_sources(installed, reduced_root, records)
             programs = renderer_stage_programs(sources, report['original'])
             if interpreter_target:
                 variants, external = renderer_package_sources(installed, reduced_root, records, closure)
                 report['package_closure'] = interpreter_package_closure(variants, external, interpreter_target, channel)
+                report['renderer_entry'] = interpreter_renderer_entry(
+                    variants, report['renderer_entry_inventory'], interpreter_target, channel)
                 report['interpreter_closure'] = interpreter_closure(sources, interpreter_target, channel)
                 report['interpreter_stages'] = interpreter_stages(programs, interpreter_target, channel)
             if layout and interpreter_target:
