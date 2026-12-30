@@ -18,7 +18,8 @@
     "LA435",
     "LA436",
     "LA447",
-    "LA448"
+    "LA448",
+    "LA450"
   ],
   "cases": [
     {
@@ -693,6 +694,15 @@
       "stage": "LA448",
       "source": "events = []\ndef decorator():\n    events.append('evaluate')\n    def decorate(function):\n        events.append(function.__type_params__[0])\n        return function\n    return decorate\nclass Record:\n    T = 'class'\n    Element = int\n    @decorator()\n    def method[T](self, value: T = T) -> Element:\n        return T, value\nt, = Record.method.__type_params__\nprint(Record.method.__qualname__, events[0], events[1] is t)\nannotations = Record.method.__annotations__\nprint(annotations['value'], annotations['return'] is int, Record().method()[0] is t, Record().method()[1])\n",
       "stdout": "Record.method evaluate True\nclass True True class\n",
+      "profiles": [
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "generic-class-declaration-scope",
+      "stage": "LA450",
+      "source": "T = 'outer'\ndef make():\n    class Record[T, U: int = int]:\n        initial = T\n        item: U\n        def method(self):\n            return T, U\n    return Record\nrecord = make()\nt, u = record.__type_params__\nprint(T, record.__qualname__, record.initial is t, record().method() == (t, u))\nprint(record.__annotations__['item'] is u, record.__parameters__ == (t, u))\nbase, = record.__bases__\nprint(base.__module__, base.__name__, record.__orig_bases__[0].__origin__ is base)\nprint(make().__type_params__[0] is t, u.__bound__ is int, u.__default__ is int)\n",
+      "stdout": "outer make.<locals>.Record True True\nTrue True\ntyping Generic True\nFalse True True\n",
       "profiles": [
         "classes-source/1"
       ]

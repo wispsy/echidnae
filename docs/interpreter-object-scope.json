@@ -719,12 +719,6 @@
     },
     {
       "path": "runtime/source-parser.mjs",
-      "site": "if (this.at(\"[\")) this.unsupported(\"Generic classes are not adopted.\");",
-      "owner": "#125",
-      "boundary": "Annotation/type-parameter/generic semantics."
-    },
-    {
-      "path": "runtime/source-parser.mjs",
       "site": "if (this.at(\"*\")) this.unsupported(\"Exception groups are not adopted.\");",
       "owner": "#124",
       "boundary": "Exception payload, clause, chaining and group semantics."

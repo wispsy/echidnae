@@ -84,6 +84,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     }
     while (record.position < record.bases.length) {
       const base = record.bases[record.position];
+      if (base instanceof GenericAliasValue && base.origin instanceof ClassValue &&
+          base.origin.module === "typing" && base.origin.name === "Generic" && base.origin === classes.builtin("typing.Generic")) {
+        record = {...record, resolved: [...record.resolved, base.origin],
+          position: record.position + 1, changed: true};
+        continue;
+      }
       if (!classes.isType(base) && (base instanceof InstanceValue || base instanceof FunctionValue || base instanceof MethodWrapperValue ||
           base instanceof ModuleValue || base instanceof SuperValue || classes.isPythonMethod(base)))
         return attributeTask(base, "__mro_entries__", site, continuation("class-base-lookup", record));
