@@ -299,6 +299,21 @@ class Compiler {
     if (this.options.annotationFormats) {
       const strings = entries.map(([key, value]) => [key, this.annotationText(value)]);
       if (strings.every(([, value]) => value !== null)) annotator.annotationStrings = strings;
+      if (entries.every(([, value]) => ["Name", "Literal", "Ellipsis"].includes(value.kind))) {
+        const {span} = node;
+        const statements = [], resolved = entries.map(([key, value]) => {
+          if (value.kind !== "Name") return [key, value];
+          const target = {kind: "Name", name: "@source:" + this.tempSerial++, span: value.span};
+          const assign = item => ({kind: "Assign", span: value.span, targets: [target], value: item});
+          statements.push({kind: "Try", span: value.span, body: [assign(value)], otherwise: [], final: [],
+            handlers: [{kind: "Handler", span: value.span, alias: null,
+              expression: {kind: "Name", name: "NameError", span: value.span},
+              body: [assign({kind: "AnnotationForwardRef", name: value.name, span: value.span})]}]});
+          return [key, {...target}];
+        });
+        annotator.body.unshift({kind: "If", span, test: {kind: "AnnotationForwardMode", span}, otherwise: [],
+          body: [...statements, {kind: "Return", span, value: {kind: "Dict", span, entries: resolved}}]});
+      }
     }
     return annotator;
   }
@@ -652,6 +667,8 @@ class Compiler {
           emit(value, "build-tuple", value.parameters.length);
           emit(value, "make-generic-base");
         }
+        else if (value.kind === "AnnotationForwardMode") emit(value, "annotation-forward-mode");
+        else if (value.kind === "AnnotationForwardRef") emit(value, "annotation-forward-ref", value.name);
         else if (value.kind === "Ellipsis") emit(value, "load-ellipsis");
         else if (["FormattedString", "TemplateString"].includes(value.kind)) {
           if (value.parts.length > 256) this.fail("Formatted string part budget exceeded.", value, "COMPILE_BUDGET");
