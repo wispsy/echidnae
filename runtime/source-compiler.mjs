@@ -20,7 +20,8 @@ class Compiler {
     this.parsed = parsed; this.options = options; this.work = parsed.stats.work;
     this.classes = parsed.languageProfile === "classes-source/1";
     this.program = {format: "pocket-python-bytecode", version: this.classes ? 5 : 4, constants: [], functions: [], ...(options.mode ? {mode: options.mode} : {})};
-    this.constants = new Map(); this.scopes = []; this.scopeOf = new WeakMap(); this.annotatorOf = new WeakMap(); this.imports = [];
+    this.constants = new Map(); this.scopes = []; this.scopeOf = new WeakMap(); this.annotatorOf = new WeakMap();
+    this.declarationFactories = new WeakMap(); this.imports = [];
     this.instructions = 0; this.blocks = 0; this.tempSerial = 0;
     this.namespaceEvents = new Map();
   }
@@ -70,6 +71,7 @@ class Compiler {
         if (value.walrusTargets) value = {...value, walrusTargets: value.walrusTargets.map(key => name(key, owner, value)),
           comprehensionTargets: value.comprehensionTargets.map(key => name(key, owner, value))};
         return {...value, bindingName: name(value.name, owner, value), params, body: rewrite(value.body, owner),
+          ...(value.typeParameters ? {typeParameters: rewrite(value.typeParameters, owner)} : {}),
           ...(value.returns ? {returns: rewrite(value.returns, owner)} : {}),
           ...(value.decorators ? {decorators: rewrite(value.decorators, owner)} : {})};
       }
@@ -91,9 +93,10 @@ class Compiler {
   bind(node, parent = null) {
     this.charge(node);
     if (this.scopes.length >= FUNCTION_LIMITS.functions) this.fail("Function budget exceeded.", node, "COMPILE_BUDGET", "bind");
+    const lexicalParent = parent?.node.declarationScope ? parent.parent : parent;
     const scope = {node, parent, locals: new Set(), uses: new Set(), free: new Set(), globals: new Set(), nonlocals: new Set(), assigned: new Set(), declarations: new Map(), index: this.scopes.length,
-      qualname: parent === null ? "<module>" : !parent.parent ? node.name :
-        parent.qualname + (parent.node.kind === "Class" ? "." : ".<locals>.") + node.name};
+      qualname: lexicalParent === null ? "<module>" : !lexicalParent.parent ? node.name :
+        lexicalParent.qualname + (lexicalParent.node.kind === "Class" ? "." : ".<locals>.") + node.name};
     this.scopes.push(scope); this.scopeOf.set(node, scope);
     if (node.walrusTargets?.length) {
       let owner = parent;
@@ -129,6 +132,20 @@ class Compiler {
       else if (["List", "Tuple"].includes(value.kind)) value.items.forEach(target);
       else if (value.kind === "Starred") target(value.value);
     };
+    const bindDeclaration = value => {
+      if (value.kind === "Class") {
+        value.bases.forEach(visit);
+        if (value.metaclass) visit(value.metaclass);
+        value.keywords?.forEach(item => visit(item.value));
+      } else for (const group of Object.values(value.params)) for (const param of group) if (param.value) visit(param.value);
+      this.bind(value, scope);
+      if (value.kind !== "Function") return;
+      const annotator = this.signatureAnnotator(value);
+      if (!annotator) return;
+      this.annotatorOf.set(value, annotator);
+      if (node.kind === "Class") scope.locals.add("@source:class");
+      this.bind(annotator, scope);
+    };
     const visit = value => {
       this.charge(value);
       if (value.kind === "Declaration") {
@@ -148,37 +165,38 @@ class Compiler {
       if (["Function", "Class", "Lambda"].includes(value.kind)) {
         (value.decorators || []).forEach(visit);
         if (value.kind !== "Lambda") binding(value.bindingName ?? value.name, value);
-        if (value.kind === "Class") { value.bases.forEach(visit); if (value.metaclass) visit(value.metaclass); value.keywords?.forEach(item => visit(item.value)); }
-        else for (const group of Object.values(value.params)) for (const param of group) if (param.value) visit(param.value);
-        this.bind(value, scope);
-        if (value.kind === "Function") {
-          const annotator = this.signatureAnnotator(value);
-          if (annotator) {
-            this.annotatorOf.set(value, annotator);
-            if (node.kind === "Class") scope.locals.add("@source:class");
-            this.bind(annotator, scope);
-          }
-        }
+        if (value.typeParameters) {
+          if (node.kind === "Class") scope.locals.add("@source:class");
+          const declaration = {...value, decorators: undefined, firstLine: value.decorators?.[0]?.span[0]};
+          const defaults = [], forwarded = [];
+          if (this.runtimeDefaults(value)) declaration.params = Object.fromEntries(
+            Object.entries(value.params).map(([group, params]) => [group, params.map(param => {
+              if (!param.value) return param;
+              visit(param.value);
+              defaults.push(param.value);
+              const binding = {name: "@source:" + this.tempSerial++, value: null, span: param.value.span};
+              forwarded.push(binding);
+              return {...param, value: {kind: "Name", name: binding.name, span: binding.span}};
+            })]));
+          const factory = this.typeParameterFactory(value, value.typeParameters,
+            {kind: "GenericDeclaration", span: value.span, declaration}, true);
+          factory.params.posonly = forwarded;
+          this.declarationFactories.set(value, {factory, defaults});
+          this.bind(factory, scope);
+        } else bindDeclaration(value);
         return;
       }
-      if (value.kind === "Name" && !storedNames.has(value)) {
-        scope.uses.add(value.name);
-        if (this.classes && value.name === "super" && ["Function", "Lambda"].includes(node.kind)) scope.uses.add("__class__");
+      if (value.kind === "GenericDeclaration") {
+        bindDeclaration(value.declaration);
+        return;
       }
-      if (value.kind === "NamedExpression") binding(value.name, value);
       if (value.kind === "TypeAlias") {
         binding(value.bindingName ?? value.name, value);
         if (node.kind === "Class") scope.locals.add("@source:class");
         const evaluator = this.deferredValueFunction(value, value.name, value.value, true);
         if (value.parameters.length) {
-          const {span} = value;
-          const name = parameter => ({kind: "Name", span: parameter.span, name: parameter.bindingName ?? parameter.name});
-          const initializers = value.parameters.map(parameter => ({
-            kind: "Assign", span: parameter.span, targets: [name(parameter)], value: parameter,
-          }));
-          const definition = {kind: "GenericTypeAlias", span, evaluator, parameters: value.parameters.map(name)};
-          const factory = {kind: "Function", name: value.name, span, params: {posonly: [], positional: [], kwonly: []},
-            body: [...initializers, {kind: "Return", span, value: definition}]};
+          const factory = this.typeParameterFactory(value, value.parameters,
+            {kind: "GenericTypeAlias", span: value.span, evaluator});
           this.annotatorOf.set(value, factory);
           this.bind(factory, scope);
         } else {
@@ -187,6 +205,11 @@ class Compiler {
         }
         return;
       }
+      if (value.kind === "Name" && !storedNames.has(value)) {
+        scope.uses.add(value.name);
+        if (this.classes && value.name === "super" && ["Function", "Lambda"].includes(node.kind)) scope.uses.add("__class__");
+      }
+      if (value.kind === "NamedExpression") binding(value.name, value);
       if (value.kind === "GenericTypeAlias") {
         this.bind(value.evaluator, scope);
         value.parameters.forEach(visit);
@@ -236,6 +259,15 @@ class Compiler {
       this.bind(annotator, scope);
     }
     return scope;
+  }
+  typeParameterFactory(node, parameters, definition, declarationScope = false) {
+    const {span} = node;
+    const names = parameters.map(parameter =>
+      ({kind: "Name", span: parameter.span, name: parameter.bindingName ?? parameter.name}));
+    const initializers = parameters.map((parameter, index) =>
+      ({kind: "Assign", span: parameter.span, targets: [names[index]], value: parameter}));
+    return {kind: "Function", name: node.name, span, params: {posonly: [], positional: [], kwonly: []}, declarationScope,
+      body: [...initializers, {kind: "Return", span, value: {...definition, parameters: names}}]};
   }
   annotationEntry(name, value) {
     return [
@@ -352,6 +384,9 @@ class Compiler {
           "no binding for nonlocal '" + name + "' found", scope.declarations.get(name) ?? scope.node);
         continue;
       }
+      if (scope.nonlocals.has(name) && owner.node.declarationScope)
+        this.bindingError("Cannot rebind a type parameter through nonlocal.", scope.node,
+          "nonlocal binding not allowed for type parameter '" + name + "'", scope.declarations.get(name) ?? scope.node);
       for (let current = scope; current !== owner; current = current.parent) { this.charge(scope.node); current.free.add(name); }
     }
   }
@@ -472,7 +507,7 @@ class Compiler {
     const staticAttributes = isClass ? this.staticAttributes(node) : [];
     if (staticAttributes.length) fn.staticAttributes = staticAttributes;
     if (isClass && this.classes) fn.firstLine = node.decorators?.[0]?.span[0] ?? node.span[0];
-    if (this.classes && !isModule && !isClass) fn.firstLine = node.decorators?.[0]?.span[0] ?? node.span[0];
+    if (this.classes && !isModule && !isClass) fn.firstLine = node.firstLine ?? node.decorators?.[0]?.span[0] ?? node.span[0];
     if (node.kind === "Function" && document && !stripDocument) fn.doc = this.constant(documentation, document);
     this.program.functions[scope.index] = fn;
     const makeBlock = (nodes, expression = false, entry = false) => {
@@ -524,6 +559,7 @@ class Compiler {
           emit(value, "build-tuple", value.parameters.length);
           emit(value, "make-generic-type-alias");
         }
+        else if (value.kind === "GenericDeclaration") makeFunction(value.declaration);
         else if (value.kind === "Ellipsis") emit(value, "load-ellipsis");
         else if (["FormattedString", "TemplateString"].includes(value.kind)) {
           if (value.parts.length > 256) this.fail("Formatted string part budget exceeded.", value, "COMPILE_BUDGET");
@@ -838,7 +874,14 @@ class Compiler {
             const name = this.temporary(scope, decorator); expr(decorator); emit(decorator, "store", name);
             return {name, site: decorator};
           });
-          if (value.kind === "Function") makeFunction(value);
+          const generic = this.declarationFactories.get(value);
+          if (generic) {
+            const {factory, defaults} = generic;
+            emit(value, "function", this.scopeOf.get(factory).index);
+            if (isClass) emit(value, "capture-annotation-namespace");
+            defaults.forEach(expr);
+            emit(value, "call", defaults.length, []);
+          } else if (value.kind === "Function") makeFunction(value);
           else {
             if (value.bases.length > 16) this.fail("Class base budget exceeded.", value, "COMPILE_BUDGET");
             if (value.bases.some(item => item.kind === "StarredArgument") || value.keywords?.some(item => item.name === null)) {
