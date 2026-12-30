@@ -130,5 +130,17 @@ under two explicit binary grants.
 On CPython 3.14.7, the original and reduced runs match markup, CSS, event
 bindings, callback execution, live configuration and fixture failure messages.
 The comparison runs the reduced entry point in isolation and verifies both
-copied assets before executing it. Renderer parity in Node, Chromium and the
-installed offline console is tracked in [#1497](https://github.com/wispsy/echidnae/issues/1497).
+copied assets before executing it.
+
+Both source variants also run selected renderer methods in Node, Chromium,
+and the installed offline console. The stage fixtures supply layout records,
+template nodes, and the same deterministic token and UUID inputs. Checks cover
+grid CSS, escaped text, keyed button markup, callback identity and dispatch,
+UUID marker interpolation, and the missing-input or invalid-attribute
+diagnostics. With fixture layout and template records, the composed grid
+stage reproduces the complete markup and stylesheet from the original wheel. The reported resource digests come from the original wheel and
+the verified reduction manifest.
+
+The full renderer still requires an interpreter library profile that can load
+the original package closure with all of its imports and initializers.
+[#1497](https://github.com/wispsy/echidnae/issues/1497) tracks that integration.
