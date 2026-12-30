@@ -1341,10 +1341,15 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
             [receiver, start, stop, step].some(value => userProtocol(value)))
           dispatch(sliceTask(receiver, [start, stop, step], summary(frame, cursor)));
         else stack.push(values.slice(receiver, start, stop, step));
-      } else if (op === "getitem" && frame.pool.code.version >= 4 && stack.at(-2) instanceof BuiltinValue &&
-          GENERIC_ALIAS_ORIGINS.includes(stack.at(-2).name)) {
+      } else if (op === "getitem" && frame.pool.code.version >= 4 && (stack.at(-2) instanceof TypeAliasValue ||
+          stack.at(-2) instanceof BuiltinValue && GENERIC_ALIAS_ORIGINS.includes(stack.at(-2).name))) {
         const index = stack.pop(), origin = stack.pop();
         stack.push(values.genericAlias(origin, index, value => classes.isType(value) && !(value instanceof ClassValue && value.metaclass)));
+      } else if (op === "getitem" && frame.pool.code.version >= 4 && (stack.at(-2) instanceof GenericAliasValue || stack.at(-2) instanceof UnionValue)) {
+        const index = stack.pop(), receiver = stack.pop();
+        state.temporaries.push(receiver, index);
+        stack.push(values.specializeType(receiver, index, value => classes.isType(value) && !(value instanceof ClassValue && value.metaclass),
+          classes.builtin("NoneType")));
       } else if (op === "getitem" && (stack.at(-2) instanceof FrameLocalsValue || stack.at(-2) instanceof ClassNamespaceValue || userProtocol(stack.at(-2)) || userProtocol(stack.at(-1)) || values.isSlice(stack.at(-1)) ||
           frame.pool.code.version === 5 && values.dictionaryNeedsProtocol(stack.at(-2), stack.at(-1)))) {
         const key = stack.pop(); dispatch(itemTask(stack.pop(), key, summary(frame, cursor)));

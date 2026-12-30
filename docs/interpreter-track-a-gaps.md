@@ -74,8 +74,11 @@ parameters. Reading
 successful result. Each declaration creates its own TypeVars, which can
 appear in nested generic aliases and unions. The classes profile also
 qualifies private alias binding and late class namespace resolution.
-Alias subscription, bounds, constraints, defaults, variadic parameters, and
-alternate evaluation formats remain under
+Applications such as `Series[int]` produce a generic alias without
+evaluating the declaration. A generic alias or union containing TypeVars
+can be specialized with an explicit argument for each distinct TypeVar.
+Bounds, constraints, defaults, variadic parameters, forward references
+created by substitution, and alternate evaluation formats remain under
 [#125](https://github.com/wispsy/echidnae/issues/125).
 
 ## A3–A5 compatibility gates

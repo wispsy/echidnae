@@ -1544,8 +1544,8 @@
     {
       "id": "annotations-generics",
       "status": "partial",
-      "scope": "Optimized function locals and non-simple targets preserve assignment and operand effects. Ordinary signatures and direct module and class declarations evaluate annotations lazily in their defining scopes and cache successful value dictionaries. The Ellipsis literal and named singleton are admitted inside annotations and ordinary expressions. Admitted builtins form generic aliases, and ordinary types, generic aliases, aliases and None compose in unions. Non-parameterized type statements support late names and closures and cache successful VALUE evaluation.",
-      "gaps": "Conditional namespace declarations, annotation metadata mutation and alternate formats, type parameters, generic bases, other native metadata and broader generic operations remain under #125.",
+      "scope": "Optimized function locals and non-simple targets preserve assignment and operand effects. Ordinary signatures and direct module and class declarations evaluate annotations lazily in their defining scopes and cache successful value dictionaries. The Ellipsis literal and named singleton are admitted inside annotations and ordinary expressions. Admitted builtins form generic aliases, and ordinary types, generic aliases, aliases and None compose in unions. Type statements with ordinary parameters support late names and closures and cache successful VALUE evaluation. TypeVars compose within admitted generic aliases and unions, and explicit specialization substitutes each distinct parameter.",
+      "gaps": "Conditional namespace declarations, annotation metadata mutation and alternate formats, variadic parameters, bounds, defaults, generic bases and broader generic operations remain under #125.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -1575,7 +1575,10 @@
         "tests/fixtures/interpreter/annotations.json:generic-alias-nesting-and-signature",
         "tests/fixtures/interpreter/annotations.json:type-union-generic-composition",
         "tests/fixtures/interpreter/annotations.json:type-alias-forward-and-recursive",
-        "tests/fixtures/interpreter/annotations.json:type-alias-class-namespace-and-private-binding"
+        "tests/fixtures/interpreter/annotations.json:type-alias-class-namespace-and-private-binding",
+        "tests/fixtures/interpreter/annotations.json:type-parameter-class-namespace",
+        "tests/fixtures/interpreter/annotations.json:type-alias-subscription-and-metadata",
+        "tests/fixtures/interpreter/annotations.json:generic-alias-nested-type-substitution"
       ]
     },
     {

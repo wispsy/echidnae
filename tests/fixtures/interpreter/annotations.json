@@ -12,7 +12,9 @@
     "LA424",
     "LA427",
     "LA429",
-    "LA430"
+    "LA430",
+    "LA432",
+    "LA433"
   ],
   "cases": [
     {
@@ -578,6 +580,46 @@
       "stage": "LA430",
       "source": "type One[T] = T\ntype Two[T] = T\nfirst, second = One.__value__, Two.__value__\nunion = first | second\nprint(union, union.__parameters__, len(union.__args__))\nprint(union.__parameters__[0] is first, union.__parameters__[1] is second)\nprint({first: 3, second: 4}[first], {first: 3, second: 4}[second])\n",
       "stdout": "T | T (T, T) 2\nTrue True\n3 4\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "type-alias-subscription-and-metadata",
+      "stage": "LA432",
+      "source": "events = []\ndef evaluate():\n    events.append('evaluate')\n    return int\ntype Alias[T, U] = evaluate()\ntype Item[V] = V\nv = Item.__value__\napplied = Alias[list[v], v, None]\nprint(applied, applied.__class__, applied.__origin__ is Alias)\nprint(applied.__args__, applied.__parameters__, applied.__parameters__[0] is v)\nprint(Alias[()], Alias['late'], Alias[3], Alias[int] == Alias[int])\nprint(len(events), applied.__value__ is int, events)\n",
+      "stdout": "Alias[list[V], V, None] <class 'types.GenericAlias'> True\n(list[V], V, None) (V,) True\nAlias[()] Alias['late'] Alias[3] True\n0 True ['evaluate']\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "ordinary-alias-subscription-fails",
+      "stage": "LA432",
+      "source": "type Alias = int\ntry:\n    Alias[int]\nexcept TypeError as exc:\n    print(str(exc))\n",
+      "stdout": "Only generic type aliases are subscriptable\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "generic-alias-nested-type-substitution",
+      "stage": "LA433",
+      "source": "type Parameter[T, U] = (T, U)\ntype Recursive[X] = tuple[X, Recursive[X]] | None\nt, u = Parameter.__value__\nshape = tuple[list[u], t | None, Recursive[u], t]\nprint(shape.__parameters__)\nclosed = shape[str, int]\nprint(closed, closed.__parameters__)\nprint(closed == tuple[list[str], int | None, Recursive[str], int])\nprint(Recursive.__value__)\nprint((t | int)[int] is int, (t | u)[None, int])\npartial = shape[t, int]\nprint(partial.__parameters__, partial[bool])\nprint(list[t][None], list[t][5], Recursive[t][int].__origin__ is Recursive)\n",
+      "stdout": "(U, T)\ntuple[list[str], int | None, Recursive[str], int] ()\nTrue\ntuple[X, Recursive[X]] | None\nTrue None | int\n(T,) tuple[list[bool], int | None, Recursive[bool], int]\nlist[None] list[5] True\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "generic-alias-specialization-arity",
+      "stage": "LA433",
+      "source": "type Param[T, U] = (T, U)\nt, u = Param.__value__\nfor value, args in ((list[int], int), (int | str, int), (tuple[t, u], ()), (tuple[t, u], int), (list[t], (int, str))):\n    try:\n        value[args]\n    except TypeError as exc:\n        print(str(exc))\n",
+      "stdout": "list[int] is not a generic class\nint | str is not a generic class\nToo few arguments for tuple[T, U]; actual 0, expected at least 1\nToo few arguments for tuple[T, U]; actual 1, expected at least 2\nToo many arguments for list[T]; actual 2, expected 1\n",
       "profiles": [
         "core-source/1",
         "classes-source/1"

@@ -979,7 +979,13 @@
       "path": "runtime/values.mjs",
       "site": "this.fail(\"UnsupportedOperationError\", \"This generic alias argument is outside the adopted type-expression profile.\", \"UNSUPPORTED\");",
       "owner": "#125",
-      "boundary": "Generic alias arguments are limited to adopted types, forward-reference strings, None and Ellipsis."
+      "boundary": "Generic alias arguments are limited to adopted types, TypeVars, forward-reference strings, None and Ellipsis, plus integer and boolean arguments for declared aliases."
+    },
+    {
+      "path": "runtime/values.mjs",
+      "site": "this.fail(\"UnsupportedOperationError\", \"This type parameter substitution is outside the adopted profile.\", \"UNSUPPORTED\");",
+      "owner": "#125",
+      "boundary": "Specialization adopts ordinary type expressions, None, and integer and boolean arguments. String conversion to ForwardRef and arbitrary argument objects remain open."
     },
     {
       "path": "runtime/operation-runtime.mjs",
