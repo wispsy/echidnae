@@ -113,3 +113,12 @@ and the implicit Generic base. Cooperative subclass initializers run in
 method resolution order. The [generic class report](../examples/interpreter_generic_class_report.py)
 compares a list-derived class, deferred field annotations and original
 base identity in fresh installed runtimes.
+
+The optional `annotationlib/1` profile exposes `get_annotations` with VALUE,
+STRING and FORWARDREF for ordinary functions and classes. STRING covers
+names, dotted names, integers, None, Ellipsis, tuples, subscriptions and
+unions in the selected combinations. FORWARDREF retries after NameError
+for bare names and preserves already resolved values. Successful VALUE
+reads use the normal annotation cache. Forward-reference evaluation,
+compound unresolved expressions, alternative namespace inputs and enum
+reflection retain their separate scope under [#125](https://github.com/wispsy/echidnae/issues/125).

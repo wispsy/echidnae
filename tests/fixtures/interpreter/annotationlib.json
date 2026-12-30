@@ -12,6 +12,11 @@
       "id": "forwardref-retry-and-value-cache",
       "source": "from annotationlib import Format, ForwardRef, get_annotations\n\ndef choose[T](known: T, unknown: Later) -> Later:\n    return unknown\n\nclass Fields:\n    count: Later\n\nfor owner, key in ((choose, 'unknown'), (Fields, 'count')):\n    missing = get_annotations(owner, format=Format.FORWARDREF)[key]\n    again = get_annotations(owner, format=Format.FORWARDREF)[key]\n    print(isinstance(missing, ForwardRef), missing.__forward_arg__, missing.__forward_module__)\n    print(missing == again, missing is again)\n\nprint(get_annotations(choose, format=Format.FORWARDREF)['known'] is choose.__type_params__[0])\nLater = int\nprint(get_annotations(choose, format=Format.FORWARDREF)['unknown'] is int)\nprint(get_annotations(Fields, format=Format.FORWARDREF)['count'] is int)\nLater = str\nprint(choose.__annotations__['unknown'] is int, Fields.__annotations__['count'] is int)\n",
       "stdout": "True Later None\nTrue False\nTrue Later None\nTrue False\nTrue\nTrue\nTrue\nTrue True\n"
+    },
+    {
+      "id": "installed-annotation-formats",
+      "source": "from annotationlib import Format, ForwardRef, get_annotations\n\ndef render[T](row: T, unit: Units) -> T:\n    return row\n\nprint(get_annotations(render, format=Format.STRING))\nfirst = get_annotations(render, format=Format.FORWARDREF)\nprint(first['row'] is render.__type_params__[0], isinstance(first['unit'], ForwardRef))\nprint(first['unit'].__forward_arg__)\nUnits = str\nvalue = get_annotations(render)\nUnits = bytes\nprint(value['unit'] is str, render.__annotations__['unit'] is str)\n",
+      "stdout": "{'row': 'T', 'unit': 'Units', 'return': 'T'}\nTrue True\nUnits\nTrue True\n"
     }
   ]
 }
