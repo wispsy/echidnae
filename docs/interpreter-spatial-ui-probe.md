@@ -163,3 +163,19 @@ positive placements, invalid dimensions and mode, and boolean validation.
 Node, Chromium, and the offline console replay the two cases with the selected
 library profile. The full template and layout composition is still tracked
 under #1497.
+
+### Selected layout ordering
+
+`spatial-ui-layout/1` selects the graph sorter, record and mapping proxy
+dependencies. The graph contract is `TopologicalSorter(graph).static_order()`
+for dictionaries with exact string nodes and lists or tuples of predecessor
+names. It preserves ready-group ordering and reports the first cycle witness
+before yielding. The profile leaves incremental sorter methods and arbitrary
+node key protocols outside the selected surface.
+
+The pinned original-wheel and verified reduction comparison includes
+`Grid.resolve()` record order, relative placement, unknown and cyclic targets,
+bounds, and overlap. The in-engine excerpt selects default-width layout and
+keeps the method bodies. The composed probe reports host budget exhaustion
+separately from equivalence. Installed graph replay covers ordering and cycle
+errors through offline reload, stop and restart.
