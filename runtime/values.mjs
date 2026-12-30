@@ -55,6 +55,7 @@ export const GENERIC_ALIAS_ORIGINS = Object.freeze(["dict", "frozenset", "list",
 export const TYPE_EXPRESSION_MODULES = Object.freeze({
   GenericAlias: "types", Union: "typing", TypeAliasType: "typing",
   TypeVar: "typing", TypeVarTuple: "typing", ParamSpec: "typing",
+  ParamSpecArgs: "typing", ParamSpecKwargs: "typing",
   _CallableGenericAlias: "collections.abc",
 });
 export class NoDefaultValue {}
@@ -65,6 +66,14 @@ export class TypeVarValue {
     this.evaluators = {bound, constraints, default: defaultValue};
     this.cached = Object.create(null);
     if (emptyConstraints !== null) this.cached.constraints = emptyConstraints;
+  }
+}
+export class ParamSpecPartValue {
+  constructor(origin, part) {
+    this.origin = origin;
+    this.part = part;
+    this.kind = part === "args" ? "ParamSpecArgs" : "ParamSpecKwargs";
+    Object.freeze(this);
   }
 }
 export class GenericAliasValue {
@@ -724,6 +733,8 @@ export class ValueRuntime {
     return this.string(points);
   }
   repr(value) {
+    if (value instanceof ParamSpecPartValue)
+      return this.string([...value.origin.name.points, 46, ...Array.from(value.part, char => char.codePointAt(0))]);
     if (value instanceof TypeAliasValue || value instanceof TypeVarValue) return value.name;
     if (value instanceof NoDefaultValue) return this.string(Array.from("typing.NoDefault", char => char.codePointAt(0)));
     if (value instanceof GenericAliasValue || value instanceof UnionValue)
@@ -1029,7 +1040,7 @@ export class ValueRuntime {
     if (value instanceof GenericAliasValue) return "GenericAlias";
     if (value instanceof UnionValue) return "Union";
     if (value instanceof TypeAliasValue) return "TypeAliasType";
-    if (value instanceof TypeVarValue) return value.kind;
+    if (value instanceof TypeVarValue || value instanceof ParamSpecPartValue) return value.kind;
     if (value instanceof NoDefaultValue) return "NoDefaultType";
     if (this.isTemplate(value)) return "Template";
     if (this.isInterpolation(value)) return "Interpolation";
@@ -1387,7 +1398,8 @@ export class ValueRuntime {
   truth(value) {
     this.charge(1);
     if (this.isTemplateValue(value) || value instanceof GenericAliasValue || value instanceof UnionValue ||
-        value instanceof TypeAliasValue || value instanceof TypeVarValue || value instanceof NoDefaultValue || value instanceof EllipsisValue) return true;
+        value instanceof TypeAliasValue || value instanceof TypeVarValue || value instanceof ParamSpecPartValue ||
+        value instanceof NoDefaultValue || value instanceof EllipsisValue) return true;
     if (value instanceof MemoryViewValue) { this.liveView(value); return value.length !== 0; }
     if (value instanceof NotImplementedValue) this.fail("TypeError", "NotImplemented should not be used in a boolean context");
     if (value === null) return false;
@@ -1415,6 +1427,9 @@ export class ValueRuntime {
   }
   equal(left, right, depth = 0) {
     this.depth(depth); this.charge(1);
+    if (left instanceof ParamSpecPartValue || right instanceof ParamSpecPartValue)
+      return left instanceof ParamSpecPartValue && right instanceof ParamSpecPartValue &&
+        left.origin === right.origin && left.part === right.part;
     if (left instanceof UnionValue || right instanceof UnionValue)
       return left === right || left instanceof UnionValue && right instanceof UnionValue &&
         left.args.items.length === right.args.items.length &&
@@ -1528,6 +1543,10 @@ export class ValueRuntime {
     this.fail("TypeError", "Ordering requires matching adopted sequences or numeric values.");
   }
   hash(value, depth = 0) {
+    if (value instanceof ParamSpecPartValue) {
+      const type = "typing." + value.kind;
+      this.fail("TypeError", "cannot use '" + type + "' as a dict key (unhashable type: '" + type + "')");
+    }
     if (value instanceof GenericAliasValue || value instanceof UnionValue || value instanceof TypeAliasValue || value instanceof TypeVarValue)
       return "p:" + this.pythonHash(value, depth);
     this.depth(depth); this.charge(1);
@@ -1627,6 +1646,7 @@ export class ValueRuntime {
   }
   pythonHash(value, depth = 0) {
     this.depth(depth); this.charge(1);
+    if (value instanceof ParamSpecPartValue) this.fail("TypeError", "unhashable type: 'typing." + value.kind + "'");
     if (value instanceof GenericAliasValue)
       return this.hashResult(this.identityHash(value.origin) ^ this.pythonHash(value.args, depth + 1));
     if (value instanceof UnionValue) {
@@ -2462,6 +2482,7 @@ const vmLayouts = new Map([
   }],
   [GenericAliasValue.prototype, value => ({bytes: 72, children: [value.origin, value.args, value.parameters]})],
   [UnionValue.prototype, value => ({bytes: 64, children: [value.args, value.parameters]})],
+  [ParamSpecPartValue.prototype, value => ({bytes: 56, children: [value.origin]})],
   [TypeAliasValue.prototype, value => {
       const children = [value.name, value.evaluator, value.module, value.parameters];
       if (value.cached !== undefined) children.push(value.cached);

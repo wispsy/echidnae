@@ -2,7 +2,7 @@ import {isVerifiedFunctionCode} from "./function-bytecode.mjs";
 import {NATIVE_NAMESPACES, NATIVE_DOC_COPIES, NATIVE_CALLABLE_DOCS, NATIVE_CALLABLE_SIGNATURES} from "./native-namespaces.mjs";
 import {ClassValue, HierarchyTransaction, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupRequest, InstanceValue, BoundMethodValue, SuperValue, FunctionValue, BuiltinValue, ExceptionValue, EXCEPTIONS, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, PropertyValue, MethodWrapperValue, PropertyAccessorValue, GeneratorValue, FrameValue, FrameLocalsValue, ModuleValue, CodeValue, Cell, NotImplementedValue, EllipsisValue, ProtocolIteratorValue, LazyIteratorValue, AppendValue, ValueMethod, TracebackValue} from "./function-objects.mjs";
 import {allowsClassSpecial, isSpecialName, METACLASS_PROTOCOLS, NATIVE_PROTOCOL_KEYS} from "./class-policy.mjs";
-import {ValueRuntime, valueLayout, IteratorValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES} from "./values.mjs";
+import {ValueRuntime, valueLayout, IteratorValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES} from "./values.mjs";
 import {isPythonIdentifier} from "./source-identifiers.mjs";
 
 export const NATIVE_SUBCLASS_BASES = Object.freeze(["int", "float", "complex", "str", "bytes", "tuple", "frozenset", "list", "dict", "set", "bytearray", "property", "staticmethod", "classmethod", "module", "super", ...EXCEPTION_BASES]);
@@ -706,6 +706,8 @@ export class ClassRuntime {
     if (receiver instanceof TypeVarValue) {
       if (name === "__class__") return value(this.typeOf(receiver));
       if (name === "__name__") return value(receiver.name);
+      if (receiver.kind === "ParamSpec" && (name === "args" || name === "kwargs"))
+        return value(this.make(ParamSpecPartValue, receiver, name));
       if (name === "__module__") return value(this.values.string([116, 121, 112, 105, 110, 103]));
       if (receiver.kind !== "TypeVarTuple") {
         if (name === "__infer_variance__") return value(true);
@@ -721,6 +723,11 @@ export class ClassRuntime {
         if (receiver.evaluators[field]) return {kind: "call", callable: this.builtin("type-var-" + field), args: [receiver]};
         return value(field === "default" ? this.builtin("NoDefault") : null);
       }
+      this.fail("AttributeError", "'typing." + receiver.kind + "' object has no attribute '" + name + "'");
+    }
+    if (receiver instanceof ParamSpecPartValue) {
+      if (name === "__class__") return value(this.typeOf(receiver));
+      if (name === "__origin__") return value(receiver.origin);
       this.fail("AttributeError", "'typing." + receiver.kind + "' object has no attribute '" + name + "'");
     }
     if (receiver instanceof TypeAliasValue) {
@@ -1200,6 +1207,10 @@ export class ClassRuntime {
       ["__hash__", "__eq__"].some(slot => this.hasSlot(key.type, slot));
   }
   write(receiver, name, value, remove = false, key = null) {
+    if (receiver instanceof ParamSpecPartValue && name !== "__class__") {
+      if (name === "__origin__") this.fail("AttributeError", "readonly attribute");
+      this.fail("AttributeError", "'typing." + receiver.kind + "' object has no attribute '" + name + "'");
+    }
     if (receiver instanceof TypeAliasValue && name !== "__class__") {
       if (["__name__", "__module__", "__type_params__", "__parameters__", "__value__", "evaluate_value"].includes(name))
         this.fail("AttributeError", "readonly attribute");
