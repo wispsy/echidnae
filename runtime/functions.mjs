@@ -295,7 +295,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     if (name === "_annotationlib_get" && moduleContext?.libraryProfile === "annotationlib/1" &&
         frame.pool.module?.name === "annotationlib" && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
     if (["_renderer_re_validate", "_renderer_re_match"].includes(name) &&
-        moduleContext?.libraryProfile === "renderer-text/1" && frame.pool.module?.name === "re" &&
+        ["renderer-text/1", "spatial-ui-live/1"].includes(moduleContext?.libraryProfile) && frame.pool.module?.name === "re" &&
         frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
     if (name === "_renderer_html_token" && moduleContext?.libraryProfile === "renderer-text/1" &&
         frame.pool.module?.name === "html.parser" && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};

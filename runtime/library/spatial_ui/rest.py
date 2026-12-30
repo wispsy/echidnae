@@ -1,0 +1,65 @@
+"""Selected record dependencies from Spatial UI 0.2.1."""
+
+from dataclasses import dataclass
+import re
+from types import MappingProxyType
+
+KEY = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z")
+
+
+PATH = re.compile(r"/[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*\Z")
+
+
+class BindingError(ValueError):
+    """The selected resource operation is unavailable in the current state."""
+
+
+class TransportError(RuntimeError):
+    """A bounded REST exchange did not produce a usable response."""
+
+
+@dataclass(frozen=True, slots=True)
+class ResourceSpec:
+    path: str
+    schema: "FormSchema"
+    visible: tuple[str, ...]
+    key_field: str = "key"
+
+    def __post_init__(self):
+        from spatial_ui.forms import FormSchema
+
+        visible = tuple(self.visible)
+        if type(self.path) is not str or not PATH.fullmatch(self.path) or not isinstance(self.schema, FormSchema):
+            raise BindingError("Select an explicit resource path and typed form schema.")
+        names = {field.name for field in self.schema.fields}
+        identity = next((field for field in self.schema.fields if field.name == self.key_field), None)
+        if identity is None or identity.kind != "text" or identity.disabled:
+            raise BindingError("The resource identity must be a writable text field.")
+        if any(type(name) is not str for name in visible):
+            raise BindingError("Select explicit visible field names.")
+        if self.key_field not in names or not names <= set(visible) or len(visible) > 64 or len(set(visible)) != len(visible):
+            raise BindingError("Visible fields must include the identity and all form fields.")
+        if any(type(name) is not str or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,63}", name) for name in visible):
+            raise BindingError("Select explicit visible field names.")
+        object.__setattr__(self, "visible", visible)
+
+    def project(self, data):
+        from spatial_ui.forms import FormError
+
+        if type(data) is not dict or self.key_field not in data:
+            raise TransportError("Expected a resource object.")
+        result = {name: data[name] for name in self.visible if name in data}
+        for field in self.schema.fields:
+            if field.name not in result:
+                raise TransportError("Resource omitted a declared field.")
+            try:
+                field.check(result[field.name])
+            except FormError:
+                raise TransportError("Resource field does not match its declaration.") from None
+        if type(result[self.key_field]) is not str or not KEY.fullmatch(result[self.key_field]):
+            raise TransportError("Expected a bounded domain key.")
+        # Additional read-only fields use the same finite text/boolean profile.
+        for value in result.values():
+            if type(value) is not bool and (type(value) is not str or len(value.encode("utf-8")) > 4096):
+                raise TransportError("Unsupported visible field value.")
+        return MappingProxyType(result)
