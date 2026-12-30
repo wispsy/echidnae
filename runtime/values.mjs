@@ -1398,7 +1398,8 @@ export class ValueRuntime {
   truth(value) {
     this.charge(1);
     if (this.isTemplateValue(value) || value instanceof GenericAliasValue || value instanceof UnionValue ||
-        value instanceof TypeAliasValue || value instanceof TypeVarValue || value instanceof NoDefaultValue || value instanceof EllipsisValue) return true;
+        value instanceof TypeAliasValue || value instanceof TypeVarValue || value instanceof ParamSpecPartValue ||
+        value instanceof NoDefaultValue || value instanceof EllipsisValue) return true;
     if (value instanceof MemoryViewValue) { this.liveView(value); return value.length !== 0; }
     if (value instanceof NotImplementedValue) this.fail("TypeError", "NotImplemented should not be used in a boolean context");
     if (value === null) return false;
@@ -1426,6 +1427,9 @@ export class ValueRuntime {
   }
   equal(left, right, depth = 0) {
     this.depth(depth); this.charge(1);
+    if (left instanceof ParamSpecPartValue || right instanceof ParamSpecPartValue)
+      return left instanceof ParamSpecPartValue && right instanceof ParamSpecPartValue &&
+        left.origin === right.origin && left.part === right.part;
     if (left instanceof UnionValue || right instanceof UnionValue)
       return left === right || left instanceof UnionValue && right instanceof UnionValue &&
         left.args.items.length === right.args.items.length &&
@@ -1539,6 +1543,10 @@ export class ValueRuntime {
     this.fail("TypeError", "Ordering requires matching adopted sequences or numeric values.");
   }
   hash(value, depth = 0) {
+    if (value instanceof ParamSpecPartValue) {
+      const type = "typing." + value.kind;
+      this.fail("TypeError", "cannot use '" + type + "' as a dict key (unhashable type: '" + type + "')");
+    }
     if (value instanceof GenericAliasValue || value instanceof UnionValue || value instanceof TypeAliasValue || value instanceof TypeVarValue)
       return "p:" + this.pythonHash(value, depth);
     this.depth(depth); this.charge(1);
@@ -1638,6 +1646,7 @@ export class ValueRuntime {
   }
   pythonHash(value, depth = 0) {
     this.depth(depth); this.charge(1);
+    if (value instanceof ParamSpecPartValue) this.fail("TypeError", "unhashable type: 'typing." + value.kind + "'");
     if (value instanceof GenericAliasValue)
       return this.hashResult(this.identityHash(value.origin) ^ this.pythonHash(value.args, depth + 1));
     if (value instanceof UnionValue) {
