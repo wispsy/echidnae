@@ -17,6 +17,50 @@ async function run(source, options = {}) {
   finally { session.close(); registry.close(); assert.equal(session.stats().bytes, 0); assert.equal(session.stats().roots, 0); }
 }
 
+test("the pinned Spatial UI metadata profile resolves only its declared distribution", async () => {
+  const profile = "spatial-ui-metadata/1";
+  const source = `from importlib.metadata import version, PackageNotFoundError
+print(version('spatial-ui'), version('Spatial_UI'), version('Spatial.UI'))
+for name in ('unknown-render-fixture', ''):
+    try:
+        version(name)
+    except (ValueError, PackageNotFoundError) as error:
+        print(type(error).__name__, str(error))
+`;
+  const result = await run(source, {profile, libraries: await supplied(profile), languageProfile: "classes-source/1"});
+  assert.equal(result.stdout, "0.2.1 0.2.1 0.2.1\nPackageNotFoundError No package metadata was found for unknown-render-fixture\nValueError A distribution name is required.\n");
+});
+
+test("offline renderer inputs consume declared values exactly and refuse missing values", async () => {
+  const source = `from fixture_inputs import FixtureInputs, FixtureInputError
+fixture = FixtureInputs(('0' * 32,), ('A' * 32,))
+for operation in (fixture.require_exhausted, lambda: fixture.token_urlsafe(16)):
+    try:
+        operation()
+    except FixtureInputError as error:
+        print(str(error))
+print(fixture.uuid4().hex, fixture.token_urlsafe(24))
+fixture.require_exhausted()
+for operation in (fixture.uuid4, lambda: fixture.token_urlsafe(24), lambda: FixtureInputs(('X' * 32,), ()), lambda: FixtureInputs((), ('A' * 32, 'A' * 32))):
+    try:
+        operation()
+    except FixtureInputError as error:
+        print(str(error))
+`;
+  const result = await runSourceRequest({
+    modules: [
+      {name: "app", package: false, imports: ["fixture_inputs"], source, notice: "Renderer acceptance fixture"},
+      {name: "fixture_inputs", package: false, imports: [], notice: "Renderer acceptance fixture",
+        source: await text("../tests/fixtures/interpreter/spatial_ui_fixture_inputs.py")},
+    ], compileOptions: {languageProfile: "classes-source/1"}, options: {maxWork: 20000000},
+  });
+  assert.equal(result.ok, true, result.error?.message);
+  assert.equal(result.stdout, "Unused renderer fixture inputs.\nExpected a 24-byte renderer fixture token request.\n" +
+    `${"0".repeat(32)} ${"A".repeat(32)}\nMissing renderer fixture UUID.\nMissing renderer fixture token.\n` +
+    "Invalid renderer fixture input.\nRenderer fixture inputs must be distinct within each sequence.\n");
+  assert.equal(result.closed.objects, 0);
+});
+
 test("full and reduced library selections preserve common core computation", async () => {
   const libraries = await supplied();
   const source = "def count(text):\n    value=0\n    for char in text:\n        value+=1\n    return value\nprint(count('A😀 é'),9007199254740993+1)\n";

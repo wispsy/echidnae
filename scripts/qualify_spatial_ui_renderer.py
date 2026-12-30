@@ -1,0 +1,105 @@
+"""Compare an isolated original Spatial UI installation and its Shimify reduction."""
+
+import argparse
+import hashlib
+from importlib.metadata import distributions
+import json
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+
+from probe_spatial_ui import ROOT, renderer_closure
+
+
+WORKLOAD = ROOT / 'tests/fixtures/interpreter/spatial_ui_renderer_workload.py'
+INPUTS = WORKLOAD.with_name('spatial_ui_fixture_inputs.py')
+SHIMIFY_REVISION = '26e7c4af0ed0993e74c29360b93ff0fbcac43f47'
+
+
+def verify_install(root, closure):
+    matched = [item for item in distributions(path=[root]) if item.metadata['Name'] == 'spatial-ui']
+    distribution, = matched
+    if distribution.version != closure['distribution']['version']:
+        raise ValueError('The installation differs from the pinned Spatial UI version.')
+    for record in closure['modules'].values():
+        content = (root / record['path'].removeprefix('src/')).read_bytes()
+        if hashlib.sha256(content).hexdigest() != record['sha256']:
+            raise ValueError(f"Installed source bytes differ for {record['path']}.")
+    for filename, record in closure['package_files'].items():
+        if filename == 'LICENSE':
+            path, = (path for path in distribution.files if path.name == filename and path.parent.name == 'licenses')
+            content = distribution.locate_file(path).read_bytes()
+        else:
+            content = (root / filename.removeprefix('src/')).read_bytes()
+        if hashlib.sha256(content).hexdigest() != record['sha256']:
+            raise ValueError(f'Installed package bytes differ for {filename}.')
+
+
+def process(*args):
+    return subprocess.run([sys.executable, '-I', '-S', '-X', 'utf8', *args],
+                          capture_output=True, text=True, encoding='utf-8', timeout=30)
+
+
+def completed_output(result):
+    if result.returncode:
+        raise RuntimeError(result.stderr.strip())
+    return json.loads(result.stdout)
+
+
+def qualify(checkout, installed, shimify):
+    if sys.version_info[:3] != (3, 14, 7):
+        raise ValueError('This workload requires CPython 3.14.7.')
+    closure = renderer_closure(checkout)
+    verify_install(installed, closure)
+    status = subprocess.check_output(['git', '-C', str(shimify), 'status', '--porcelain'], text=True)
+    revision = subprocess.check_output(['git', '-C', str(shimify), 'rev-parse', 'HEAD'], text=True).strip()
+    if status or revision != SHIMIFY_REVISION:
+        raise ValueError('Use the clean pinned Shimify source revision for this comparison.')
+    report = {'spatial_ui_revision': closure['revision'], 'shimify_revision': revision,
+              'workload_sha256': hashlib.sha256(WORKLOAD.read_bytes()).hexdigest(),
+              'fixture_inputs_sha256': hashlib.sha256(INPUTS.read_bytes()).hexdigest()}
+    with tempfile.TemporaryDirectory() as directory:
+        root = Path(directory)
+        app = root / 'app'
+        app.mkdir()
+        workload = app / WORKLOAD.name
+        shutil.copyfile(WORKLOAD, workload)
+        shutil.copyfile(INPUTS, app / INPUTS.name)
+        launch = ('import runpy, sys; sys.path[:0] = sys.argv[1:3]; '
+                  'runpy.run_path(sys.argv[3], run_name="__main__")')
+        original = process('-c', launch, str(installed), str(app), str(workload))
+        report['original'] = completed_output(original)
+
+        shimify_cli = ('import runpy, sys; sys.path[:0] = sys.argv[1:3]; del sys.argv[1:3]; '
+                       'runpy.run_module("shimify", run_name="__main__")')
+        shimify_args = ('-c', shimify_cli, str(shimify / 'src'), str(installed))
+        reduced_root = root / 'reduced'
+        reduced = process(*shimify_args, 'resources', str(workload), '--search-path', str(installed),
+                          '--distribution-version', 'spatial-ui', '--output', str(reduced_root))
+        if reduced.returncode == 0:
+            manifest = reduced_root / 'SHIMIFY-MANIFEST.json'
+            result = process(str(reduced_root / 'run.py'))
+            report['reduced'] = completed_output(result)
+            report['reduced_manifest_sha256'] = hashlib.sha256(manifest.read_bytes()).hexdigest()
+            report['equal'] = report['original'] == report['reduced']
+        else:
+            explain = process(*shimify_args, 'explain', str(workload), '--search-path', str(installed), '--json')
+            report['reduction_refusal'] = {'status': reduced.returncode, 'message': reduced.stderr.strip(),
+                                          'diagnostics': json.loads(explain.stdout)['diagnostics']}
+    return report
+
+
+if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument('checkout', type=lambda path: Path(path).resolve())
+    parser.add_argument('installed', type=lambda path: Path(path).resolve())
+    parser.add_argument('shimify', type=lambda path: Path(path).resolve())
+    parser.add_argument('--report', type=Path, required=True)
+    args = parser.parse_args()
+    report = qualify(args.checkout, args.installed, args.shimify)
+    args.report.parent.mkdir(parents=True, exist_ok=True)
+    args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
+    if report.get('equal') is not True:
+        raise SystemExit(1)

@@ -22,6 +22,8 @@
   "library/dataclasses.py",
   "library/html/__init__.py",
   "library/html/parser.py",
+  "library/importlib/__init__.py",
+  "library/importlib/metadata.py",
   "library/operator.py",
   "library/re.py",
   "library/spatial_ui/__init__.py",
