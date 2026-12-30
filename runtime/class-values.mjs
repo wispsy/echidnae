@@ -708,8 +708,14 @@ export class ClassRuntime {
       if (name === "__module__") return value(this.values.string([116, 121, 112, 105, 110, 103]));
       if (name === "__infer_variance__") return value(true);
       if (name === "__covariant__" || name === "__contravariant__") return value(false);
-      if (name === "__bound__") return value(null);
-      if (name === "__constraints__") return value(this.values.tuple([]));
+      if (name === "evaluate_bound") return value(receiver.evaluators.bound);
+      if (name === "evaluate_constraints") return value(receiver.evaluators.constraints);
+      if (name === "__bound__" || name === "__constraints__") {
+        const field = name === "__bound__" ? "bound" : "constraints";
+        if (Object.hasOwn(receiver.cached, field)) return value(receiver.cached[field]);
+        if (receiver.evaluators[field]) return {kind: "call", callable: this.builtin("type-var-" + field), args: [receiver]};
+        return value(field === "bound" ? null : this.values.tuple([]));
+      }
       this.fail("AttributeError", "'typing.TypeVar' object has no attribute '" + name + "'");
     }
     if (receiver instanceof TypeAliasValue) {

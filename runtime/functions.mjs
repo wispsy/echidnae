@@ -245,6 +245,11 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     classes.functionMetadata(annotator, "annotationClass", frame.locals.get("@source:class"));
     classes.functionMetadata(annotator, "annotationNamespace", classNamespace(frame));
   };
+  const inheritAnnotationNamespace = (annotator, callable) => {
+    if (!callable.annotationClass) return;
+    classes.functionMetadata(annotator, "annotationClass", callable.annotationClass);
+    classes.functionMetadata(annotator, "annotationNamespace", callable.annotationNamespace);
+  };
   const className = (frame, key) => (frame.fn.kind === "class" || frame.dynamicNamespace) && !frame.fn.globals?.includes(key) && !key.startsWith("@source:");
   const nameDictionary = (frame, key) => className(frame, key) && !frame.namespaceEnvironment && key === "__firstlineno__" && frame.namespaceOrder.has(key) ? null : className(frame, key) && frame.namespaceEnvironment ? frame.namespaceEnvironment.dictionary : !key.startsWith("@source:") && (frame.index === 0 || frame.fn.globals?.includes(key) ||
     !frame.locals.has(key) && !frame.closure.has(key)) ? frame.callable.globals.dictionaryIdentity ?? frame.callable.globals.dictionary : null;
@@ -1037,9 +1042,16 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
           hard("BYTECODE", "BytecodeError", "Annotation namespace capture requires a function.");
         captureAnnotationNamespace(callable, frame);
       } else if (op === "make-type-var") {
+        const evaluator = extra === undefined ? null : stack.pop();
+        if (extra !== undefined) {
+          if (!(evaluator instanceof FunctionValue))
+            hard("BYTECODE", "BytecodeError", "Type variable metadata requires an evaluator function.");
+          state.temporaries.push(evaluator);
+          inheritAnnotationNamespace(evaluator, frame.callable);
+        }
         const name = values.string(Array.from(arg, char => char.codePointAt(0)));
         state.temporaries.push(name);
-        stack.push(allocate(TypeVarValue, name));
+        stack.push(allocate(TypeVarValue, name, extra === 1 ? evaluator : null, extra === 2 ? evaluator : null));
       } else if (op === "make-type-alias" || op === "make-generic-type-alias") {
         const parameters = op === "make-generic-type-alias" ? stack.pop() : null;
         const evaluator = stack.pop();
@@ -1051,10 +1063,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
         state.temporaries.push(evaluator);
         if (parameters !== null) {
           state.temporaries.push(parameters);
-          if (frame.callable.annotationClass) {
-            classes.functionMetadata(evaluator, "annotationClass", frame.callable.annotationClass);
-            classes.functionMetadata(evaluator, "annotationNamespace", frame.callable.annotationNamespace);
-          }
+          inheritAnnotationNamespace(evaluator, frame.callable);
         } else captureAnnotationNamespace(evaluator, frame);
         const module = environmentCell(frame.callable.globals, "__name__")?.value ?? null;
         const name = values.string(Array.from(evaluator.pool.code.functions[evaluator.index].name, char => char.codePointAt(0)));

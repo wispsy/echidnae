@@ -54,9 +54,10 @@ export const TEMPLATE_TYPE_NAMES = Object.freeze(["Template", "Interpolation", "
 export const GENERIC_ALIAS_ORIGINS = Object.freeze(["dict", "frozenset", "list", "set", "tuple", "type"]);
 export const TYPE_EXPRESSION_MODULES = Object.freeze({GenericAlias: "types", Union: "typing", TypeAliasType: "typing", TypeVar: "typing"});
 export class TypeVarValue {
-  constructor(name) {
+  constructor(name, bound, constraints) {
     this.name = name;
-    Object.freeze(this);
+    this.evaluators = {bound, constraints};
+    this.cached = Object.create(null);
   }
 }
 export class GenericAliasValue {
@@ -2375,7 +2376,10 @@ export function encodeValue(value) {
 // Logical byte costs and explicit edges for the lifetime/accounting layer.
 // Primitive BigInts are conservatively counted per root/edge; object aliases once.
 export function valueLayout(value) {
-  if (value instanceof TypeVarValue) return {bytes: 48, children: [value.name]};
+  if (value instanceof TypeVarValue) {
+    const children = [value.name, ...Object.values(value.evaluators).filter(Boolean), ...Object.values(value.cached)];
+    return {bytes: 40 + 8 * children.length, children};
+  }
   if (value instanceof GenericAliasValue) return {bytes: 72, children: [value.origin, value.args, value.parameters]};
   if (value instanceof UnionValue) return {bytes: 64, children: [value.args, value.parameters]};
   if (value instanceof TypeAliasValue) {

@@ -1645,6 +1645,18 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       classes.functionMetadata(completion.receiver, "annotations", value);
       return valueTask(value, site, completion.after);
     }
+    if (completion?.kind === "type-var-result") {
+      const {receiver, field, after} = completion;
+      mutate(receiver, () => {
+        const previous = receiver.cached[field];
+        receiver.cached[field] = value;
+        return () => {
+          if (previous === undefined) delete receiver.cached[field];
+          else receiver.cached[field] = previous;
+        };
+      });
+      return valueTask(value, site, after);
+    }
     if (completion?.kind === "type-alias-result") {
       const alias = completion.receiver;
       mutate(alias, () => {
@@ -3144,7 +3156,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           const writing = ["set", "delete", "native-set", "native-delete"].includes(operation), removing = operation.endsWith("delete");
           const advertisedWrite = writing && name === "__class__" && userProtocol(receiver) && classes.hasSlot(classes.checkingType(receiver), "__class__");
           const identityWrite = writing && classes.isPythonMethod(receiver) && ["__name__", "__qualname__", "__module__"].includes(name);
-          const aliasAttribute = receiver instanceof TypeAliasValue || !writing && receiver instanceof GenericAliasValue && receiver.origin instanceof TypeAliasValue;
+          const aliasAttribute = receiver instanceof TypeAliasValue || !writing && (receiver instanceof TypeVarValue ||
+            receiver instanceof GenericAliasValue && receiver.origin instanceof TypeAliasValue);
           if (!(aliasAttribute || receiver instanceof ModuleValue && name === "__path__" || receiver instanceof FrameValue || receiver instanceof FrameLocalsValue || receiver instanceof GeneratorValue || receiver instanceof FunctionValue || classes.isPythonMethod(receiver) || receiver instanceof ClassValue && writing && name === "__mro__" || (receiver instanceof InstanceValue || receiver instanceof ClassValue) && name === "__dict__" || (writing ? classes.isReflectiveValue(receiver) || advertisedWrite || identityWrite || allowsClassSpecial(name, "mutate") : allowsClassSpecial(name, "attribute") || ["__class__", "__name__", "__qualname__", "__module__", "__bases__", "__mro__"].includes(name))))
             hard("UNSUPPORTED", "UnsupportedOperationError", "This special attribute is outside classes-source/1.");
           const key = task.key ?? values.string(Array.from(name, char => char.codePointAt(0)));
@@ -4755,6 +4768,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             const receiver = args[0];
             task = callTask(receiver.evaluator, [1n], [], [], site,
               continuation("type-alias-result", {receiver, after: completion}), depth);
+            continue;
+          }
+          if (callable.name === "type-var-bound" || callable.name === "type-var-constraints") {
+            const receiver = args[0], field = callable.name.slice("type-var-".length);
+            task = callTask(receiver.evaluators[field], [1n], [], [], site,
+              continuation("type-var-result", {receiver, field, after: completion}), depth);
             continue;
           }
           if (callable.name === "namespace-annotations") {

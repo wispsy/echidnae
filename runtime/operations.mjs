@@ -177,6 +177,7 @@ export function completion(kind, fields = {}) {
       record = {kind, receiver: fields.receiver, dictionary: fields.dictionary, names: operands(fields.names), keys: operands(fields.keys), items: operands(fields.items), position: fields.position, after};
       break;
     case "frame-update-boundary": record = {kind, receiver: fields.receiver, inplace: fields.inplace, context: fields.context, after}; break;
+    case "type-var-result": record = {kind, receiver: fields.receiver, field: fields.field, after}; break;
     case "frame-write":
     case "function-capture":
     case "type-alias-result": case "function-annotation-result": case "namespace-annotation-lookup": case "namespace-annotation-result": case "namespace-annotation-cache":
@@ -588,6 +589,7 @@ function visit(record) {
     case "frame-update-boundary": return [record.receiver, record.context, ...completionRoots(record.after)];
     case "frame-write":
     case "function-capture":
+    case "type-var-result":
     case "type-alias-result": case "function-annotation-result": case "namespace-annotation-lookup": case "namespace-annotation-result": case "namespace-annotation-cache":
     case "native-not-equal":
     case "native-method-hash":
