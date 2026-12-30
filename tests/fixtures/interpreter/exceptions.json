@@ -69,7 +69,8 @@
     "LA211",
     "LA215",
     "LA392",
-    "LA395"
+    "LA395",
+    "LA498"
   ],
   "cases": [
     {
@@ -16924,6 +16925,24 @@
       "stage": "LA62",
       "source": "class D:\n @property\n def __set__(self):\n  print(\"bind\")\n  return lambda obj,value: print(\"setter\",value)\nclass A: field=D()\nclass Key(str):\n def __hash__(self): return hash(\"field\")\n def __eq__(self,other): return True\nsetattr(A(),Key(\"alias\"),9)\n",
       "stdout": "bind\nsetter 9\n"
+    },
+    {
+      "id": "traceback-frame-ownership-after-return",
+      "stage": "LA498",
+      "source": "def leaf(value):\n    message = value\n    raise ValueError('failed')\ndef caught():\n    try:\n        leaf('retained')\n    except ValueError as error:\n        return error.__traceback__\ntrace = caught()\nleaf_frame = trace.tb_next.tb_frame\nprint(trace.tb_lineno, trace.tb_next.tb_lineno, trace.tb_next.tb_next is None)\nprint(trace.tb_frame.f_code.co_name, leaf_frame.f_code.co_name)\nprint(leaf_frame.f_back is trace.tb_frame, leaf_frame.f_locals['message'])\nprint(trace.tb_next.tb_frame is leaf_frame)\n",
+      "stdout": "6 3 True\ncaught leaf\nTrue retained\nTrue\n",
+      "profiles": [
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "traceback-implicit-frame-and-live-locals",
+      "stage": "LA498",
+      "source": "def investigate():\n    value = 'before'\n    try:\n        1 / 0\n    except ZeroDivisionError as error:\n        frame = error.__traceback__.tb_frame\n        value = 'after'\n        return error, frame\nerror, frame = investigate()\nprint(frame.f_code.co_name, frame.f_locals['value'])\nprint(error.__traceback__.tb_lineno, error.__traceback__.tb_frame is frame)\n",
+      "stdout": "investigate after\n4 True\n",
+      "profiles": [
+        "classes-source/1"
+      ]
     }
   ],
   "reference_boundaries": [

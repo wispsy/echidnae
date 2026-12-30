@@ -2693,7 +2693,7 @@ const vmLayouts = new Map([
   [PropertyValue.prototype, value => ({bytes: 80 + (value.propertyName === undefined ? 0 : 8) + (value.documentation == null ? 0 : 8),
     children: [value.fget, value.fset, value.fdel, ...(value.propertyName === undefined ? [] : [value.propertyName]), ...(value.documentation == null ? [] : [value.documentation])]})],
   [MethodWrapperValue.prototype, value => ({bytes: 64 + (value.attributes === null ? 0 : 8), children: [value.callable, ...(value.attributes === null ? [] : [value.attributes])]})],
-  [TracebackValue.prototype, value => ({bytes: 48, children: value.next === null ? [] : [value.next]})],
+  [TracebackValue.prototype, value => ({bytes: 48, children: [value.site.frame, value.next]})],
   [ExceptionValue.prototype, value => {
       const entries = value.attributes instanceof Map ? [...value.attributes] : null;
       return {bytes: 96 + Math.max(0, value.args.length - 1) * 8 + (value.argsTuple === undefined ? 0 : 8) +
@@ -2705,7 +2705,7 @@ const vmLayouts = new Map([
         value.traceback.reduce((sum, frame) => sum + 64 + 2 * (frame.function.length + (frame.location?.filename.length || 0)), 0),
         children: [...value.args, ...(value.argsTuple === undefined ? [] : [value.argsTuple]), ...(value.context ? [value.context] : []),
           ...(value.cause == null ? [] : [value.cause]), ...(Object.hasOwn(value, "stopValue") ? [value.stopValue] : []),
-          ...(value.tracebackView ? [value.tracebackView] : []), ...(value.nativeFields?.values() || []),
+          ...value.traceback.map(site => site.frame), ...(value.tracebackView ? [value.tracebackView] : []), ...(value.nativeFields?.values() || []),
           ...(value.type ? [value.type] : []), ...(value.attributes === null ? [] : entries ? entries.map(([, item]) => item) : [value.attributes]),
           ...(value.slotValues?.values() || [])]};
   }],

@@ -183,8 +183,8 @@ export class LazyIteratorValue extends ProtocolIteratorValue {
 export class NotImplementedValue {}
 export class EllipsisValue {}
 export class TracebackValue {
-  constructor(line, next) {
-    this.line = line; this.next = next; Object.freeze(this);
+  constructor(site, next) {
+    this.site = site; this.next = next;
   }
 }
 // Internal canonical scalar identity record; never a source-visible value.

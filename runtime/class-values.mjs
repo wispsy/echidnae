@@ -770,9 +770,10 @@ export class ClassRuntime {
       return {kind: "call", callable: this.builtin("exception-traceback"), args: [receiver]};
     if (receiver instanceof TracebackValue) {
       if (name === "__class__") return value(this.builtin("traceback"));
-      if (name === "tb_lineno") return value(this.values.int(BigInt(receiver.line)));
+      if (name === "tb_lineno") return value(this.values.int(BigInt(receiver.site.location?.span[0] ?? 0)));
       if (name === "tb_next") return value(receiver.next);
-      if (["tb_frame", "tb_lasti"].includes(name)) this.fail("UnsupportedOperationError", "Traceback frame and instruction reflection remain under #124.", "UNSUPPORTED");
+      if (name === "tb_frame" && receiver.site.frame !== null) return value(receiver.site.frame);
+      if (["tb_frame", "tb_lasti"].includes(name)) this.fail("UnsupportedOperationError", "Traceback frames without source and CPython instruction offsets remain under #124.", "UNSUPPORTED");
       this.fail("AttributeError", "'traceback' object has no attribute '" + name + "'");
     }
     if (receiver instanceof ExceptionValue && !receiver.type) {
