@@ -1422,7 +1422,8 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
           dispatch(callTask(nativeBuiltin("specialize-defaulted-type"), [receiver, ...args], [], [], summary(frame, cursor)));
         else stack.push(values.specializeType(receiver, args, value => classes.isType(value) && !(value instanceof ClassValue && value.metaclass),
           classes.builtin("NoneType")));
-      } else if (op === "getitem" && (stack.at(-2) instanceof FrameLocalsValue || stack.at(-2) instanceof ClassNamespaceValue || userProtocol(stack.at(-2)) || userProtocol(stack.at(-1)) || values.isSlice(stack.at(-1)) ||
+      } else if (op === "getitem" && (stack.at(-2) instanceof FrameLocalsValue || stack.at(-2) instanceof ClassNamespaceValue ||
+          stack.at(-2) instanceof ClassValue || userProtocol(stack.at(-2)) || userProtocol(stack.at(-1)) || values.isSlice(stack.at(-1)) ||
           frame.pool.code.version === 5 && values.dictionaryNeedsProtocol(stack.at(-2), stack.at(-1)))) {
         const key = stack.pop(); dispatch(itemTask(stack.pop(), key, summary(frame, cursor)));
       }

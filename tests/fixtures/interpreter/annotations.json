@@ -20,7 +20,8 @@
     "LA447",
     "LA448",
     "LA450",
-    "LA451"
+    "LA451",
+    "LA456"
   ],
   "cases": [
     {
@@ -713,6 +714,15 @@
       "stage": "LA451",
       "source": "events = []\nclass Parent:\n    def __init_subclass__(cls):\n        events.append((cls.__name__, hasattr(cls, '__parameters__')))\n        super().__init_subclass__()\nclass Record[T](Parent, list[T]):\n    T = 'class'\n    own = __type_params__\n    item: T\n    def method(self):\n        return T\nt, = Record.__type_params__\nbases = Record.__bases__\noriginal = Record.__orig_bases__\nprint(bases[0] is Parent, bases[1] is list, bases[2].__name__)\nprint(original[1].__origin__ is list, original[1].__args__[0] is t)\nprint(Record.own is Record.__type_params__, Record.__parameters__ is Record.__type_params__)\nprint(Record.__annotations__['item'], Record().method() is t, events)\nclass Stop:\n    def __init_subclass__(cls):\n        pass\nclass Stopped[T](Stop):\n    pass\nprint(hasattr(Stopped, '__parameters__'), Parent.__type_params__)\n",
       "stdout": "True True Generic\nTrue True\nTrue False\nclass True [('Record', False)]\nFalse ()\n",
+      "profiles": [
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "generic-class-subscription-metadata",
+      "stage": "LA456",
+      "source": "__name__ = 'example'\nclass Pair[T, U]:\n    label = 3\n\nselected = Pair[int, str]\nprint(selected, selected.__origin__ is Pair, selected.__args__ == (int, str))\nprint(selected.__parameters__, selected.label, selected == Pair[int, str], selected == Pair[str, int])\nprint(Pair[None, 7], Pair[None, 7].__args__[0] is type(None))\nfor args in ((), (int, str, bytes)):\n    try:\n        Pair[args]\n    except TypeError as error:\n        print(str(error))\ntry:\n    isinstance(Pair(), selected)\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "example.Pair[int, str] True True\n() 3 True False\nexample.Pair[NoneType, 7] True\nToo few arguments for <class 'example.Pair'>; actual 0, expected at least 1\nToo many arguments for <class 'example.Pair'>; actual 3, expected 2\nSubscripted generics cannot be used with class and instance checks\n",
       "profiles": [
         "classes-source/1"
       ]
