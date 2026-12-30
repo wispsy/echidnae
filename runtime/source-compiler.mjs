@@ -80,7 +80,10 @@ class Compiler {
         aliases: value.aliases.map(alias => ({...alias, name: name(alias.name, owner, value),
           bindingName: name(alias.asname || (value.specifier === null ? alias.name.split(".")[0] : alias.name), owner, value)}))};
       const result = Object.fromEntries(Object.entries(value).map(([key, child]) => [key, key === "span" ? child : rewrite(child, owner)]));
-      if (["Name", "Attribute", "NamedExpression"].includes(value.kind)) result.name = name(value.name, owner, value);
+      if (["Name", "Attribute", "NamedExpression"].includes(value.kind)) {
+        result.name = name(value.name, owner, value);
+        if (result.name !== value.name) result.sourceName = value.name;
+      }
       if (["TypeAlias", "TypeParameter"].includes(value.kind)) result.bindingName = name(value.name, owner, value);
       if (value.kind === "Attribute") result.staticAttributeName = value.name;
       if (value.kind === "Handler" && value.alias) result.alias = name(value.alias, owner, value);
@@ -292,7 +295,44 @@ class Compiler {
     return entries.length ? this.annotationFunction(node, entries) : null;
   }
   annotationFunction(node, entries, publicValue = false) {
-    return this.deferredValueFunction(node, "__annotate__", {kind: "Dict", span: node.span, entries}, publicValue);
+    const annotator = this.deferredValueFunction(node, "__annotate__", {kind: "Dict", span: node.span, entries}, publicValue);
+    if (this.options.annotationFormats) {
+      const strings = entries.map(([key, value]) => [key, this.annotationText(value)]);
+      if (strings.every(([, value]) => value !== null)) annotator.annotationStrings = strings;
+    }
+    return annotator;
+  }
+  annotationText(node) {
+    this.charge(node);
+    const render = value => this.annotationText(value);
+    const joinTuple = value => {
+      const items = value.items.map(render);
+      if (items.includes(null)) return null;
+      return items.join(", ") + (items.length === 1 ? "," : "");
+    };
+    if (node.kind === "Name") return node.sourceName ?? node.name;
+    if (node.kind === "Ellipsis") return "...";
+    if (node.kind === "Literal" && node.literal.type === "none") return "None";
+    if (node.kind === "Literal" && node.literal.type === "int") return node.literal.value;
+    if (node.kind === "Attribute" && ["Name", "Attribute"].includes(node.value.kind)) {
+      const owner = render(node.value);
+      return owner === null ? null : owner + "." + (node.sourceName ?? node.name);
+    }
+    if (node.kind === "Tuple") {
+      const items = joinTuple(node);
+      return items === null ? null : "(" + items + ")";
+    }
+    if (node.kind === "Subscript" && ["Name", "Attribute", "Subscript"].includes(node.value.kind)) {
+      const owner = render(node.value);
+      const index = node.index.kind === "Tuple" && node.index.items.length ? joinTuple(node.index) : render(node.index);
+      return owner === null || index === null ? null : owner + "[" + index + "]";
+    }
+    if (node.kind === "Binary" && node.operator === "bit-or") {
+      const left = render(node.left), right = render(node.right);
+      if (left === null || right === null) return null;
+      return left + " | " + (node.right.kind === "Binary" ? "(" + right + ")" : right);
+    }
+    return null;
   }
   deferredValueFunction(node, name, value, publicValue) {
     const span = node.span;
@@ -520,6 +560,10 @@ class Compiler {
     if (isClass && this.classes) fn.firstLine = node.firstLine ?? node.decorators?.[0]?.span[0] ?? node.span[0];
     if (this.classes && !isModule && !isClass) fn.firstLine = node.firstLine ?? node.decorators?.[0]?.span[0] ?? node.span[0];
     if (node.kind === "Function" && document && !stripDocument) fn.doc = this.constant(documentation, document);
+    if (node.annotationStrings) fn.annotationStrings = node.annotationStrings.map(([key, value]) => [
+      this.constant(key.literal, key),
+      this.constant({type: "str", codepoints: Array.from(value, char => char.codePointAt(0))}, key),
+    ]);
     this.program.functions[scope.index] = fn;
     const makeBlock = (nodes, expression = false, entry = false) => {
       this.charge(node);

@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "suite": "annotationlib/1",
+  "reference_version": "3.14.7",
+  "cases": [
+    {
+      "id": "string-format-generic-signature-and-class-fields",
+      "source": "from annotationlib import Format, get_annotations\n\ndef select[T](value: T, /, *, limit: int) -> tuple[T, Later | None]:\n    return value, None\n\nclass Record[T]:\n    row: tuple[T, ...]\n    key: rows.Member | None\n\nprint(get_annotations(select, format=Format.STRING))\nprint(get_annotations(Record, format=Format.STRING))\nprint(get_annotations(select, format=Format.STRING) is get_annotations(select, format=Format.STRING))\ntry:\n    select.__annotations__\nexcept NameError:\n    print('value needs Later')\nLater = str\nprint(get_annotations(select)['value'] is select.__type_params__[0])\nprint(get_annotations(select) is select.__annotations__)\n",
+      "stdout": "{'value': 'T', 'limit': 'int', 'return': 'tuple[T, Later | None]'}\n{'row': 'tuple[T, ...]', 'key': 'rows.Member | None'}\nFalse\nvalue needs Later\nTrue\nFalse\n"
+    }
+  ]
+}

@@ -52,7 +52,8 @@ export function verifyFunctions(program) {
     const namespaceFields = classes ? ["namespace", "namespaceCells"].filter(key => Object.hasOwn(fn, key)) : [];
     const classFields = classes ? ["staticAttributes", "firstLine"].filter(key => Object.hasOwn(fn, key)) : [];
     const docFields = classes && Object.hasOwn(fn, "doc") ? ["doc"] : [];
-    fields(fn, ["name", "qualname", "params", "locals", "free", "body", "blocks", ...(classes ? ["kind"] : []), ...scopeFields, ...namespaceFields, ...docFields, ...classFields]);
+    const annotationFields = classes && Object.hasOwn(fn, "annotationStrings") ? ["annotationStrings"] : [];
+    fields(fn, ["name", "qualname", "params", "locals", "free", "body", "blocks", ...(classes ? ["kind"] : []), ...scopeFields, ...namespaceFields, ...docFields, ...annotationFields, ...classFields]);
     const kind = classes ? fn.kind : functionIndex === 0 ? "module" : "function";
     if (!["module", "function", "class"].includes(kind) || (functionIndex === 0) !== (kind === "module")) fail("Invalid function/class body kind.");
     const staticAttributes = Object.hasOwn(fn, "staticAttributes") ? names(fn.staticAttributes, validName) : null;
@@ -60,6 +61,19 @@ export function verifyFunctions(program) {
     if (staticAttributes && kind !== "class") fail("Static attribute metadata requires a class body.");
     if (docFields.length && (kind !== "function" || !integer(fn.doc, constants.length - 1) || !new ValueRuntime().isString(constants[fn.doc])))
       fail("Function documentation requires a string constant in bytecode 5.");
+    let annotationStrings;
+    if (annotationFields.length) {
+      const values = new ValueRuntime();
+      if (kind !== "function" || fn.name !== "__annotate__" || !Array.isArray(fn.annotationStrings) ||
+          !fn.annotationStrings.length || fn.annotationStrings.length > FUNCTION_LIMITS.names)
+        fail("Annotation strings require a bounded annotation function table.");
+      annotationStrings = Object.freeze(Array.from(fn.annotationStrings, pair => {
+        if (!Array.isArray(pair) || pair.length !== 2 ||
+            Array.from(pair).some(index => !integer(index, constants.length - 1) || !values.isString(constants[index])))
+          fail("Annotation strings require string constant pairs.");
+        return Object.freeze([...pair]);
+      }));
+    }
     if (!(fn.name === "<module>" && functionIndex === 0) && !(modern && ["<lambda>", "<listcomp>", "<dictcomp>", "<setcomp>", "<genexpr>"].includes(fn.name) && kind === "function") && !validName(fn.name)) fail("Invalid function name.");
     if (typeof fn.qualname !== "string" || !fn.qualname || fn.qualname.length > 256) fail("Invalid qualified function name.");
     const variadic = modern ? ["vararg", "kwarg"].filter(key => Object.hasOwn(fn.params, key)) : [];
@@ -302,7 +316,7 @@ export function verifyFunctions(program) {
     };
     control(fn.body, false);
     if (reached.size !== blocks.length) fail("Function contains an unreferenced block.");
-    return Object.freeze({name: fn.name, qualname: fn.qualname, params: Object.freeze(params), locals, free, body: fn.body, blocks: Object.freeze(blocks), ...(classes ? {kind} : {}), ...Object.fromEntries(scopeFields.map(key => [key, key === "globals" ? globals : nonlocals])), ...(namespace ? {namespace} : {}), ...(namespaceCells ? {namespaceCells} : {}), ...(docFields.length ? {doc: fn.doc} : {}), ...(staticAttributes ? {staticAttributes} : {}), ...(Object.hasOwn(fn, "firstLine") ? {firstLine: fn.firstLine} : {})});
+    return Object.freeze({name: fn.name, qualname: fn.qualname, params: Object.freeze(params), locals, free, body: fn.body, blocks: Object.freeze(blocks), ...(classes ? {kind} : {}), ...Object.fromEntries(scopeFields.map(key => [key, key === "globals" ? globals : nonlocals])), ...(namespace ? {namespace} : {}), ...(namespaceCells ? {namespaceCells} : {}), ...(docFields.length ? {doc: fn.doc} : {}), ...(annotationStrings ? {annotationStrings} : {}), ...(staticAttributes ? {staticAttributes} : {}), ...(Object.hasOwn(fn, "firstLine") ? {firstLine: fn.firstLine} : {})});
   });
   for (const fn of functions) if (fn.namespace) {
     const group = new Set([fn]);

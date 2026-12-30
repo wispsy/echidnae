@@ -4861,6 +4861,29 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               continuation("function-annotation-result", {receiver, after: completion}), depth);
             continue;
           }
+          if (callable.name === "_annotationlib_get") {
+            const [receiver, format] = args;
+            if (args.length !== 2 || keywords.length ||
+                !(receiver instanceof FunctionValue || receiver instanceof ClassValue || receiver instanceof ModuleValue))
+              python("TypeError", "Expected an annotated function, class or module");
+            if (format === 1n) {
+              task = attributeTask(receiver, "__annotations__", site, completion, depth);
+              continue;
+            }
+            if (format !== 4n) python("ValueError", "Unsupported annotation format");
+            const annotator = receiver instanceof FunctionValue ? receiver.annotator :
+              receiver instanceof ClassValue ? classes.ownNamespaceEntry(receiver, "__annotate_func__").value :
+                environmentCell(receiver.environment, "__annotate__")?.value;
+            if (annotator == null) {
+              task = valueTask(values.dict([]), site, completion);
+              continue;
+            }
+            const table = annotator instanceof FunctionValue ? annotator.pool.code.functions[annotator.index].annotationStrings : null;
+            if (!table) python("NotImplementedError", "STRING annotations are outside the selected expression forms");
+            const constants = annotator.pool.code.constants;
+            task = valueTask(values.dict(table.map(([key, value]) => [constants[key], constants[value]])), site, completion);
+            continue;
+          }
           if (callable.name === "type-alias-value") {
             const receiver = args[0];
             task = callTask(receiver.evaluator, [1n], [], [], site,

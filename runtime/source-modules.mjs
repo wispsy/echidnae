@@ -67,7 +67,8 @@ export async function compileSourceModules(input, {entry = "app", ...options} = 
 
 export async function compileSelectedSource(source, selection, options = {}) {
   requireLibraryLanguage(selection, options.languageProfile);
-  const result = await compileSourceModules(profileModules(source, selection), {...options, entry: "app"});
+  const result = await compileSourceModules(profileModules(source, selection), {...options, entry: "app",
+    annotationFormats: selection.id === "annotationlib/1"});
   registryProfiles.set(result.registry, selection.id);
   return result;
 }

@@ -26,6 +26,10 @@ def catalog():
             {'name': 'operator', 'package': False, 'imports': [],
              'source': descriptor('library/operator.py'), 'notice': notice},
         ]},
+        {'id': 'annotationlib/1', 'language_profile': 'classes-source/1', 'modules': [
+            {'name': 'annotationlib', 'package': False, 'imports': [],
+             'source': descriptor('library/annotationlib.py'), 'notice': notice},
+        ]},
         {'id': 'colorsys-hsv/1', 'modules': [
             {'name': 'colorsys', 'package': False, 'imports': [],
              'source': descriptor('library/colorsys.py'), 'notice': descriptor('licenses/CPYTHON.txt')},
