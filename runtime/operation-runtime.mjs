@@ -3644,6 +3644,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           if (values.dictionaryNeedsProtocol(receiver, key)) { task = dictionaryTask(receiver, key, site, completion, depth, operation, item); continue; }
           if (operation === "get" && receiver instanceof ClassValue &&
               (!receiver.metaclass || !classes.hasSlot(receiver.metaclass, "__getitem__"))) {
+            const collectionABCs = moduleContext?.libraryProfile === "pattern-abcs/1" && moduleContext.module("collections.abc");
+            if (collectionABCs && receiver === environmentCell(collectionABCs.environment, "Callable")?.value) {
+              task = callTask(classes.builtin("_abc_callable_alias"), [receiver, key], [], [], site, completion, depth);
+              continue;
+            }
             const subscription = genericClassSubscription(receiver, key, site, completion, depth);
             if (subscription) { task = subscription; continue; }
           }
@@ -4015,6 +4020,26 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               state.temporaries.push(value); return value;
             });
             task = valueTask(values.tuple(items), site, completion); continue;
+          }
+          if (callable.name === "_abc_callable_alias") {
+            const [origin, index] = args;
+            if (args.length !== 2 || keywords.length || !(origin instanceof ClassValue) ||
+                !values.isTuple(index) || index.items.length !== 2)
+              python("TypeError", "Callable must be used as Callable[[arg, ...], result].");
+            const [parameters, result] = index.items;
+            if (!(parameters instanceof EllipsisValue || values.isList(parameters) || values.isTuple(parameters))) {
+              if (!(classes.isType(parameters) || parameters === null))
+                python("NotImplementedError", "Callable parameter packs are outside the selected profile");
+              const representation = parameters === null ? "None" : "<class '" + values.typeExpressionText(parameters) + "'>";
+              python("TypeError", "Expected a list of types, an ellipsis, ParamSpec, or Concatenate. Got " + representation);
+            }
+            const items = [...(parameters instanceof EllipsisValue ? [parameters] : parameters.items), result];
+            const isTypeExpression = item => item === null || item instanceof EllipsisValue ||
+              classes.isType(item) || item instanceof GenericAliasValue || item instanceof UnionValue;
+            if (!items.every(isTypeExpression))
+              python("NotImplementedError", "Callable arguments are outside the selected type-expression profile");
+            const flattened = values.tuple(items); state.temporaries.push(flattened);
+            task = valueTask(values.makeCallableAlias(origin, flattened), site, completion); continue;
           }
           if (callable.name === "_abc_pattern_base") {
             const [type, label] = args, kind = values.text(label);
