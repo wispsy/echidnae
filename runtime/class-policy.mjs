@@ -26,7 +26,7 @@ export const CLASS_SPECIAL_POLICY = Object.freeze(Object.fromEntries([
   ["__doc__", Object.freeze({define: true, attribute: true, mutate: true})],
   ["__text_signature__", ordinarySlot],
   ...["__cause__", "__context__", "__suppress_context__", "__notes__"].map(name => [name, ordinarySlot]),
-  ["__traceback__", Object.freeze({attribute: true})],
+  ["__traceback__", Object.freeze({attribute: true, mutate: true})],
   ["__reversed__", Object.freeze({...ordinarySlot, implicit: true})],
   ["__enter__", ordinarySlot], ["__exit__", ordinarySlot], ["__missing__", ordinarySlot],
   ["__match_args__", ordinarySlot], ["__abstractmethods__", ordinarySlot],

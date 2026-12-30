@@ -11,7 +11,7 @@ import {NATIVE_SUBCLASS_BASES, CONTAINER_METHODS, CONTAINER_METHOD_NAMES} from "
 import {ARITHMETIC_SLOTS, ORDERING_SLOTS, CLASS_PROTOCOL_NAMES, NATIVE_PROTOCOL_KEYS, allowsClassSpecial} from "./class-policy.mjs";
 import {VALUE_LIMITS, REAL_FORMAT_PRESENTATIONS, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES} from "./values.mjs";
 import {RegistryError} from "./module-registry.mjs";
-import {ModuleValue, FrameValue, FrameLocalsValue, Environment, SOURCE_BUILTINS, environmentCell, GeneratorValue, FunctionValue, CallArguments, Cell, CodeValue, SuperValue, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, NamespaceLookupRequest, InstanceValue, BoundMethodValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue} from "./function-objects.mjs";
+import {ModuleValue, FrameValue, FrameLocalsValue, Environment, SOURCE_BUILTINS, environmentCell, GeneratorValue, FunctionValue, CallArguments, Cell, CodeValue, SuperValue, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, NamespaceLookupRequest, InstanceValue, BoundMethodValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
 import {completion as continuation, completionRoots, callTask, constructTask, unaryTask, valueTask, itemTask, attributeTask, instanceTask, subclassTask, sliceTask, containsTask, compareTask, dictionaryTask, dictionaryBuildTask, namespaceCreateTask, hierarchyTask, arithmeticTask, numericTask, consumeTask, operationRoots} from "./operations.mjs";
 
 export class Raised { constructor(value) { this.value = value; } }
@@ -561,6 +561,20 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (values.textHasAffix(text, affix, start, stop, suffix)) return valueTask(true, site, after);
     }
     return valueTask(false, site, after);
+  };
+  const setTraceback = (receiver, link) => {
+    if (link !== null && !(link instanceof TracebackValue))
+      python("TypeError", "__traceback__ must be a traceback or None");
+    mutate(receiver, () => {
+      const previous = receiver.tracebackView, records = receiver.traceback;
+      receiver.tracebackView = link;
+      receiver.traceback = [];
+      return () => {
+        receiver.traceback = records;
+        if (previous === undefined) delete receiver.tracebackView;
+        else receiver.tracebackView = previous;
+      };
+    });
   };
   const textCount = value => {
     if (value < -(1n << 63n) || value >= 1n << 63n) python("OverflowError", "Python int too large to convert to C ssize_t");
@@ -4121,6 +4135,13 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           const nativeOwner = callable.nativeOwner instanceof BuiltinValue ? callable.nativeOwner.name : callable.name.split(".")[0];
           const nativeName = callable.nativeKey ?? callable.name.slice(callable.name.indexOf(".") + 1);
           if (EXCEPTION_BASES.includes(nativeOwner)) {
+            if (nativeName === "with_traceback") {
+              if (keywords.length) python("TypeError", "BaseException.with_traceback() takes no keyword arguments");
+              if (args.length !== 2)
+                python("TypeError", "BaseException.with_traceback() takes exactly one argument (" + (args.length - 1) + " given)");
+              setTraceback(args[0], args[1]);
+              task = valueTask(args[0], site, completion); continue;
+            }
             if (nativeName === "add_note") {
               if (args.length !== 2 || keywords.length || !(args[0] instanceof ExceptionValue)) python("TypeError", "add_note() takes one positional note argument");
               if (!(classes.payload(args[1]) instanceof StringValue)) python("TypeError", "note must be a str");
@@ -4861,6 +4882,26 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           if (callable.name === "generator-frame") { task = valueTask(generatorFrame(args[0]), site, completion); continue; }
           if (callable.name === "exception-traceback") { task = valueTask(exceptionTraceback(args[0]), site, completion); continue; }
+          if (callable.name === "exception-set-traceback") {
+            setTraceback(args[0], args[1]);
+            task = valueTask(null, site, completion); continue;
+          }
+          if (callable.name === "traceback-set-next") {
+            const [receiver, link, remove] = args;
+            if (remove) python("TypeError", "can't delete tb_next attribute");
+            if (link !== null && !(link instanceof TracebackValue))
+              python("TypeError", "expected traceback object, got '" + classes.typeOf(link).name + "'");
+            for (let cursor = link; cursor !== null; cursor = cursor.next) {
+              charge(1);
+              if (cursor === receiver) python("ValueError", "traceback loop detected");
+            }
+            mutate(receiver, () => {
+              const before = receiver.next;
+              receiver.next = link;
+              return () => { receiver.next = before; };
+            });
+            task = valueTask(null, site, completion); continue;
+          }
           if (callable.name === "frame-locals") {
             const frame = args[0];
             task = valueTask(frame.raw.inlineFrames?.length ? allocate(FrameLocalsValue, frame) : frame.raw.dynamicNamespace ? classNamespace(frame.raw) : frame.raw.fn.kind === "module" ? values.environmentDictionary(frame.callable.globals) : frame.raw.fn.kind === "class" ? classNamespace(frame.raw) : allocate(FrameLocalsValue, frame), site, completion); continue;

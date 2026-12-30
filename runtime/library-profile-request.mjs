@@ -25,7 +25,7 @@ export async function runLibraryProfileRequest(request) {
       stats: session.stats(), parked};
   } catch (error) {
     response = {ok: false, stdout, error: {type: error.name, code: error.code || "HOST", message: error.message,
-      location: error.location || null, traceback: error.traceback || []}, stats: session?.stats() || null, parked};
+      location: error.location || null, traceback: error.traceback || [], ...(error.notes ? {notes: error.notes} : {})}, stats: session?.stats() || null, parked};
   } finally {
     session?.close(); registry?.close();
     if (session) response.closed = session.stats();

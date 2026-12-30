@@ -2,7 +2,7 @@ import {ARITHMETIC_SLOTS, NATIVE_PROTOCOL_KEYS, ORDERING_SLOTS} from "./class-po
 import {verifyFunctions} from "./function-bytecode.mjs";
 import {GeneratorValue, FrameValue, FrameLocalsValue, Cell, Environment, environmentCell, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
 import {ClassRuntime, CONTAINER_METHODS, CONTAINER_METHOD_NAMES} from "./class-values.mjs";
-import {ValueRuntime, valueLayout, IteratorValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, GENERIC_ALIAS_ORIGINS, TEMPLATE_TYPE_NAMES} from "./values.mjs";
+import {ValueRuntime, valueLayout, IteratorValue, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, GENERIC_ALIAS_ORIGINS, TEMPLATE_TYPE_NAMES} from "./values.mjs";
 import {MemoryArena} from "./memory.mjs";
 import {ExecutionError} from "./vm.mjs";
 import {isModuleContext} from "./module-context.mjs";
@@ -60,19 +60,24 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     try { memory.resize(value, layout.bytes, layout.children); }
     catch (error) { undo(); throw error; }
   };
-  const tracebackNode = (site, next) => allocate(TracebackValue, site.location?.span[0] ?? 0, next);
-  const addTrace = (value, frame) => {
-    if (value.traceback.length >= 256) hard("BUDGET", "ExecutionLimitError", "Traceback frame budget exceeded.");
+  const tracebackNode = (site, next) => allocate(TracebackValue, site, next);
+  const addTrace = (value, site, raw = state.frames.at(-1)) => {
     const previous = value.tracebackView;
-    const view = previous && tracebackNode(frame, previous);
-    mutate(value, () => {
-      value.traceback.unshift(frame);
-      if (view) value.tracebackView = view;
-      return () => { value.traceback.shift(); if (view) value.tracebackView = previous; };
-    });
+    let count = value.traceback.length;
+    for (let link = previous; link && count < 256; link = link.next) { charge(1); count++; }
+    if (count >= 256) hard("BUDGET", "ExecutionLimitError", "Traceback frame budget exceeded.");
+    state.temporaries.push(value);
+    const frame = raw?.pool.code.version === 5 && site.location ? reflectFrame(raw) : null;
+    const record = {function: site.function, location: site.location, frame};
+    if (previous !== undefined) {
+      const view = tracebackNode(record, previous);
+      mutate(value, () => { value.tracebackView = view; return () => { value.tracebackView = previous; }; });
+    } else {
+      mutate(value, () => { value.traceback.unshift(record); return () => { value.traceback.shift(); }; });
+    }
   };
   const exceptionTraceback = value => {
-    if (value.tracebackView) return value.tracebackView;
+    if (Object.hasOwn(value, "tracebackView")) return value.tracebackView;
     let view = null;
     state.temporaries.push(value);
     for (const site of value.traceback.toReversed()) {
@@ -81,8 +86,10 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       state.temporaries.push(view);
     }
     if (view) mutate(value, () => {
+      const records = value.traceback;
       value.tracebackView = view;
-      return () => { delete value.tracebackView; };
+      value.traceback = [];
+      return () => { delete value.tracebackView; value.traceback = records; };
     });
     return view;
   };
@@ -129,9 +136,9 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     const active = state.frames.at(-1)?.activeException;
     mutate(error, () => {
       error.context = active && active !== error ? active : null;
-      if (state.current) error.traceback.push(Object.freeze({function: state.current.function, location: state.current.location}));
-      return () => { error.context = null; error.traceback = []; };
+      return () => { error.context = null; };
     });
+    if (state.current) addTrace(error, state.current);
     if (args === null && verified.code.version >= 4 && matchesException(name, "ImportError")) {
       state.temporaries.push(error);
       const text = values.string(Array.from(message, char => char.codePointAt(0)));
@@ -744,7 +751,15 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
   const diagnostic = value => {
     const error = new ExecutionError("PYTHON", value.type?.name ?? value.name, value.message, state.current?.instruction ?? null, null);
     // Copy diagnostics without exporting unleased VM objects or frame locals.
-    error.traceback = value.traceback.map(frame => ({function: frame.function, location: frame.location}));
+    const trace = Object.hasOwn(value, "tracebackView") ? [] : value.traceback;
+    for (let link = value.tracebackView; link && trace.length < 256; link = link.next) trace.push(link.site);
+    error.traceback = trace.map(frame => ({function: frame.function, location: frame.location}));
+    const attributes = value.attributes;
+    const stored = attributes instanceof Map ? attributes.get("__notes__") :
+      attributes?.entries.find(entry => entry.key instanceof StringValue && values.text(entry.key) === "__notes__")?.value;
+    const notes = classes.payload(stored);
+    if (values.isSequenceType(notes, "list") && notes.items.every(note => values.isString(classes.payload(note))))
+      error.notes = notes.items.map(note => values.text(classes.payload(note)));
     error.location = error.traceback.at(-1)?.location || null;
     error.context = value.context ? {type: value.context.type?.name ?? value.context.name, message: value.context.message} : null;
     error.cause = value.cause ? {type: value.cause.type?.name ?? value.cause.name, message: value.cause.message} : null;
@@ -919,7 +934,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
           frame.leave(); state.frames.pop(); dispatch(recovery); return;
         }
         if (!parent) throw new Unhandled(returned);
-        addTrace(returned, frame.callsite);
+        addTrace(returned, frame.callsite, parent);
         frame.leave(); state.frames.pop();
         continue;
       }
