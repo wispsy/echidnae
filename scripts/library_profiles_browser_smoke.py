@@ -21,13 +21,13 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False, annotations=False, annotationlib=False,
-          spatial_records=False, spatial_live=False, spatial_live_case=None, spatial_layout=False, renderer_text=False,
+          spatial_records=False, spatial_live=False, spatial_live_case=None, spatial_layout=False, renderer_text=False, variadic_forwarding=False,
           renderer_stage=None, require_installed=False):
     if require_installed:
         assert not Path(echidnae.python.__file__).resolve().is_relative_to(ROOT)
     profile = 'pattern-abcs/1' if pattern_abcs else 'operator/1'
-    language = {'language_profile': 'classes-source/1'} if pattern_abcs or annotations or annotationlib or spatial_records or spatial_live or spatial_layout or renderer_text else {}
-    templates = templatelib or annotations
+    language = {'language_profile': 'classes-source/1'} if pattern_abcs or annotations or annotationlib or spatial_records or spatial_live or spatial_layout or renderer_text or variadic_forwarding else {}
+    templates = templatelib or annotations or variadic_forwarding
     missing = 'from collections.abc import Mapping' if pattern_abcs else 'import operator'
     program = None
     offline_examples = {}
@@ -92,6 +92,14 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
         profile, missing = 'colorsys-hsv/1', 'from colorsys import rgb_to_hsv'
         program = (ROOT / 'examples/interpreter_colorsys.py').read_text(encoding='utf-8')
         expected = subprocess.check_output([sys.executable, '-I', '-c', program], text=True, timeout=5)
+    elif variadic_forwarding:
+        assert sys.version_info[:3] == (3, 14, 7)
+        profile, missing = 'templatelib/1', 'from string.templatelib import Template'
+        corpus = json.loads((ROOT / 'tests/fixtures/interpreter/annotations.json').read_bytes())
+        case = next(case for case in corpus['cases'] if case['id'] == 'installed-variadic-alias-forwarding')
+        program, expected = case['source'], case['stdout']
+        assert subprocess.check_output([sys.executable, '-I', '-X', 'utf8', '-c', program],
+                                       text=True, encoding='utf-8', timeout=5) == expected
     elif templates:
         assert sys.version_info[:3] == (3, 14, 7)
         profile, missing = 'templatelib/1', 'from string.templatelib import Template'
@@ -189,14 +197,18 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
                     refused(core_page, missing, 'ImportError:')
                     if program is not None:
                         run(full_page, program, expected)
-                        checks.append({'colorsys-hsv/1': 'installed-colorsys-palette',
-                                       'annotationlib/1': 'installed-annotation-formats',
-                                       'pattern-abcs/1': 'installed-abc-eligibility-report',
-                                       'spatial-ui-layout/1': 'installed-layout-graph',
-                                       'spatial-ui-records/1': 'installed-original-spatial-ui-records',
-                                       'spatial-ui-live/1': 'installed-original-spatial-ui-live-record',
-                                       'renderer-text/1': 'installed-renderer-text',
-                                       'templatelib/1': 'installed-annotation-report' if annotations else 'installed-template-report'}[profile])
+                        selected_check = {
+                            'templatelib/1': ('installed-variadic-alias-forwarding' if variadic_forwarding else
+                                             'installed-annotation-report' if annotations else 'installed-template-report'),
+                            'colorsys-hsv/1': 'installed-colorsys-palette',
+                            'annotationlib/1': 'installed-annotation-formats',
+                            'pattern-abcs/1': 'installed-abc-eligibility-report',
+                            'spatial-ui-layout/1': 'installed-layout-graph',
+                            'spatial-ui-records/1': 'installed-original-spatial-ui-records',
+                            'spatial-ui-live/1': 'installed-original-spatial-ui-live-record',
+                            'renderer-text/1': 'installed-renderer-text',
+                        }[profile]
+                        checks.append(selected_check)
                     else:
                         run(full_page, 'import operator\nprint(operator.add(9007199254740993,1))', '9007199254740994\n')
                         refused(full_page, 'import operator\noperator.floordiv(1,0)', 'ZeroDivisionError:')
@@ -289,6 +301,7 @@ if __name__ == '__main__':
     selection.add_argument('--pattern-abcs', action='store_true')
     selection.add_argument('--colorsys', action='store_true')
     selection.add_argument('--templatelib', action='store_true')
+    selection.add_argument('--variadic-forwarding', action='store_true')
     selection.add_argument('--annotations', action='store_true')
     selection.add_argument('--annotationlib', action='store_true')
     selection.add_argument('--spatial-records', action='store_true')
@@ -308,7 +321,7 @@ if __name__ == '__main__':
     report = smoke(args.channel, pattern_abcs=args.pattern_abcs, colorsys=args.colorsys, templatelib=args.templatelib,
                    annotations=args.annotations, annotationlib=args.annotationlib, spatial_records=args.spatial_records,
                    spatial_live=args.spatial_live, spatial_live_case=args.spatial_live_case, spatial_layout=args.spatial_layout,
-                   renderer_text=args.renderer_text, renderer_stage=args.renderer_stage,
+                   renderer_text=args.renderer_text, renderer_stage=args.renderer_stage, variadic_forwarding=args.variadic_forwarding,
                    require_installed=args.require_installed)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
