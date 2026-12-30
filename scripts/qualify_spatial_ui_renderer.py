@@ -16,6 +16,7 @@ from probe_spatial_ui import ROOT, renderer_closure
 WORKLOAD = ROOT / 'tests/fixtures/interpreter/spatial_ui_renderer_workload.py'
 INPUTS = WORKLOAD.with_name('spatial_ui_fixture_inputs.py')
 SHIMIFY_REVISION = '26e7c4af0ed0993e74c29360b93ff0fbcac43f47'
+RENDERER_RESOURCES = ('static/runtime.js', 'static/live.js')
 
 
 def verify_install(root, closure):
@@ -53,13 +54,16 @@ def qualify(checkout, installed, shimify):
         raise ValueError('This workload requires CPython 3.14.7.')
     closure = renderer_closure(checkout)
     verify_install(installed, closure)
+    resource_policy = {resource: closure['package_files']['src/spatial_ui/' + resource]
+                       for resource in RENDERER_RESOURCES}
     status = subprocess.check_output(['git', '-C', str(shimify), 'status', '--porcelain'], text=True)
     revision = subprocess.check_output(['git', '-C', str(shimify), 'rev-parse', 'HEAD'], text=True).strip()
     if status or revision != SHIMIFY_REVISION:
         raise ValueError('Use the clean pinned Shimify source revision for this comparison.')
     report = {'spatial_ui_revision': closure['revision'], 'shimify_revision': revision,
               'workload_sha256': hashlib.sha256(WORKLOAD.read_bytes()).hexdigest(),
-              'fixture_inputs_sha256': hashlib.sha256(INPUTS.read_bytes()).hexdigest()}
+              'fixture_inputs_sha256': hashlib.sha256(INPUTS.read_bytes()).hexdigest(),
+              'resource_policy': resource_policy}
     with tempfile.TemporaryDirectory() as directory:
         root = Path(directory)
         app = root / 'app'
@@ -76,8 +80,15 @@ def qualify(checkout, installed, shimify):
                        'runpy.run_module("shimify", run_name="__main__")')
         shimify_args = ('-c', shimify_cli, str(shimify / 'src'), str(installed))
         reduced_root = root / 'reduced'
-        reduced = process(*shimify_args, 'resources', str(workload), '--search-path', str(installed),
-                          '--distribution-version', 'spatial-ui', '--output', str(reduced_root))
+        command = (*shimify_args, 'resources', str(workload), '--search-path', str(installed),
+                   '--distribution-version', 'spatial-ui')
+        grants = [argument for resource in resource_policy for argument in ('--resource', 'spatial_ui:' + resource)]
+        with_assets = process(*command, *grants, '--output', str(reduced_root))
+        if with_assets.returncode == 2:
+            report['resource_policy_refusal'] = {'status': with_assets.returncode, 'message': with_assets.stderr.strip()}
+            reduced = process(*command, '--output', str(reduced_root))
+        else:
+            reduced = with_assets
         if reduced.returncode == 0:
             manifest = reduced_root / 'SHIMIFY-MANIFEST.json'
             result = process(str(reduced_root / 'run.py'))
