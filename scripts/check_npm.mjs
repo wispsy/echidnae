@@ -143,6 +143,8 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
   const annotationCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/annotations.json"), "utf8"));
   const nestedVariadic = annotationCorpus.cases.find(item => item.id === "installed-nested-variadic-defaults");
   assert.ok(nestedVariadic, "Installed nested variadic fixture is missing");
+  const forwardedVariadic = annotationCorpus.cases.find(item => item.id === "installed-variadic-alias-forwarding");
+  assert.ok(forwardedVariadic, "Installed variadic forwarding fixture is missing");
   const variadicOutput = "7 True\nTrue True\nFalse ['Items', 'Signature']\nTrue True\ntuple[int] True\n"
     + "P.args P.kwargs\nTrue True\nTrue False False\n" + "*tuple[int, str] True True\nTrue\n"
     + "tuple[int, bool, str] True\nTrue True\n" + nestedVariadic.stdout;
@@ -263,7 +265,8 @@ for (const languageProfile of ['core-source/1', 'classes-source/1']) {
     {code: 'LIBRARY_INTEGRITY'});
   const templateProfile = 'templatelib/1';
   const reports = [[${JSON.stringify(templateSource)}, ${JSON.stringify(templateOutput)}],
-    [${JSON.stringify(typeParameterSource)}, ${JSON.stringify(typeParameterOutput)}]];
+    [${JSON.stringify(typeParameterSource)}, ${JSON.stringify(typeParameterOutput)}],
+    [${JSON.stringify(forwardedVariadic.source)}, ${JSON.stringify(forwardedVariadic.stdout)}]];
   if (languageProfile === 'classes-source/1')
     reports.push([${JSON.stringify(annotationSource)}, ${JSON.stringify(annotationOutput)}],
       [${JSON.stringify(genericClassSource)}, ${JSON.stringify(genericClassOutput)}],

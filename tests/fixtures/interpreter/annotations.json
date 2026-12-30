@@ -33,7 +33,8 @@
     "LA496",
     "LA497",
     "LA507",
-    "LA508"
+    "LA508",
+    "LA509"
   ],
   "cases": [
     {
@@ -901,6 +902,16 @@
       "stage": "LA508",
       "source": "def fallback():\n    print('default')\n    return Later\n\ntype Target[*Args] = tuple[*Args]\ntype Forward[*Pack = *fallback()] = Target[*Pack]\nvalue = Forward.__value__\nparameter, = Forward.__type_params__\nprint(value.__origin__ is Target, value.__parameters__ == (parameter,))\nprint(Forward[()].__args__ == (), Forward[bytes].__args__ == (bytes,))\nprint(value[bytes, bool].__args__ == (bytes, bool))\ntry:\n    value[()]\nexcept NameError:\n    print('retry')\nLater = tuple[int, str]\nalias = value[()]\nprint(alias.__args__[0] == [int, str], alias.__origin__ is Target)\nagain = value[()]\nprint(alias is again, alias.__args__[0] is again.__args__[0], parameter.__default__ is parameter.__default__)\ntype Framed[Head, *Tail] = Target[Head, *Tail]\nprint(Framed.__value__[int].__args__ == (int,))\ntry:\n    Framed.__value__[()]\nexcept TypeError as error:\n    print(error)\n",
       "stdout": "True True\nTrue True\nTrue\ndefault\nretry\ndefault\nTrue True\nFalse False True\nTrue\nToo few arguments for Target[Head, typing.Unpack[Tail]]; actual 0, expected at least 1\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "installed-variadic-alias-forwarding",
+      "stage": "LA509",
+      "source": "type Target[*Args] = tuple[*Args]\ntype Plain[*Pack] = Target[*Pack]\ntype Defaulted[*Pack = *tuple[str, bytes]] = Target[*Pack]\nprint(Plain.__value__[()].__args__ == ())\nprint(Defaulted[()].__args__ == ())\na = Defaulted.__value__[()]\nprint(a.__origin__ is Target, a.__args__[0] == [str, bytes])\nprint(Defaulted.__value__[int, bool].__args__ == (int, bool))\n",
+      "stdout": "True\nTrue\nTrue True\nTrue\n",
       "profiles": [
         "core-source/1",
         "classes-source/1"
