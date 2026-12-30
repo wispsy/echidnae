@@ -80,16 +80,6 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
         program, expected = case['source'], case['stdout']
         assert subprocess.check_output([sys.executable, '-I', '-X', 'utf8', '-c', program],
                                        text=True, encoding='utf-8', timeout=5) == expected
-        if renderer_stage:
-            path, stage = renderer_stage
-            stage_manifest = json.loads(Path(path).read_bytes())
-            selected = [case for case in stage_manifest['programs']
-                        if stage == 'all' or case['id'].startswith(stage + ':')]
-            names = {case['id'].partition(':')[0] for case in selected}
-            expected_ids = sorted(f'{name}:{variant}' for name in names for variant in ('original', 'reduced'))
-            if not names or sorted(case['id'] for case in selected) != expected_ids:
-                raise ValueError('Expected one original and one reduced program for each renderer stage.')
-            offline_examples.update((case['id'], (case['source'], case['stdout'])) for case in selected)
     elif colorsys:
         assert sys.version_info[:3] == (3, 14, 7)
         profile, missing = 'colorsys-hsv/1', 'from colorsys import rgb_to_hsv'
@@ -102,6 +92,16 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
         program = (ROOT / 'examples' / filename).read_text(encoding='utf-8')
         expected = subprocess.check_output([sys.executable, '-I', '-X', 'utf8', '-c', program],
                                            text=True, encoding='utf-8', timeout=5)
+    if renderer_stage:
+        path, stage = renderer_stage
+        stage_manifest = json.loads(Path(path).read_bytes())
+        selected = [case for case in stage_manifest['programs']
+                    if stage == 'all' or case['id'].startswith(stage + ':')]
+        names = {case['id'].partition(':')[0] for case in selected}
+        expected_ids = sorted(f'{name}:{variant}' for name in names for variant in ('original', 'reduced'))
+        if not names or sorted(case['id'] for case in selected) != expected_ids:
+            raise ValueError('Expected one original and one reduced program for each renderer stage.')
+        offline_examples.update((case['id'], (case['source'], case['stdout'])) for case in selected)
     checks, common = [], []
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
@@ -294,8 +294,8 @@ if __name__ == '__main__':
     args = parser.parse_args()
     if args.spatial_live_case and not args.spatial_live:
         parser.error('--spatial-live-case requires --spatial-live')
-    if args.renderer_stage and not args.renderer_text:
-        parser.error('--renderer-stage requires --renderer-text')
+    if args.renderer_stage and not (args.renderer_text or args.spatial_records):
+        parser.error('--renderer-stage requires --renderer-text or --spatial-records')
     report = smoke(args.channel, pattern_abcs=args.pattern_abcs, colorsys=args.colorsys, templatelib=args.templatelib,
                    annotations=args.annotations, annotationlib=args.annotationlib, spatial_records=args.spatial_records,
                    spatial_live=args.spatial_live, spatial_live_case=args.spatial_live_case,
