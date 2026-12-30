@@ -91,6 +91,14 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const template = values.makeGenericAlias(receiver, parameters); state.temporaries.push(template);
     return specializeDefaultedType(template, args, site, after, depth);
   };
+  const checkTracebackDescriptorArguments = (descriptor, operation, count, keywords) => {
+    if (descriptor?.nativeOwner?.name !== "traceback") return;
+    if (keywords.length) python("TypeError", "wrapper " + operation + "() takes no keyword arguments");
+    if (operation === "__get__" && (count < 1 || count > 2))
+      python("TypeError", "__get__ expected " + (count < 1 ? "at least 1 argument" : "at most 2 arguments") + ", got " + count);
+    if (operation === "__set__" && count !== 2) python("TypeError", "__set__ expected 2 arguments, got " + count);
+    if (operation === "__delete__" && count !== 1) python("TypeError", "expected 1 argument, got " + count);
+  };
   const exceptionDisplay = value => value instanceof ExceptionValue && (value.name === "KeyError" || ["UnicodeTranslateError", "UnicodeEncodeError", "UnicodeDecodeError"].includes(value.name) || value.nativeFields?.has("msg") || value.args.length > 1 ||
     value.args.length === 1 && !(value.args[0] === null || ["bigint", "boolean"].includes(typeof value.args[0]) || value.args[0] instanceof StringValue));
   const genericHash = value => value === null ? values.pythonHash(null) : typeof value === "boolean" || typeof value === "bigint" ? values.objectId(value) : values.identityHash(value);
@@ -4343,6 +4351,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (operands[1] === null) python("TypeError", "instance must not be None");
             task = valueTask(allocate(BoundMethodValue, operands[0], operands[1], true), site, completion); continue;
           }
+          if (nativeKind === "wrapper_descriptor" && ["__get__", "__set__", "__delete__"].includes(nativeName))
+            checkTracebackDescriptorArguments(args[0], nativeName, args.length - 1, keywords);
           if (nativeKind === "wrapper_descriptor" && NATIVE_ARITIES[nativeName]) {
             const [minimum, maximum] = NATIVE_ARITIES[nativeName], count = args.length - 1;
             if (keywords.length) python("TypeError", "wrapper " + nativeName + "() takes no keyword arguments");

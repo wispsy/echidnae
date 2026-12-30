@@ -770,11 +770,7 @@ export class ClassRuntime {
       return {kind: "call", callable: this.builtin("exception-traceback"), args: [receiver]};
     if (receiver instanceof TracebackValue) {
       if (name === "__class__") return value(this.builtin("traceback"));
-      if (name === "tb_lineno") return value(this.values.int(BigInt(receiver.site.location?.span[0] ?? 0)));
-      if (name === "tb_next") return value(receiver.next);
-      if (name === "tb_frame" && receiver.site.frame !== null) return value(receiver.site.frame);
-      if (["tb_frame", "tb_lasti"].includes(name)) this.fail("UnsupportedOperationError", "Traceback frames without source and CPython instruction offsets remain under #124.", "UNSUPPORTED");
-      this.fail("AttributeError", "'traceback' object has no attribute '" + name + "'");
+      return this.tracebackField(receiver, name);
     }
     if (receiver instanceof ExceptionValue && !receiver.type) {
       const entry = this.nativeProtocolEntry(this.typeOf(receiver), name);
@@ -1231,10 +1227,8 @@ export class ClassRuntime {
       this.fail("AttributeError", "'string.templatelib." + this.typeOf(receiver).name +
         "' object has no attribute '" + name + "' and no __dict__ for setting new attributes");
     }
-    if (receiver instanceof TracebackValue && name === "tb_next")
-      return {kind: "call", callable: this.builtin("traceback-set-next"), args: [receiver, value, remove]};
-    if (receiver instanceof TracebackValue && ["tb_frame", "tb_lineno", "tb_lasti"].includes(name))
-      this.fail("AttributeError", "readonly attribute");
+    if (receiver instanceof TracebackValue && ["tb_next", "tb_frame", "tb_lineno", "tb_lasti"].includes(name))
+      return this.tracebackField(receiver, name, remove ? "delete" : "set", value);
     if (this.mutationKeyNeedsLookup(receiver, key))
       return {kind: "call", callable: this.builtin("native-key-mutation"), args: [receiver, key, value, remove]};
     if (receiver instanceof ExceptionValue && !receiver.type) {
@@ -1518,9 +1512,23 @@ export class ClassRuntime {
       return {kind: "call", callable: this.builtin("namespace-getset"), args: [descriptor, receiver]};
     return {kind: "value", value: this.make(BoundMethodValue, descriptor, receiver)};
   }
+  tracebackField(receiver, name, operation = "get", item = null) {
+    if (operation !== "get") {
+      if (name === "tb_next")
+        return {kind: "call", callable: this.builtin("traceback-set-next"), args: [receiver, item, operation === "delete"]};
+      this.fail("AttributeError", name === "tb_lineno" ?
+        "attribute 'tb_lineno' of 'traceback' objects is not writable" : "readonly attribute");
+    }
+    if (name === "tb_lineno") return {kind: "value", value: this.values.int(BigInt(receiver.site.location?.span[0] ?? 0))};
+    if (name === "tb_next") return {kind: "value", value: receiver.next};
+    if (name === "tb_frame" && receiver.site.frame !== null) return {kind: "value", value: receiver.site.frame};
+    if (["tb_frame", "tb_lasti"].includes(name)) this.fail("UnsupportedOperationError", "Traceback frames without source and CPython instruction offsets remain under #124.", "UNSUPPORTED");
+    this.fail("AttributeError", "'traceback' object has no attribute '" + name + "'");
+  }
   namespaceGetset(descriptor, receiver, operation = "get", item = null) {
     this.namespaceDescriptorValid(descriptor, receiver);
     const owner = descriptor.nativeOwner, name = descriptor.nativeKey;
+    if (receiver instanceof TracebackValue && owner.name === "traceback") return this.tracebackField(receiver, name, operation, item);
     if (receiver instanceof ExceptionValue && name === "__dict__") {
       if (operation === "delete" || operation === "set" && !this.values.isDict(item)) this.fail("TypeError", "Exception __dict__ must be set to a dictionary");
       if (operation === "get") return {kind: "value", value: receiver.type ? this.instanceDictionary(receiver) : this.functionDictionary(receiver)};

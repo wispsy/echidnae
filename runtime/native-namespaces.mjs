@@ -1393,6 +1393,12 @@ export const NATIVE_NAMESPACES = Object.freeze({
     ["__self_class__","member_descriptor"],
     ["__doc__","value",{"type":"text","value":"super() -> same as super(__class__, <first argument>)\nsuper(type) -> unbound super object\nsuper(type, obj) -> bound super object; requires isinstance(obj, type)\nsuper(type, type2) -> bound super object; requires\n    issubclass(type2, type)\nTypical use to call a cooperative superclass method:\nclass C(B):\n    def meth(self, arg):\n        super().meth(arg)\nThis works for class methods too:\nclass C(B):\n    @classmethod\n    def cmeth(cls, arg):\n        super().cmeth(arg)\n"}],
   ],
+  "traceback": [
+    ["tb_frame","member_descriptor"],
+    ["tb_lasti","member_descriptor"],
+    ["tb_next","getset_descriptor"],
+    ["tb_lineno","getset_descriptor"],
+  ],
   "tuple": [
     ["__new__","builtin_function_or_method"],
     ["__repr__","wrapper_descriptor"],
