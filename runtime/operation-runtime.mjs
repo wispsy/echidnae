@@ -7,7 +7,7 @@ import {dynamicEvaluator} from "./dynamic-evaluation.mjs";
 import {dynamicCompiler} from "./dynamic-source.mjs";
 import {NATIVE_SUBCLASS_BASES, CONTAINER_METHODS, CONTAINER_METHOD_NAMES} from "./class-values.mjs";
 import {ARITHMETIC_SLOTS, ORDERING_SLOTS, CLASS_PROTOCOL_NAMES, NATIVE_PROTOCOL_KEYS, allowsClassSpecial} from "./class-policy.mjs";
-import {VALUE_LIMITS, REAL_FORMAT_PRESENTATIONS, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES} from "./values.mjs";
+import {VALUE_LIMITS, REAL_FORMAT_PRESENTATIONS, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, NoDefaultValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES} from "./values.mjs";
 import {RegistryError} from "./module-registry.mjs";
 import {ModuleValue, FrameValue, FrameLocalsValue, Environment, SOURCE_BUILTINS, environmentCell, GeneratorValue, FunctionValue, CallArguments, Cell, CodeValue, SuperValue, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, NamespaceLookupRequest, InstanceValue, BoundMethodValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue} from "./function-objects.mjs";
 import {completion as continuation, completionRoots, callTask, constructTask, unaryTask, valueTask, itemTask, attributeTask, instanceTask, subclassTask, sliceTask, containsTask, compareTask, dictionaryTask, dictionaryBuildTask, namespaceCreateTask, hierarchyTask, arithmeticTask, numericTask, consumeTask, operationRoots} from "./operations.mjs";
@@ -42,11 +42,28 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     (values.representationKind(value) !== null || protocolProxyOwner(value) !== null);
   const requiresDisplay = value => userProtocol(value) || exceptionDisplay(value) || containerDisplay(value) ||
     value instanceof GenericAliasValue || value instanceof UnionValue || value instanceof TypeAliasValue || value instanceof TypeVarValue ||
-    typeExpressionType(value) || values.isTemplateValue(value) || templateType(value);
+    value instanceof NoDefaultValue || typeExpressionType(value) || values.isTemplateValue(value) || templateType(value);
   const typeExpressionType = value => value instanceof BuiltinValue && Object.hasOwn(TYPE_EXPRESSION_MODULES, value.name);
   const templateType = value => value instanceof BuiltinValue && TEMPLATE_TYPE_NAMES.includes(value.name);
   const unionOperand = value => value === null || classes.isType(value) || value instanceof GenericAliasValue ||
     value instanceof UnionValue || value instanceof TypeAliasValue || value instanceof TypeVarValue;
+  const specializeDefaultedType = (receiver, args, site, after, depth) => {
+    const parameters = receiver.parameters.items;
+    while (parameters[args.length]?.evaluators.default) {
+      const parameter = parameters[args.length];
+      charge(1);
+      if (Object.hasOwn(parameter.cached, "default")) args = [...args, parameter.cached.default];
+      else {
+        const resume = continuation("type-specialization-default", {receiver, args, depth, after});
+        return callTask(parameter.evaluators.default, [1n], [], [], site,
+          continuation("type-var-result", {receiver: parameter, field: "default", after: resume}), depth);
+      }
+    }
+    state.temporaries.push(...args);
+    const result = values.specializeType(receiver, args, value => classes.isType(value) && !(value instanceof ClassValue && value.metaclass),
+      classes.builtin("NoneType"));
+    return valueTask(result, site, after);
+  };
   const exceptionDisplay = value => value instanceof ExceptionValue && (value.name === "KeyError" || ["UnicodeTranslateError", "UnicodeEncodeError", "UnicodeDecodeError"].includes(value.name) || value.nativeFields?.has("msg") || value.args.length > 1 ||
     value.args.length === 1 && !(value.args[0] === null || ["bigint", "boolean"].includes(typeof value.args[0]) || value.args[0] instanceof StringValue));
   const genericHash = value => value === null ? values.pythonHash(null) : typeof value === "boolean" || typeof value === "bigint" ? values.objectId(value) : values.identityHash(value);
@@ -138,6 +155,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   const display = value => {
     if (value instanceof NotImplementedValue) return "NotImplemented";
     if (value instanceof EllipsisValue) return "Ellipsis";
+    if (value instanceof NoDefaultValue) return "typing.NoDefault";
     if (value === null) return "None";
     if (typeof value === "boolean") return value ? "True" : "False";
     if (typeof value === "bigint") return value.toString();
@@ -1657,6 +1675,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       });
       return valueTask(value, site, after);
     }
+    if (completion?.kind === "type-specialization-default")
+      return specializeDefaultedType(completion.receiver, [...completion.args, value], site, completion.after, completion.depth);
     if (completion?.kind === "type-alias-result") {
       const alias = completion.receiver;
       mutate(alias, () => {
@@ -3744,7 +3764,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               task = valueTask(values.string(Array.from("<class '" + module + "." + value.name + "'>",
                 char => char.codePointAt(0))), site, completion); continue;
             }
-            if (value instanceof GenericAliasValue || value instanceof UnionValue || value instanceof TypeAliasValue || value instanceof TypeVarValue) {
+            if (value instanceof GenericAliasValue || value instanceof UnionValue || value instanceof TypeAliasValue || value instanceof TypeVarValue || value instanceof NoDefaultValue) {
               task = valueTask(values.repr(value), site, completion); continue;
             }
             if (values.isTemplateValue(value)) {
@@ -4566,6 +4586,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               if (args.length || keywords.length) python("TypeError", callable.name + " takes no arguments");
               task = valueTask(callable.name === "NoneType" ? null : moduleContext.builtin("NotImplemented", () => allocate(NotImplementedValue)), site, completion); continue;
             }
+            if (callable.name === "NoDefaultType") {
+              if (args.length || keywords.length) python("TypeError", "NoDefaultType takes no arguments");
+              task = valueTask(classes.builtin("NoDefault"), site, completion); continue;
+            }
             hard("UNSUPPORTED", "UnsupportedOperationError", "Construction of reflected implementation types requires a separate stage.");
           }
           if (callable.name === "type.__prepare__") { task = valueTask(values.dict([]), site, completion); continue; }
@@ -4770,7 +4794,15 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               continuation("type-alias-result", {receiver, after: completion}), depth);
             continue;
           }
-          if (callable.name === "type-var-bound" || callable.name === "type-var-constraints") {
+          if (callable.name === "TypeVar.has_default") {
+            if (keywords.length) python("TypeError", "TypeVar.has_default() takes no keyword arguments");
+            if (args.length !== 1) python("TypeError", "TypeVar.has_default() takes no arguments (" + (args.length - 1) + " given)");
+            task = valueTask(args[0].evaluators.default !== null, site, completion); continue;
+          }
+          if (callable.name === "specialize-defaulted-type") {
+            task = specializeDefaultedType(args[0], args.slice(1), site, completion, depth); continue;
+          }
+          if (["type-var-bound", "type-var-constraints", "type-var-default"].includes(callable.name)) {
             const receiver = args[0], field = callable.name.slice("type-var-".length);
             task = callTask(receiver.evaluators[field], [1n], [], [], site,
               continuation("type-var-result", {receiver, field, after: completion}), depth);

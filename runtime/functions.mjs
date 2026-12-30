@@ -2,7 +2,7 @@ import {ARITHMETIC_SLOTS, NATIVE_PROTOCOL_KEYS, ORDERING_SLOTS} from "./class-po
 import {verifyFunctions} from "./function-bytecode.mjs";
 import {GeneratorValue, FrameValue, FrameLocalsValue, Cell, Environment, environmentCell, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
 import {ClassRuntime, CONTAINER_METHODS, CONTAINER_METHOD_NAMES} from "./class-values.mjs";
-import {ValueRuntime, valueLayout, IteratorValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, GENERIC_ALIAS_ORIGINS, TEMPLATE_TYPE_NAMES} from "./values.mjs";
+import {ValueRuntime, valueLayout, IteratorValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, NoDefaultValue, GENERIC_ALIAS_ORIGINS, TEMPLATE_TYPE_NAMES} from "./values.mjs";
 import {MemoryArena} from "./memory.mjs";
 import {ExecutionError} from "./vm.mjs";
 import {isModuleContext} from "./module-context.mjs";
@@ -182,7 +182,12 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     hard(code, name, message);
   }});
   const nativeBuiltin = name => {
-    const make = () => name === "object" ? classes.root() : name === "Ellipsis" ? allocate(EllipsisValue) : allocate(BuiltinValue, name);
+    const make = () => {
+      if (name === "object") return classes.root();
+      if (name === "Ellipsis") return allocate(EllipsisValue);
+      if (name === "NoDefault") return allocate(NoDefaultValue);
+      return allocate(BuiltinValue, name);
+    };
     if (moduleContext) return moduleContext.builtin(name, make);
     if (!state.builtins.has(name)) state.builtins.set(name, make());
     return state.builtins.get(name);
@@ -1042,16 +1047,21 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
           hard("BYTECODE", "BytecodeError", "Annotation namespace capture requires a function.");
         captureAnnotationNamespace(callable, frame);
       } else if (op === "make-type-var") {
-        const evaluator = extra === undefined ? null : stack.pop();
-        if (extra !== undefined) {
+        const capture = () => {
+          const evaluator = stack.pop();
           if (!(evaluator instanceof FunctionValue))
             hard("BYTECODE", "BytecodeError", "Type variable metadata requires an evaluator function.");
           state.temporaries.push(evaluator);
           inheritAnnotationNamespace(evaluator, frame.callable);
-        }
+          return evaluator;
+        };
+        const defaultValue = extra & 4 ? capture() : null;
+        const evaluator = extra & 3 ? capture() : null;
         const name = values.string(Array.from(arg, char => char.codePointAt(0)));
         state.temporaries.push(name);
-        stack.push(allocate(TypeVarValue, name, extra === 1 ? evaluator : null, extra === 2 ? evaluator : null));
+        const constraints = extra & 2 ? evaluator : null;
+        stack.push(allocate(TypeVarValue, name, extra & 1 ? evaluator : null, constraints, defaultValue,
+          constraints === null ? values.tuple([]) : null));
       } else if (op === "make-type-alias" || op === "make-generic-type-alias") {
         const parameters = op === "make-generic-type-alias" ? stack.pop() : null;
         const evaluator = stack.pop();
@@ -1169,6 +1179,8 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
               if (result.kind === "value") stack.push(result.value);
               else state.pendingImport = {plan: result.plan, inheritedException: frame.activeException};
             } else read(attributeTask(receiver, arg, summary(frame, cursor), null, 0, op === "import-from" ? "import" : "get"));
+          } else if (op !== "import-from" && receiver instanceof NoDefaultValue && arg === "__class__") {
+            stack.push(classes.typeOf(receiver));
           } else if (op !== "import-from" && (receiver instanceof GenericAliasValue || receiver instanceof UnionValue || receiver instanceof TypeAliasValue || receiver instanceof TypeVarValue)) {
             const plan = classes.read(receiver, arg);
             if (plan.kind === "value") stack.push(plan.value);
@@ -1357,7 +1369,10 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       } else if (op === "getitem" && frame.pool.code.version >= 4 && (stack.at(-2) instanceof GenericAliasValue || stack.at(-2) instanceof UnionValue)) {
         const index = stack.pop(), receiver = stack.pop();
         state.temporaries.push(receiver, index);
-        stack.push(values.specializeType(receiver, index, value => classes.isType(value) && !(value instanceof ClassValue && value.metaclass),
+        const args = values.isTuple(index) ? index.items : [index];
+        if (receiver.parameters.items[args.length]?.evaluators.default)
+          dispatch(callTask(nativeBuiltin("specialize-defaulted-type"), [receiver, ...args], [], [], summary(frame, cursor)));
+        else stack.push(values.specializeType(receiver, args, value => classes.isType(value) && !(value instanceof ClassValue && value.metaclass),
           classes.builtin("NoneType")));
       } else if (op === "getitem" && (stack.at(-2) instanceof FrameLocalsValue || stack.at(-2) instanceof ClassNamespaceValue || userProtocol(stack.at(-2)) || userProtocol(stack.at(-1)) || values.isSlice(stack.at(-1)) ||
           frame.pool.code.version === 5 && values.dictionaryNeedsProtocol(stack.at(-2), stack.at(-1)))) {
