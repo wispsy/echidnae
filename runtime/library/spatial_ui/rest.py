@@ -38,13 +38,16 @@ class ResourceSpec:
         from spatial_ui.forms import NAME, FormSchema
 
         visible = tuple(self.visible)
-        if type(self.path) is not str or not PATH.fullmatch(self.path) or not isinstance(self.schema, FormSchema):
+        path = self.path
+        if type(path) is not str or not PATH.fullmatch(path) or not isinstance(schema := self.schema, FormSchema):
             raise BindingError("Select an explicit resource path and typed form schema.")
         names = set()
         identity = None
-        for field in self.schema.fields:
-            names.add(field.name)
-            if field.name == self.key_field:
+        key_field = self.key_field
+        for field in schema.fields:
+            name = field.name
+            names.add(name)
+            if name == key_field:
                 identity = field
         if identity is None or identity.kind != "text" or identity.disabled:
             raise BindingError("The resource identity must be a writable text field.")
@@ -62,17 +65,22 @@ class ResourceSpec:
     def project(self, data):
         from spatial_ui.forms import FormError
 
-        if type(data) is not dict or self.key_field not in data:
+        if type(data) is not dict or (key_field := self.key_field) not in data:
             raise TransportError("Expected a resource object.")
-        result = {name: data[name] for name in self.visible if name in data}
+        result = {}
+        for name in self.visible:
+            if name in data:
+                result[name] = data[name]
         for field in self.schema.fields:
-            if field.name not in result:
+            name = field.name
+            if name not in result:
                 raise TransportError("Resource omitted a declared field.")
             try:
-                field.check(result[field.name])
+                field.check(result[name])
             except FormError:
                 raise TransportError("Resource field does not match its declaration.") from None
-        if type(result[self.key_field]) is not str or not KEY.fullmatch(result[self.key_field]):
+        key = result[key_field]
+        if type(key) is not str or not KEY.fullmatch(key):
             raise TransportError("Expected a bounded domain key.")
         # Additional read-only fields use the same finite text/boolean profile.
         for value in result.values():

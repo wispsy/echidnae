@@ -1025,6 +1025,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     try {
       if (op === "const") stack.push(frame.pool.code.constants[arg]);
       else if (op === "load-ellipsis") stack.push(nativeBuiltin("Ellipsis"));
+      else if (op === "unpack-type-default") stack.push(values.unpackTypeDefault(stack.pop()));
       else if (op === "load") {
         const result = loadName(frame, arg, summary(frame, cursor));
         if (result.task) dispatch(result.task); else stack.push(result.value);

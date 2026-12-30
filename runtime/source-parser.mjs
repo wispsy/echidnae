@@ -424,7 +424,7 @@ class Parser {
     try { this.expect("="); value = this.expression(); }
     finally { this.typeExpression = before; }
     const alias = this.node("TypeAlias", start, {name: name.value, value, parameters: typeParameters?.parameters ?? []});
-    return typeParameters?.starredDefault ? this.defer("Starred type parameter defaults are not adopted.", alias) : alias;
+    return alias;
   }
   typeParameters() {
     if (!this.eat("[")) return null;
@@ -439,24 +439,24 @@ class Parser {
         if (names.has(parameter.value)) this.fail("duplicate type parameter '" + parameter.value + "'", prefix || parameter);
         names.add(parameter.value);
         const parameterKind = prefix?.value === "*" ? "TypeVarTuple" : prefix ? "ParamSpec" : "TypeVar";
-        let bound = null, defaultValue = null, starredDefault = false;
+        let bound = null, defaultValue = null;
         if (this.eat(":")) {
           if (prefix) this.fail("cannot use bound with " + parameterKind, parameter);
           bound = this.expression();
         }
         if (this.eat("=")) {
           defaultSeen = true;
-          starredDefault = prefix?.value === "*" && !!this.eat("*");
-          defaultValue = this.expression();
+          const unpack = prefix?.value === "*" && this.eat("*");
+          defaultValue = unpack ? this.node("StarredTypeDefault", unpack, {value: this.bitwiseOr()}) : this.expression();
         } else if (defaultSeen) this.fail("non-default type parameter '" + parameter.value + "' follows default type parameter", parameter);
         parameters.push(this.node("TypeParameter", parameter, {
-          name: parameter.value, parameterKind, bound, defaultValue, starredDefault,
+          name: parameter.value, parameterKind, bound, defaultValue,
         }));
         if (!this.eat(",")) break;
       } while (!this.at("]"));
       this.expect("]");
     } finally { this.typeExpression = before; }
-    return {parameters, starredDefault: parameters.some(parameter => parameter.starredDefault)};
+    return {parameters};
   }
   qualified() {
     let name = this.name().value;
@@ -632,7 +632,7 @@ class Parser {
     const definition = this.node("Function", start, {name, params, body,
       ...(typeParameters ? {typeParameters: typeParameters.parameters} : {}),
       ...(returns ? {returns} : {}), ...(decorators.length ? {decorators} : {})}, body.at(-1));
-    return typeParameters?.starredDefault ? this.defer("Starred type parameter defaults are not adopted.", definition) : definition;
+    return definition;
   }
   delimitedDiagnostic(message, token, end, joined = false) {
     const syntax = this.diagnostic(message, token.span);
@@ -904,7 +904,7 @@ class Parser {
       ...((keywords.some(item => item.name !== "metaclass") || bases.some(item => item.kind === "StarredArgument")) ? {keywords} : metaclass ? {metaclass} : {}),
       ...(decorators.length ? {decorators} : {})}, body.at(-1));
     if (repeated) this.keywordErrors.push({node: value, site: repeated});
-    return typeParameters?.starredDefault ? this.defer("Starred type parameter defaults are not adopted.", value) : value;
+    return value;
   }
   branch(keyword = "if") {
     const start = this.expect(keyword), completed = this.completedCompound;
