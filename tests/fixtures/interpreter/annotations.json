@@ -11,7 +11,8 @@
     "LA421",
     "LA424",
     "LA427",
-    "LA429"
+    "LA429",
+    "LA430"
   ],
   "cases": [
     {
@@ -559,6 +560,26 @@
       "source": "class Container:\n    T = 'class value'\n    Other = 7\n    type Alias[T] = (T, Other, lambda: T)\n    type __Private[__T] = __T\nprint(Container.Alias.__value__[:2])\nprint(Container.Alias.__value__[2]() is Container.Alias.__type_params__[0])\nprint(Container._Container__Private.__name__, Container._Container__Private.__value__.__name__)\n",
       "stdout": "('class value', 7)\nTrue\n__Private __T\n",
       "profiles": [
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "type-parameter-ordered-composition",
+      "stage": "LA430",
+      "source": "type Alias[T, U] = tuple[list[U], T, U, T | None] | list[T]\nt, u = Alias.__type_params__\nvalue = Alias.__value__\nprint(value, value.__parameters__)\nprint(value.__args__[0].__parameters__ == (u, t))\nprint(value.__parameters__[0] is u, value.__parameters__[1] is t)\nprint((t | t) is t, (t | u).__parameters__, (None | t).__args__[1] is t)\nprint(list[t] == list[t], list[t] == list[u], {list[t]: 4}[list[t]])\n",
+      "stdout": "tuple[list[U], T, U, T | None] | list[T] (U, T)\nTrue\nTrue True\nTrue (T, U) True\nTrue False 4\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "type-parameter-same-spelling-distinct",
+      "stage": "LA430",
+      "source": "type One[T] = T\ntype Two[T] = T\nfirst, second = One.__value__, Two.__value__\nunion = first | second\nprint(union, union.__parameters__, len(union.__args__))\nprint(union.__parameters__[0] is first, union.__parameters__[1] is second)\nprint({first: 3, second: 4}[first], {first: 3, second: 4}[second])\n",
+      "stdout": "T | T (T, T) 2\nTrue True\n3 4\n",
+      "profiles": [
+        "core-source/1",
         "classes-source/1"
       ]
     }

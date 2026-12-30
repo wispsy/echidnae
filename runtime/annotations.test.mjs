@@ -22,6 +22,15 @@ class Record:
 print(Record.Row.__value__)
 print(Record.Row.__value__)
 `},
+  {name: "parameterized type alias", result: "(T, [7])", source: `
+def compute():
+    print("evaluating")
+    return [7]
+class Record:
+    type Row[T] = (T, compute())
+print(Record.Row.__value__)
+print(Record.Row.__value__)
+`},
 ];
 
 for (const {name, result, source} of cases) test(`a parked ${name} can finish, cancel or close without retaining roots`, async () => {

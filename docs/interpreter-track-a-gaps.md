@@ -68,12 +68,15 @@ subclass checks try the members in order and raise the reference error if
 they reach a parameterized generic. The installed annotation report also
 evaluates an optional tuple annotation.
 
-Both profiles adopt non-parameterized `type` declarations. Reading
+Both profiles adopt `type` declarations with zero or more ordinary type
+parameters. Reading
 `__value__` evaluates the expression in its defining scope and caches a
-successful result. Missing names can be bound before a later read. The
-classes profile also qualifies private alias binding and late class namespace
-resolution. Parameterized aliases and alternate evaluation formats remain
-under [#125](https://github.com/wispsy/echidnae/issues/125).
+successful result. Each declaration creates its own TypeVars, which can
+appear in nested generic aliases and unions. The classes profile also
+qualifies private alias binding and late class namespace resolution.
+Alias subscription, bounds, constraints, defaults, variadic parameters, and
+alternate evaluation formats remain under
+[#125](https://github.com/wispsy/echidnae/issues/125).
 
 ## A3–A5 compatibility gates
 
