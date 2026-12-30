@@ -11,7 +11,8 @@
     "spatial_ui.live"
   ],
   "implemented_stages": [
-    "LA467"
+    "LA467",
+    "LA472"
   ],
   "cases": [
     {
@@ -29,6 +30,36 @@
       "stage": "LA467",
       "source": "from json import dumps\nprint(dumps({'v': 1, 'text': 'café ☕\\n'.replace(chr(10), chr(9)), 'ready': True, 'extra': [None, False]},\n            ensure_ascii=False, allow_nan=False, separators=(',', ':')))\n",
       "stdout": "{\"v\":1,\"text\":\"café ☕\\t\",\"ready\":true,\"extra\":[null,false]}\n",
+      "options": {
+        "maxSteps": 100000,
+        "maxWork": 100000000
+      }
+    },
+    {
+      "id": "spatial-ui-live-projection",
+      "stage": "LA472",
+      "source": "from spatial_ui.forms import Field, FormError, FormSchema\nfrom spatial_ui.live import LiveConfig\nfrom spatial_ui.rest import BindingError, ResourceSpec, TransportError\ndef projection():\n    schema = FormSchema((Field('key'), Field('title'), Field('enabled', 'checkbox')))\n    spec = ResourceSpec('/records', schema, ('key', 'title', 'enabled'))\n    config = LiveConfig('/records')\n    baseline = {'key': 'r1', 'title': 'café ☕', 'enabled': True, 'private': 'internal'}\n    print(config.declaration(spec, baseline))\nprojection()\n",
+      "stdout": "{\"v\":1,\"path\":\"/records/r1\",\"key\":\"r1\",\"keyField\":\"key\",\"fields\":{\"key\":\"text\",\"title\":\"text\",\"enabled\":\"boolean\"},\"baseline\":{\"key\":\"r1\",\"title\":\"café ☕\",\"enabled\":true},\"maxMessageBytes\":65536,\"retryLimit\":5,\"retryDelayMs\":500,\"handshakeTimeoutMs\":5000}\n",
+      "options": {
+        "maxSteps": 100000,
+        "maxWork": 100000000
+      }
+    },
+    {
+      "id": "spatial-ui-live-invalid-field",
+      "stage": "LA472",
+      "source": "from spatial_ui.forms import Field, FormError, FormSchema\nfrom spatial_ui.live import LiveConfig\nfrom spatial_ui.rest import BindingError, ResourceSpec, TransportError\ndef projection():\n    schema = FormSchema((Field('key'), Field('title'), Field('enabled', 'checkbox')))\n    spec = ResourceSpec('/records', schema, ('key', 'title', 'enabled'))\n    config = LiveConfig('/records')\n    baseline = {'key': 'r1', 'title': 'café ☕', 'enabled': True, 'private': 'internal'}\n    try:\n        config.declaration(spec, {'key': 'r1', 'title': 'café ☕', 'enabled': 'yes'})\n    except TransportError as error:\n        print(error)\nprojection()\n",
+      "stdout": "Resource field does not match its declaration.\n",
+      "options": {
+        "maxSteps": 100000,
+        "maxWork": 100000000
+      }
+    },
+    {
+      "id": "spatial-ui-live-duplicate-field",
+      "stage": "LA472",
+      "source": "from spatial_ui.forms import Field, FormError, FormSchema\nfrom spatial_ui.live import LiveConfig\nfrom spatial_ui.rest import BindingError, ResourceSpec, TransportError\ndef projection():\n    try:\n        FormSchema((Field('key'), Field('key')))\n    except FormError as error:\n        print(error)\nprojection()\n",
+      "stdout": "Field names must be unique.\n",
       "options": {
         "maxSteps": 100000,
         "maxWork": 100000000

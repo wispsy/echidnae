@@ -298,6 +298,8 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     if (["_renderer_re_validate", "_renderer_re_match"].includes(name) &&
         ["renderer-text/1", "spatial-ui-live/1"].includes(moduleContext?.libraryProfile) && frame.pool.module?.name === "re" &&
         frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
+    if (name === "_json_quote" && moduleContext?.libraryProfile === "spatial-ui-live/1" &&
+        frame.pool.module?.name === "json" && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
     if (name === "_renderer_html_token" && moduleContext?.libraryProfile === "renderer-text/1" &&
         frame.pool.module?.name === "html.parser" && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
     if (["_renderer_urlsplit", "_renderer_url_hostinfo"].includes(name) &&

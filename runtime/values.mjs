@@ -384,6 +384,29 @@ export class ValueRuntime {
     this.limit(value.toString().replace(/^-/, "").length <= VALUE_LIMITS.digits, "Integer digit budget exceeded.");
     return this.memory ? this.memory.primitive(value) : value;
   }
+  jsonQuote(value) {
+    const result = [34];
+    const chargePoints = count => {
+      this.charge(count);
+      this.limit(result.length + count < VALUE_LIMITS.text, "JSON string exceeds the text budget.");
+    };
+    const shortEscapes = new Map([[8, 98], [9, 116], [10, 110], [12, 102], [13, 114], [34, 34], [92, 92]]);
+    for (const point of value.points) {
+      const short = shortEscapes.get(point);
+      if (short !== undefined) {
+        chargePoints(2);
+        result.push(92, short);
+      } else if (point < 32) {
+        chargePoints(6);
+        result.push(92, 117, 48, 48, 48 + (point >> 4), "0123456789abcdef".charCodeAt(point & 15));
+      } else {
+        chargePoints(1);
+        result.push(point);
+      }
+    }
+    result.push(34);
+    return this.string(result);
+  }
   float(value) { return this.make(64, [], () => new FloatValue(bitsOf(value))); }
   complex(real, imag) { return this.make(80, [], () => new ComplexValue(real, imag)); }
   isFloat(value) { return value instanceof FloatValue; }
@@ -1654,7 +1677,10 @@ export class ValueRuntime {
       for (const item of value.args.items) hash ^= this.combineHash(1927868237n, this.pythonHash(item, depth + 1));
       return this.hashResult(BigInt.asIntN(64, hash));
     }
-    if (this.exactViewKey(value)) return this.int(this.exactScalarHash(value));
+    // The exact scalar path already produces a bounded integer. Dictionary
+    // probes keep this number in host-local arithmetic until a Python result
+    // or a retained value puts it into the arena.
+    if (this.exactViewKey(value)) return this.exactScalarHash(value);
     if (value instanceof FrameLocalsValue) this.fail("TypeError", "unhashable type: 'FrameLocalsProxy'");
     if (value instanceof ClassNamespaceValue) this.fail("TypeError", "unhashable type: 'mappingproxy'");
     if (value instanceof DictionaryViewValue && value.kind !== 1) this.fail("TypeError", "unhashable dictionary view");
@@ -1737,7 +1763,12 @@ export class ValueRuntime {
     return false;
   }
   dictionaryNeedsProtocol(dict, key) { return dict instanceof DictValue && (dict.ownedKeys || this.needsOwnedHash(key)); }
-  dictionaryEntryHash(entry) { return entry.hash.startsWith('p:') ? this.int(BigInt(entry.hash.slice(2))) : this.pythonHash(entry.key); }
+  dictionaryEntryHash(entry) {
+    if (!entry.hash.startsWith('p:')) return this.pythonHash(entry.key);
+    const digits = entry.hash.slice(2);
+    this.charge(digits.length);
+    return BigInt(digits);
+  }
   dictionarySlotPlan(dictionary) {
     if (dictionary.usable > 0) return {capacity: dictionary.capacity, slots: dictionary.slots, usable: dictionary.usable, compact: false};
     let capacity = 8;
@@ -1852,9 +1883,11 @@ export class ValueRuntime {
   }
   find(dict, key) {
     const hash = this.hash(key);
+    let pythonHash;
     for (let i = 0; i < dict.entries.length; i++) {
       this.charge(1); const entry = dict.entries[i];
-      if ((hash === entry.hash || entry.hash.startsWith("p:") && this.pythonHash(key) === this.dictionaryEntryHash(entry)) && (entry.key === key || this.equal(entry.key, key))) return i;
+      if ((hash === entry.hash || entry.hash.startsWith("p:") && (pythonHash ??= this.pythonHash(key)) === this.dictionaryEntryHash(entry)) &&
+          (entry.key === key || this.equal(entry.key, key))) return i;
     }
     return -1;
   }

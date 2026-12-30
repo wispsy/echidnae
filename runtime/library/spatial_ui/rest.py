@@ -35,21 +35,28 @@ class ResourceSpec:
         raise FrozenInstanceError("cannot delete field " + repr(name))
 
     def __post_init__(self):
-        from spatial_ui.forms import FormSchema
+        from spatial_ui.forms import NAME, FormSchema
 
         visible = tuple(self.visible)
         if type(self.path) is not str or not PATH.fullmatch(self.path) or not isinstance(self.schema, FormSchema):
             raise BindingError("Select an explicit resource path and typed form schema.")
-        names = {field.name for field in self.schema.fields}
-        identity = next((field for field in self.schema.fields if field.name == self.key_field), None)
+        names = set()
+        identity = None
+        for field in self.schema.fields:
+            names.add(field.name)
+            if field.name == self.key_field:
+                identity = field
         if identity is None or identity.kind != "text" or identity.disabled:
             raise BindingError("The resource identity must be a writable text field.")
-        if any(type(name) is not str for name in visible):
-            raise BindingError("Select explicit visible field names.")
-        if self.key_field not in names or not names <= set(visible) or len(visible) > 64 or len(set(visible)) != len(visible):
+        for name in visible:
+            if type(name) is not str:
+                raise BindingError("Select explicit visible field names.")
+        visible_names = set(visible)
+        if not names <= visible_names or len(visible) > 64 or len(visible_names) != len(visible):
             raise BindingError("Visible fields must include the identity and all form fields.")
-        if any(type(name) is not str or not re.fullmatch(r"[A-Za-z][A-Za-z0-9_-]{0,63}", name) for name in visible):
-            raise BindingError("Select explicit visible field names.")
+        for name in visible:
+            if not NAME.fullmatch(name):
+                raise BindingError("Select explicit visible field names.")
         object.__setattr__(self, "visible", visible)
 
     def project(self, data):

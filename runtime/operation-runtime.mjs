@@ -3966,6 +3966,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             task = valueTask(interpolationConstructor(args, keywords, keywordValues), site, completion); continue;
           }
           if (callable.name === "TemplateIter") python("TypeError", "cannot create 'string.templatelib.TemplateIter' instances");
+          if (callable.name === "_json_quote") {
+            if (args.length !== 1 || keywords.length || !(args[0] instanceof StringValue))
+              python("TypeError", "expected text to quote");
+            task = valueTask(values.jsonQuote(args[0]), site, completion); continue;
+          }
           if (["_renderer_re_validate", "_renderer_re_match"].includes(callable.name)) {
             const match = callable.name === "_renderer_re_match";
             const pattern = values.text(classes.payload(args[0]));
