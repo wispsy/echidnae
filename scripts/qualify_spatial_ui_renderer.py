@@ -442,7 +442,7 @@ def interpreter_stages(programs, target, channel, profile_id='renderer-text/1'):
     return {'host': host, 'checks': checks, 'summary': {'pass': len(checks), 'fail': 0}}
 
 
-def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=None, stage_programs=None, constructor_programs=None, layout=False):
+def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=None, stage_programs=None, constructor_programs=None, layout=False, layout_programs=None):
     if sys.version_info[:3] != (3, 14, 7):
         raise ValueError('This workload requires CPython 3.14.7.')
     closure = renderer_closure(checkout)
@@ -494,7 +494,7 @@ def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=No
         report['renderer_entry_cpython'] = {'equal': original_entry == reduced_entry,
                                           'original': original_entry, 'reduced': reduced_entry}
         report['equal'] = report['original'] == report['reduced'] and original_entry == reduced_entry
-        if report['equal'] and (interpreter_target or stage_programs or constructor_programs):
+        if report['equal'] and (interpreter_target or stage_programs or constructor_programs or layout_programs):
             sources = renderer_sources(installed, reduced_root, records)
             programs = renderer_stage_programs(sources, report['original'])
             if interpreter_target:
@@ -504,6 +504,9 @@ def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=No
                     variants, report['renderer_entry_inventory'], interpreter_target, channel)
                 report['interpreter_closure'] = interpreter_closure(sources, interpreter_target, channel)
                 report['interpreter_stages'] = interpreter_stages(programs, interpreter_target, channel)
+            if layout_programs:
+                programs_for_layout = renderer_layout_programs(sources, report['original']['layout'])
+                layout_programs.write_text(json.dumps(programs_for_layout, indent=2) + '\n', encoding='utf-8')
             if layout and interpreter_target:
                 report['interpreter_layout'] = interpreter_layout(sources, report['original']['layout'], interpreter_target, channel)
                 graph = layout_graph_program()
@@ -530,11 +533,13 @@ if __name__ == '__main__':
     parser.add_argument('--channel')
     parser.add_argument('--stage-programs', type=Path, help='Save the verified original and reduced stage programs for offline replay.')
     parser.add_argument('--constructor-programs', type=Path, help='Save both pinned constructor cases for offline replay.')
+    parser.add_argument('--layout-programs', type=Path, help='Save the verified staged layout inputs.')
     parser.add_argument('--layout', action='store_true', help='Compare selected graph paths and the composed layout boundary.')
     args = parser.parse_args()
     report = qualify(args.checkout, args.installed, args.shimify,
                      interpreter_target=args.interpreter_target, channel=args.channel, stage_programs=args.stage_programs,
-                     constructor_programs=args.constructor_programs, layout=args.layout)
+                     constructor_programs=args.constructor_programs, layout=args.layout,
+                     layout_programs=args.layout_programs)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     if report.get('equal') is not True:
