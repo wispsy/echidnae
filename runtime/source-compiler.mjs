@@ -559,7 +559,12 @@ class Compiler {
           emit(value, "build-tuple", value.parameters.length);
           emit(value, "make-generic-type-alias");
         }
-        else if (value.kind === "GenericDeclaration") makeFunction(value.declaration);
+        else if (value.kind === "GenericDeclaration") {
+          makeFunction(value.declaration);
+          value.parameters.forEach(expr);
+          emit(value, "build-tuple", value.parameters.length);
+          emit(value, "attach-type-parameters");
+        }
         else if (value.kind === "Ellipsis") emit(value, "load-ellipsis");
         else if (["FormattedString", "TemplateString"].includes(value.kind)) {
           if (value.parts.length > 256) this.fail("Formatted string part budget exceeded.", value, "COMPILE_BUDGET");

@@ -174,7 +174,7 @@ export function verifyFunctions(program) {
         else if (modern && ["yield", "yield-from", "list-push", "list-extend", "list-to-tuple", "dict-merge", "dict-insert", "set-insert", "set-extend"].includes(op)) {
           if (["yield", "yield-from"].includes(op) && (functionIndex === 0 || kind === "class")) fail("Yield requires a function body.");
         }
-        else if (modern && ["raise-from", "attach-annotations", "load-ellipsis", "make-type-alias", "make-generic-type-alias"].includes(op)) {}
+        else if (modern && ["raise-from", "attach-annotations", "attach-type-parameters", "load-ellipsis", "make-type-alias", "make-generic-type-alias"].includes(op)) {}
         else if (modern && op === "make-type-var") {
           length = instruction.length === 2 ? 2 : 3;
           if (!validName(arg) || length === 3 && ![1, 2, 4, 5, 6].includes(extra)) fail("Invalid type variable operands.");
@@ -240,7 +240,7 @@ export function verifyFunctions(program) {
       const heights = new Map([[0, 0]]), pending = [0];
       for (let cursor = 0; cursor < pending.length; cursor++) {
         const at = pending[cursor], [op, arg, extra] = instructions[at], before = heights.get(at);
-        const needs = ["raise-from", "attach-annotations", "format-with-spec", "match-mapping-keys", "match-mapping-rest", "match-class"].includes(op) ? 2 : op === "dict-insert" ? 3 : ["list-push", "list-extend", "dict-merge", "set-insert", "set-extend"].includes(op) ? 2 : ["unpack", "list-to-tuple"].includes(op) ? 1 : op === "assertion-error" ? Number(arg) : ["call-argument", "call-star", "call-mapping", "call-keyword"].includes(op) ? 2 : ["call-start", "call-expanded", "class-expanded"].includes(op) ? 1 : ["function-defaults", "class-keywords"].includes(op) ? extra + instructions[at][3].length : ["class", "class-meta"].includes(op) ? extra + Number(op === "class-meta") : op === "attribute-set" ? 2 : BINARY.has(op) || op === "swap" ? 2 : ["setitem", "build-slice"].includes(op) ? 3 : op === "slice" ? 4 :
+        const needs = ["raise-from", "attach-annotations", "attach-type-parameters", "format-with-spec", "match-mapping-keys", "match-mapping-rest", "match-class"].includes(op) ? 2 : op === "dict-insert" ? 3 : ["list-push", "list-extend", "dict-merge", "set-insert", "set-extend"].includes(op) ? 2 : ["unpack", "list-to-tuple"].includes(op) ? 1 : op === "assertion-error" ? Number(arg) : ["call-argument", "call-star", "call-mapping", "call-keyword"].includes(op) ? 2 : ["call-start", "call-expanded", "class-expanded"].includes(op) ? 1 : ["function-defaults", "class-keywords"].includes(op) ? extra + instructions[at][3].length : ["class", "class-meta"].includes(op) ? extra + Number(op === "class-meta") : op === "attribute-set" ? 2 : BINARY.has(op) || op === "swap" ? 2 : ["setitem", "build-slice"].includes(op) ? 3 : op === "slice" ? 4 :
           op === "call" ? 1 + arg + extra.length : CONSTRUCT.has(op) ? arg * (op === "build-dict" ? 2 : 1) :
           ["build-string", "build-template"].includes(op) ? arg : op === "build-interpolation" ? 4 :
           op === "make-generic-type-alias" ? 2 :
@@ -253,7 +253,7 @@ export function verifyFunctions(program) {
         }
         const after = before + (op === "dict-insert" ? -2 : ["list-push", "list-extend", "dict-merge", "set-insert", "set-extend", "make-generic-type-alias"].includes(op) ? -1 : op === "assertion-error" ? 1 - needs : ["call-argument", "call-star", "call-mapping", "call-keyword"].includes(op) ? -1 : ["class", "class-meta", "class-keywords", "function-defaults", "make-type-var"].includes(op) ? 1 - needs : op === "attribute-set" ? -1 : ["const", "load", "load-ellipsis", "function", "dup", "import"].includes(op) ? 1 :
           BINARY.has(op) || CONSTRUCT.has(op) || ["build-string", "build-template", "build-interpolation", "format-with-spec", "call", "setitem", "slice", "build-slice", "match-mapping-keys", "match-mapping-rest", "match-class"].includes(op) ? 1 - needs :
-          ["attach-annotations", "install-annotations", "check-annotation-format", "store", "display", "pop", "if", "with", "jump-if-false"].includes(op) ? -1 : 0);
+          ["attach-annotations", "attach-type-parameters", "install-annotations", "check-annotation-format", "store", "display", "pop", "if", "with", "jump-if-false"].includes(op) ? -1 : 0);
         if (after > FUNCTION_LIMITS.stack) fail("Function stack exceeds 256 values.");
         const targets = op === "jump" ? [arg] : op === "jump-if-false" ? [arg, at + 1] : [at + 1];
         for (const target of targets) {

@@ -136,7 +136,7 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
   const annotationOutput = "[('total', 7), ('unit', 'ms')]\n0007 ms\nTrue True\nTrue ['field']\n"
     + "tuple[int, ...] (7, 11) True\nSampleRow | None True\ntuple[T, ...] | None True\nSeries[int] tuple[int, ...] | None\n";
   const typeParameterSource = readFileSync(resolve(root, "examples/interpreter_type_parameter_report.py"), "utf8");
-  const typeParameterOutput = "True True True\nSeries[int] tuple[int, str, ...] tuple[bool, str, ...]\n";
+  const typeParameterOutput = "True True True\nSeries[int] tuple[int, str, ...] tuple[bool, str, ...]\n(7, 'ms') True\nTrue True\n";
   const containersCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/practical-containers.json"), "utf8"));
   const nativeViewCase = containersCorpus.cases.find(item => item.id === "dict-view-large-live-native");
   assert.ok(nativeViewCase, "Installed native view fixture is missing");

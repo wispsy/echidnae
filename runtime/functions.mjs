@@ -1037,8 +1037,15 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
         const annotator = stack.pop(), callable = stack.at(-1);
         if (!(annotator instanceof FunctionValue) || !(callable instanceof FunctionValue))
           hard("BYTECODE", "BytecodeError", "Function annotation attachment requires two functions.");
-        captureAnnotationNamespace(annotator, frame);
+        if (frame.fn.kind === "class") captureAnnotationNamespace(annotator, frame);
+        else inheritAnnotationNamespace(annotator, frame.callable);
         classes.functionMetadata(callable, "annotator", annotator);
+      } else if (op === "attach-type-parameters") {
+        const parameters = stack.pop(), callable = stack.at(-1);
+        if (!(callable instanceof FunctionValue) || !values.isTuple(parameters) ||
+            !parameters.items.length || parameters.items.some(item => !(item instanceof TypeVarValue)))
+          hard("BYTECODE", "BytecodeError", "A generic function requires type variables.");
+        classes.functionMetadata(callable, "typeParameters", parameters);
       } else if (op === "install-annotations") {
         const annotator = stack.pop();
         const name = frame.fn.kind === "class" ? "__annotate_func__" : "__annotate__";
@@ -1201,7 +1208,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
           } else if (op === "attribute-get" &&
               (classes.lookupMayCallback(receiver) || classes.hasAttributeHook(receiver, "__getattribute__") || classes.hasAttributeHook(receiver, "__getattr__") || userProtocol(receiver) && arg === "__class__" && classes.hasSlot(classes.checkingType(receiver), "__class__")))
             read(attributeTask(receiver, arg, summary(frame, cursor)));
-          else if (op === "module-get" && receiver instanceof FunctionValue && arg === "__annotations__")
+          else if (op === "module-get" && receiver instanceof FunctionValue && ["__annotations__", "__type_params__"].includes(arg))
             read(attributeTask(receiver, arg, summary(frame, cursor)));
           else if (op === "attribute-get" && arg === "__class__") stack.push(classes.classAttribute(receiver));
           else if (op === "attribute-get" && frame.pool.code.version === 5 && ["__dict__", "__bases__"].includes(arg) && values.typeName(receiver) !== null)
