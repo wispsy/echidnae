@@ -384,6 +384,29 @@ export class ValueRuntime {
     this.limit(value.toString().replace(/^-/, "").length <= VALUE_LIMITS.digits, "Integer digit budget exceeded.");
     return this.memory ? this.memory.primitive(value) : value;
   }
+  jsonQuote(value) {
+    const result = [34];
+    const chargePoints = count => {
+      this.charge(count);
+      this.limit(result.length + count < VALUE_LIMITS.text, "JSON string exceeds the text budget.");
+    };
+    const shortEscapes = new Map([[8, 98], [9, 116], [10, 110], [12, 102], [13, 114], [34, 34], [92, 92]]);
+    for (const point of value.points) {
+      const short = shortEscapes.get(point);
+      if (short !== undefined) {
+        chargePoints(2);
+        result.push(92, short);
+      } else if (point < 32) {
+        chargePoints(6);
+        result.push(92, 117, 48, 48, 48 + (point >> 4), "0123456789abcdef".charCodeAt(point & 15));
+      } else {
+        chargePoints(1);
+        result.push(point);
+      }
+    }
+    result.push(34);
+    return this.string(result);
+  }
   float(value) { return this.make(64, [], () => new FloatValue(bitsOf(value))); }
   complex(real, imag) { return this.make(80, [], () => new ComplexValue(real, imag)); }
   isFloat(value) { return value instanceof FloatValue; }
@@ -683,8 +706,9 @@ export class ValueRuntime {
       this.fail("UnsupportedOperationError", "This encoding requires a later codec profile.", "UNSUPPORTED");
     this.fail("LookupError", "unknown encoding: " + name);
   }
-  encodeText(value, encoding, errors, mutable = false, original = value) {
+  encodeText(value, encoding, errors, mutable = false, original = value, countOnly = false) {
     const codec = this.codecName(encoding, errors), result = [];
+    let size = 0;
     if (!(value instanceof StringValue)) this.fail("TypeError", "Encoding requires a string");
     for (let index = 0; index < value.points.length; index++) {
       const point = value.points[index];
@@ -702,12 +726,16 @@ export class ValueRuntime {
         this.fail("UnicodeEncodeError", "Character cannot be encoded by the selected strict codec", "PYTHON", null,
           {encoding: "utf-8", object: original, start: index, end, reason: "surrogates not allowed"});
       }
+      if (countOnly) {
+        size += codec !== "utf8" || point < 128 ? 1 : point < 2048 ? 2 : point < 65536 ? 3 : 4;
+        continue;
+      }
       const bytes = codec !== "utf8" || point < 128 ? [point] : point < 2048 ? [192 | point >> 6, 128 | point & 63] :
         point < 65536 ? [224 | point >> 12, 128 | point >> 6 & 63, 128 | point & 63] :
         [240 | point >> 18, 128 | point >> 12 & 63, 128 | point >> 6 & 63, 128 | point & 63];
       this.limit(result.length + bytes.length <= VALUE_LIMITS.text, "Binary length budget exceeded."); result.push(...bytes);
     }
-    return this.binaryValue(result, mutable);
+    return countOnly ? this.int(BigInt(size)) : this.binaryValue(result, mutable);
   }
   decodeBinary(value, encoding, errors) {
     const codec = this.codecName(encoding, errors), points = [], bytes = value.items;
@@ -1654,7 +1682,10 @@ export class ValueRuntime {
       for (const item of value.args.items) hash ^= this.combineHash(1927868237n, this.pythonHash(item, depth + 1));
       return this.hashResult(BigInt.asIntN(64, hash));
     }
-    if (this.exactViewKey(value)) return this.int(this.exactScalarHash(value));
+    // The exact scalar path already produces a bounded integer. Dictionary
+    // probes keep this number in host-local arithmetic until a Python result
+    // or a retained value puts it into the arena.
+    if (this.exactViewKey(value)) return this.exactScalarHash(value);
     if (value instanceof FrameLocalsValue) this.fail("TypeError", "unhashable type: 'FrameLocalsProxy'");
     if (value instanceof ClassNamespaceValue) this.fail("TypeError", "unhashable type: 'mappingproxy'");
     if (value instanceof DictionaryViewValue && value.kind !== 1) this.fail("TypeError", "unhashable dictionary view");
@@ -1737,7 +1768,12 @@ export class ValueRuntime {
     return false;
   }
   dictionaryNeedsProtocol(dict, key) { return dict instanceof DictValue && (dict.ownedKeys || this.needsOwnedHash(key)); }
-  dictionaryEntryHash(entry) { return entry.hash.startsWith('p:') ? this.int(BigInt(entry.hash.slice(2))) : this.pythonHash(entry.key); }
+  dictionaryEntryHash(entry) {
+    if (!entry.hash.startsWith('p:')) return this.pythonHash(entry.key);
+    const digits = entry.hash.slice(2);
+    this.charge(digits.length);
+    return BigInt(digits);
+  }
   dictionarySlotPlan(dictionary) {
     if (dictionary.usable > 0) return {capacity: dictionary.capacity, slots: dictionary.slots, usable: dictionary.usable, compact: false};
     let capacity = 8;
@@ -1852,9 +1888,11 @@ export class ValueRuntime {
   }
   find(dict, key) {
     const hash = this.hash(key);
+    let pythonHash;
     for (let i = 0; i < dict.entries.length; i++) {
       this.charge(1); const entry = dict.entries[i];
-      if ((hash === entry.hash || entry.hash.startsWith("p:") && this.pythonHash(key) === this.dictionaryEntryHash(entry)) && (entry.key === key || this.equal(entry.key, key))) return i;
+      if ((hash === entry.hash || entry.hash.startsWith("p:") && (pythonHash ??= this.pythonHash(key)) === this.dictionaryEntryHash(entry)) &&
+          (entry.key === key || this.equal(entry.key, key))) return i;
     }
     return -1;
   }

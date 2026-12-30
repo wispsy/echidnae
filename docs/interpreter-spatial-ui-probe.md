@@ -95,16 +95,29 @@ python scripts/qualify_spatial_ui_renderer.py /path/to/spatial-ui /path/to/insta
 
 ### Offline live record
 
-The `spatial-ui-live/1` profile keeps the pinned `spatial_ui.live`
-module byte for byte. It provides selected REST and form declarations,
-the existing bounded path regex, and compact UTF-8 JSON output.
+The `spatial-ui-live/1` profile adapts the pinned live declarations with
+a count-only UTF-8 size check. It uses the same strict encoding validation
+as `str.encode` and can reject an oversized declaration before allocating a
+binary value. It provides selected REST and form declarations, the existing
+bounded path regex, and compact UTF-8 JSON output.
 The [live record corpus](../tests/fixtures/interpreter/spatial-ui-live.json)
 compares construction and retry-limit rejection with the original Spatial UI
 0.2.1 wheel. It also checks the finite JSON output independently.
 
-Full `ResourceSpec` declaration composition exceeds the current work budget.
-HTTP transport, form-event admission, and original and reduced renderer
-acceptance remain separate from the live-record check.
+The [composed declaration fixture](../tests/fixtures/interpreter/spatial_ui_live_declaration.py)
+runs against the original Spatial UI 0.2.1 wheel on CPython 3.14.7. It
+projects Unicode text and a boolean in declared order, drops an undeclared
+field, and verifies the duplicate-field and invalid-checkbox diagnostics.
+The size fixture returns a 65,536-byte declaration containing multibyte
+text and rejects the same input with one additional ASCII character.
+
+At the LA-471 baseline, the three-field declaration spent all 100,000,000
+value-work units in `FormSchema.__post_init__` before projection began.
+The Node and Chromium corpus runs projection and field errors separately
+from the exact size-boundary cases. Those cases use compact JSON control
+escapes to reach the byte limit with three bounded text fields and one
+multibyte field. HTTP transport, form-event admission, and renderer acceptance
+have separate qualification.
 
 ### Renderer resource qualification
 
