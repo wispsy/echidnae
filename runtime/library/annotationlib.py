@@ -30,6 +30,32 @@ class ForwardRef:
         return (self._arg == other._arg and self._module == other._module
                 and self._owner is other._owner and self._is_class == other._is_class)
 
+    def evaluate(self, *, globals=None, locals=None, type_params=None, owner=None, format=Format.VALUE):
+        if format == Format.STRING:
+            return self._arg
+        if format != Format.VALUE and format != Format.FORWARDREF:
+            raise NotImplementedError(format)
+        if owner is None:
+            owner = self._owner
+        globals = _annotationlib_globals(self._arg, owner, self._module, globals)
+        if locals is None:
+            locals = vars(owner) if isinstance(owner, type) else {}
+        if self._arg in locals:
+            return locals[self._arg]
+        if type_params is None:
+            type_params = getattr(owner, '__type_params__', ())
+        for parameter in type_params:
+            if parameter.__name__ == self._arg:
+                return parameter
+        if self._arg in globals:
+            return globals[self._arg]
+        try:
+            return eval(self._arg, {})
+        except NameError:
+            if format == Format.FORWARDREF:
+                return self
+            raise
+
 
 def get_annotations(obj, *, format=Format.VALUE):
     if format == Format.FORWARDREF:

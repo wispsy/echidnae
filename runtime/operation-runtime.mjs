@@ -6,6 +6,7 @@ import {lazyIteration} from "./lazy-iteration.mjs";
 import {addCompensated, totalCompensated} from "./numeric.mjs";
 import {dynamicEvaluator} from "./dynamic-evaluation.mjs";
 import {dynamicCompiler} from "./dynamic-source.mjs";
+import {isPythonIdentifier} from "./source-identifiers.mjs";
 import {NATIVE_SUBCLASS_BASES, CONTAINER_METHODS, CONTAINER_METHOD_NAMES} from "./class-values.mjs";
 import {ARITHMETIC_SLOTS, ORDERING_SLOTS, CLASS_PROTOCOL_NAMES, NATIVE_PROTOCOL_KEYS, allowsClassSpecial} from "./class-policy.mjs";
 import {VALUE_LIMITS, REAL_FORMAT_PRESENTATIONS, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, NoDefaultValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES} from "./values.mjs";
@@ -4901,6 +4902,21 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             const receiver = args[0];
             task = callTask(receiver.annotator, [], [], [], site,
               continuation("function-annotation-result", {receiver, after: completion}), depth);
+            continue;
+          }
+          if (callable.name === "_annotationlib_globals") {
+            const [argument, owner, moduleName, globals] = args;
+            const name = values.text(argument);
+            if (!isPythonIdentifier(name))
+              python("NotImplementedError", "ForwardRef evaluation requires an ordinary identifier");
+            const named = moduleName === null ? null : values.text(moduleName);
+            if (moduleName !== null && named === null) python("TypeError", "ForwardRef module must be a string");
+            if (globals !== null && !values.isDict(globals)) python("TypeError", "ForwardRef globals must be a dictionary");
+            const environment = named === null ? null : moduleContext.module(named)?.environment;
+            const defining = environment ?? (owner instanceof FunctionValue ? owner.globals :
+              owner instanceof ModuleValue ? owner.environment :
+                owner instanceof ClassValue ? moduleContext.module(owner.module)?.environment : null);
+            task = valueTask(globals ?? (defining ? values.environmentDictionary(defining) : values.dict([])), site, completion);
             continue;
           }
           if (callable.name === "_annotationlib_get") {

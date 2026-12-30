@@ -17,6 +17,16 @@
       "id": "installed-annotation-formats",
       "source": "from annotationlib import Format, ForwardRef, get_annotations\n\ndef render[T](row: T, unit: Units) -> T:\n    return row\n\nprint(get_annotations(render, format=Format.STRING))\nfirst = get_annotations(render, format=Format.FORWARDREF)\nprint(first['row'] is render.__type_params__[0], isinstance(first['unit'], ForwardRef))\nprint(first['unit'].__forward_arg__)\nUnits = str\nvalue = get_annotations(render)\nUnits = bytes\nprint(value['unit'] is str, render.__annotations__['unit'] is str)\n",
       "stdout": "{'row': 'T', 'unit': 'Units', 'return': 'T'}\nTrue True\nUnits\nTrue True\n"
+    },
+    {
+      "id": "forwardref-explicit-namespaces",
+      "source": "from annotationlib import Format, ForwardRef\nref = ForwardRef('Color')\nmissing = ref.evaluate(format=Format.FORWARDREF)\nprint(missing is ref, ref.evaluate(format=Format.STRING))\nglobal_values = {'Color': int}\nlocal_values = {'Color': str}\nprint(ref.evaluate(globals=global_values) is int)\nprint(ref.evaluate(globals=global_values, locals=local_values) is str)\nprint(ref.evaluate(globals=global_values, locals={}) is int)\nprint(list(global_values), list(local_values))\nprint(ForwardRef('int').evaluate() is int)\ntry:\n    ref.evaluate()\nexcept NameError as error:\n    print(error)\n",
+      "stdout": "True Color\nTrue\nTrue\nTrue\n['Color'] ['Color']\nTrue\nname 'Color' is not defined\n"
+    },
+    {
+      "id": "forwardref-defining-owners",
+      "source": "from annotationlib import ForwardRef\nColor = str\ndef choose[T]():\n    pass\nclass Record:\n    Color = int\nref = ForwardRef('Color', owner=choose)\nprint(ref.evaluate() is str)\nprint(ref.evaluate(owner=Record) is int)\nprint(ref.evaluate(owner=Record, globals={'Color': str}, locals={}) is str)\nprint(ForwardRef('Color', module='missing_test_module', owner=choose).evaluate() is str)\nprint(ForwardRef('T', owner=choose).evaluate() is choose.__type_params__[0])\nprint(ForwardRef('T', owner=choose).evaluate(locals={'T': bool}) is bool)\n",
+      "stdout": "True\nTrue\nTrue\nTrue\nTrue\nTrue\n"
     }
   ]
 }

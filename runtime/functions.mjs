@@ -292,7 +292,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       name === "_abc_register" || name === "_abc_subclass" ? "abc" : null;
     if (libraryModule && moduleContext?.libraryProfile === "pattern-abcs/1" &&
         frame.pool.module?.name === libraryModule && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
-    if (name === "_annotationlib_get" && moduleContext?.libraryProfile === "annotationlib/1" &&
+    if (["_annotationlib_get", "_annotationlib_globals"].includes(name) && moduleContext?.libraryProfile === "annotationlib/1" &&
         frame.pool.module?.name === "annotationlib" && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
     if (["_renderer_re_validate", "_renderer_re_match"].includes(name) &&
         moduleContext?.libraryProfile === "renderer-text/1" && frame.pool.module?.name === "re" &&
