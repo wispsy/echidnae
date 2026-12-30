@@ -1326,6 +1326,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const binding = bindingRecovery(value, completion, site);
     if (binding) return binding;
     for (let current = completion; current; current = current.after) {
+      if (current.kind === "generic-instance-metadata" && isException(value, "Exception"))
+        return valueTask(current.receiver, site, current.after);
       if (current.kind === "sort-inplace") sorting.restore(current);
       if (current.kind === "dict-update-probe" && isException(value, "AttributeError"))
         return valueTask(null, site, continuation("dict-update-pairs", current));
@@ -1687,6 +1689,13 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return valueTask(completion.receiver, site, completion.after);
     }
     if (completion?.kind === "annotation-forward-result") return valueTask(value, site, completion.after);
+    if (completion?.kind === "generic-instance") {
+      if (!(value instanceof InstanceValue)) return valueTask(value, site, completion.after);
+      return attributeTask(value, "__orig_class__", site,
+        continuation("generic-instance-metadata", {receiver: value, after: completion.after}),
+        0, "set", null, null, completion.receiver);
+    }
+    if (completion?.kind === "generic-instance-metadata") return valueTask(completion.receiver, site, completion.after);
     if (completion?.kind === "function-annotation-result") {
       classes.functionMetadata(completion.receiver, "annotations", value);
       return valueTask(value, site, completion.after);
@@ -3892,6 +3901,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         if (callable instanceof PropertyAccessorValue) {
           if (args.length !== 1 || keywords.length) python("TypeError", "Property accessor copy requires one positional value.");
           task = propertyTask(classes.propertyCopyArguments(callable.property, callable.name, args[0]), callable.property, site, completion, depth); continue;
+        }
+        if (callable instanceof GenericAliasValue && callable.origin instanceof ClassValue) {
+          task = callTask(callable.origin, args, keywords, keywordValues, site,
+            continuation("generic-instance", {receiver: callable, after: completion}), depth);
+          continue;
         }
         if (callable instanceof ClassValue) {
           if (task.kind !== "construct" && callable.metaclass && classes.hasSlot(callable.metaclass, "__call__")) {

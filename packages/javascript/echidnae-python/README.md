@@ -73,6 +73,10 @@ The [template profile](https://github.com/wispsy/echidnae/blob/main/docs/interpr
 adds structured t-strings and an optional `templatelib/1` selection for
 `Template`, `Interpolation` and `convert`.
 
+The [Track A language notes](https://github.com/wispsy/echidnae/blob/main/docs/interpreter-track-a-gaps.md)
+describe ordinary generic functions, generic class declarations and subscriptions
+in `classes-source/1`, and the opt-in `annotationlib/1` inspection profile.
+
 The npm source is assembled from the monorepo's reviewed `runtime/` closure.
 The tarball includes the original MIT, CPython and Unicode notices in
 `lib/licenses/`. Preserve these notices when redistributing runtime assets.

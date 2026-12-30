@@ -138,7 +138,7 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
   const typeParameterSource = readFileSync(resolve(root, "examples/interpreter_type_parameter_report.py"), "utf8");
   const typeParameterOutput = "True True True\nSeries[int] tuple[int, str, ...] tuple[bool, str, ...]\n(7, 'ms') True\nTrue True\n";
   const genericClassSource = readFileSync(resolve(root, "examples/interpreter_generic_class_report.py"), "utf8");
-  const genericClassOutput = "[7, 11] True\nTrue\nTrue\n";
+  const genericClassOutput = "[7, 11] True\nTrue\nTrue\n[2, 4] True\nTrue True\n";
   const annotationlibCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/annotationlib.json"), "utf8"));
   const annotationlibCase = annotationlibCorpus.cases.find(item => item.id === "installed-annotation-formats");
   assert.ok(annotationlibCase, "Installed annotation formats fixture is missing");

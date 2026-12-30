@@ -3,7 +3,7 @@
 The [Track A gates](https://github.com/wispsy/echidnae/issues/600) use pinned
 CPython 3.14.7 and independent Node and Chromium execution. The
 [compatibility inventory](interpreter-compatibility.md) records exact language
-and builtin scope. Its source audit has 138 owned refusal sites and 22 boundary
+and builtin scope. Its source audit has 139 owned refusal sites and 22 boundary
 fixtures across 73 corpora. A refusal site can cover several cases, and several
 sites can protect the same contract. Use the versioned corpus results, exact API
 coverage, qualified workloads and candidate gates as distinct measurements.
@@ -122,3 +122,10 @@ for bare names and preserves already resolved values. Successful VALUE
 reads use the normal annotation cache. Forward-reference evaluation,
 compound unresolved expressions, alternative namespace inputs and enum
 reflection retain their separate scope under [#125](https://github.com/wispsy/echidnae/issues/125).
+
+Subscriptions of ordinary generic classes expose the selected origin,
+arguments and free type parameters. Specialization supports trailing type
+parameter defaults, remaining parameters inherited through a specialized
+base, and construction through an alias with ordinary `__orig_class__`
+assignment. String argument conversion and broader typing alias reflection
+remain under [#125](https://github.com/wispsy/echidnae/issues/125).
