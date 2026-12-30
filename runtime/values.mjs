@@ -86,6 +86,7 @@ export class GenericAliasValue {
   }
 }
 class CallableAliasValue extends GenericAliasValue {}
+class UnpackAliasValue extends GenericAliasValue {}
 export class UnionValue {
   constructor(args, parameters) {
     this.args = args;
@@ -216,6 +217,12 @@ export class ValueRuntime {
     return this.make(80, [value.origin, value.args, value.parameters],
       () => new GenericAliasValue(value.origin, value.args, value.parameters, true));
   }
+  unpackTypeParameter(parameter, origin) {
+    if (!(parameter instanceof TypeVarValue && parameter.kind === "TypeVarTuple"))
+      this.fail("UnsupportedOperationError", "This unpacked type argument requires a TypeVarTuple.", "UNSUPPORTED");
+    const args = this.tuple([parameter]);
+    return this.make(80, [origin, args], () => new UnpackAliasValue(origin, args, args));
+  }
   makeCallableAlias(origin, args) {
     const leave = this.memory?.enter(() => [origin, args]);
     try {
@@ -250,10 +257,58 @@ export class ValueRuntime {
       return this.make(64, [members, parameters], () => new UnionValue(members, parameters));
     } finally { leave?.(); }
   }
+  specializeTypeVarTuple(receiver, args, isType, noneType) {
+    const parameters = receiver.parameters.items;
+    const position = parameters.findIndex(parameter => parameter.kind === "TypeVarTuple");
+    const pack = parameters[position];
+    const typeArguments = receiver.args.items;
+    if (!(receiver instanceof GenericAliasValue && receiver.origin instanceof BuiltinValue && receiver.origin.name === "tuple") ||
+        pack.evaluators.default || parameters.some(parameter => parameter !== pack &&
+          (parameter.kind !== "TypeVar" || parameter.evaluators.default)))
+      this.fail("UnsupportedOperationError", "This variadic alias specialization is outside the adopted profile.", "UNSUPPORTED");
+    const required = parameters.length - 1;
+    if (args.length < required) {
+      this.fail("TypeError", "Too few arguments for " + this.typeExpressionText(receiver) +
+        "; actual " + args.length + ", expected at least " + required);
+    }
+    if (typeArguments.includes(pack))
+      this.fail("TypeError", "Substitution of bare TypeVarTuple is not supported");
+    if (typeArguments.filter(item => item instanceof UnpackAliasValue && item.args.items[0] === pack).length !== 1 ||
+        typeArguments.some(item => !(item instanceof TypeVarValue || item instanceof UnpackAliasValue || isType(item) || item === null)) ||
+        args.some(item => !(isType(item) || item instanceof GenericAliasValue || item instanceof UnionValue || item === null)))
+      this.fail("UnsupportedOperationError", "This variadic alias specialization is outside the adopted profile.", "UNSUPPORTED");
+    const trailing = parameters.length - position - 1;
+    const boundary = args.length - trailing;
+    const substitutions = new Map(parameters.slice(0, position).map((item, index) => [item, args[index] ?? noneType]));
+    for (let index = 0; index < trailing; index++) substitutions.set(parameters[position + 1 + index], args[boundary + index] ?? noneType);
+    const middle = args.slice(position, boundary).map(item => item ?? noneType);
+    const items = typeArguments.flatMap(item => item instanceof UnpackAliasValue ? middle : [substitutions.get(item) ?? item]);
+    this.charge(typeArguments.length + args.length);
+    return this.makeGenericAlias(receiver.origin, this.tuple(items));
+  }
+  specializeParamSpec(receiver, args, isType) {
+    const [parameter] = receiver.parameters.items;
+    const template = receiver.args.items;
+    if (!(receiver instanceof GenericAliasValue && receiver.origin instanceof BuiltinValue && receiver.origin.name === "tuple") ||
+        receiver.parameters.items.length !== 1 || parameter.kind !== "ParamSpec" || parameter.evaluators.default ||
+        template.filter(item => item === parameter).length !== 1 ||
+        template.some(item => item !== parameter && !isType(item)))
+      this.fail("UnsupportedOperationError", "This ParamSpec alias specialization is outside the adopted profile.", "UNSUPPORTED");
+    if (!args.length) this.fail("TypeError", "Too few arguments for " + this.typeExpressionText(receiver));
+    const first = args[0];
+    const items = args.length === 1 && (first instanceof TupleValue || first instanceof ListValue) ? first.items : args;
+    if (items.some(item => !isType(item)))
+      this.fail("UnsupportedOperationError", "This ParamSpec argument is outside the adopted profile.", "UNSUPPORTED");
+    this.charge(items.length + template.length);
+    const normalized = this.tuple(items);
+    return this.makeGenericAlias(receiver.origin, this.tuple(template.map(item => item === parameter ? normalized : item)));
+  }
   specializeType(receiver, args, isType, noneType) {
     const parameters = receiver.parameters.items;
-    if (parameters.some(parameter => parameter.kind !== "TypeVar"))
-      this.fail("UnsupportedOperationError", "Variadic type parameter specialization is outside the adopted profile.", "UNSUPPORTED");
+    if (parameters.some(parameter => parameter.kind === "TypeVarTuple"))
+      return this.specializeTypeVarTuple(receiver, args, isType, noneType);
+    if (parameters.some(parameter => parameter.kind === "ParamSpec"))
+      return this.specializeParamSpec(receiver, args, isType);
     if (!parameters.length) this.fail("TypeError", this.typeExpressionText(receiver) + " is not a generic class");
     if (args.length !== parameters.length) {
       const few = args.length < parameters.length;
@@ -298,6 +353,17 @@ export class ValueRuntime {
       this.limit(text.length <= VALUE_LIMITS.text, "Callable alias representation length budget exceeded.");
       this.charge(text.length);
       return text;
+    }
+    if (value instanceof TupleValue) {
+      const parts = value.items.map(item => {
+        if (item instanceof BuiltinValue) return "<class '" + item.name + "'>";
+        if (item instanceof ClassValue) return "<class '" + this.typeExpressionText(item, depth + 1) + "'>";
+        return this.typeExpressionText(item, depth + 1);
+      });
+      const length = parts.reduce((size, part) => size + part.length + 2, 2);
+      this.limit(length <= VALUE_LIMITS.text, "Type argument tuple representation length budget exceeded.");
+      this.charge(length);
+      return "(" + parts.join(", ") + (parts.length === 1 ? "," : "") + ")";
     }
     if (value instanceof GenericAliasValue) {
       const classOrigin = value.origin instanceof ClassValue;

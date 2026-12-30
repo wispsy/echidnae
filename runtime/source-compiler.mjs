@@ -658,6 +658,10 @@ class Compiler {
           expr(value.value);
           emit(value, "unpack-type-default");
         }
+        else if (value.kind === "UnpackTypeParameter") {
+          expr(value.value);
+          emit(value, "unpack-type-parameter");
+        }
         else if (value.kind === "TypeParameter") {
           let flags = value.parameterKind === "TypeVarTuple" ? 8 : value.parameterKind === "ParamSpec" ? 16 : 0;
           if (value.bound) {
