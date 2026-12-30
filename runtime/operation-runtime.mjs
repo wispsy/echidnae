@@ -4919,6 +4919,14 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             task = valueTask(globals ?? (defining ? values.environmentDictionary(defining) : values.dict([])), site, completion);
             continue;
           }
+          if (callable.name === "_annotationlib_builtin") {
+            const name = values.text(args[0]);
+            if (!SOURCE_BUILTINS.includes(name)) nameError("name '" + name + "' is not defined", name);
+            const value = name === "__name__" ? values.string(Array.from("builtins", char => char.codePointAt(0))) :
+              classes.builtin(name);
+            task = valueTask(value, site, completion);
+            continue;
+          }
           if (callable.name === "_annotationlib_get") {
             const [receiver, format] = args;
             if (args.length !== 2 || keywords.length ||
