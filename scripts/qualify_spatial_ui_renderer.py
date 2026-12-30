@@ -161,17 +161,22 @@ def renderer_stage_programs(sources, reference):
         css = reference['css'].split('\n', 1)[1] + '\n'
         markup = reference['markup']
         button = markup[markup.index('<button'):markup.index('</button>') + len('</button>')]
+        template_helpers = '\n'.join([
+            *(constants[item] for item in ('VOID', 'TAGS', 'BOOLEAN', 'ATTRS', 'URLS', 'KEY', 'DATA')),
+            definitions['validate_tag'], definitions['validate_attribute'], inputs,
+        ])
         for name, members, setup, expected in (
             ('layout_rules', ['rules'], '', css),
             ('escaped_text', ['node'], '', 'tea &amp; &lt;milk&gt;\ngrid children must be keyed elements with placements\n'),
             ('button_callback', ['__init__', 'children', 'node'],
-             '\n'.join([*(constants[item] for item in ('VOID', 'TAGS', 'BOOLEAN', 'ATTRS', 'URLS', 'KEY', 'DATA')),
-                        definitions['validate_tag'], definitions['validate_attribute'], inputs]),
+             template_helpers,
              button + '\nTrue\n' + repr(reference['calls']) + '\n' + reference['failures'][1] + '\n'
              + "unsupported or reserved attribute 'data-sui-fixture'\n"),
             ('template_marker', [], '\n'.join([inputs, compiler_source]),
              "sui0123456789abcdef0123456789abcdefx\n['<b>', 'tea & <milk>', '</b>']\n"
              + reference['failures'][0] + '\n'),
+            ('composed_grid', ['__init__', 'children', 'rules', 'node'], template_helpers,
+             '\n'.join([markup, reference['css'], 'True', repr(reference['calls']), ''])),
         ):
             renderer_source = 'class _Renderer:\n' + '\n'.join(methods[item] for item in members) if members else ''
             source = ('from html import escape\nfrom html.parser import HTMLParser\nimport re\n'
@@ -203,7 +208,7 @@ def interpreter_stages(programs, target, channel):
     return {'host': host, 'checks': checks, 'summary': {'pass': len(checks), 'fail': 0}}
 
 
-def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=None):
+def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=None, stage_programs=None):
     if sys.version_info[:3] != (3, 14, 7):
         raise ValueError('This workload requires CPython 3.14.7.')
     closure = renderer_closure(checkout)
@@ -248,13 +253,18 @@ def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=No
         report['reduced_manifest_sha256'] = hashlib.sha256(manifest).hexdigest()
         records = json.loads(manifest)
         verify_reduced_resources(reduced_root, records, resource_policy)
-        if interpreter_target:
-            sources = renderer_sources(installed, reduced_root, records)
-            report['interpreter_closure'] = interpreter_closure(sources, interpreter_target, channel)
-            programs = renderer_stage_programs(sources, report['original'])
-            report['interpreter_stages'] = interpreter_stages(programs, interpreter_target, channel)
         report['reduced'] = completed_output(process(str(reduced_root / 'run.py')))
         report['equal'] = report['original'] == report['reduced']
+        if report['equal'] and (interpreter_target or stage_programs):
+            sources = renderer_sources(installed, reduced_root, records)
+            programs = renderer_stage_programs(sources, report['original'])
+            if interpreter_target:
+                report['interpreter_closure'] = interpreter_closure(sources, interpreter_target, channel)
+                report['interpreter_stages'] = interpreter_stages(programs, interpreter_target, channel)
+            if stage_programs:
+                stage_programs.parent.mkdir(parents=True, exist_ok=True)
+                stage_programs.write_text(json.dumps({'programs': programs, 'resources': resource_policy}, indent=2) + '\n',
+                                          encoding='utf-8')
     return report
 
 
@@ -266,9 +276,10 @@ if __name__ == '__main__':
     parser.add_argument('--report', type=Path, required=True)
     parser.add_argument('--interpreter-target', choices=('node', 'browser'))
     parser.add_argument('--channel')
+    parser.add_argument('--stage-programs', type=Path, help='Save the verified original and reduced stage programs for offline replay.')
     args = parser.parse_args()
     report = qualify(args.checkout, args.installed, args.shimify,
-                     interpreter_target=args.interpreter_target, channel=args.channel)
+                     interpreter_target=args.interpreter_target, channel=args.channel, stage_programs=args.stage_programs)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     if report.get('equal') is not True:
