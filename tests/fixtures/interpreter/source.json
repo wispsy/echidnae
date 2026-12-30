@@ -668,14 +668,14 @@
     },
     {
       "id": "unsupported-type-generic-core",
-      "source": "print('must not run')\ntype A[*Ts] = tuple\n",
+      "source": "print('must not run')\ntype A[*Ts = *tuple[int]] = tuple\n",
       "code": "UNSUPPORTED",
       "phase": "parse",
       "span": [
         2,
         1,
         2,
-        20
+        34
       ],
       "compileOptions": {
         "languageProfile": "core-source/1"
@@ -686,14 +686,14 @@
     },
     {
       "id": "unsupported-type-variadic-core",
-      "source": "print('must not run')\ntype A[*Ts = int, **P = [int]] = tuple[Ts,P]\n",
+      "source": "print('must not run')\ntype A[*Ts = *tuple[int], **P = [int]] = tuple[Ts,P]\n",
       "code": "UNSUPPORTED",
       "phase": "parse",
       "span": [
         2,
         1,
         2,
-        45
+        53
       ],
       "compileOptions": {
         "languageProfile": "core-source/1"
@@ -714,14 +714,14 @@
     },
     {
       "id": "unsupported-type-generic-classes",
-      "source": "print('must not run')\ntype A[*Ts] = tuple\n",
+      "source": "print('must not run')\ntype A[*Ts = *tuple[int]] = tuple\n",
       "code": "UNSUPPORTED",
       "phase": "parse",
       "span": [
         2,
         1,
         2,
-        20
+        34
       ],
       "compileOptions": {
         "languageProfile": "classes-source/1"
@@ -732,14 +732,14 @@
     },
     {
       "id": "unsupported-type-variadic-classes",
-      "source": "print('must not run')\ntype A[*Ts = int, **P = [int]] = tuple[Ts,P]\n",
+      "source": "print('must not run')\ntype A[*Ts = *tuple[int], **P = [int]] = tuple[Ts,P]\n",
       "code": "UNSUPPORTED",
       "phase": "parse",
       "span": [
         2,
         1,
         2,
-        45
+        53
       ],
       "compileOptions": {
         "languageProfile": "classes-source/1"

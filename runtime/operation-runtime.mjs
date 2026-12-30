@@ -6,6 +6,7 @@ import {lazyIteration} from "./lazy-iteration.mjs";
 import {addCompensated, totalCompensated} from "./numeric.mjs";
 import {dynamicEvaluator} from "./dynamic-evaluation.mjs";
 import {dynamicCompiler} from "./dynamic-source.mjs";
+import {isPythonIdentifier} from "./source-identifiers.mjs";
 import {NATIVE_SUBCLASS_BASES, CONTAINER_METHODS, CONTAINER_METHOD_NAMES} from "./class-values.mjs";
 import {ARITHMETIC_SLOTS, ORDERING_SLOTS, CLASS_PROTOCOL_NAMES, NATIVE_PROTOCOL_KEYS, allowsClassSpecial} from "./class-policy.mjs";
 import {VALUE_LIMITS, REAL_FORMAT_PRESENTATIONS, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, NoDefaultValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES} from "./values.mjs";
@@ -50,6 +51,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     value instanceof UnionValue || value instanceof TypeAliasValue || value instanceof TypeVarValue;
   const specializeDefaultedType = (receiver, args, site, after, depth) => {
     const parameters = receiver.parameters.items;
+    if (parameters.some(parameter => parameter.kind !== "TypeVar"))
+      hard("UNSUPPORTED", "UnsupportedOperationError", "Variadic type parameter specialization is outside the adopted profile.");
     while (parameters[args.length]?.evaluators.default) {
       const parameter = parameters[args.length];
       charge(1);
@@ -74,6 +77,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (!values.isTuple(parameters) || !parameters.items.length) python("TypeError", name + " is not a generic class");
     if (parameters.items.some(parameter => !(parameter instanceof TypeVarValue)))
       python("TypeError", "Generic class parameters must be type variables");
+    if (parameters.items.some(parameter => parameter.kind !== "TypeVar"))
+      hard("UNSUPPORTED", "UnsupportedOperationError", "Variadic type parameter specialization is outside the adopted profile.");
     const args = values.isTuple(key) ? key.items : [key];
     const required = parameters.items.filter(parameter => parameter.evaluators.default === null).length;
     if (args.length < required || args.length > parameters.items.length) {
@@ -3639,6 +3644,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           if (values.dictionaryNeedsProtocol(receiver, key)) { task = dictionaryTask(receiver, key, site, completion, depth, operation, item); continue; }
           if (operation === "get" && receiver instanceof ClassValue &&
               (!receiver.metaclass || !classes.hasSlot(receiver.metaclass, "__getitem__"))) {
+            const collectionABCs = moduleContext?.libraryProfile === "pattern-abcs/1" && moduleContext.module("collections.abc");
+            if (collectionABCs && receiver === environmentCell(collectionABCs.environment, "Callable")?.value) {
+              task = callTask(classes.builtin("_abc_callable_alias"), [receiver, key], [], [], site, completion, depth);
+              continue;
+            }
             const subscription = genericClassSubscription(receiver, key, site, completion, depth);
             if (subscription) { task = subscription; continue; }
           }
@@ -4010,6 +4020,26 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               state.temporaries.push(value); return value;
             });
             task = valueTask(values.tuple(items), site, completion); continue;
+          }
+          if (callable.name === "_abc_callable_alias") {
+            const [origin, index] = args;
+            if (args.length !== 2 || keywords.length || !(origin instanceof ClassValue) ||
+                !values.isTuple(index) || index.items.length !== 2)
+              python("TypeError", "Callable must be used as Callable[[arg, ...], result].");
+            const [parameters, result] = index.items;
+            if (!(parameters instanceof EllipsisValue || values.isList(parameters) || values.isTuple(parameters))) {
+              if (!(classes.isType(parameters) || parameters === null))
+                python("NotImplementedError", "Callable parameter packs are outside the selected profile");
+              const representation = parameters === null ? "None" : "<class '" + values.typeExpressionText(parameters) + "'>";
+              python("TypeError", "Expected a list of types, an ellipsis, ParamSpec, or Concatenate. Got " + representation);
+            }
+            const items = [...(parameters instanceof EllipsisValue ? [parameters] : parameters.items), result];
+            const isTypeExpression = item => item === null || item instanceof EllipsisValue ||
+              classes.isType(item) || item instanceof GenericAliasValue || item instanceof UnionValue;
+            if (!items.every(isTypeExpression))
+              python("NotImplementedError", "Callable arguments are outside the selected type-expression profile");
+            const flattened = values.tuple(items); state.temporaries.push(flattened);
+            task = valueTask(values.makeCallableAlias(origin, flattened), site, completion); continue;
           }
           if (callable.name === "_abc_pattern_base") {
             const [type, label] = args, kind = values.text(label);
@@ -4903,6 +4933,29 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               continuation("function-annotation-result", {receiver, after: completion}), depth);
             continue;
           }
+          if (callable.name === "_annotationlib_globals") {
+            const [argument, owner, moduleName, globals] = args;
+            const name = values.text(argument);
+            if (!isPythonIdentifier(name))
+              python("NotImplementedError", "ForwardRef evaluation requires an ordinary identifier");
+            const named = moduleName === null ? null : values.text(moduleName);
+            if (moduleName !== null && named === null) python("TypeError", "ForwardRef module must be a string");
+            if (globals !== null && !values.isDict(globals)) python("TypeError", "ForwardRef globals must be a dictionary");
+            const environment = named === null ? null : moduleContext.module(named)?.environment;
+            const defining = environment ?? (owner instanceof FunctionValue ? owner.globals :
+              owner instanceof ModuleValue ? owner.environment :
+                owner instanceof ClassValue ? moduleContext.module(owner.module)?.environment : null);
+            task = valueTask(globals ?? (defining ? values.environmentDictionary(defining) : values.dict([])), site, completion);
+            continue;
+          }
+          if (callable.name === "_annotationlib_builtin") {
+            const name = values.text(args[0]);
+            if (!SOURCE_BUILTINS.includes(name)) nameError("name '" + name + "' is not defined", name);
+            const value = name === "__name__" ? values.string(Array.from("builtins", char => char.codePointAt(0))) :
+              classes.builtin(name);
+            task = valueTask(value, site, completion);
+            continue;
+          }
           if (callable.name === "_annotationlib_get") {
             const [receiver, format] = args;
             if (args.length !== 2 || keywords.length ||
@@ -4940,9 +4993,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               continuation("type-alias-result", {receiver, after: completion}), depth);
             continue;
           }
-          if (callable.name === "TypeVar.has_default") {
-            if (keywords.length) python("TypeError", "TypeVar.has_default() takes no keyword arguments");
-            if (args.length !== 1) python("TypeError", "TypeVar.has_default() takes no arguments (" + (args.length - 1) + " given)");
+          if (["TypeVar.has_default", "TypeVarTuple.has_default", "ParamSpec.has_default"].includes(callable.name)) {
+            if (keywords.length) python("TypeError", callable.name + "() takes no keyword arguments");
+            if (args.length !== 1) python("TypeError", callable.name + "() takes no arguments (" + (args.length - 1) + " given)");
             task = valueTask(args[0].evaluators.default !== null, site, completion); continue;
           }
           if (callable.name === "specialize-defaulted-type") {

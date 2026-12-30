@@ -5,6 +5,7 @@
   "reference_version": "3.14.7",
   "implemented_stages": [
     "LA416",
+    "LA448",
     "O45",
     "O46",
     "O71",
@@ -427,12 +428,10 @@
       "stdout": ""
     },
     {
-      "id": "deferred-__type_params__",
-      "stage": "Future",
-      "source": "def f(): return 7\nd=f.__dict__\ngetattr(f,'__type_params__')\n",
-      "stdout": "",
-      "owner": "#125",
-      "boundary": "Annotation and type-parameter metadata/evaluation."
+      "id": "ordinary-function-empty-type-parameters",
+      "stage": "LA448",
+      "source": "def f(): return 7\nd=f.__dict__\nprint(f.__type_params__, d is f.__dict__)\n",
+      "stdout": "() True\n"
     },
     {
       "id": "collision-set-replacement-snapshot",

@@ -11,7 +11,7 @@ import sys
 import tempfile
 from threading import Thread
 
-from playwright.sync_api import sync_playwright
+from playwright.sync_api import TimeoutError as PlaywrightTimeoutError, sync_playwright
 
 from interpreter_browser_smoke import EXAMPLE, Handler, Server
 import echidnae.python
@@ -21,17 +21,17 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False, annotations=False, annotationlib=False,
-          spatial_records=False, renderer_text=False, require_installed=False):
+          spatial_records=False, spatial_live=False, renderer_text=False, require_installed=False):
     if require_installed:
         assert not Path(echidnae.python.__file__).resolve().is_relative_to(ROOT)
     profile = 'pattern-abcs/1' if pattern_abcs else 'operator/1'
-    language = {'language_profile': 'classes-source/1'} if pattern_abcs or annotations or annotationlib or spatial_records or renderer_text else {}
+    language = {'language_profile': 'classes-source/1'} if pattern_abcs or annotations or annotationlib or spatial_records or spatial_live or renderer_text else {}
     templates = templatelib or annotations
     missing = 'from collections.abc import Mapping' if pattern_abcs else 'import operator'
     program = None
     annotation_examples = {}
     if annotations:
-        for example in ('type_parameter_report', 'generic_class_report'):
+        for example in ('type_parameter_report', 'generic_class_report', 'variadic_type_parameter_report'):
             source = (ROOT / f'examples/interpreter_{example}.py').read_text(encoding='utf-8')
             expected = subprocess.check_output([sys.executable, '-I', '-X', 'utf8', '-c', source],
                                                text=True, encoding='utf-8', timeout=5)
@@ -44,12 +44,24 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
         program, expected = case['source'], case['stdout']
         assert subprocess.check_output([sys.executable, '-I', '-X', 'utf8', '-c', program],
                                        text=True, encoding='utf-8', timeout=5) == expected
+        for case in corpus['cases']:
+            if case['id'].startswith('installed-forwardref-'):
+                source, stdout = case['source'], case['stdout']
+                assert subprocess.check_output([sys.executable, '-I', '-X', 'utf8', '-c', source],
+                                               text=True, encoding='utf-8', timeout=5) == stdout
+                annotation_examples[case['id'].removeprefix('installed-')] = (source, stdout)
     elif pattern_abcs:
         assert sys.version_info[:3] == (3, 14, 7)
         corpus = json.loads((ROOT / 'tests/fixtures/interpreter/pattern-abcs.json').read_bytes())
         case = next(case for case in corpus['cases'] if case['id'] == 'abc-pattern-composed-installed-report')
         program, expected = case['source'], case['stdout']
         assert subprocess.check_output([sys.executable, '-I', '-c', program], text=True, timeout=5) == expected
+    elif spatial_live:
+        assert sys.version_info[:3] == (3, 14, 7)
+        profile, missing = 'spatial-ui-live/1', 'from spatial_ui.live import LiveConfig'
+        corpus = json.loads((ROOT / 'tests/fixtures/interpreter/spatial-ui-live.json').read_bytes())
+        case = next(case for case in corpus['cases'] if case['id'] == 'spatial-ui-original-live-record')
+        program, expected = case['source'], case['stdout']
     elif spatial_records:
         assert sys.version_info[:3] == (3, 14, 7)
         profile, missing = 'spatial-ui-records/1', 'from spatial_ui.motion import Transition'
@@ -96,9 +108,9 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
             assert not package['imports'] and not module['imports']
             notice_path = root / 'site/nested/full' / module['notice']['path']
             assert notice_path.read_bytes() == (ROOT / 'runtime/licenses/CPYTHON.txt').read_text(encoding='utf-8').encode()
-        if spatial_records:
+        if spatial_records or spatial_live:
             for record in full['libraries']:
-                if record['name'] in ('spatial_ui.geometry', 'spatial_ui.motion'):
+                if record['name'] in ('spatial_ui.geometry', 'spatial_ui.motion', 'spatial_ui.live', 'spatial_ui.rest', 'spatial_ui.forms'):
                     notice_path = root / 'site/nested/full' / record['notice']['path']
                     assert notice_path.read_bytes() == (ROOT / 'runtime/licenses/SPATIAL-UI.txt').read_text(encoding='utf-8').encode()
         reduced = build_interpreter(source, core_engine, root / 'reduced', title='Reduced library profile', **language)
@@ -127,7 +139,11 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
                     def run(page, source, expected):
                         page.fill('#input', source)
                         page.click('#run')
-                        page.wait_for_function("()=>document.querySelector('#status').textContent==='Completed'")
+                        try:
+                            page.wait_for_function("()=>document.querySelector('#status').textContent==='Completed'")
+                        except PlaywrightTimeoutError as error:
+                            raise AssertionError((page.locator('#status').inner_text(),
+                                                  page.locator('#diagnostic').inner_text())) from error
                         assert page.locator('#result').inner_text() == expected
 
                     def refused(page, source, prefix):
@@ -156,6 +172,7 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
                                        'annotationlib/1': 'installed-annotation-formats',
                                        'pattern-abcs/1': 'installed-abc-eligibility-report',
                                        'spatial-ui-records/1': 'installed-original-spatial-ui-records',
+                                       'spatial-ui-live/1': 'installed-original-spatial-ui-live-record',
                                        'renderer-text/1': 'installed-renderer-text',
                                        'templatelib/1': 'installed-annotation-report' if annotations else 'installed-template-report'}[profile])
                     else:
@@ -250,12 +267,13 @@ if __name__ == '__main__':
     selection.add_argument('--annotations', action='store_true')
     selection.add_argument('--annotationlib', action='store_true')
     selection.add_argument('--spatial-records', action='store_true')
+    selection.add_argument('--spatial-live', action='store_true')
     selection.add_argument('--renderer-text', action='store_true')
     parser.add_argument('--require-installed', action='store_true')
     parser.add_argument('--report', type=Path, default=Path('build/library-console-browser-report.json'))
     args = parser.parse_args()
     report = smoke(args.channel, pattern_abcs=args.pattern_abcs, colorsys=args.colorsys, templatelib=args.templatelib,
-                   annotations=args.annotations, annotationlib=args.annotationlib, spatial_records=args.spatial_records, renderer_text=args.renderer_text,
+                   annotations=args.annotations, annotationlib=args.annotationlib, spatial_records=args.spatial_records, spatial_live=args.spatial_live, renderer_text=args.renderer_text,
                    require_installed=args.require_installed)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
