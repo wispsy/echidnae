@@ -30,7 +30,8 @@
     "LA483",
     "LA484",
     "LA495",
-    "LA496"
+    "LA496",
+    "LA497"
   ],
   "cases": [
     {
@@ -868,6 +869,16 @@
       "stage": "LA496",
       "source": "def signature_default():\n    print('signature lookup')\n    return Later\ntype Alias[**P = signature_default()] = tuple[int, P]\nalias = Alias.__value__\nparam, = Alias.__type_params__\nprint(alias[bool, float].__args__ == (int, (bool, float)))\ntry:\n    alias[()]\nexcept NameError:\n    print('retry')\nLater = [bytes, str]\nprint(alias[()].__args__ == (int, (bytes, str)))\nprint(param.__default__ is Later)\nprint(alias[()].__args__ == (int, (bytes, str)), alias[[],].__args__ == (int, ()))\n",
       "stdout": "True\nsignature lookup\nretry\nsignature lookup\nTrue\nTrue\nTrue True\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "installed-nested-variadic-defaults",
+      "stage": "LA497",
+      "source": "type Packet[T, *Ts = *tuple[str, bytes]] = list[tuple[T, *Ts]]\ntype Callback[**P = [int, str]] = list[tuple[bool, P]]\npacket, callback = Packet.__value__, Callback.__value__\nprint(packet[int].__args__[0].__args__[1] == [str, bytes])\nprint(packet[int, float].__args__[0].__args__ == (int, float))\nprint(callback[()].__args__[0].__args__ == (bool, (int, str)))\nprint(callback[bytes].__args__[0].__args__ == (bool, (bytes,)))\n",
+      "stdout": "True\nTrue\nTrue\nTrue\n",
       "profiles": [
         "core-source/1",
         "classes-source/1"
