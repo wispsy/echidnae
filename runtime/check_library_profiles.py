@@ -24,18 +24,24 @@ def run_requests(target, channel, requests):
     return run_browser({'worker': 'library-profile-worker.mjs'}, requests, channel)
 
 
-def check_templatelib(target, channel):
-    raw = (PROJECT / 'tests/fixtures/interpreter/templatelib.json').read_bytes()
-    corpus = json.loads(raw)
-    if platform.python_implementation() != 'CPython' or platform.python_version() != corpus['reference_version']:
-        raise ValueError('The templatelib corpus requires pinned CPython 3.14.7')
-    libraries = [
-        {'name': name, 'package': package, 'imports': [], 'source': (ROOT / path).read_text(encoding='utf-8'),
-         'notice': (ROOT / notice).read_text(encoding='utf-8')}
-        for name, package, path, notice in (
+def check_inspection_library(target, channel, name):
+    files, import_source = {
+        'templatelib': ((
             ('string', True, 'library/string/__init__.py', 'licenses/POCKET-PYTHON.txt'),
             ('string.templatelib', False, 'library/string/templatelib.py', 'licenses/CPYTHON.txt'),
-        )
+        ), 'from string.templatelib import Template'),
+        'annotationlib': ((
+            ('annotationlib', False, 'library/annotationlib.py', 'licenses/POCKET-PYTHON.txt'),
+        ), 'from annotationlib import get_annotations'),
+    }[name]
+    raw = (PROJECT / 'tests/fixtures/interpreter' / f'{name}.json').read_bytes()
+    corpus = json.loads(raw)
+    if platform.python_implementation() != 'CPython' or platform.python_version() != corpus['reference_version']:
+        raise ValueError(f'The {name} corpus requires pinned CPython 3.14.7')
+    libraries = [
+        {'name': module, 'package': package, 'imports': [], 'source': (ROOT / path).read_text(encoding='utf-8'),
+         'notice': (ROOT / notice).read_text(encoding='utf-8')}
+        for module, package, path, notice in files
     ]
     requests, expected = [], {}
     for case in corpus['cases']:
@@ -52,15 +58,15 @@ def check_templatelib(target, channel):
                 expected[identity] = outcome
     policies = {
         'unselected': ('core-only/1', [], 'ImportError'),
-        'tampered-templatelib': (corpus['suite'], [libraries[0], {**libraries[1], 'source': libraries[1]['source'][1:]}],
+        'tampered-library': (corpus['suite'], [*libraries[:-1], {**libraries[-1], 'source': libraries[-1]['source'][1:]}],
                                 'LIBRARY_INTEGRITY'),
     }
     for identity, (profile, supplied, _) in policies.items():
-        requests.append({'id': identity, 'source': 'from string.templatelib import Template\n',
+        requests.append({'id': identity, 'source': import_source + '\n',
                          'profile': profile, 'libraries': supplied})
     version, results = run_requests(target, channel, requests)
     if len(results) != len(requests) or {item['id'] for item in results} != set(expected) | set(policies):
-        raise ValueError('Incomplete or duplicate templatelib conformance response')
+        raise ValueError(f'Incomplete or duplicate {name} conformance response')
     records = []
     for item in results:
         identity, error = item['id'], item.get('error', {})
@@ -75,7 +81,7 @@ def check_templatelib(target, channel):
             passed = outcome == expected[identity] and item['ok'] == (expected[identity][1] is None)
             if identity.endswith(':parked'):
                 passed = passed and item['parked'] > 0
-        if identity != 'tampered-templatelib':
+        if identity != 'tampered-library':
             passed = passed and stats.get('frames') == 0 and all(closed.get(key) == 0 for key in
                 ('bytes', 'objects', 'frames', 'roots', 'external'))
         records.append({'id': identity, 'status': 'pass' if passed else 'fail', 'expected': expected.get(identity), 'actual': item})
@@ -235,9 +241,13 @@ if __name__ == '__main__':
     parser.add_argument('--report', type=Path)
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument('--colorsys', action='store_true')
-    selection.add_argument('--templatelib', action='store_true')
+    selection.add_argument('--templatelib', action='store_const', dest='inspection', const='templatelib')
+    selection.add_argument('--annotationlib', action='store_const', dest='inspection', const='annotationlib')
     args = parser.parse_args()
-    report = (check_templatelib if args.templatelib else check_colorsys if args.colorsys else check)(args.target, args.channel)
+    if args.inspection:
+        report = check_inspection_library(args.target, args.channel, args.inspection)
+    else:
+        report = (check_colorsys if args.colorsys else check)(args.target, args.channel)
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')

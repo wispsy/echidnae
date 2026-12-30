@@ -52,7 +52,8 @@ export function verifyFunctions(program) {
     const namespaceFields = classes ? ["namespace", "namespaceCells"].filter(key => Object.hasOwn(fn, key)) : [];
     const classFields = classes ? ["staticAttributes", "firstLine"].filter(key => Object.hasOwn(fn, key)) : [];
     const docFields = classes && Object.hasOwn(fn, "doc") ? ["doc"] : [];
-    fields(fn, ["name", "qualname", "params", "locals", "free", "body", "blocks", ...(classes ? ["kind"] : []), ...scopeFields, ...namespaceFields, ...docFields, ...classFields]);
+    const annotationFields = classes && Object.hasOwn(fn, "annotationStrings") ? ["annotationStrings"] : [];
+    fields(fn, ["name", "qualname", "params", "locals", "free", "body", "blocks", ...(classes ? ["kind"] : []), ...scopeFields, ...namespaceFields, ...docFields, ...annotationFields, ...classFields]);
     const kind = classes ? fn.kind : functionIndex === 0 ? "module" : "function";
     if (!["module", "function", "class"].includes(kind) || (functionIndex === 0) !== (kind === "module")) fail("Invalid function/class body kind.");
     const staticAttributes = Object.hasOwn(fn, "staticAttributes") ? names(fn.staticAttributes, validName) : null;
@@ -60,6 +61,19 @@ export function verifyFunctions(program) {
     if (staticAttributes && kind !== "class") fail("Static attribute metadata requires a class body.");
     if (docFields.length && (kind !== "function" || !integer(fn.doc, constants.length - 1) || !new ValueRuntime().isString(constants[fn.doc])))
       fail("Function documentation requires a string constant in bytecode 5.");
+    let annotationStrings;
+    if (annotationFields.length) {
+      const values = new ValueRuntime();
+      if (kind !== "function" || fn.name !== "__annotate__" || !Array.isArray(fn.annotationStrings) ||
+          !fn.annotationStrings.length || fn.annotationStrings.length > FUNCTION_LIMITS.names)
+        fail("Annotation strings require a bounded annotation function table.");
+      annotationStrings = Object.freeze(Array.from(fn.annotationStrings, pair => {
+        if (!Array.isArray(pair) || pair.length !== 2 ||
+            Array.from(pair).some(index => !integer(index, constants.length - 1) || !values.isString(constants[index])))
+          fail("Annotation strings require string constant pairs.");
+        return Object.freeze([...pair]);
+      }));
+    }
     if (!(fn.name === "<module>" && functionIndex === 0) && !(modern && ["<lambda>", "<listcomp>", "<dictcomp>", "<setcomp>", "<genexpr>"].includes(fn.name) && kind === "function") && !validName(fn.name)) fail("Invalid function name.");
     if (typeof fn.qualname !== "string" || !fn.qualname || fn.qualname.length > 256) fail("Invalid qualified function name.");
     const variadic = modern ? ["vararg", "kwarg"].filter(key => Object.hasOwn(fn.params, key)) : [];
@@ -177,6 +191,13 @@ export function verifyFunctions(program) {
         else if (classes && ["make-generic-base", "load-class-type-parameters"].includes(op)) {
           if (op === "load-class-type-parameters" && kind !== "class") fail("Class type parameters require a class body.");
         }
+        else if (classes && ["annotation-forward-mode", "annotation-forward-ref"].includes(op)) {
+          if (kind !== "function" || fn.name !== "__annotate__") fail("Forward-reference operations require an annotation function.");
+          if (op === "annotation-forward-ref") {
+            length = 2;
+            if (!validName(arg)) fail("Forward references require an identifier.");
+          }
+        }
         else if (modern && ["raise-from", "attach-annotations", "attach-type-parameters", "load-ellipsis", "make-type-alias", "make-generic-type-alias"].includes(op)) {}
         else if (modern && op === "make-type-var") {
           length = instruction.length === 2 ? 2 : 3;
@@ -254,7 +275,7 @@ export function verifyFunctions(program) {
           if (before !== (op === "end" ? Number(block.kind === "expression") : needs)) fail("Block completion requires an exact stack height.");
           continue;
         }
-        const after = before + (op === "dict-insert" ? -2 : ["list-push", "list-extend", "dict-merge", "set-insert", "set-extend", "make-generic-type-alias"].includes(op) ? -1 : op === "assertion-error" ? 1 - needs : ["call-argument", "call-star", "call-mapping", "call-keyword"].includes(op) ? -1 : ["class", "class-meta", "class-keywords", "function-defaults", "make-type-var"].includes(op) ? 1 - needs : op === "attribute-set" ? -1 : ["const", "load", "load-ellipsis", "load-class-type-parameters", "function", "dup", "import"].includes(op) ? 1 :
+        const after = before + (op === "dict-insert" ? -2 : ["list-push", "list-extend", "dict-merge", "set-insert", "set-extend", "make-generic-type-alias"].includes(op) ? -1 : op === "assertion-error" ? 1 - needs : ["call-argument", "call-star", "call-mapping", "call-keyword"].includes(op) ? -1 : ["class", "class-meta", "class-keywords", "function-defaults", "make-type-var"].includes(op) ? 1 - needs : op === "attribute-set" ? -1 : ["const", "load", "load-ellipsis", "load-class-type-parameters", "annotation-forward-mode", "annotation-forward-ref", "function", "dup", "import"].includes(op) ? 1 :
           BINARY.has(op) || CONSTRUCT.has(op) || ["build-string", "build-template", "build-interpolation", "format-with-spec", "call", "setitem", "slice", "build-slice", "match-mapping-keys", "match-mapping-rest", "match-class"].includes(op) ? 1 - needs :
           ["attach-annotations", "attach-type-parameters", "install-annotations", "check-annotation-format", "store", "display", "pop", "if", "with", "jump-if-false"].includes(op) ? -1 : 0);
         if (after > FUNCTION_LIMITS.stack) fail("Function stack exceeds 256 values.");
@@ -302,7 +323,7 @@ export function verifyFunctions(program) {
     };
     control(fn.body, false);
     if (reached.size !== blocks.length) fail("Function contains an unreferenced block.");
-    return Object.freeze({name: fn.name, qualname: fn.qualname, params: Object.freeze(params), locals, free, body: fn.body, blocks: Object.freeze(blocks), ...(classes ? {kind} : {}), ...Object.fromEntries(scopeFields.map(key => [key, key === "globals" ? globals : nonlocals])), ...(namespace ? {namespace} : {}), ...(namespaceCells ? {namespaceCells} : {}), ...(docFields.length ? {doc: fn.doc} : {}), ...(staticAttributes ? {staticAttributes} : {}), ...(Object.hasOwn(fn, "firstLine") ? {firstLine: fn.firstLine} : {})});
+    return Object.freeze({name: fn.name, qualname: fn.qualname, params: Object.freeze(params), locals, free, body: fn.body, blocks: Object.freeze(blocks), ...(classes ? {kind} : {}), ...Object.fromEntries(scopeFields.map(key => [key, key === "globals" ? globals : nonlocals])), ...(namespace ? {namespace} : {}), ...(namespaceCells ? {namespaceCells} : {}), ...(docFields.length ? {doc: fn.doc} : {}), ...(annotationStrings ? {annotationStrings} : {}), ...(staticAttributes ? {staticAttributes} : {}), ...(Object.hasOwn(fn, "firstLine") ? {firstLine: fn.firstLine} : {})});
   });
   for (const fn of functions) if (fn.namespace) {
     const group = new Set([fn]);

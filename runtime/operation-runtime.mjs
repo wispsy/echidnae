@@ -1665,6 +1665,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (value.items[0]) classes.functionMetadata(completion.receiver, "builtins", value.items[1] instanceof ModuleValue ? value.items[1].environment : value.items[1]);
       return valueTask(completion.receiver, site, completion.after);
     }
+    if (completion?.kind === "annotation-forward-result") return valueTask(value, site, completion.after);
     if (completion?.kind === "function-annotation-result") {
       classes.functionMetadata(completion.receiver, "annotations", value);
       return valueTask(value, site, completion.after);
@@ -4859,6 +4860,37 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             const receiver = args[0];
             task = callTask(receiver.annotator, [], [], [], site,
               continuation("function-annotation-result", {receiver, after: completion}), depth);
+            continue;
+          }
+          if (callable.name === "_annotationlib_get") {
+            const [receiver, format] = args;
+            if (args.length !== 2 || keywords.length ||
+                !(receiver instanceof FunctionValue || receiver instanceof ClassValue || receiver instanceof ModuleValue))
+              python("TypeError", "Expected an annotated function, class or module");
+            if (format === 1n) {
+              task = attributeTask(receiver, "__annotations__", site, completion, depth);
+              continue;
+            }
+            if (format !== 3n && format !== 4n) python("ValueError", "Unsupported annotation format");
+            const annotator = receiver instanceof FunctionValue ? receiver.annotator :
+              receiver instanceof ClassValue ? classes.ownNamespaceEntry(receiver, "__annotate_func__").value :
+                environmentCell(receiver.environment, "__annotate__")?.value;
+            if (annotator == null) {
+              task = valueTask(values.dict([]), site, completion);
+              continue;
+            }
+            const code = annotator instanceof FunctionValue ? annotator.pool.code.functions[annotator.index] : null;
+            if (format === 3n) {
+              if (!code?.blocks[code.body].instructions.some(([op]) => op === "annotation-forward-mode"))
+                python("NotImplementedError", "FORWARDREF annotations are outside the selected expression forms");
+              task = callTask(annotator, code.params.posonly.length ? [1n] : [], [], [], site,
+                continuation("annotation-forward-result", {receiver, after: completion}), depth);
+              continue;
+            }
+            const table = code?.annotationStrings;
+            if (!table) python("NotImplementedError", "STRING annotations are outside the selected expression forms");
+            const constants = annotator.pool.code.constants;
+            task = valueTask(values.dict(table.map(([key, value]) => [constants[key], constants[value]])), site, completion);
             continue;
           }
           if (callable.name === "type-alias-value") {

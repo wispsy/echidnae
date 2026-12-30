@@ -292,6 +292,8 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       name === "_abc_register" || name === "_abc_subclass" ? "abc" : null;
     if (libraryModule && moduleContext?.libraryProfile === "pattern-abcs/1" &&
         frame.pool.module?.name === libraryModule && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
+    if (name === "_annotationlib_get" && moduleContext?.libraryProfile === "annotationlib/1" &&
+        frame.pool.module?.name === "annotationlib" && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
     if (["_renderer_re_validate", "_renderer_re_match"].includes(name) &&
         moduleContext?.libraryProfile === "renderer-text/1" && frame.pool.module?.name === "re" &&
         frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
@@ -1080,6 +1082,18 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
         if (!(base instanceof GenericAliasValue) || base.origin !== nativeBuiltin("typing.Generic"))
           hard("BYTECODE", "BytecodeError", "A generic class body requires its implicit base.");
         stack.push(values.tuple(base.args.items));
+      } else if (op === "annotation-forward-mode") {
+        stack.push(frame.completion?.kind === "annotation-forward-result");
+      } else if (op === "annotation-forward-ref") {
+        if (frame.completion?.kind !== "annotation-forward-result" || moduleContext?.libraryProfile !== "annotationlib/1")
+          hard("BYTECODE", "BytecodeError", "Forward references require the selected annotation inspector.");
+        const module = moduleContext.module("annotationlib");
+        const reference = environmentCell(module?.environment, "ForwardRef")?.value;
+        if (!(reference instanceof ClassValue)) python("TypeError", "annotationlib.ForwardRef must be a class");
+        const name = values.string(Array.from(arg, char => char.codePointAt(0)));
+        state.temporaries.push(reference, name);
+        const owner = frame.completion.receiver;
+        call(reference, [name], ["owner", "is_class"], [owner, owner instanceof ClassValue], summary(frame, cursor));
       } else if (op === "make-type-var") {
         const capture = () => {
           const evaluator = stack.pop();
