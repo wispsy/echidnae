@@ -104,6 +104,52 @@ def renderer_sources(installed, reduced, manifest):
     return sources
 
 
+
+def renderer_package_sources(installed, reduced, manifest, closure):
+    entries = {record['module']: record for record in manifest['sources']
+               if record['module'] == 'spatial_ui' or record['module'].startswith('spatial_ui.')}
+    if entries.keys() != closure['modules'].keys():
+        raise ValueError('Reduced package module set differs from the original closure.')
+    notice = next(path for path in (reduced / 'LICENSES').rglob('*') if path.is_file()
+                  and hashlib.sha256(path.read_bytes()).hexdigest() == closure['package_files']['LICENSE']['sha256'])
+    modules = {'original': [], 'reduced': []}
+    external = set()
+    for name, item in closure['modules'].items():
+        relative = item['path'].removeprefix('src/')
+        reduced_record = entries[name]
+        expected_path = '_sources/' + relative
+        content = (reduced / expected_path).read_bytes()
+        if (reduced_record['output'] != expected_path or len(content) != reduced_record['size_bytes'] or
+                hashlib.sha256(content).hexdigest() != reduced_record['sha256']):
+            raise ValueError(f'Reduced source bytes differ from the manifest for {name}.')
+        imports = {record['module'] for record in item['imports']}
+        external.update(imports - entries.keys())
+        record = {'name': name, 'package': relative.endswith('/__init__.py'),
+                  'imports': sorted(imports & entries.keys()), 'notice': notice.read_text(encoding='utf-8')}
+        for variant, source in (('original', (installed / relative).read_bytes()), ('reduced', content)):
+            modules[variant].append({**record, 'source': source.decode('utf-8')})
+    return modules, sorted(external)
+
+
+def interpreter_package_closure(variants, external_imports, target, channel):
+    entry = {'name': 'app', 'package': False, 'imports': ['spatial_ui'],
+             'notice': 'Spatial UI renderer package import probe.',
+             'source': 'from spatial_ui import Grid, at, html, render\nprint("renderer imports ready")\n'}
+    cases = [{'id': variant, 'modules': [entry, *modules],
+              'compileOptions': {'languageProfile': 'classes-source/1'}}
+             for variant, modules in variants.items()]
+    host, observations = run_interpreter_cases(cases, target, channel)
+    results = {}
+    for variant, result in observations.items():
+        error = result.get('error') or {}
+        results[variant] = {'ok': result['ok'], 'stdout': result['stdout'],
+                            'error': {name: error.get(name) for name in ('code', 'type', 'phase', 'message', 'location')}}
+    if results['original'] != results['reduced']:
+        raise ValueError(f'Original and reduced package import observations differ: {results}')
+    return {'host': host, 'external_imports': external_imports, 'variants': results,
+            'modules': sorted(item['name'] for item in variants['original'])}
+
+
 def run_interpreter_cases(cases, target, channel=None):
     if target == 'node':
         result = subprocess.check_output(['node', str(ROOT / 'runtime/source-runner.mjs')],
@@ -259,6 +305,8 @@ def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=No
             sources = renderer_sources(installed, reduced_root, records)
             programs = renderer_stage_programs(sources, report['original'])
             if interpreter_target:
+                variants, external = renderer_package_sources(installed, reduced_root, records, closure)
+                report['package_closure'] = interpreter_package_closure(variants, external, interpreter_target, channel)
                 report['interpreter_closure'] = interpreter_closure(sources, interpreter_target, channel)
                 report['interpreter_stages'] = interpreter_stages(programs, interpreter_target, channel)
             if stage_programs:
