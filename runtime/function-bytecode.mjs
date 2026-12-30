@@ -177,7 +177,7 @@ export function verifyFunctions(program) {
         else if (modern && ["raise-from", "attach-annotations", "load-ellipsis", "make-type-alias", "make-generic-type-alias"].includes(op)) {}
         else if (modern && op === "make-type-var") {
           length = instruction.length === 2 ? 2 : 3;
-          if (!validName(arg) || length === 3 && ![1, 2].includes(extra)) fail("Invalid type variable operands.");
+          if (!validName(arg) || length === 3 && ![1, 2, 4, 5, 6].includes(extra)) fail("Invalid type variable operands.");
         }
         else if (classes && op === "capture-annotation-namespace") {
           if (kind !== "class" || !locals.includes("@source:class")) fail("Annotation namespace capture requires a class body.");
@@ -244,7 +244,7 @@ export function verifyFunctions(program) {
           op === "call" ? 1 + arg + extra.length : CONSTRUCT.has(op) ? arg * (op === "build-dict" ? 2 : 1) :
           ["build-string", "build-template"].includes(op) ? arg : op === "build-interpolation" ? 4 :
           op === "make-generic-type-alias" ? 2 :
-          op === "make-type-var" ? Number(extra !== undefined) :
+          op === "make-type-var" ? Number(!!(extra & 3)) + Number(!!(extra & 4)) :
           UNARY.has(op) || ["make-type-alias", "capture-annotation-namespace", "install-annotations", "check-annotation-format", "format-value", "convert-value", "match-sequence", "match-mapping-shape", "yield", "yield-from", "attribute-get", "attribute-delete", "module-get", "import-from", "store", "display", "pop", "dup", "if", "with", "jump-if-false", "return", "raise"].includes(op) ? 1 : 0;
         if (before < needs) fail("Reachable function stack underflow.");
         if (["end", "return", "raise", "raise-from", "reraise", "break", "continue"].includes(op)) {

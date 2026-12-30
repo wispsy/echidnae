@@ -429,7 +429,7 @@ class Parser {
           if (parameter.value === "__debug__") this.fail("Cannot bind __debug__.", parameter);
           if (names.has(parameter.value)) this.fail("Duplicate type parameter.", parameter);
           names.add(parameter.value);
-          let bound = null;
+          let bound = null, defaultValue = null;
           if (variadic) unsupportedParameters = true;
           if (this.eat(":")) {
             if (variadic) this.fail("A variadic type parameter cannot have a bound.", parameter);
@@ -438,10 +438,9 @@ class Parser {
           if (this.eat("=")) {
             defaultSeen = true;
             if (variadic?.value === "*") this.eat("*");
-            this.expression();
-            unsupportedParameters = true;
+            defaultValue = this.expression();
           } else if (defaultSeen) this.fail("A required type parameter follows a default.", parameter);
-          parameters.push(this.node("TypeParameter", parameter, {name: parameter.value, bound}));
+          parameters.push(this.node("TypeParameter", parameter, {name: parameter.value, bound, defaultValue}));
           if (!this.eat(",")) break;
         } while (!this.at("]"));
         this.expect("]");

@@ -23,7 +23,7 @@ const NATIVE_MATCH_KINDS = Object.freeze({
   dict: "mapping", mappingproxy: "mapping", FrameLocalsProxy: "mapping",
 });
 const NATIVE_TYPES = new Set(["list_reverseiterator", "reversed", "map", "filter", "enumerate", "zip", "type", "bool", "int", "float", "complex", "str", "list", "tuple", "dict", "range", "slice", "set", "frozenset", "bytes", "bytearray", "memoryview",
-  "mappingproxy", "super", "property", "staticmethod", "classmethod", "NoneType", "NotImplementedType", "ellipsis", "function", "method", "method-wrapper", "method_descriptor", "wrapper_descriptor", "builtin_function_or_method", "generator", "module", "code", "frame", "FrameLocalsProxy", "cell", "traceback",
+  "mappingproxy", "super", "property", "staticmethod", "classmethod", "NoneType", "NotImplementedType", "NoDefaultType", "ellipsis", "function", "method", "method-wrapper", "method_descriptor", "wrapper_descriptor", "builtin_function_or_method", "generator", "module", "code", "frame", "FrameLocalsProxy", "cell", "traceback",
   "list_iterator", "tuple_iterator", "str_iterator", "str_ascii_iterator", "dict_keyiterator", "range_iterator", "longrange_iterator", "set_iterator", "bytes_iterator", "bytearray_iterator", "memory_iterator", "iterator", "callable_iterator",
   ...Object.keys(TYPE_EXPRESSION_MODULES), ...TEMPLATE_TYPE_NAMES, ...Object.keys(EXCEPTIONS)]);
 for (const name of Object.keys(NATIVE_NAMESPACES)) if (name !== "object") NATIVE_TYPES.add(name);
@@ -708,13 +708,14 @@ export class ClassRuntime {
       if (name === "__module__") return value(this.values.string([116, 121, 112, 105, 110, 103]));
       if (name === "__infer_variance__") return value(true);
       if (name === "__covariant__" || name === "__contravariant__") return value(false);
-      if (name === "evaluate_bound") return value(receiver.evaluators.bound);
-      if (name === "evaluate_constraints") return value(receiver.evaluators.constraints);
-      if (name === "__bound__" || name === "__constraints__") {
-        const field = name === "__bound__" ? "bound" : "constraints";
+      if (name === "has_default") return value(this.make(BoundMethodValue, this.builtin("TypeVar.has_default"), receiver));
+      if (name.startsWith("evaluate_") && Object.hasOwn(receiver.evaluators, name.slice(9)))
+        return value(receiver.evaluators[name.slice(9)]);
+      if (["__bound__", "__constraints__", "__default__"].includes(name)) {
+        const field = name.slice(2, -2);
         if (Object.hasOwn(receiver.cached, field)) return value(receiver.cached[field]);
         if (receiver.evaluators[field]) return {kind: "call", callable: this.builtin("type-var-" + field), args: [receiver]};
-        return value(field === "bound" ? null : this.values.tuple([]));
+        return value(field === "default" ? this.builtin("NoDefault") : null);
       }
       this.fail("AttributeError", "'typing.TypeVar' object has no attribute '" + name + "'");
     }

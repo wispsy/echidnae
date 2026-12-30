@@ -22,6 +22,14 @@ class Record:
 print(Record.Row.__value__)
 print(Record.Row.__value__)
 `},
+  {name: "generic alias using a lazy default", result: "list[int]", source: `
+def compute():
+    print("evaluating")
+    return int
+type Alias[T = compute()] = list[T]
+print(Alias.__value__[()])
+print(Alias.__value__[()])
+`},
   {name: "parameterized type alias", result: "(T, [7])", source: `
 def compute():
     print("evaluating")

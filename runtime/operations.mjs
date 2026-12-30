@@ -178,6 +178,7 @@ export function completion(kind, fields = {}) {
       break;
     case "frame-update-boundary": record = {kind, receiver: fields.receiver, inplace: fields.inplace, context: fields.context, after}; break;
     case "type-var-result": record = {kind, receiver: fields.receiver, field: fields.field, after}; break;
+    case "type-specialization-default": record = {kind, receiver: fields.receiver, args: operands(fields.args), depth: fields.depth, after}; depthCheck(record.depth); break;
     case "frame-write":
     case "function-capture":
     case "type-alias-result": case "function-annotation-result": case "namespace-annotation-lookup": case "namespace-annotation-result": case "namespace-annotation-cache":
@@ -587,6 +588,7 @@ function visit(record) {
     case "frame-result": return [record.receiver, ...(record.task ? operationRoots(record.task) : []), ...completionRoots(record.after)];
     case "function-defaults": return [record.receiver, record.dictionary, ...record.items, ...completionRoots(record.after)];
     case "frame-update-boundary": return [record.receiver, record.context, ...completionRoots(record.after)];
+    case "type-specialization-default": return [record.receiver, ...record.args, ...completionRoots(record.after)];
     case "frame-write":
     case "function-capture":
     case "type-var-result":

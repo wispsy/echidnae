@@ -192,10 +192,13 @@ class Compiler {
         value.parameters.forEach(visit);
         return;
       }
-      if (value.kind === "TypeParameter" && value.bound) {
-        const evaluator = this.deferredValueFunction(value.bound, value.name, value.bound, true);
-        this.annotatorOf.set(value, evaluator);
-        this.bind(evaluator, scope);
+      if (value.kind === "TypeParameter") {
+        for (const expression of [value.bound, value.defaultValue]) {
+          if (!expression) continue;
+          const evaluator = this.deferredValueFunction(expression, value.name, expression, true);
+          this.annotatorOf.set(expression, evaluator);
+          this.bind(evaluator, scope);
+        }
         return;
       }
       if (value.kind === "AnnotatedAssign") {
@@ -503,10 +506,17 @@ class Compiler {
         this.charge(value);
         if (value.kind === "Literal") emit(value, "const", this.constant(value.literal, value));
         else if (value.kind === "TypeParameter") {
+          let flags = 0;
           if (value.bound) {
-            emit(value.bound, "function", this.scopeOf.get(this.annotatorOf.get(value)).index);
-            emit(value, "make-type-var", value.name, value.bound.kind === "Tuple" ? 2 : 1);
-          } else emit(value, "make-type-var", value.name);
+            emit(value.bound, "function", this.scopeOf.get(this.annotatorOf.get(value.bound)).index);
+            flags = value.bound.kind === "Tuple" ? 2 : 1;
+          }
+          if (value.defaultValue) {
+            emit(value.defaultValue, "function", this.scopeOf.get(this.annotatorOf.get(value.defaultValue)).index);
+            flags |= 4;
+          }
+          if (flags) emit(value, "make-type-var", value.name, flags);
+          else emit(value, "make-type-var", value.name);
         }
         else if (value.kind === "GenericTypeAlias") {
           emit(value, "function", this.scopeOf.get(value.evaluator).index);

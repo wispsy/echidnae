@@ -668,14 +668,14 @@
     },
     {
       "id": "unsupported-type-generic-core",
-      "source": "print('must not run')\ntype A[T: int = str] = list[T]\n",
+      "source": "print('must not run')\ntype A[*Ts] = tuple\n",
       "code": "UNSUPPORTED",
       "phase": "parse",
       "span": [
         2,
         1,
         2,
-        31
+        20
       ],
       "compileOptions": {
         "languageProfile": "core-source/1"
@@ -714,14 +714,14 @@
     },
     {
       "id": "unsupported-type-generic-classes",
-      "source": "print('must not run')\ntype A[T: int = str] = list[T]\n",
+      "source": "print('must not run')\ntype A[*Ts] = tuple\n",
       "code": "UNSUPPORTED",
       "phase": "parse",
       "span": [
         2,
         1,
         2,
-        31
+        20
       ],
       "compileOptions": {
         "languageProfile": "classes-source/1"
