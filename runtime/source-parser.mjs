@@ -447,7 +447,7 @@ class Parser {
         if (this.eat("=")) {
           defaultSeen = true;
           starredDefault = prefix?.value === "*" && !!this.eat("*");
-          defaultValue = this.expression();
+          defaultValue = starredDefault ? this.bitwiseOr() : this.expression();
         } else if (defaultSeen) this.fail("non-default type parameter '" + parameter.value + "' follows default type parameter", parameter);
         parameters.push(this.node("TypeParameter", parameter, {
           name: parameter.value, parameterKind, bound, defaultValue, starredDefault,

@@ -9,6 +9,7 @@ test("variadic type parameter errors select the declaration diagnostic", () => {
     ["def f[*Ts: int](): pass", "cannot use bound with TypeVarTuple"],
     ["def f[**P: int](): pass", "cannot use bound with ParamSpec"],
     ["type A[T, *T] = T", "duplicate type parameter 'T'"],
+    ["type A[*Ts = *tuple[int] if True else tuple[str]] = Ts", "Expected ']'."],
     ["def f[*Ts = *tuple[int], T](): pass", "non-default type parameter 'T' follows default type parameter"],
   ];
   for (const languageProfile of ["core-source/1", "classes-source/1"]) {
