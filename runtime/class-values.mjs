@@ -1231,8 +1231,10 @@ export class ClassRuntime {
       this.fail("AttributeError", "'string.templatelib." + this.typeOf(receiver).name +
         "' object has no attribute '" + name + "' and no __dict__ for setting new attributes");
     }
-    if (receiver instanceof TracebackValue && ["tb_next", "tb_frame", "tb_lineno", "tb_lasti"].includes(name))
-      this.fail("UnsupportedOperationError", "Traceback mutation remains under #124.", "UNSUPPORTED");
+    if (receiver instanceof TracebackValue && name === "tb_next")
+      return {kind: "call", callable: this.builtin("traceback-set-next"), args: [receiver, value, remove]};
+    if (receiver instanceof TracebackValue && ["tb_frame", "tb_lineno", "tb_lasti"].includes(name))
+      this.fail("AttributeError", "readonly attribute");
     if (this.mutationKeyNeedsLookup(receiver, key))
       return {kind: "call", callable: this.builtin("native-key-mutation"), args: [receiver, key, value, remove]};
     if (receiver instanceof ExceptionValue && !receiver.type) {
@@ -1523,6 +1525,11 @@ export class ClassRuntime {
       if (operation === "delete" || operation === "set" && !this.values.isDict(item)) this.fail("TypeError", "Exception __dict__ must be set to a dictionary");
       if (operation === "get") return {kind: "value", value: receiver.type ? this.instanceDictionary(receiver) : this.functionDictionary(receiver)};
       return {kind: "value", value: this.functionMetadata(receiver, "attributes", item)};
+    }
+    if (receiver instanceof ExceptionValue && name === "__traceback__") {
+      if (operation === "delete") this.fail("TypeError", "__traceback__ may not be deleted");
+      return operation === "get" ? {kind: "call", callable: this.builtin("exception-traceback"), args: [receiver]} :
+        {kind: "call", callable: this.builtin("exception-set-traceback"), args: [receiver, item]};
     }
     if (receiver instanceof ExceptionValue && name === "args") {
       if (operation === "delete") this.fail("TypeError", "args may not be deleted");

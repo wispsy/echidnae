@@ -2693,7 +2693,8 @@ const vmLayouts = new Map([
   [PropertyValue.prototype, value => ({bytes: 80 + (value.propertyName === undefined ? 0 : 8) + (value.documentation == null ? 0 : 8),
     children: [value.fget, value.fset, value.fdel, ...(value.propertyName === undefined ? [] : [value.propertyName]), ...(value.documentation == null ? [] : [value.documentation])]})],
   [MethodWrapperValue.prototype, value => ({bytes: 64 + (value.attributes === null ? 0 : 8), children: [value.callable, ...(value.attributes === null ? [] : [value.attributes])]})],
-  [TracebackValue.prototype, value => ({bytes: 48, children: [value.site.frame, value.next]})],
+  [TracebackValue.prototype, value => ({bytes: 112 + 2 * (value.site.function.length + (value.site.location?.filename.length || 0)),
+    children: [value.site.frame, value.next]})],
   [ExceptionValue.prototype, value => {
       const entries = value.attributes instanceof Map ? [...value.attributes] : null;
       return {bytes: 96 + Math.max(0, value.args.length - 1) * 8 + (value.argsTuple === undefined ? 0 : 8) +
