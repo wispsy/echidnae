@@ -71,7 +71,8 @@
     "LA392",
     "LA395",
     "LA498",
-    "LA499"
+    "LA499",
+    "LA500"
   ],
   "cases": [
     {
@@ -16950,6 +16951,15 @@
       "stage": "LA499",
       "source": "def fail():\n    raise ValueError('old')\ntry:\n    fail()\nexcept ValueError as caught:\n    saved = caught.__traceback__\nerror = RuntimeError('new')\nprint(error.with_traceback(saved) is error, error.__traceback__ is saved)\nprint(BaseException.__traceback__.__get__(error, RuntimeError) is saved)\ntry:\n    saved.tb_next.tb_next = saved\nexcept ValueError as problem:\n    print(str(problem))\ntry:\n    saved.tb_next = 5\nexcept TypeError as problem:\n    print(str(problem))\nprint(saved.tb_next.tb_frame.f_code.co_name)\nsaved.tb_next = None\nprint(error.__traceback__.tb_next)\ntry:\n    del saved.tb_next\nexcept TypeError as problem:\n    print(str(problem))\nerror.__traceback__ = None\nprint(error.__traceback__ is None)\n",
       "stdout": "True True\nTrue\ntraceback loop detected\nexpected traceback object, got 'int'\nfail\nNone\ncan't delete tb_next attribute\nTrue\n",
+      "profiles": [
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "traceback-reraise-and-owned-note-order",
+      "stage": "LA500",
+      "source": "class LoggedError(ValueError):\n    @property\n    def __notes__(self):\n        print('getter')\n        return self.entries\nerror = LoggedError('caught')\nerror.entries = []\ndef fail():\n    raise error\ntry:\n    fail()\nexcept LoggedError:\n    trace = error.__traceback__\n    error.add_note('first')\n    print(error.entries[0], trace.tb_next.tb_frame.f_code.co_name)\n    error.with_traceback(trace.tb_next)\n    try:\n        raise error\n    except LoggedError as reraised:\n        print(reraised is error, reraised.__traceback__.tb_next is trace.tb_next)\n",
+      "stdout": "getter\nfirst fail\nTrue True\n",
       "profiles": [
         "classes-source/1"
       ]
