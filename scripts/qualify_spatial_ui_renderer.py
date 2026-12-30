@@ -11,7 +11,7 @@ import sys
 import tempfile
 import tomllib
 
-from probe_spatial_ui import ROOT, renderer_closure
+from probe_spatial_ui import ROOT, renderer_closure, request, run_browser
 
 
 WORKLOAD = ROOT / 'tests/fixtures/interpreter/spatial_ui_renderer_workload.py'
@@ -19,6 +19,7 @@ INPUTS = WORKLOAD.with_name('spatial_ui_fixture_inputs.py')
 SHIMIFY_REVISION = '915bb463bbf804c5171e551deebd3effa9a78e90'
 SHIMIFY_VERSION = '0.3.2'
 RENDERER_RESOURCES = ('static/runtime.js', 'static/live.js')
+INTERPRETER_MODULES = ('spatial_ui.templates', 'spatial_ui.rendering', 'spatial_ui.layout', 'spatial_ui.motion')
 
 
 def verify_install(root, closure):
@@ -79,7 +80,59 @@ def explain_reduction(shimify, workload, installed, resources):
                                     str(installed), json.dumps(resources)))
 
 
-def qualify(checkout, installed, shimify):
+def renderer_sources(installed, reduced, manifest):
+    entries = {record['module']: record for record in manifest['sources']}
+    fallback = {module: Path(*module.split('.')).with_suffix('.py') for module in INTERPRETER_MODULES}
+    sources = {}
+    for module, path in fallback.items():
+        record = entries[module]
+        relative = path.as_posix()
+        expected_path = '_sources/' + relative
+        if record['output'] != expected_path:
+            raise ValueError(f'Unexpected reduced path for {module}.')
+        original_bytes = (installed / path).read_bytes()
+        reduced_bytes = (reduced / expected_path).read_bytes()
+        if hashlib.sha256(reduced_bytes).hexdigest() != record['sha256'] or len(reduced_bytes) != record['size_bytes']:
+            raise ValueError(f'Reduced source bytes differ from the manifest for {module}.')
+        sources[module] = {
+            'original': original_bytes.decode('utf-8'),
+            'reduced': reduced_bytes.decode('utf-8'),
+        }
+    return sources
+
+
+def run_interpreter_cases(cases, target, channel=None):
+    if target == 'node':
+        result = subprocess.check_output(['node', str(ROOT / 'runtime/source-runner.mjs')],
+                                         input=json.dumps(cases), text=True, encoding='utf-8', timeout=30)
+        response = json.loads(result)
+        host, observations = response['host'], response['results']
+    else:
+        host, observations = run_browser({'worker': 'source-worker.mjs'}, cases, channel)
+    if sorted(item['id'] for item in observations) != sorted(item['id'] for item in cases):
+        raise ValueError('The interpreter omitted or duplicated a renderer case.')
+    return host, {item['id']: item for item in observations}
+
+
+def interpreter_closure(sources, target, channel):
+    cases = [request(f'{module}:{variant}', text)
+             for module, variants in sources.items() for variant, text in variants.items()]
+    host, observations = run_interpreter_cases(cases, target, channel)
+    modules = {}
+    for module in sources:
+        def observation(variant):
+            result = observations[f'{module}:{variant}']
+            error = result.get('error') or {}
+            return {'ok': result['ok'], 'code': error.get('code'), 'type': error.get('type'),
+                    'message': error.get('message'), 'phase': error.get('phase')}
+        original, reduced = observation('original'), observation('reduced')
+        if original != reduced:
+            raise ValueError(f'Interpreter closure differs between original and reduced {module}.')
+        modules[module] = original
+    return {'target': target, 'host': host, 'modules': modules}
+
+
+def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=None):
     if sys.version_info[:3] != (3, 14, 7):
         raise ValueError('This workload requires CPython 3.14.7.')
     closure = renderer_closure(checkout)
@@ -122,7 +175,11 @@ def qualify(checkout, installed, shimify):
             return report
         manifest = (reduced_root / 'SHIMIFY-MANIFEST.json').read_bytes()
         report['reduced_manifest_sha256'] = hashlib.sha256(manifest).hexdigest()
-        verify_reduced_resources(reduced_root, json.loads(manifest), resource_policy)
+        records = json.loads(manifest)
+        verify_reduced_resources(reduced_root, records, resource_policy)
+        if interpreter_target:
+            sources = renderer_sources(installed, reduced_root, records)
+            report['interpreter_closure'] = interpreter_closure(sources, interpreter_target, channel)
         report['reduced'] = completed_output(process(str(reduced_root / 'run.py')))
         report['equal'] = report['original'] == report['reduced']
     return report
@@ -134,8 +191,11 @@ if __name__ == '__main__':
     parser.add_argument('installed', type=lambda path: Path(path).resolve())
     parser.add_argument('shimify', type=lambda path: Path(path).resolve())
     parser.add_argument('--report', type=Path, required=True)
+    parser.add_argument('--interpreter-target', choices=('node', 'browser'))
+    parser.add_argument('--channel')
     args = parser.parse_args()
-    report = qualify(args.checkout, args.installed, args.shimify)
+    report = qualify(args.checkout, args.installed, args.shimify,
+                     interpreter_target=args.interpreter_target, channel=args.channel)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     if report.get('equal') is not True:
