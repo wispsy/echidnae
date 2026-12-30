@@ -1,0 +1,89 @@
+{
+  "schema_version": 1,
+  "suite": "interpreter-traceback-chains/1",
+  "profile": "classes-source/1",
+  "reference_version": "3.14.7",
+  "implemented_stages": [
+    "LA522"
+  ],
+  "cases": [
+    {
+      "id": "traceback-chain-explicit",
+      "stage": "LA522",
+      "source": "def retained():\n    raise ValueError('selected failure')\n\ndef discarded():\n    retained()\n\ndef generate():\n    try:\n        discarded()\n    except ValueError as error:\n        chain = error.__traceback__\n        link = type(chain).tb_next\n        selected = link.__get__(chain).tb_next\n        type(link).__set__(link, chain, selected)\n        print(link.__get__(chain) is selected)\n        error.add_note('replacement kept')\n        try:\n            yield error\n        finally:\n            print('generator closed')\n\niterator = generate()\nfailure = next(iterator)\ntry:\n    raise LookupError('hidden context')\nexcept LookupError:\n    iterator.close()\n    raise failure from TypeError('selected cause')\n",
+      "stdout": "True\ngenerator closed\n",
+      "error_type": "ValueError",
+      "error_frames": [
+        {
+          "function": "<module>",
+          "line": 28
+        },
+        {
+          "function": "generate",
+          "line": 9
+        },
+        {
+          "function": "retained",
+          "line": 2
+        }
+      ],
+      "predecessor": {
+        "kind": "cause",
+        "type": "TypeError",
+        "message": "selected cause"
+      },
+      "notes": [
+        "replacement kept"
+      ]
+    },
+    {
+      "id": "traceback-chain-suppressed",
+      "stage": "LA522",
+      "source": "try:\n    raise LookupError('suppressed context')\nexcept LookupError:\n    raise ValueError('selected failure') from None\n",
+      "stdout": "",
+      "error_type": "ValueError",
+      "error_frames": [
+        {
+          "function": "<module>",
+          "line": 4
+        }
+      ],
+      "predecessor": null,
+      "notes": []
+    },
+    {
+      "id": "traceback-chain-implicit",
+      "stage": "LA522",
+      "source": "try:\n    raise LookupError('selected context')\nexcept LookupError:\n    raise ValueError('selected failure')\n",
+      "stdout": "",
+      "error_type": "ValueError",
+      "error_frames": [
+        {
+          "function": "<module>",
+          "line": 4
+        }
+      ],
+      "predecessor": {
+        "kind": "context",
+        "type": "LookupError",
+        "message": "selected context"
+      },
+      "notes": []
+    },
+    {
+      "id": "traceback-chain-cyclic",
+      "stage": "LA522",
+      "source": "error = ValueError('direct self reference')\nraise error from error\n",
+      "stdout": "",
+      "error_type": "ValueError",
+      "error_frames": [
+        {
+          "function": "<module>",
+          "line": 2
+        }
+      ],
+      "predecessor": null,
+      "notes": []
+    }
+  ]
+}
