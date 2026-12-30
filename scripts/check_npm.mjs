@@ -154,10 +154,37 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
   const containersCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/practical-containers.json"), "utf8"));
   const nativeViewCase = containersCorpus.cases.find(item => item.id === "dict-view-large-live-native");
   assert.ok(nativeViewCase, "Installed native view fixture is missing");
+  const layoutPath = process.argv[2];
+  const layoutPrograms = layoutPath ? JSON.parse(readFileSync(layoutPath, "utf8")) : null;
+  if (layoutPrograms) assert.deepEqual(layoutPrograms.map(item => item.id).sort(),
+    ["grid-layout:original", "grid-layout:reduced"]);
+  const layoutHelper = layoutPrograms
+    ? readFileSync(resolve(root, "runtime/layout-qualification.mjs"), "utf8") : "";
   writeFileSync(resolve(temporary, "check.mjs"), `
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {compileProfileSource, libraryProfile, ModuleSession, runSourceRequest} from '@echidnae/python';
+${layoutHelper}
+for (const item of ${JSON.stringify(layoutPrograms ?? [])}) {
+  const profile = 'spatial-ui-layout/1';
+  const libraries = libraryProfile(profile).modules.map(({name, package: isPackage, imports, source, notice}) => ({
+    name, package: isPackage, imports,
+    source: readFileSync(new URL('./node_modules/@echidnae/python/lib/' + source.path, import.meta.url), 'utf8'),
+    notice: readFileSync(new URL('./node_modules/@echidnae/python/lib/' + notice.path, import.meta.url), 'utf8'),
+  }));
+  const {registry} = await compileProfileSource(item.source, {languageProfile: 'classes-source/1', profile, libraries});
+  try {
+    const session = new ModuleSession(registry);
+    const layout = await qualifyLayout(session, item.layout_entries, {maxSteps: 100000, maxWork: 100000000});
+    assert.equal(layout.stdout, item.stdout, item.id);
+    assert.equal(layout.cancelled, true);
+    assert.equal(layout.measurements.length, item.layout_entries + 1);
+    const closed = session.stats();
+    for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(closed[key], 0, key);
+  } finally {
+    registry.close();
+  }
+}
 const result = await runSourceRequest({modules: [{name:'app', package:false, imports:[], notice:'Installed package fixture', source:'print(sorted([3, 1, 2]))\\n'}]});
 assert.equal(result.ok, true, JSON.stringify(result.error));
 assert.equal(result.stdout, '[1, 2, 3]\\n');

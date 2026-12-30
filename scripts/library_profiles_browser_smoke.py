@@ -20,9 +20,49 @@ from echidnae.python.interpreter import build_interpreter, read_interpreter
 ROOT = Path(__file__).resolve().parents[1]
 
 
+def qualify_offline_layout(page, receipt, programs):
+    helper = (ROOT / 'runtime/layout-qualification.mjs').read_text(encoding='utf-8').removeprefix('export ')
+    return page.evaluate("""async ({receipt, programs}) => {
+      """ + helper + """
+      const base = new URL(receipt.engine.entrypoint, location.href);
+      const {compileSelectedSource} = await import(new URL('./source-modules.mjs', base));
+      const {verifyLibraries} = await import(new URL('./library-selection.mjs', base));
+      const {ModuleSession} = await import(new URL('./module-session.mjs', base));
+      const read = async record => {
+        const response = await fetch(new URL(record.path, location.href));
+        if (!response.ok) throw new Error('Missing offline library asset: ' + record.path);
+        return response.text();
+      };
+      const libraries = await Promise.all(receipt.libraries.map(async ({
+        name, package: isPackage, imports, source, notice
+      }) => ({name, package: isPackage, imports, source: await read(source), notice: await read(notice)})));
+      const profile = await verifyLibraries(receipt.library_profile.id, libraries);
+      const results = [];
+      for (const program of programs) {
+        const {registry} = await compileSelectedSource(program.source, profile, {languageProfile: 'classes-source/1'});
+        try {
+          const session = new ModuleSession(registry);
+          const result = await qualifyLayout(session, program.layout_entries, {
+            maxSteps: 100000, maxWork: 100000000
+          });
+          const closed = session.stats();
+          if (result.stdout !== program.stdout || !result.cancelled ||
+              result.measurements.length !== program.layout_entries + 1 ||
+              ['bytes', 'objects', 'roots', 'frames', 'external'].some(key => closed[key] !== 0)) {
+            throw new Error('Installed layout observation differs: ' + program.id);
+          }
+          results.push({id: program.id, measurements: result.measurements, closed});
+        } finally {
+          registry.close();
+        }
+      }
+      return results;
+    }""", {'receipt': receipt, 'programs': programs})
+
+
 def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False, annotations=False, annotationlib=False,
           spatial_records=False, spatial_live=False, spatial_live_case=None, spatial_layout=False, renderer_text=False, variadic_forwarding=False,
-          renderer_stage=None, require_installed=False):
+          renderer_stage=None, layout_programs=None, require_installed=False):
     if require_installed:
         assert not Path(echidnae.python.__file__).resolve().is_relative_to(ROOT)
     profile = 'pattern-abcs/1' if pattern_abcs else 'operator/1'
@@ -117,7 +157,7 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
         if not names or sorted(case['id'] for case in selected) != expected_ids:
             raise ValueError('Expected one original and one reduced program for each renderer stage.')
         offline_examples.update((case['id'], (case['source'], case['stdout'])) for case in selected)
-    checks, common = [], []
+    checks, common, layout = [], [], []
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
         source = EXAMPLE.write_source(root / 'input')
@@ -243,6 +283,16 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
                     if live_case:
                         run(full_page, live_case['source'], live_case['stdout'])
                         checks.append(live_case['id'] + '-offline')
+                    if layout_programs:
+                        programs = json.loads(layout_programs.read_bytes())
+                        assert sorted(case['id'] for case in programs) == ['grid-layout:original', 'grid-layout:reduced']
+                        layout = qualify_offline_layout(full_page, full, programs)
+                        checks.append('installed-staged-layout-with-cancellation')
+                        for case in programs:
+                            refused(full_page, case['source'] + 'layout_observations()\n',
+                                    'ExecutionLimitError: Value work budget exceeded.')
+                            assert case['stdout'].startswith(full_page.locator('#result').inner_text())
+                        checks.append('installed-ordinary-layout-value-work-boundary')
                     for example, (example_source, example_stdout) in offline_examples.items():
                         run(full_page, example_source, example_stdout)
                         checks.append('installed-' + example.replace('_', '-') + '-offline')
@@ -289,6 +339,7 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
     return {'schema_version': 1, 'suite': 'library-profile-console/1', 'browser': version, 'source_execution': True,
             'engine': core['engine'], 'profiles': [core['library_profile'], full['library_profile']],
             'payload_bytes': {'core': core['size'], profile.split('/')[0]: full['size']}, 'common_cases': common,
+            **({'layout': layout} if layout else {}),
             'checks': [{'id': item, 'status': 'pass'} for item in checks],
             'script_sha256': hashlib.sha256(Path(__file__).read_bytes().replace(b'\r\n', b'\n')).hexdigest(),
             'summary': {'pass': len(checks) + len(common), 'fail': 0}}
@@ -311,6 +362,7 @@ if __name__ == '__main__':
     parser.add_argument('--spatial-live-case', help='Also run the named live declaration case offline.')
     parser.add_argument('--renderer-stage', nargs=2, metavar=('PROGRAMS', 'STAGE'),
                         help='Replay both variants of one renderer stage, or all stages, offline.')
+    parser.add_argument('--layout-programs', type=Path, help='Replay both staged layouts and the ordinary console boundary.')
     parser.add_argument('--require-installed', action='store_true')
     parser.add_argument('--report', type=Path, default=Path('build/library-console-browser-report.json'))
     args = parser.parse_args()
@@ -318,11 +370,13 @@ if __name__ == '__main__':
         parser.error('--spatial-live-case requires --spatial-live')
     if args.renderer_stage and not (args.renderer_text or args.spatial_records):
         parser.error('--renderer-stage requires --renderer-text or --spatial-records')
+    if args.layout_programs and not args.spatial_layout:
+        parser.error('--layout-programs requires --spatial-layout')
     report = smoke(args.channel, pattern_abcs=args.pattern_abcs, colorsys=args.colorsys, templatelib=args.templatelib,
                    annotations=args.annotations, annotationlib=args.annotationlib, spatial_records=args.spatial_records,
                    spatial_live=args.spatial_live, spatial_live_case=args.spatial_live_case, spatial_layout=args.spatial_layout,
                    renderer_text=args.renderer_text, renderer_stage=args.renderer_stage, variadic_forwarding=args.variadic_forwarding,
-                   require_installed=args.require_installed)
+                   layout_programs=args.layout_programs, require_installed=args.require_installed)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     print(json.dumps(report['summary']))
