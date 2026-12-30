@@ -83,9 +83,12 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
         if renderer_stage:
             path, stage = renderer_stage
             stage_manifest = json.loads(Path(path).read_bytes())
-            selected = [case for case in stage_manifest['programs'] if case['id'].startswith(stage + ':')]
-            if sorted(case['id'] for case in selected) != [stage + ':original', stage + ':reduced']:
-                raise ValueError('Expected one original and one reduced renderer stage program.')
+            selected = [case for case in stage_manifest['programs']
+                        if stage == 'all' or case['id'].startswith(stage + ':')]
+            names = {case['id'].partition(':')[0] for case in selected}
+            expected_ids = sorted(f'{name}:{variant}' for name in names for variant in ('original', 'reduced'))
+            if not names or sorted(case['id'] for case in selected) != expected_ids:
+                raise ValueError('Expected one original and one reduced program for each renderer stage.')
             offline_examples.update((case['id'], (case['source'], case['stdout'])) for case in selected)
     elif colorsys:
         assert sys.version_info[:3] == (3, 14, 7)
@@ -285,7 +288,7 @@ if __name__ == '__main__':
     selection.add_argument('--renderer-text', action='store_true')
     parser.add_argument('--spatial-live-case', help='Also run the named live declaration case offline.')
     parser.add_argument('--renderer-stage', nargs=2, metavar=('PROGRAMS', 'STAGE'),
-                        help='Replay both recorded variants of the selected renderer stage offline.')
+                        help='Replay both variants of one renderer stage, or all stages, offline.')
     parser.add_argument('--require-installed', action='store_true')
     parser.add_argument('--report', type=Path, default=Path('build/library-console-browser-report.json'))
     args = parser.parse_args()
