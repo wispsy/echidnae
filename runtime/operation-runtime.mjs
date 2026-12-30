@@ -49,21 +49,23 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   const templateType = value => value instanceof BuiltinValue && TEMPLATE_TYPE_NAMES.includes(value.name);
   const unionOperand = value => value === null || classes.isType(value) || value instanceof GenericAliasValue ||
     value instanceof UnionValue || value instanceof TypeAliasValue || value instanceof TypeVarValue;
-  const specializeDefaultedType = (receiver, args, site, after, depth) => {
-    const parameters = receiver.parameters.items;
-    while (parameters.every(parameter => parameter.kind === "TypeVar") && parameters[args.length]?.evaluators.default) {
-      const parameter = parameters[args.length];
+  const specializeDefaultedType = (receiver, args, site, after, depth, defaultValue) => {
+    let parameter;
+    while (defaultValue === undefined && (parameter = values.specializationDefault(receiver, args.length))) {
+      const variadic = parameter.kind !== "TypeVar";
       charge(1);
-      if (Object.hasOwn(parameter.cached, "default")) args = [...args, parameter.cached.default];
-      else {
-        const resume = continuation("type-specialization-default", {receiver, args, depth, after});
+      if (!Object.hasOwn(parameter.cached, "default")) {
+        const resume = continuation("type-specialization-default", {receiver, args, variadic, depth, after});
         return callTask(parameter.evaluators.default, [1n], [], [], site,
           continuation("type-var-result", {receiver: parameter, field: "default", after: resume}), depth);
       }
+      if (variadic) defaultValue = parameter.cached.default;
+      else args = [...args, parameter.cached.default];
     }
     state.temporaries.push(...args);
+    if (defaultValue !== undefined) state.temporaries.push(defaultValue);
     const result = values.specializeType(receiver, args, value => classes.isType(value) && !(value instanceof ClassValue && value.metaclass),
-      classes.builtin("NoneType"));
+      classes.builtin("NoneType"), defaultValue);
     return valueTask(result, site, after);
   };
   const genericClassSubscription = (receiver, key, site, after, depth) => {
@@ -1732,8 +1734,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       });
       return valueTask(value, site, after);
     }
-    if (completion?.kind === "type-specialization-default")
-      return specializeDefaultedType(completion.receiver, [...completion.args, value], site, completion.after, completion.depth);
+    if (completion?.kind === "type-specialization-default") {
+      const args = completion.variadic ? completion.args : [...completion.args, value];
+      return specializeDefaultedType(completion.receiver, args, site, completion.after, completion.depth,
+        completion.variadic ? value : undefined);
+    }
     if (completion?.kind === "type-alias-result") {
       const alias = completion.receiver;
       mutate(alias, () => {

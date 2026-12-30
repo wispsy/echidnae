@@ -257,14 +257,32 @@ export class ValueRuntime {
       return this.make(64, [members, parameters], () => new UnionValue(members, parameters));
     } finally { leave?.(); }
   }
-  specializeTypeVarTuple(receiver, args, isType, noneType) {
+  specializationDefault(receiver, count) {
+    const parameters = receiver.parameters.items;
+    const parameter = parameters.find(item => item.kind !== "TypeVar");
+    if (!parameter) return parameters[count]?.evaluators.default ? parameters[count] : null;
+    const omitted = parameter.kind === "TypeVarTuple" ? count === parameters.length - 1 : parameters.length === 1 && count === 0;
+    return omitted && parameter.evaluators.default ? parameter : null;
+  }
+  variadicTupleTemplate(receiver) {
+    const tuple = value => value instanceof GenericAliasValue && value.origin instanceof BuiltinValue && value.origin.name === "tuple";
+    if (tuple(receiver)) return receiver;
+    const [inner] = receiver.args.items;
+    if (receiver instanceof GenericAliasValue && receiver.origin instanceof BuiltinValue && receiver.origin.name === "list" &&
+        receiver.args.items.length === 1 && tuple(inner)) return inner;
+    return null;
+  }
+  rebuildVariadicTuple(receiver, template, items) {
+    const result = this.makeGenericAlias(template.origin, this.tuple(items));
+    return receiver === template ? result : this.makeGenericAlias(receiver.origin, this.tuple([result]));
+  }
+  specializeTypeVarTuple(receiver, args, isType, noneType, defaultValue) {
     const parameters = receiver.parameters.items;
     const position = parameters.findIndex(parameter => parameter.kind === "TypeVarTuple");
     const pack = parameters[position];
-    const typeArguments = receiver.args.items;
-    if (!(receiver instanceof GenericAliasValue && receiver.origin instanceof BuiltinValue && receiver.origin.name === "tuple") ||
-        pack.evaluators.default || parameters.some(parameter => parameter !== pack &&
-          (parameter.kind !== "TypeVar" || parameter.evaluators.default)))
+    const template = this.variadicTupleTemplate(receiver);
+    const typeArguments = template?.args.items;
+    if (!template || parameters.some(parameter => parameter !== pack && parameter.kind !== "TypeVar"))
       this.fail("UnsupportedOperationError", "This variadic alias specialization is outside the adopted profile.", "UNSUPPORTED");
     const required = parameters.length - 1;
     if (args.length < required) {
@@ -281,34 +299,43 @@ export class ValueRuntime {
     const boundary = args.length - trailing;
     const substitutions = new Map(parameters.slice(0, position).map((item, index) => [item, args[index] ?? noneType]));
     for (let index = 0; index < trailing; index++) substitutions.set(parameters[position + 1 + index], args[boundary + index] ?? noneType);
-    const middle = args.slice(position, boundary).map(item => item ?? noneType);
+    const middle = args.slice(position, boundary);
+    if (defaultValue !== undefined) {
+      if (!(defaultValue instanceof GenericAliasValue && defaultValue.unpacked &&
+          defaultValue.args.items.every(item => isType(item) || item instanceof GenericAliasValue || item instanceof UnionValue)))
+        this.fail("UnsupportedOperationError", "This omitted TypeVarTuple default is outside the adopted profile.", "UNSUPPORTED");
+      middle.push(this.list(defaultValue.args.items));
+    }
     const items = typeArguments.flatMap(item => item instanceof UnpackAliasValue ? middle : [substitutions.get(item) ?? item]);
     this.charge(typeArguments.length + args.length);
-    return this.makeGenericAlias(receiver.origin, this.tuple(items));
+    return this.rebuildVariadicTuple(receiver, template, items);
   }
-  specializeParamSpec(receiver, args, isType) {
+  specializeParamSpec(receiver, args, isType, noneType, defaultValue) {
     const [parameter] = receiver.parameters.items;
-    const template = receiver.args.items;
-    if (!(receiver instanceof GenericAliasValue && receiver.origin instanceof BuiltinValue && receiver.origin.name === "tuple") ||
-        receiver.parameters.items.length !== 1 || parameter.kind !== "ParamSpec" || parameter.evaluators.default ||
-        template.filter(item => item === parameter).length !== 1 ||
-        template.some(item => item !== parameter && !isType(item)))
+    const template = this.variadicTupleTemplate(receiver);
+    const argumentsTemplate = template?.args.items;
+    if (!template || receiver.parameters.items.length !== 1 || parameter.kind !== "ParamSpec" ||
+        argumentsTemplate.filter(item => item === parameter).length !== 1 ||
+        argumentsTemplate.some(item => item !== parameter && !isType(item)))
       this.fail("UnsupportedOperationError", "This ParamSpec alias specialization is outside the adopted profile.", "UNSUPPORTED");
-    if (!args.length) this.fail("TypeError", "Too few arguments for " + this.typeExpressionText(receiver));
-    const first = args[0];
-    const items = args.length === 1 && (first instanceof TupleValue || first instanceof ListValue) ? first.items : args;
-    if (items.some(item => !isType(item)))
+    if (!args.length && defaultValue === undefined) this.fail("TypeError", "Too few arguments for " + this.typeExpressionText(receiver));
+    const first = defaultValue === undefined ? args[0] : defaultValue;
+    const sequence = first instanceof TupleValue || first instanceof ListValue;
+    if (defaultValue !== undefined && !sequence)
+      this.fail("UnsupportedOperationError", "This omitted ParamSpec default is outside the adopted profile.", "UNSUPPORTED");
+    const items = sequence && args.length <= 1 ? first.items : args;
+    if (items.some(item => item !== null && !isType(item)))
       this.fail("UnsupportedOperationError", "This ParamSpec argument is outside the adopted profile.", "UNSUPPORTED");
-    this.charge(items.length + template.length);
-    const normalized = this.tuple(items);
-    return this.makeGenericAlias(receiver.origin, this.tuple(template.map(item => item === parameter ? normalized : item)));
+    this.charge(items.length + argumentsTemplate.length);
+    const normalized = this.tuple(items.map(item => item ?? noneType));
+    return this.rebuildVariadicTuple(receiver, template, argumentsTemplate.map(item => item === parameter ? normalized : item));
   }
-  specializeType(receiver, args, isType, noneType) {
+  specializeType(receiver, args, isType, noneType, defaultValue) {
     const parameters = receiver.parameters.items;
     if (parameters.some(parameter => parameter.kind === "TypeVarTuple"))
-      return this.specializeTypeVarTuple(receiver, args, isType, noneType);
+      return this.specializeTypeVarTuple(receiver, args, isType, noneType, defaultValue);
     if (parameters.some(parameter => parameter.kind === "ParamSpec"))
-      return this.specializeParamSpec(receiver, args, isType);
+      return this.specializeParamSpec(receiver, args, isType, noneType, defaultValue);
     if (!parameters.length) this.fail("TypeError", this.typeExpressionText(receiver) + " is not a generic class");
     if (args.length !== parameters.length) {
       const few = args.length < parameters.length;
@@ -364,6 +391,13 @@ export class ValueRuntime {
       this.limit(length <= VALUE_LIMITS.text, "Type argument tuple representation length budget exceeded.");
       this.charge(length);
       return "(" + parts.join(", ") + (parts.length === 1 ? "," : "") + ")";
+    }
+    if (value instanceof ListValue) {
+      const parts = value.items.map(item => this.typeExpressionText(item, depth + 1));
+      const length = parts.reduce((total, part) => total + part.length + 2, 2);
+      this.limit(length <= VALUE_LIMITS.text, "Type argument list representation length budget exceeded.");
+      this.charge(length);
+      return "[" + parts.join(", ") + "]";
     }
     if (value instanceof GenericAliasValue) {
       const classOrigin = value.origin instanceof ClassValue;

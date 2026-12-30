@@ -1049,9 +1049,45 @@
     },
     {
       "path": "runtime/values.mjs",
-      "site": "this.fail(\"UnsupportedOperationError\", \"Variadic type parameter specialization is outside the adopted profile.\", \"UNSUPPORTED\");",
+      "site": "this.fail(\"UnsupportedOperationError\", \"Starred defaults require a built-in tuple alias in this profile.\", \"UNSUPPORTED\");",
       "owner": "#125",
-      "boundary": "Variadic type parameter specialization"
+      "boundary": "Starred default operands"
+    },
+    {
+      "path": "runtime/values.mjs",
+      "site": "this.fail(\"UnsupportedOperationError\", \"This unpacked type argument requires a TypeVarTuple.\", \"UNSUPPORTED\");",
+      "owner": "#125",
+      "boundary": "Unpacked generic arguments"
+    },
+    {
+      "path": "runtime/values.mjs",
+      "site": "this.fail(\"UnsupportedOperationError\", \"This variadic alias specialization is outside the adopted profile.\", \"UNSUPPORTED\");",
+      "owner": "#125",
+      "boundary": "Tuple-pack specialization"
+    },
+    {
+      "path": "runtime/values.mjs",
+      "site": "this.fail(\"UnsupportedOperationError\", \"This omitted TypeVarTuple default is outside the adopted profile.\", \"UNSUPPORTED\");",
+      "owner": "#125",
+      "boundary": "Tuple-pack default substitution"
+    },
+    {
+      "path": "runtime/values.mjs",
+      "site": "this.fail(\"UnsupportedOperationError\", \"This ParamSpec alias specialization is outside the adopted profile.\", \"UNSUPPORTED\");",
+      "owner": "#125",
+      "boundary": "ParamSpec specialization"
+    },
+    {
+      "path": "runtime/values.mjs",
+      "site": "this.fail(\"UnsupportedOperationError\", \"This omitted ParamSpec default is outside the adopted profile.\", \"UNSUPPORTED\");",
+      "owner": "#125",
+      "boundary": "ParamSpec default substitution"
+    },
+    {
+      "path": "runtime/values.mjs",
+      "site": "this.fail(\"UnsupportedOperationError\", \"This ParamSpec argument is outside the adopted profile.\", \"UNSUPPORTED\");",
+      "owner": "#125",
+      "boundary": "ParamSpec argument normalization"
     }
   ],
   "native_tables": {
