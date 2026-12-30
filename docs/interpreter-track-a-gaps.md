@@ -122,10 +122,11 @@ The optional `annotationlib/1` profile exposes `get_annotations` with VALUE,
 STRING and FORWARDREF for ordinary functions and classes. STRING covers
 names, dotted names, integers, None, Ellipsis, tuples, subscriptions and
 unions in the selected combinations. FORWARDREF retries after NameError
-for bare names and preserves already resolved values. Successful VALUE
-reads use the normal annotation cache. Forward-reference evaluation,
-compound unresolved expressions, alternative namespace inputs and enum
-reflection retain their separate scope under [#125](https://github.com/wispsy/echidnae/issues/125).
+for bare names, tuples and selected builtin alias arguments. Direct reference
+evaluation uses explicit locals and globals or the selected defining owner.
+Each evaluation can see newly bound names. Successful VALUE reads use the
+normal annotation cache. Arbitrary forward expressions, closure-cell
+resolution and enum reflection remain under [#125](https://github.com/wispsy/echidnae/issues/125).
 
 Subscriptions of ordinary generic classes expose the selected origin,
 arguments and free type parameters. Specialization supports trailing type
