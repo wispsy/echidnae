@@ -2436,7 +2436,7 @@ export function valueLayout(value) {
     children: [value.callable, ...value.args, ...value.keywordValues, ...(value.keywordMap === null ? [] : [value.keywordMap])]};
   if (value instanceof FunctionValue) {
     const metadata = [value.identityName, value.identityQualname, value.identityModule, value.builtins, value.closureTuple,
-      value.annotator, value.annotations, value.annotationClass, value.annotationNamespace].filter(item => item != null);
+      value.annotator, value.annotations, value.annotationClass, value.annotationNamespace, value.typeParameters].filter(item => item != null);
     const defaults = [...(Array.isArray(value.positionalDefaults) ? value.positionalDefaults : [value.positionalDefaults]),
       ...(value.keywordDefaults instanceof Map ? value.keywordDefaults.values() : [value.keywordDefaults])].filter(item => item != null);
     return {bytes: 80 + 8 * (value.closure.size + defaults.length + (value.attributes === null ? 0 : 1) + (value.documentation === null ? 0 : 1) + metadata.length),

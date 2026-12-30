@@ -418,37 +418,43 @@ class Parser {
   typeAlias() {
     const start = this.take(), name = this.name();
     if (name.value === "__debug__") this.fail("Cannot bind __debug__.", name);
+    const typeParameters = this.typeParameters();
     const before = this.typeExpression; this.typeExpression = true;
-    let value, unsupportedParameters = false;
+    let value;
+    try { this.expect("="); value = this.expression(); }
+    finally { this.typeExpression = before; }
+    const alias = this.node("TypeAlias", start, {name: name.value, value, parameters: typeParameters?.parameters ?? []});
+    return typeParameters?.variadic ? this.defer("Type alias parameters are not adopted.", alias) : alias;
+  }
+  typeParameters() {
+    if (!this.eat("[")) return null;
+    const before = this.typeExpression; this.typeExpression = true;
     const parameters = [];
+    const names = new Set();
+    let variadic = false, defaultSeen = false;
     try {
-      if (this.eat("[")) {
-        const names = new Set(); let defaultSeen = false;
-        do {
-          const variadic = this.eat("*") || this.eat("**"), parameter = this.name();
-          if (parameter.value === "__debug__") this.fail("Cannot bind __debug__.", parameter);
-          if (names.has(parameter.value)) this.fail("Duplicate type parameter.", parameter);
-          names.add(parameter.value);
-          let bound = null, defaultValue = null;
-          if (variadic) unsupportedParameters = true;
-          if (this.eat(":")) {
-            if (variadic) this.fail("A variadic type parameter cannot have a bound.", parameter);
-            bound = this.expression();
-          }
-          if (this.eat("=")) {
-            defaultSeen = true;
-            if (variadic?.value === "*") this.eat("*");
-            defaultValue = this.expression();
-          } else if (defaultSeen) this.fail("A required type parameter follows a default.", parameter);
-          parameters.push(this.node("TypeParameter", parameter, {name: parameter.value, bound, defaultValue}));
-          if (!this.eat(",")) break;
-        } while (!this.at("]"));
-        this.expect("]");
-      }
-      this.expect("="); value = this.expression();
+      do {
+        const prefix = this.eat("*") || this.eat("**"), parameter = this.name();
+        if (parameter.value === "__debug__") this.fail("Cannot bind __debug__.", parameter);
+        if (names.has(parameter.value)) this.fail("Duplicate type parameter.", parameter);
+        names.add(parameter.value);
+        let bound = null, defaultValue = null;
+        if (prefix) variadic = true;
+        if (this.eat(":")) {
+          if (prefix) this.fail("A variadic type parameter cannot have a bound.", parameter);
+          bound = this.expression();
+        }
+        if (this.eat("=")) {
+          defaultSeen = true;
+          if (prefix?.value === "*") this.eat("*");
+          defaultValue = this.expression();
+        } else if (defaultSeen) this.fail("A required type parameter follows a default.", parameter);
+        parameters.push(this.node("TypeParameter", parameter, {name: parameter.value, bound, defaultValue}));
+        if (!this.eat(",")) break;
+      } while (!this.at("]"));
+      this.expect("]");
     } finally { this.typeExpression = before; }
-    const alias = this.node("TypeAlias", start, {name: name.value, value, parameters});
-    return unsupportedParameters ? this.defer("Type alias parameters are not adopted.", alias) : alias;
+    return {parameters, variadic};
   }
   qualified() {
     let name = this.name().value;
@@ -596,7 +602,7 @@ class Parser {
   }
   definition(decorators = []) {
     const start = this.expect("def"), name = this.definitionName().value;
-    if (this.at("[")) this.unsupported("Generic functions are not adopted.");
+    const typeParameters = this.typeParameters();
     if (!this.at("(")) this.fail("Expected '('.", this.peek(), "SYNTAX", undefined,
       this.tokenDiagnostic("expected '('"));
     this.expect("(");
@@ -621,7 +627,10 @@ class Parser {
     const before = [this.functionDepth, this.loopDepth]; this.functionDepth++; this.loopDepth = 0;
     let body;
     try { body = this.suite(start); } finally { [this.functionDepth, this.loopDepth] = before; }
-    return this.node("Function", start, {name, params, body, ...(returns ? {returns} : {}), ...(decorators.length ? {decorators} : {})}, body.at(-1));
+    const definition = this.node("Function", start, {name, params, body,
+      ...(typeParameters ? {typeParameters: typeParameters.parameters} : {}),
+      ...(returns ? {returns} : {}), ...(decorators.length ? {decorators} : {})}, body.at(-1));
+    return typeParameters?.variadic ? this.defer("Variadic function type parameters are not adopted.", definition) : definition;
   }
   delimitedDiagnostic(message, token, end, joined = false) {
     const syntax = this.diagnostic(message, token.span);

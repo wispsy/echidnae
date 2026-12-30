@@ -16,7 +16,9 @@
     "LA432",
     "LA433",
     "LA435",
-    "LA436"
+    "LA436",
+    "LA447",
+    "LA448"
   ],
   "cases": [
     {
@@ -663,6 +665,35 @@
       "stdout": "Pair[()] tuple[int, str, bool] []\nToo few arguments for tuple[T, U, V]; actual 0, expected at least 1\nretry []\ntuple[int, str, T] ['U', 'V'] True True\ntuple[bool, int, T] ['U', 'V']\nstr | T ['U', 'V']\ntuple[B, float]\n",
       "profiles": [
         "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "generic-ordinary-function-scopes",
+      "stage": "LA447",
+      "source": "T = 'outside'\ndef factory(payload):\n    def read[T, U](value=T):\n        def inner():\n            return T, U, payload\n        return value, inner\n    return read\nfirst = factory('first')\nsecond = factory('second')\ndefault, closure = first()\nt, u, payload = closure()\nprint(T, t, u, payload, default is t)\nprint(first()[1]()[0] is t, second()[1]()[0] is t)\ndef shadow[T](T):\n    return T\nprint(shadow(3))\n",
+      "stdout": "outside T U first False\nTrue False\n3\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "generic-function-parameter-order-and-lazy-signatures",
+      "stage": "LA448",
+      "source": "T = str\ndef make(value):\n    def select[T, U](left: T, right: U) -> (value, Later):\n        return T, U, left, right\n    value += 1\n    return select\nselect = make(4)\nt, u = select.__type_params__\nprint(T is str, t.__name__, u.__name__, select.__type_params__ is select.__type_params__)\ntry:\n    select.__annotations__\nexcept NameError:\n    print('retry')\nLater = 7\nannotations = select.__annotations__\nprint(annotations['left'] is t, annotations['right'] is u, annotations['return'])\nLater = 9\nprint(select.__annotations__ is annotations, select(1, 2)[:2] == (t, u), len(make.__type_params__))\n",
+      "stdout": "True T U True\nretry\nTrue True (5, 7)\nTrue True 0\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "generic-method-class-annotation-and-decorators",
+      "stage": "LA448",
+      "source": "events = []\ndef decorator():\n    events.append('evaluate')\n    def decorate(function):\n        events.append(function.__type_params__[0])\n        return function\n    return decorate\nclass Record:\n    T = 'class'\n    Element = int\n    @decorator()\n    def method[T](self, value: T = T) -> Element:\n        return T, value\nt, = Record.method.__type_params__\nprint(Record.method.__qualname__, events[0], events[1] is t)\nannotations = Record.method.__annotations__\nprint(annotations['value'], annotations['return'] is int, Record().method()[0] is t, Record().method()[1])\n",
+      "stdout": "Record.method evaluate True\nclass True True class\n",
+      "profiles": [
         "classes-source/1"
       ]
     }

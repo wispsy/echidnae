@@ -96,3 +96,13 @@ references created by substitution, and alternate evaluation formats remain unde
 | A4 standard library | Measure the selected `json`, `math` and seeded `random.Random` APIs, then select later collection, iteration and typing APIs from real workloads. | Keep a per-module API register with exact signatures, import/resource closure, diagnostics, notices and target results. [#126](https://github.com/wispsy/echidnae/issues/126) |
 | A4 packages | Probe a pinned downstream pure-Python use distinct from the standard-library palette. | Record original and reduced source, exact entry points, independent execution, offline behavior and omitted dependencies. [#128](https://github.com/wispsy/echidnae/issues/128) |
 | A5 support claim | Reconcile the full declared Python 3.14 scope, with browser host restrictions and native extension ABI recorded explicitly. | Account for supported, refused, divergent and untested cases in a versioned inventory. Evaluate release readiness against its installed-artifact and host gates. [#600](https://github.com/wispsy/echidnae/issues/600), [#36](https://github.com/wispsy/echidnae/issues/36) |
+
+
+Ordinary generic functions in both profiles bind fresh type parameters for
+each declaration. The body and deferred signature capture their declaration
+scope. Argument defaults and decorators evaluate in the surrounding scope.
+Decorators receive the completed function with its ordered
+`__type_params__` tuple. The
+[installed type-parameter report](../examples/interpreter_type_parameter_report.py)
+covers bounds, constraints, defaults and a deferred generic signature.
+Variadic type parameters and async definitions retain their separate scope.
