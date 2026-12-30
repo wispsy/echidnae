@@ -10,7 +10,7 @@ export class ResourceError extends Error {
 
 // Deterministic logical allocation accounting; physical reclamation uses host GC.
 export class MemoryArena {
-  #records = new Map();
+  #records = new Set();
   #pins = new Map();
   #external = new Map();
   #scopes = [];
@@ -75,7 +75,7 @@ export class MemoryArena {
 
   collect(extraRoots = [], {probe = null, replacement = null, extraBytes = 0, cleanup = false, validateOnly = false} = {}) {
     this.active();
-    const pending = [...extraRoots], records = new Map();
+    const pending = [...extraRoots], records = new Set(), unowned = [];
     let bytes = extraBytes, objects = 0, work = 0;
     const scope = this.#scopes.at(-1);
     const charge = (amount = 1) => {
@@ -102,11 +102,14 @@ export class MemoryArena {
         if (records.has(value)) continue;
         const owner = owners.get(value);
         if (owner && owner !== this) this.fail("STALE_HANDLE", "ReferenceError", "Value belongs to another memory arena.");
+        if (!owner) unowned.push(value);
         const layout = replacement?.value === value ? replacement : valueLayout(value);
         bytes += layout.bytes; objects++;
-        records.set(value, layout.bytes);
-        // Avoid an unbounded spread/recursive traversal of cyclic graphs.
-        for (const child of layout.children) { charge(); pending.push(child); }
+        records.add(value);
+        // Charge the outgoing edges together. They require no callbacks or
+        // value inspection until the traversal visits their targets.
+        if (layout.children.length) charge(layout.children.length);
+        for (const child of layout.children) pending.push(child);
       } else {
         const layout = valueLayout(value);
         if (layout.work) charge(layout.work);
@@ -121,9 +124,8 @@ export class MemoryArena {
     if (validateOnly) return this.stats();
     for (const [integer, identity] of this.#integerIdentities) if (!records.has(identity)) this.#integerIdentities.delete(integer);
     for (const value of this.#records.keys()) if (!records.has(value)) this.#reclaimed++;
-    for (const value of records.keys()) {
-      if (!owners.has(value)) { owners.set(value, this); this.#allocations++; }
-    }
+    for (const value of unowned) owners.set(value, this);
+    this.#allocations += unowned.length;
     this.#records = records;
     this.#bytes = bytes;
     this.#peak = Math.max(this.#peak, bytes);
@@ -135,7 +137,7 @@ export class MemoryArena {
     this.collect([], {probe: {bytes, children}});
     const value = create();
     owners.set(value, this);
-    this.#records.set(value, bytes);
+    this.#records.add(value);
     this.#allocations++;
     return value;
   }
