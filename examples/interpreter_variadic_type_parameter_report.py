@@ -1,0 +1,21 @@
+def declare():
+    def select[T, *Ts, **P](value: T) -> (Ts, P):
+        return value
+
+    return select
+
+
+class Record[*Items, **Signature]:
+    pass
+
+
+type Arguments[*Ts = tuple[int], **P = [str]] = (Ts, P)
+
+first, second = declare(), declare()
+T, Ts, P = first.__type_params__
+print(first(7), first.__annotations__["value"] is T)
+print(first.__annotations__["return"][0] is Ts, first.__annotations__["return"][1] is P)
+print(Ts is second.__type_params__[1], [p.__name__ for p in Record.__type_params__])
+items, signature = Arguments.__type_params__
+print(Arguments.__value__[0] is items, Arguments.__value__[1] is signature)
+print(items.__default__, signature.__default__[0] is str)

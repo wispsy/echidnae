@@ -93,6 +93,19 @@ python scripts/qualify_spatial_ui_renderer.py /path/to/spatial-ui /path/to/insta
 ```
 
 
+### Offline live record
+
+The `spatial-ui-live/1` profile keeps the pinned `spatial_ui.live`
+module byte for byte. It provides selected REST and form declarations,
+the existing bounded path regex, and compact UTF-8 JSON output.
+The [live record corpus](../tests/fixtures/interpreter/spatial-ui-live.json)
+compares construction and retry-limit rejection with the original Spatial UI
+0.2.1 wheel. It also checks the finite JSON output independently.
+
+Full `ResourceSpec` declaration composition exceeds the current work budget.
+HTTP transport, form-event admission, and original and reduced renderer
+acceptance remain separate from the live-record check.
+
 ### Renderer resource qualification
 
 The renderer comparison snapshots `static/runtime.js` and `static/live.js`

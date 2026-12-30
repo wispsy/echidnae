@@ -5,6 +5,7 @@ import {Peer, CONSOLE_LIMITS, application, capabilities, limits, record, exact, 
   failure, exception, readText, sourceValue, textValue, diagnostic, checkError} from "./browser-protocol.mjs";
 
 export const WORKER_QUANTUM = 512;
+const CLOCK_CHECK_INTERVAL = 256;
 
 // Ports make the same state machine usable by a browser Worker and unit tests.
 export function attachInterpreterWorker(port) {
@@ -43,8 +44,13 @@ export function attachInterpreterWorker(port) {
       if (state === "closed" || token.cancelled) throw exception(failure("CANCELLED", "Run cancelled.", "host", "HostError"));
       session = new ModuleSession(registry, {memoryLimits: {maxBytes: peer.limits.memory_bytes,
         maxObjects: peer.limits.memory_objects, maxFrames: peer.limits.memory_frames}});
+      // Graph traversal charges every edge. Read the clock periodically within
+      // that work and unconditionally between quanta and before the reply.
+      let workChecks = 0;
+      const executionCancelled = () => token.cancelled ||
+        (++workChecks % CLOCK_CHECK_INTERVAL === 0 && cancelled());
       const activation = session.start({maxSteps: peer.limits.execution_steps, maxWork: peer.limits.execution_work,
-        maxDepth: peer.limits.memory_frames, shouldCancel: cancelled}, text => {
+        maxDepth: peer.limits.memory_frames, shouldCancel: executionCancelled}, text => {
         points += Array.from(text).length;
         if (points > peer.limits.output_codepoints) throw exception(failure("QUOTA", "Console output budget exceeded.", "runtime", "ExecutionLimitError"));
         stdout += text;

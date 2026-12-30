@@ -22,7 +22,8 @@
     "LA450",
     "LA451",
     "LA456",
-    "LA457"
+    "LA457",
+    "LA460"
   ],
   "cases": [
     {
@@ -734,6 +735,35 @@
       "source": "events = []\ndef default():\n    events.append('default')\n    return Later\nclass Packet[T, U = default(), V = T]:\n    def __init__(self, value):\n        self.value = value\n\nt, u, v = Packet.__type_params__\ntry:\n    Packet[int]\nexcept NameError:\n    print('retry', events)\nLater = str\nalias = Packet[int]\nprint(alias.__args__ == (int, str, t), alias.__parameters__ == (t,), events)\nfully = alias[bytes]\nprint(fully.__args__ == (int, str, bytes), callable(fully))\nitem = fully(value=7)\nprint(item.value, type(item) is Packet, item.__orig_class__ is fully)\nclass Child(alias):\n    pass\nprint(Child.__bases__[0] is Packet, Child.__orig_bases__[0] is alias)\nprint(Child.__parameters__ == (t,), Child[int].__args__ == (int,))\nclass Slots[T]:\n    __slots__ = ()\nprint(hasattr(Slots[int](), '__orig_class__'))\n",
       "stdout": "retry ['default']\nTrue True ['default', 'default']\nTrue True\n7 True True\nTrue True\nTrue True\nFalse\n",
       "profiles": [
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "variadic-type-parameter-metadata",
+      "stage": "LA460",
+      "source": "def read[T, *Ts, **P]():\n    return T, Ts, P\nT, Ts, P = read.__type_params__\nprint(T.__class__.__name__, Ts.__class__.__name__, P.__class__.__name__)\nprint(read()[0] is T, read()[1] is Ts, read()[2] is P)\nprint(Ts.__name__, P.__name__, P.__infer_variance__, P.__bound__)\nprint(Ts.has_default(), P.has_default(), Ts.__default__ is P.__default__)\n",
+      "stdout": "TypeVar TypeVarTuple ParamSpec\nTrue True True\nTs P True None\nFalse False True\n",
+      "profiles": [
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "variadic-type-parameter-defaults",
+      "stage": "LA460",
+      "source": "def bind():\n    print('default')\n    return [int]\ndef read[*Ts = tuple[int], **P = bind()]():\n    return Ts, P\nTs, P = read()\nprint(Ts.has_default(), P.has_default())\nprint(Ts.__default__)\nprint(P.__default__[0] is int)\nprint(P.__default__[0] is int)\n",
+      "stdout": "True True\ntuple[int]\ndefault\nTrue\nTrue\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "variadic-lazy-default-retry",
+      "stage": "LA460",
+      "source": "type Alias[**P = Later] = P\nP, = Alias.__type_params__\ntry:\n    print(P.__default__)\nexcept NameError:\n    print('missing')\nLater = [int]\nprint(P.__default__ is Later, Alias.__value__ is P)\n",
+      "stdout": "missing\nTrue True\n",
+      "profiles": [
+        "core-source/1",
         "classes-source/1"
       ]
     }

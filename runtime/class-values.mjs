@@ -707,18 +707,21 @@ export class ClassRuntime {
       if (name === "__class__") return value(this.typeOf(receiver));
       if (name === "__name__") return value(receiver.name);
       if (name === "__module__") return value(this.values.string([116, 121, 112, 105, 110, 103]));
-      if (name === "__infer_variance__") return value(true);
-      if (name === "__covariant__" || name === "__contravariant__") return value(false);
-      if (name === "has_default") return value(this.make(BoundMethodValue, this.builtin("TypeVar.has_default"), receiver));
-      if (name.startsWith("evaluate_") && Object.hasOwn(receiver.evaluators, name.slice(9)))
-        return value(receiver.evaluators[name.slice(9)]);
-      if (["__bound__", "__constraints__", "__default__"].includes(name)) {
+      if (receiver.kind !== "TypeVarTuple") {
+        if (name === "__infer_variance__") return value(true);
+        if (name === "__covariant__" || name === "__contravariant__") return value(false);
+      }
+      if (name === "has_default") return value(this.make(BoundMethodValue, this.builtin(receiver.kind + ".has_default"), receiver));
+      const fields = receiver.kind === "TypeVar" ? ["bound", "constraints", "default"] :
+        receiver.kind === "ParamSpec" ? ["bound", "default"] : ["default"];
+      if (name.startsWith("evaluate_") && fields.includes(name.slice(9))) return value(receiver.evaluators[name.slice(9)]);
+      if (name.startsWith("__") && name.endsWith("__") && fields.includes(name.slice(2, -2))) {
         const field = name.slice(2, -2);
         if (Object.hasOwn(receiver.cached, field)) return value(receiver.cached[field]);
         if (receiver.evaluators[field]) return {kind: "call", callable: this.builtin("type-var-" + field), args: [receiver]};
         return value(field === "default" ? this.builtin("NoDefault") : null);
       }
-      this.fail("AttributeError", "'typing.TypeVar' object has no attribute '" + name + "'");
+      this.fail("AttributeError", "'typing." + receiver.kind + "' object has no attribute '" + name + "'");
     }
     if (receiver instanceof TypeAliasValue) {
       if (name === "__class__") return value(this.typeOf(receiver));
