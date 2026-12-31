@@ -1580,7 +1580,10 @@
         "tests/fixtures/interpreter/annotations.json:type-alias-subscription-and-metadata",
         "tests/fixtures/interpreter/annotations.json:generic-alias-nested-type-substitution",
         "tests/fixtures/interpreter/annotations.json:type-parameter-lazy-bound-and-constraints",
-        "tests/fixtures/interpreter/annotations.json:generic-alias-specialization-defaults-in-order"
+        "tests/fixtures/interpreter/annotations.json:generic-alias-specialization-defaults-in-order",
+        "tests/fixtures/interpreter/annotations.json:installed-nested-variadic-defaults",
+        "tests/fixtures/interpreter/annotations.json:installed-paramspec-class",
+        "tests/fixtures/interpreter/annotations.json:installed-typevartuple-class"
       ]
     },
     {
@@ -2316,7 +2319,10 @@
         "INT-PKG-01"
       ],
       "probes": [],
-      "evidence": []
+      "evidence": [
+        "tests/fixtures/interpreter/renderer-text.json:renderer-text-composed-installed",
+        "tests/fixtures/interpreter/spatial-ui-live.json:spatial-ui-original-live-record"
+      ]
     },
     {
       "id": "browser-capabilities",
