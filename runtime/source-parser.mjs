@@ -269,7 +269,7 @@ class Parser {
       if (this.at("if")) return [this.branch()];
       if (this.at("while") || this.at("for")) return [this.loop()];
       if (this.at("try")) return [this.attempt()];
-      if (this.at("with") && this.classes) return [this.withStatement()];
+      if (this.classes && (this.at("with") || this.at("async") && this.peek(1).value === "with")) return [this.withStatement()];
       if (this.matchHeader()) return [this.matchStatement()];
       if (["class", "async", "with", "@"].some(value => this.at(value))) this.unsupported(this.classes ?
         "Async and context managers require later stages." : "Classes, async, context managers and decorators are not adopted.");
@@ -1164,7 +1164,10 @@ class Parser {
     }
   }
   withStatement() {
-    const start = this.expect("with"), grouped = this.groupedWithItems(), items = [];
+    const asynchronous = !!this.eat("async"), start = asynchronous ? this.previous : this.peek();
+    this.expect("with");
+    if (asynchronous && !this.coroutineBody) this.fail("'async with' outside async function", start);
+    const grouped = this.groupedWithItems(), items = [];
     if (grouped) this.take();
     do {
       if (this.at("yield")) this.fail("Expected a with-item expression.");
@@ -1175,7 +1178,7 @@ class Parser {
     } while (this.eat(",") && !(grouped && this.at(")")));
     if (grouped) this.expect(")");
     const body = this.suite(start);
-    return this.node("With", start, {items, body}, body.at(-1));
+    return this.node("With", start, {items, body, ...(asynchronous ? {asynchronous} : {})}, body.at(-1));
   }
   attempt() {
     const start = this.expect("try"), body = this.suite(start), handlers = [];

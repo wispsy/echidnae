@@ -265,3 +265,17 @@ In npm, use `verifyLibraries` and `compileSelectedModules` from
 `@echidnae/python` to compose an explicit registry with a verified profile.
 Declare imports in each source record and close the resulting session and
 registry after use.
+
+### Whole-package ASGI lifespan checkpoint
+
+The CPython 3.14.7 oracle opens and closes the real pinned package's ASGI
+adapter without a listening server. Original and reduced runs agree on
+startup, shutdown, restart, rejection of invalid event order, release of
+the worker and loop, and both resource digests.
+
+The interpreter compiles the pinned ASGI module after adding owned async
+context managers. The full registry still fails before import or
+execution. Both variants reach the 4,096-instruction compile limit in
+`spatial_ui.table_binding` at line 451. The package initializer imports
+that module even for a lifespan-only request. Full-package acceptance
+also requires the explicit resource and server import contracts.

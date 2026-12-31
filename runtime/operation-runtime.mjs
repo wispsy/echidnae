@@ -3387,12 +3387,14 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             callTask(plan.callable, plan.args, [], [], site, continuation("invoke", {args: hookArgs, keywords: [], keywordValues: [], after: target, depth}), depth);
           continue;
         }
-        if (task.kind === "unary" && ["with-exit", "with-enter"].includes(task.operation)) {
+        if (task.kind === "unary" && ["with-exit", "with-enter", "async-with-exit", "async-with-enter"].includes(task.operation)) {
           state.temporaries = operationRoots(task);
-          if (values.isView(task.value)) hard("UNSUPPORTED", "UnsupportedOperationError", "Native memoryview context methods remain under #117.");
-          const type = classes.typeOf(task.value), name = task.operation === "with-exit" ? "__exit__" : "__enter__";
+          const asynchronous = task.operation.startsWith("async-");
+          if (!asynchronous && values.isView(task.value)) hard("UNSUPPORTED", "UnsupportedOperationError", "Native memoryview context methods remain under #117.");
+          const type = classes.typeOf(task.value), method = task.operation.endsWith("exit") ? "exit" : "enter";
+          const name = "__" + (asynchronous ? "a" : "") + method + "__";
           const entry = classes.lookup(type, name);
-          if (!entry.found) python("TypeError", "'" + type.name + "' object does not support the context manager protocol (missed " + name + " method)");
+          if (!entry.found) python("TypeError", "'" + type.name + "' object does not support the " + (asynchronous ? "asynchronous " : "") + "context manager protocol (missed " + name + " method)");
           const plan = classes.bindAttribute(entry.value, task.value, type);
           task = plan.kind === "value" ? valueTask(plan.value, site, completion) : callTask(plan.callable, plan.args, [], [], site, completion);
           continue;

@@ -239,8 +239,9 @@ export function verifyFunctions(program) {
         else if (op === "for" || modern && op === "for-iterator") {
           length = 5; if (!writable(arg)) fail("For target requires a writable binding.");
           blockRef(extra, "expression"); blockRef(instruction[3], "statement"); blockRef(instruction[4], "statement");
-        } else if (classes && op === "with") {
+        } else if (classes && ["with", "async-with"].includes(op)) {
           length = 3;
+          if (op === "async-with" && !fn.coroutine) fail("Async with requires coroutine bytecode.");
           if (arg !== null && !writable(arg)) fail("With target requires a writable binding.");
           blockRef(extra, "statement");
         } else if (op === "try") {
@@ -263,7 +264,7 @@ export function verifyFunctions(program) {
         } else if (!(BINARY.has(op) || UNARY.has(op) || (classes && op === "build-slice") || ["display", "pop", "dup", "swap", "setitem", "slice", "end", "return", "raise", "reraise", "break", "continue"].includes(op))) fail("Unknown function opcode.");
         if (op === "display" && (!modern || program.mode !== "single" || functionIndex !== 0)) fail("Display requires interactive source code.");
         if (instruction.length !== length || (kind === "class" && op === "return") ||
-            (block.kind === "expression" && ["return", "break", "continue", "if", "while", "for", "for-iterator", "try", "with"].includes(op))) fail("Invalid operands or expression control flow.");
+            (block.kind === "expression" && ["return", "break", "continue", "if", "while", "for", "for-iterator", "try", "with", "async-with"].includes(op))) fail("Invalid operands or expression control flow.");
         return Object.freeze(instruction.map((value, index) => op === "try" && index === 2 ?
           Object.freeze(value.map(handler => Object.freeze([Array.isArray(handler[0]) ? Object.freeze([...handler[0]]) : handler[0], handler[1], handler[2], sourceSpan(handler[3])]))) :
           Array.isArray(value) ? Object.freeze([...value]) : value));
@@ -276,7 +277,7 @@ export function verifyFunctions(program) {
           ["build-string", "build-template"].includes(op) ? arg : op === "build-interpolation" ? 4 :
           ["make-generic-type-alias", "annotation-forward-alias"].includes(op) ? 2 :
           op === "make-type-var" ? Number(!!(extra & 3)) + Number(!!(extra & 4)) :
-          UNARY.has(op) || ["unpack-type-default", "unpack-type-parameter", "make-generic-base", "make-type-alias", "capture-annotation-namespace", "install-annotations", "check-annotation-format", "format-value", "convert-value", "match-sequence", "match-mapping-shape", "yield", "yield-from", "await", "attribute-get", "attribute-delete", "module-get", "import-from", "store", "display", "pop", "dup", "if", "with", "jump-if-false", "return", "raise"].includes(op) ? 1 : 0;
+          UNARY.has(op) || ["unpack-type-default", "unpack-type-parameter", "make-generic-base", "make-type-alias", "capture-annotation-namespace", "install-annotations", "check-annotation-format", "format-value", "convert-value", "match-sequence", "match-mapping-shape", "yield", "yield-from", "await", "attribute-get", "attribute-delete", "module-get", "import-from", "store", "display", "pop", "dup", "if", "with", "async-with", "jump-if-false", "return", "raise"].includes(op) ? 1 : 0;
         if (before < needs) fail("Reachable function stack underflow.");
         if (["end", "return", "raise", "raise-from", "reraise", "break", "continue"].includes(op)) {
           if (before !== (op === "end" ? Number(block.kind === "expression") : needs)) fail("Block completion requires an exact stack height.");
@@ -284,7 +285,7 @@ export function verifyFunctions(program) {
         }
         const after = before + (op === "dict-insert" ? -2 : ["list-push", "list-extend", "dict-merge", "set-insert", "set-extend", "make-generic-type-alias"].includes(op) ? -1 : op === "assertion-error" ? 1 - needs : ["call-argument", "call-star", "call-mapping", "call-keyword"].includes(op) ? -1 : ["class", "class-meta", "class-keywords", "function-defaults", "make-type-var"].includes(op) ? 1 - needs : op === "attribute-set" ? -1 : ["const", "load", "load-ellipsis", "load-class-type-parameters", "annotation-forward-mode", "annotation-forward-ref", "function", "dup", "import"].includes(op) ? 1 :
           BINARY.has(op) || CONSTRUCT.has(op) || ["annotation-forward-alias", "build-string", "build-template", "build-interpolation", "format-with-spec", "call", "setitem", "slice", "build-slice", "match-mapping-keys", "match-mapping-rest", "match-class"].includes(op) ? 1 - needs :
-          ["attach-annotations", "attach-type-parameters", "install-annotations", "check-annotation-format", "store", "display", "pop", "if", "with", "jump-if-false"].includes(op) ? -1 : 0);
+          ["attach-annotations", "attach-type-parameters", "install-annotations", "check-annotation-format", "store", "display", "pop", "if", "with", "async-with", "jump-if-false"].includes(op) ? -1 : 0);
         if (after > FUNCTION_LIMITS.stack) fail("Function stack exceeds 256 values.");
         const targets = op === "jump" ? [arg] : op === "jump-if-false" ? [arg, at + 1] : [at + 1];
         for (const target of targets) {
@@ -321,7 +322,7 @@ export function verifyFunctions(program) {
         if (op === "if") { control(a, loop); control(b, loop); }
         if (op === "while") { control(a, loop); control(b, true); control(c, loop); }
         if (["for", "for-iterator"].includes(op)) { control(b, loop); control(c, true); control(d, loop); }
-        if (op === "with") control(b, loop);
+        if (op === "with" || op === "async-with") control(b, loop);
         if (op === "try") {
           control(a, loop); for (const handler of b) { if (!Array.isArray(handler[0])) control(handler[0], loop); control(handler[2], loop); }
           if (c !== null) control(c, loop); if (d !== null) control(d, loop);

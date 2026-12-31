@@ -30,5 +30,11 @@ sends resume an owned await iterator. A completed coroutine cannot resume.
 with `--target node` or `--target browser`, each with `--parked` for forced
 collection at execution boundaries.
 
-Async generators, async iteration, async context managers, coroutine
+Async generators, async iteration, coroutine
 reflection, event-loop primitives, and host awaitables have separate gates.
+
+Owned async context managers are also covered in `classes-source/1`.
+The driver resolves the exit method first, awaits entry and exit, and passes
+the original exception and traceback to exit before applying suppression.
+The reference corpus includes an entry and exit that both suspend, a missing
+exit method, and a non-awaitable entry result.

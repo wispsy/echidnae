@@ -1105,12 +1105,12 @@ class Compiler {
         else if (value.kind === "With") {
           if (value.items.length >= FUNCTION_LIMITS.depth) this.fail("With nesting budget exceeded.", value, "COMPILE_BUDGET");
           const [{manager, target}, ...remaining] = value.items;
-          const body = remaining.length ? [{kind: "With", span: remaining[0].manager.span, items: remaining, body: value.body}] : value.body;
+          const body = remaining.length ? [{...value, span: remaining[0].manager.span, items: remaining}] : value.body;
           const generalTarget = target && target.kind !== "Name";
           const binding = generalTarget ? this.temporary(scope, target) : target?.name ?? null;
           const statements = generalTarget ? [{kind: "WithBinding", span: target.span, target, binding}, ...body] : body;
           expr(manager);
-          emit(value, "with", binding, makeBlock(statements));
+          emit(value, value.asynchronous ? "async-with" : "with", binding, makeBlock(statements));
         }
         else if (value.kind === "WithBinding") {
           const before = new Set(scope.locals), span = value.span;

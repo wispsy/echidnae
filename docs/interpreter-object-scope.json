@@ -215,7 +215,7 @@
     },
     {
       "path": "runtime/operation-runtime.mjs",
-      "site": "if (values.isView(task.value)) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Native memoryview context methods remain under #117.\");",
+      "site": "if (!asynchronous && values.isView(task.value)) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Native memoryview context methods remain under #117.\");",
       "owner": "#117",
       "boundary": "Native memoryview entry and release on exit have a separate contract."
     },
