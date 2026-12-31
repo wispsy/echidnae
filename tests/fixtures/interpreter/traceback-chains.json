@@ -5,7 +5,8 @@
   "reference_version": "3.14.7",
   "implemented_stages": [
     "LA522",
-    "LA537"
+    "LA537",
+    "LA539"
   ],
   "cases": [
     {
@@ -35,6 +36,15 @@
       },
       "notes": [
         "replacement kept"
+      ],
+      "chain": [
+        {
+          "kind": "cause",
+          "type": "TypeError",
+          "message": "selected cause",
+          "notes": [],
+          "frames": []
+        }
       ]
     },
     {
@@ -50,7 +60,8 @@
         }
       ],
       "predecessor": null,
-      "notes": []
+      "notes": [],
+      "chain": []
     },
     {
       "id": "traceback-chain-implicit",
@@ -69,7 +80,21 @@
         "type": "LookupError",
         "message": "selected context"
       },
-      "notes": []
+      "notes": [],
+      "chain": [
+        {
+          "kind": "context",
+          "type": "LookupError",
+          "message": "selected context",
+          "notes": [],
+          "frames": [
+            {
+              "function": "<module>",
+              "line": 2
+            }
+          ]
+        }
+      ]
     },
     {
       "id": "traceback-chain-cyclic",
@@ -84,12 +109,13 @@
         }
       ],
       "predecessor": null,
-      "notes": []
+      "notes": [],
+      "chain": []
     },
     {
       "id": "traceback-chain-two-hop",
       "stage": "LA537",
-      "source": "def original():\n    error = KeyError('root')\n    error.add_note('root note')\n    raise error\n\ndef intermediate():\n    try:\n        original()\n    except KeyError as caught:\n        error = TypeError('middle')\n        error.add_note('middle note')\n        raise error from caught\n\ntry:\n    intermediate()\nexcept TypeError:\n    raise ValueError('outer')\n",
+      "source": "def original():\n    error = RuntimeError('root')\n    error.add_note('root note')\n    raise error\n\ndef intermediate():\n    try:\n        original()\n    except RuntimeError as caught:\n        error = TypeError('middle')\n        error.add_note('middle note')\n        raise error from caught\n\ntry:\n    intermediate()\nexcept TypeError:\n    raise ValueError('outer')\n",
       "stdout": "",
       "error_type": "ValueError",
       "error_frames": [
@@ -125,8 +151,8 @@
         },
         {
           "kind": "cause",
-          "type": "KeyError",
-          "message": "'root'",
+          "type": "RuntimeError",
+          "message": "root",
           "notes": [
             "root note"
           ],
@@ -203,6 +229,55 @@
               "line": 7
             }
           ]
+        }
+      ]
+    },
+    {
+      "id": "traceback-chain-export-limit",
+      "stage": "LA539",
+      "source": "error = ValueError(\"base\")\nfor index in range(6):\n    outer = TypeError(str(index))\n    outer.__cause__ = error\n    error = outer\nraise error\n",
+      "stdout": "",
+      "error_type": "TypeError",
+      "error_frames": [
+        {
+          "function": "<module>",
+          "line": 6
+        }
+      ],
+      "predecessor": {
+        "kind": "cause",
+        "type": "TypeError",
+        "message": "4"
+      },
+      "notes": [],
+      "chain": [
+        {
+          "kind": "cause",
+          "type": "TypeError",
+          "message": "4",
+          "notes": [],
+          "frames": []
+        },
+        {
+          "kind": "cause",
+          "type": "TypeError",
+          "message": "3",
+          "notes": [],
+          "frames": []
+        },
+        {
+          "kind": "cause",
+          "type": "TypeError",
+          "message": "2",
+          "notes": [],
+          "frames": []
+        },
+        {
+          "kind": "cause",
+          "type": "TypeError",
+          "message": "1",
+          "notes": [],
+          "frames": []
         }
       ]
     }

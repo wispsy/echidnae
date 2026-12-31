@@ -40,7 +40,8 @@ export async function runExecutionRequest(request) {
       phase: error.phase || 'execute', message: error.message, location: error.location || null,
       traceback: error.traceback || [], ...(error.notes ? {notes: error.notes} : {}), context: error.context || null, cause: error.cause || null,
       suppressContext: error.suppressContext === true,
-      ...(error.predecessor ? {predecessor: error.predecessor} : {})}, stats: session?.stats() || null,
+      ...(error.predecessor ? {predecessor: error.predecessor} : {}),
+      ...(error.chain ? {chain: error.chain} : {})}, stats: session?.stats() || null,
       steps: session?.context.steps ?? 0, work: session?.context.work ?? 0};
   } finally {
     session?.close(); registry?.close();

@@ -35,12 +35,13 @@ function showError(error){
   const value=error.detail||error;
   const at=value.location?' ('+value.location.filename+':'+value.location.line+':'+value.location.column+')':'';
   byId('status').textContent=(value.type||error.name||'Error')+': '+value.message+at;
-  const frames=(value.frames||[]).map(frame=>frame.function+(frame.location?' at '+frame.location.filename+':'+frame.location.line:''));
-  const predecessor=value.predecessor;
-  const chain=predecessor?[predecessor.type+': '+predecessor.message,'',predecessor.kind==='cause'
-    ?'The above exception was the direct cause of the following exception:'
-    :'During handling of the above exception, another exception occurred:','']:[];
-  byId('diagnostic').textContent=[...chain,...frames,...(value.notes||[])].join('\\n');
+  const frames=items=>(items||[]).map(frame=>frame.function+(frame.location?' at '+frame.location.filename+':'+frame.location.line:''));
+  const predecessors=value.chain||(value.predecessor?[value.predecessor]:[]);
+  const chain=predecessors.slice().reverse().flatMap(item=>[
+    ...frames(item.frames),item.type+': '+item.message,...(item.notes||[]),'',
+    item.kind==='cause'?'The above exception was the direct cause of the following exception:'
+      :'During handling of the above exception, another exception occurred:','']);
+  byId('diagnostic').textContent=[...chain,...frames(value.frames),...(value.notes||[])].join('\\n');
 }
 let config;
 function start(){

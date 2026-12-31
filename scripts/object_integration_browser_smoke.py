@@ -70,11 +70,13 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                         for case in corpus['cases']:
                             run(case['source'], case['stdout'], case['error_type'])
                             expected = []
-                            if prior := case['predecessor']:
+                            for prior in reversed(case['chain']):
+                                expected.extend(f"{frame['function']} at sources/app.py:{frame['line']}"
+                                                for frame in prior['frames'])
                                 relation = ('The above exception was the direct cause of the following exception:'
                                             if prior['kind'] == 'cause' else
                                             'During handling of the above exception, another exception occurred:')
-                                expected.extend([f"{prior['type']}: {prior['message']}", '', relation, ''])
+                                expected.extend([f"{prior['type']}: {prior['message']}", *prior['notes'], '', relation, ''])
                             expected.extend(f"{frame['function']} at sources/app.py:{frame['line']}"
                                             for frame in case['error_frames'])
                             expected.extend(case['notes'])

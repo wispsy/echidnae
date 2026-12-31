@@ -680,3 +680,9 @@ An explicit cause has priority. An unsuppressed context supplies the
 summary when no cause is present. A suppressed context or direct self-link
 adds no preceding summary. The selected final traceback still shows the
 retained source frames and stored text notes after link replacement.
+
+The console can include four visible predecessor summaries. Each carries
+up to eight source frames and four text notes. The runtime walks visible
+causes and contexts by identity and stops before repeating a link. The
+console shows predecessors oldest first, followed by retained frames and
+notes from the final error.
