@@ -592,6 +592,7 @@ class Compiler {
     }
     const fn = {name: isModule ? "<module>" : node.name, qualname: scope.qualname, params,
       locals: [], free: [...scope.free].sort(nameOrder), body: null, blocks: [],
+      ...(node.coroutine ? {coroutine: true} : {}),
       ...(this.classes ? {kind: isModule ? "module" : isClass ? "class" : "function"} : {}),
       ...(scope.globals.size ? {globals: [...scope.globals].sort()} : {}),
       ...(scope.nonlocals.size ? {nonlocals: [...scope.nonlocals].sort()} : {})};

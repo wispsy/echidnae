@@ -521,16 +521,14 @@
     {
       "id": "async-functions",
       "source": "async def f(): return 7\nprint(callable(f))\n",
-      "classification": "deferred",
+      "classification": "supported",
       "reference": {
         "stdout": "True\n",
         "error_type": null
       },
       "engine": {
-        "stdout": "",
-        "error_type": null,
-        "code": "UNSUPPORTED",
-        "phase": "parse"
+        "stdout": "True\n",
+        "error_type": null
       }
     },
     {

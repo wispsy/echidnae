@@ -33,7 +33,7 @@ class Parser {
     this.classes = this.languageProfile === "classes-source/1";
     this.tokens = this.lexed.tokens; this.filename = this.lexed.filename; this.index = 0;
     this.previous = this.tokens[0]; this.work = this.lexed.stats.work; this.nodes = 0; this.depth = 0;
-    this.functionDepth = 0; this.loopDepth = 0; this.heights = new WeakMap();
+    this.functionDepth = 0; this.loopDepth = 0; this.coroutineBody = false; this.heights = new WeakMap();
     this.refusal = null; this.typeExpression = false; this.grouped = new WeakSet();
     this.nativeRanges = new WeakMap(); this.groupRanges = new WeakMap();
     this.completedCompound = false;
@@ -264,7 +264,7 @@ class Parser {
         this.fail("Unexpected indentation.", token, "SYNTAX", "IndentationError", syntax);
       }
       if (this.at("@") && this.classes) return [this.decorated()];
-      if (this.at("def")) return [this.definition()];
+      if (this.at("def") || this.asyncDefinition()) return [this.definition()];
       if (this.at("class") && this.classes) return [this.classDefinition()];
       if (this.at("if")) return [this.branch()];
       if (this.at("while") || this.at("for")) return [this.loop()];
@@ -596,14 +596,17 @@ class Parser {
       }
       this.take();
     }
-    if (this.at("def")) return this.definition(decorators);
+    if (this.at("def") || this.asyncDefinition()) return this.definition(decorators);
     if (this.at("class")) return this.classDefinition(decorators);
     if (this.at("async")) this.unsupported("Async definitions require a later stage.");
     this.fail("Decorators require a function or class definition.", this.peek(), "SYNTAX", undefined,
       ["eof", "dedent"].includes(this.peek().kind) ? undefined : this.tokenDiagnostic("invalid syntax"));
   }
+  asyncDefinition() { return this.classes && this.at("async") && this.peek(1).value === "def"; }
   definition(decorators = []) {
-    const start = this.expect("def"), name = this.definitionName().value;
+    const coroutine = !!this.eat("async"), start = coroutine ? this.previous : this.peek();
+    this.expect("def");
+    const name = this.definitionName().value;
     const typeParameters = this.typeParameters();
     if (!this.at("(")) this.fail("Expected '('.", this.peek(), "SYNTAX", undefined,
       this.tokenDiagnostic("expected '('"));
@@ -626,10 +629,11 @@ class Parser {
         throw error;
       }
     }
-    const before = [this.functionDepth, this.loopDepth]; this.functionDepth++; this.loopDepth = 0;
+    const before = [this.functionDepth, this.loopDepth, this.coroutineBody];
+    this.functionDepth++; this.loopDepth = 0; this.coroutineBody = coroutine;
     let body;
-    try { body = this.suite(start); } finally { [this.functionDepth, this.loopDepth] = before; }
-    const definition = this.node("Function", start, {name, params, body,
+    try { body = this.suite(start); } finally { [this.functionDepth, this.loopDepth, this.coroutineBody] = before; }
+    const definition = this.node("Function", start, {name, params, body, ...(coroutine ? {coroutine} : {}),
       ...(typeParameters ? {typeParameters: typeParameters.parameters} : {}),
       ...(returns ? {returns} : {}), ...(decorators.length ? {decorators} : {})}, body.at(-1));
     return definition;
@@ -878,10 +882,10 @@ class Parser {
       }
       this.fail("Expected a lambda body.", this.peek(), "SYNTAX", undefined, syntax);
     }
-    const before = [this.functionDepth, this.loopDepth, this.typeExpression];
-    this.functionDepth++; this.loopDepth = 0; this.typeExpression = false;
+    const before = [this.functionDepth, this.loopDepth, this.typeExpression, this.coroutineBody];
+    this.functionDepth++; this.loopDepth = 0; this.typeExpression = false; this.coroutineBody = false;
     let value;
-    try { value = this.expression(); } finally { [this.functionDepth, this.loopDepth, this.typeExpression] = before; }
+    try { value = this.expression(); } finally { [this.functionDepth, this.loopDepth, this.typeExpression, this.coroutineBody] = before; }
     return this.node("Lambda", start, {name: "<lambda>", params, body: [this.node("Return", value, {value}, value)]}, value);
   }
   classDefinition(decorators = []) {
@@ -1279,6 +1283,7 @@ class Parser {
         const start = this.take();
         if (this.typeExpression) this.fail("Yield cannot occur in an annotation scope.", start);
         if (!this.functionDepth) this.fail("Yield outside a function.", start);
+        if (this.coroutineBody) this.unsupported("Async generators require a separate stage.", start);
         const delegate = !!this.eat("from");
         const bare = this.ending() || this.at(")") || formattedField && ["}", ":", "!", "="].some(token => this.at(token));
         const value = !delegate && bare ? null : this.expressionList();

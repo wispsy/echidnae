@@ -1621,9 +1621,9 @@
     },
     {
       "id": "async-language",
-      "status": "deferred",
-      "scope": "Native coroutine/await semantics, async iteration/generators/context managers and bounded scheduling/cancellation.",
-      "gaps": "Parked ownership, cooperative worker quanta/live output/cancellation and module-events/1 persistent callback queues are implemented. Native coroutine/await syntax, async protocols and awaited host capabilities remain deferred; host Promises are not Python coroutines.",
+      "status": "partial",
+      "scope": "Classes-source/1 creates owned coroutines with deferred bodies, ordinary argument binding and closures, explicit send and close, and result and exception transport.",
+      "gaps": "Await, async generators, async iteration, async context managers and awaited host capabilities have separate gates.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -1637,8 +1637,8 @@
         "async-generator"
       ],
       "evidence": [
-        "tests/fixtures/interpreter/callbacks.json:persistent-global-state",
-        "tests/fixtures/interpreter/callbacks.json:source-errors-and-recovery"
+        "tests/fixtures/interpreter/coroutines.json:factory-defers-body-and-retains-captures",
+        "tests/fixtures/interpreter/coroutines.json:unstarted-close-and-first-send"
       ]
     },
     {

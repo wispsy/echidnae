@@ -1,6 +1,6 @@
 import {ARITHMETIC_SLOTS, NATIVE_PROTOCOL_KEYS, ORDERING_SLOTS} from "./class-policy.mjs";
 import {verifyFunctions} from "./function-bytecode.mjs";
-import {GeneratorValue, FrameValue, FrameLocalsValue, Cell, Environment, environmentCell, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
+import {GeneratorValue, CoroutineValue, SuspendedFunctionValue, FrameValue, FrameLocalsValue, Cell, Environment, environmentCell, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
 import {ClassRuntime, CONTAINER_METHODS, CONTAINER_METHOD_NAMES} from "./class-values.mjs";
 import {ValueRuntime, valueLayout, IteratorValue, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, GENERIC_ALIAS_ORIGINS, TEMPLATE_TYPE_NAMES} from "./values.mjs";
 import {MemoryArena} from "./memory.mjs";
@@ -550,7 +550,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
   const enter = (callable, bindings, callsite = null, completion = null, executable = callable) => {
     if (state.frames.length >= Math.min(maxDepth, memory.limits.maxFrames - 1) || memory.stats().frames >= memory.limits.maxFrames) python("RecursionError", "maximum recursion depth exceeded");
     const fn = executable.pool.code.functions[executable.index];
-    const saved = executable instanceof GeneratorValue ? executable.reflector : null;
+    const saved = executable instanceof SuspendedFunctionValue ? executable.reflector : null;
     const frame = {fn, callable, pool: executable.pool, index: executable.index, closure: executable.closure,
       locals: saved?.locals ?? (executable.index === 0 ? callable.globals.cells : new Map()), reflector: saved, parent: state.frames.at(-1) ?? null,
       inlineFrames: [], inlineVersion: 0, inlineParent: null, currentSite: null, active: true,
@@ -707,13 +707,15 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
         receiver: generator, type: value, after: completion,
       }));
     }
-    if (generator.status === "running") python("ValueError", "generator already executing");
+    const coroutine = generator instanceof CoroutineValue, kind = coroutine ? "coroutine" : "generator";
+    if (generator.status === "running") python("ValueError", kind + " already executing");
     if (mode === "throw") {
       if (value instanceof BuiltinValue && Object.hasOwn(EXCEPTIONS, value.name)) value = allocate(ExceptionValue, value.name, [], "");
       if (!(value instanceof ExceptionValue)) python("TypeError", "exceptions must derive from BaseException");
     }
     const fresh = generator.status === "created";
-    if (fresh && mode === "send" && value !== null) python("TypeError", "can't send non-None value to a just-started generator");
+    if (fresh && mode === "send" && value !== null) python("TypeError", "can't send non-None value to a just-started " + kind);
+    if (coroutine && generator.status === "closed" && mode !== "close") python("RuntimeError", "cannot reuse already awaited coroutine");
     if (generator.status === "closed" || fresh && mode !== "send") {
       if (fresh && mode === "throw") addTrace(value, definitionSite(generator));
       if (generator.reflector) { generator.reflector.raw.active = false; generator.reflector.back = null; generator.reflector = null; }
@@ -918,7 +920,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
         generator.status = "closed"; generator.frame = null; generator.callable = null; generator.closure = null; generator.bindings.clear();
         if (signal.kind === "raise" && isException(returned, "StopIteration")) {
           const original = returned;
-          returned = exception("RuntimeError", "generator raised StopIteration");
+          returned = exception("RuntimeError", (generator instanceof CoroutineValue ? "coroutine" : "generator") + " raised StopIteration");
           mutate(returned, () => {
             const before = [returned.context, returned.cause, returned.suppressContext];
             returned.context = original; returned.cause = original; returned.suppressContext = true;
@@ -1313,7 +1315,8 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
               if (frame.pool.code.version !== 5) hard("UNSUPPORTED", "UnsupportedOperationError", "Generator reflection requires classes-source/1");
               read(attributeTask(receiver, arg, summary(frame, cursor)));
             }
-          } else if (receiver instanceof ExceptionValue && frame.pool.code.version === 5 && (receiver.type || arg !== "args" && arg !== "value"))
+          } else if (receiver instanceof CoroutineValue) read(attributeTask(receiver, arg, summary(frame, cursor)));
+          else if (receiver instanceof ExceptionValue && frame.pool.code.version === 5 && (receiver.type || arg !== "args" && arg !== "value"))
             read(attributeTask(receiver, arg, summary(frame, cursor)));
           else if (receiver instanceof ExceptionValue && arg === "args") stack.push(classes.exceptionArgs(receiver));
           else if (receiver instanceof ExceptionValue && receiver.nativeFields?.has(arg)) stack.push(classes.exceptionField(receiver, arg));

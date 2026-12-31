@@ -52,10 +52,12 @@ export function verifyFunctions(program) {
     const namespaceFields = classes ? ["namespace", "namespaceCells"].filter(key => Object.hasOwn(fn, key)) : [];
     const classFields = classes ? ["staticAttributes", "firstLine"].filter(key => Object.hasOwn(fn, key)) : [];
     const docFields = classes && Object.hasOwn(fn, "doc") ? ["doc"] : [];
+    const coroutineFields = classes && Object.hasOwn(fn, "coroutine") ? ["coroutine"] : [];
     const annotationFields = classes && Object.hasOwn(fn, "annotationStrings") ? ["annotationStrings"] : [];
-    fields(fn, ["name", "qualname", "params", "locals", "free", "body", "blocks", ...(classes ? ["kind"] : []), ...scopeFields, ...namespaceFields, ...docFields, ...annotationFields, ...classFields]);
+    fields(fn, ["name", "qualname", "params", "locals", "free", "body", "blocks", ...(classes ? ["kind"] : []), ...scopeFields, ...namespaceFields, ...docFields, ...annotationFields, ...classFields, ...coroutineFields]);
     const kind = classes ? fn.kind : functionIndex === 0 ? "module" : "function";
     if (!["module", "function", "class"].includes(kind) || (functionIndex === 0) !== (kind === "module")) fail("Invalid function/class body kind.");
+    if (coroutineFields.length && (kind !== "function" || fn.coroutine !== true)) fail("Coroutine metadata requires a function body.");
     const staticAttributes = Object.hasOwn(fn, "staticAttributes") ? names(fn.staticAttributes, validName) : null;
     if (Object.hasOwn(fn, "firstLine") && (!["class", "function"].includes(kind) || !integer(fn.firstLine, 1000000) || fn.firstLine < 1)) fail("Invalid definition line.");
     if (staticAttributes && kind !== "class") fail("Static attribute metadata requires a class body.");
@@ -186,7 +188,10 @@ export function verifyFunctions(program) {
         }
         else if (classes && ["match-mapping-keys", "match-mapping-rest"].includes(op)) {}
         else if (modern && ["yield", "yield-from", "list-push", "list-extend", "list-to-tuple", "dict-merge", "dict-insert", "set-insert", "set-extend"].includes(op)) {
-          if (["yield", "yield-from"].includes(op) && (functionIndex === 0 || kind === "class")) fail("Yield requires a function body.");
+          if (["yield", "yield-from"].includes(op)) {
+            if (functionIndex === 0 || kind === "class") fail("Yield requires a function body.");
+            if (fn.coroutine) fail("Coroutine bytecode cannot yield directly.");
+          }
         }
         else if (classes && ["make-generic-base", "load-class-type-parameters"].includes(op)) {
           if (op === "load-class-type-parameters" && kind !== "class") fail("Class type parameters require a class body.");
@@ -324,7 +329,7 @@ export function verifyFunctions(program) {
     };
     control(fn.body, false);
     if (reached.size !== blocks.length) fail("Function contains an unreferenced block.");
-    return Object.freeze({name: fn.name, qualname: fn.qualname, params: Object.freeze(params), locals, free, body: fn.body, blocks: Object.freeze(blocks), ...(classes ? {kind} : {}), ...Object.fromEntries(scopeFields.map(key => [key, key === "globals" ? globals : nonlocals])), ...(namespace ? {namespace} : {}), ...(namespaceCells ? {namespaceCells} : {}), ...(docFields.length ? {doc: fn.doc} : {}), ...(annotationStrings ? {annotationStrings} : {}), ...(staticAttributes ? {staticAttributes} : {}), ...(Object.hasOwn(fn, "firstLine") ? {firstLine: fn.firstLine} : {})});
+    return Object.freeze({name: fn.name, qualname: fn.qualname, params: Object.freeze(params), locals, free, body: fn.body, blocks: Object.freeze(blocks), ...(classes ? {kind} : {}), ...(fn.coroutine ? {coroutine: true} : {}), ...Object.fromEntries(scopeFields.map(key => [key, key === "globals" ? globals : nonlocals])), ...(namespace ? {namespace} : {}), ...(namespaceCells ? {namespaceCells} : {}), ...(docFields.length ? {doc: fn.doc} : {}), ...(annotationStrings ? {annotationStrings} : {}), ...(staticAttributes ? {staticAttributes} : {}), ...(Object.hasOwn(fn, "firstLine") ? {firstLine: fn.firstLine} : {})});
   });
   for (const fn of functions) if (fn.namespace) {
     const group = new Set([fn]);
