@@ -126,16 +126,22 @@ never a performance assertion or a substitute for running the complete gate.
 
 ## Fast development and merge policy
 
-Run the smallest meaningful local checks for the behavior being changed. A
-Track A task should run its affected CPython, Node and Chromium comparisons
-locally, with installed checks when it changes packaging or the console. Use
-one integrated milestone for six to twelve related LA tasks, with focused PRs
-for review and the complete relevant local regression run on their final tip.
-Verify the reviewed tip once on private Ubuntu x64, macOS arm64 and Windows
-x64 with the [reviewed qualification workflow](https://github.com/wispsy/runner-pilot/actions/workflows/toolchain-reviewed.yml).
-The private run covers focused Node/oracle and installed distribution checks.
-Run Chromium locally for the runtime sources and wheel-built offline console.
-Attach the reviewed commit, tree and run to the constituent PRs before merging.
+Use the smallest meaningful local checks for a Track A task. Run its affected
+CPython, Node and Chromium comparisons, with installed checks for packaging
+and console changes.
+
+Qualify the integrated batch on Ubuntu x64, macOS arm64 and Windows x64 with
+the [private reviewed workflow](https://github.com/wispsy/runner-pilot/actions/workflows/toolchain-reviewed.yml).
+Supply the PR number, original main, head and tree, plus the preceding branch
+head for a stack. Use the receipt to check which affected groups, dependent
+consumers and startup, memory and lock smokes ran on each platform.
+
+Select `checkpoint` for cumulative regressions and distribution qualification.
+The path selector also escalates shared interpreter, fixture and uncertain
+packaging changes. For verified documentation-only metadata changes the
+batch rebuilds and installs the distributions, verifies their documentation
+URLs and builds the Sphinx site. Reused tool archives must match their
+pinned digests. Each receipt records fresh results and omitted groups.
 
 Manual CI dispatch defaults to regression coverage. It runs every Node test,
 core and classes source drivers with parked execution where adopted, browser
@@ -155,8 +161,8 @@ to the PR targeting main. Check each squash head and verify that the root PR
 has the qualified tree and the expected main base before merging it. Qualify
 any changed tree before merging. Passing descendant evidence covers its
 ancestors at the same tree and base. Verify exact final main once through the
-private workflow and compare its per-platform artifact hashes with the
-integrated receipts. Reserve additional runs for changed trees, failed lanes
+private workflow using the exact main commit. For a batch that produced
+artifacts, compare each platform’s new hashes with its reviewed receipt. Reserve additional runs for changed trees, failed lanes
 and release qualification.
 
 Re-run affected checks when implementation changes, conflicts require edits,
