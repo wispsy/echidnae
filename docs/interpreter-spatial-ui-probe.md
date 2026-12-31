@@ -235,9 +235,12 @@ identity and dispatch, invalid placement, and missing input errors.
 The packed npm client and the wheel's cached Chromium assets replay
 the same cases without network access.
 
-The renderer fixture uses the normal module-session API with 8,192
-accounted objects and the existing byte and work ceilings. The selected
-workload takes 33.5 million work units. The ordinary layout console uses
-its existing limits. Table rendering, the ASGI package entry, and
-general self-referential dataclass field introspection retain separate
-coverage.
+The renderer fixture uses the default module-session allowance of 4,096
+accounted objects. At the former 8,192-object allowance, a local Node trace
+measured 4,645 retained objects in each variant. After sharing synthetic
+namespace keys within the arena, both variants reach 3,971 objects at a
+successful trace and use about 27.1 million work units. Reports include the
+module and kind of directly identifiable retained owners, with separate
+counts for shared and unattributed owners. They also record the zero-owner
+state after close. Table rendering, the ASGI package entry, and general
+self-referential dataclass field introspection retain separate coverage.
