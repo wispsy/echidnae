@@ -168,3 +168,10 @@ retains the old allocation until an exact trace, and includes prospective
 bytes, new object counts and current roots before publication. Unknown
 references, exhausted headroom and periodic checkpoints still force a
 full trace. The execution fixtures retain revision-24 observations.
+
+Revision 26 shares internally synthesized namespace keys within the same
+arena. The index adds an accounted byte cost to each shared key. A trace
+removes its entry when the last owner disappears. Explicit keys keep their
+supplied identities, and misses still preflight allocation. The eight
+composed drain, step and parked cases preserve instruction counts, output,
+diagnostics and teardown. The execution fixtures retain revision-25 counters.
