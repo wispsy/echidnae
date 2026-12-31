@@ -162,6 +162,9 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
     ["grid-layout:original", "grid-layout:reduced"]);
   const layoutHelper = layoutPrograms
     ? readFileSync(resolve(root, "runtime/layout-qualification.mjs"), "utf8") : "";
+  const renderer = layoutPath ? JSON.parse(readFileSync(layoutPath.replace(/\.json$/, ".renderer.json"), "utf8")) : null;
+  const rendererHelper = renderer
+    ? readFileSync(resolve(root, "runtime/renderer-qualification.mjs"), "utf8") : "";
   writeFileSync(resolve(temporary, "check.mjs"), `
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
@@ -198,6 +201,21 @@ for (const item of ${JSON.stringify(layoutPrograms ?? [])}) {
     ordinary.registry.close();
     for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(ordinarySession.stats()[key], 0, key);
   }
+}
+${rendererHelper}
+const renderer = ${JSON.stringify(renderer)};
+if (renderer) {
+  const base = new URL('./node_modules/@echidnae/python/lib/', import.meta.url);
+  const {verifyLibraries} = await import(new URL('library-selection.mjs', base));
+  const {compileSelectedModules} = await import(new URL('source-modules.mjs', base));
+  const libraries = libraryProfile('spatial-ui-renderer/1').modules.map(({name, package: isPackage, imports, source, notice}) => ({
+    name, package: isPackage, imports, source: readFileSync(new URL(source.path, base), 'utf8'),
+    notice: readFileSync(new URL(notice.path, base), 'utf8'),
+  }));
+  const reports = await replayRenderers(renderer, libraries, {verifyLibraries, compileSelectedModules, ModuleSession});
+  assert.deepEqual(reports.map(item => item.id).sort(), ['ordinary-renderer:original', 'ordinary-renderer:reduced']);
+  for (const item of reports) assert.deepEqual(item.output, renderer.expected, item.id);
+  console.log('Installed npm renderer matched CPython for both variants');
 }
 const result = await runSourceRequest({modules: [{name:'app', package:false, imports:[], notice:'Installed package fixture', source:'print(sorted([3, 1, 2]))\\n'}]});
 assert.equal(result.ok, true, JSON.stringify(result.error));

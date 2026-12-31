@@ -660,8 +660,12 @@ def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=No
                     variants, report['renderer_entry_inventory'], prerequisites, interpreter_target, channel)
                 composed = composed_renderer_cases(variants, inventory, original_entry['result'])
                 report['ordinary_renderer'] = interpreter_composed_renderer(composed, interpreter_target, channel)
-                if renderer_programs:
-                    renderer_programs.write_text(json.dumps(composed, indent=2) + '\n', encoding='utf-8')
+                output_path = renderer_programs or (layout_programs.with_suffix('.renderer.json') if layout_programs else None)
+                if output_path:
+                    manifest = {**composed, 'cases': [
+                        {key: value for key, value in case.items() if key not in ('libraries', 'profile', 'measureWork')}
+                        for case in composed['cases']]}
+                    output_path.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
                 report['interpreter_closure'] = interpreter_closure(sources, interpreter_target, channel)
                 report['interpreter_stages'] = interpreter_stages(programs, interpreter_target, channel)
             if layout_programs:
