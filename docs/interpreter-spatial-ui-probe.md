@@ -274,11 +274,13 @@ startup, shutdown, restart, rejection of invalid event order, release of
 the worker and loop, and both resource digests.
 
 The interpreter compiles the pinned ASGI module after adding owned async
-context managers. The full registry still fails before import or
-execution. Both variants reach the 4,096-instruction compile limit in
-`spatial_ui.table_binding` at line 451. The package initializer imports
-that module even for a lifespan-only request. Full-package acceptance
-also requires the explicit resource and server import contracts.
+context managers. Both versions of `spatial_ui.table_binding` require
+4,930 instructions. The whole-package probe uses an explicit 8,192-instruction
+allowance for that module and grants the pinned `importlib.metadata` source.
+Default source compilation retains its 4,096-instruction limit. The first
+unavailable import in both variants is now `inspect` in
+`spatial_ui.components` line 3. Full-package acceptance still requires the
+remaining explicit library, server and lifecycle host contracts.
 
 An isolated resource fixture exercises the exact `files(...).joinpath(...).read_bytes()`
 expression in Node and Chromium. Its two explicit byte grants are built only

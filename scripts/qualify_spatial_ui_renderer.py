@@ -246,9 +246,19 @@ def interpreter_package_closure(variants, external_imports, target, channel):
     entry = {'name': 'app', 'package': False, 'imports': ['spatial_ui'],
              'notice': 'Spatial UI renderer package import probe.',
              'source': 'from spatial_ui import Grid, at, html, render\nprint("renderer imports ready")\n'}
-    cases = [{'id': variant, 'modules': [entry, *modules],
-              'compileOptions': {'languageProfile': 'classes-source/1'}}
-             for variant, modules in variants.items()]
+    notice = (ROOT / 'runtime/licenses/POCKET-PYTHON.txt').read_text(encoding='utf-8')
+    metadata = [{'name': name, 'package': not name.endswith('.metadata'), 'imports': [],
+                 'notice': notice, 'source': (ROOT / path).read_text(encoding='utf-8')}
+                for name, path in (('importlib', 'runtime/library/importlib/__init__.py'),
+                                   ('importlib.metadata', 'runtime/library/importlib/metadata.py'))]
+    cases = [
+        {'id': variant, 'modules': [entry, *metadata, *[
+            {**module, 'imports': [*module['imports'], 'importlib.metadata']}
+            if module['name'] == 'spatial_ui' else module for module in modules]],
+         'compileOptions': {'languageProfile': 'classes-source/1',
+                            'moduleInstructionLimits': {'spatial_ui.table_binding': 8192}}}
+        for variant, modules in variants.items()
+    ]
     host, observations = run_interpreter_cases(cases, target, channel)
     results = {}
     for variant, result in observations.items():

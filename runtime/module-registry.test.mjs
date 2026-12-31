@@ -130,3 +130,29 @@ test("closing registries drops assets and rejects every subsequent lookup", asyn
     () => registry.record("app"), () => registry.program("app"), () => registry.asset("LICENSES/project.txt"),
     () => registry.parents("app"), () => registry.resolve("app", "pkg.helper")]) assert.throws(read, {code: "STALE_REGISTRY"});
 });
+
+test("explicit instruction allowances apply to named modules and survive verification", async () => {
+  const {compileSourceModules} = await import("./source-modules.mjs");
+  const {ModuleSession} = await import("./module-session.mjs");
+  const source = "value = 0\n" + "value = value + 1\n".repeat(1050);
+  const units = [
+    {name: "app", package: false, imports: ["large"], source: "from large import value\n", notice: "Fixture"},
+    {name: "large", package: false, imports: [], source, notice: "Fixture"},
+  ];
+  const languageProfile = "classes-source/1";
+  await assert.rejects(compileSourceModules(units, {languageProfile}), {code: "COMPILE_BUDGET"});
+  await assert.rejects(compileSourceModules(units, {languageProfile, moduleInstructionLimits: {missing: 8192}}), {code: "UNSUPPORTED"});
+  await assert.rejects(compileSourceModules(units, {languageProfile, moduleInstructionLimits: {large: 8193}}), TypeError);
+  const {registry} = await compileSourceModules(units, {languageProfile, moduleInstructionLimits: {large: 8192}});
+  const session = new ModuleSession(registry);
+  try {
+    assert.equal(registry.program("app").maxInstructions, undefined);
+    assert.equal(registry.program("large").maxInstructions, 8192);
+    session.run();
+    assert.deepEqual(session.read("value"), {type: "int", value: "1050"});
+  } finally {
+    session.close();
+    registry.close();
+  }
+  for (const key of ["bytes", "objects", "roots", "frames", "external"]) assert.equal(session.stats()[key], 0);
+});

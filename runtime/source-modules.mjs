@@ -9,7 +9,7 @@ const moduleName = value => typeof value === "string" && value.length <= 192 && 
 const failure = (message, code = "UNSUPPORTED") => { throw new SourceError(code, message, {filename: "<registry>", phase: "registry"}); };
 const hash = async bytes => Array.from(new Uint8Array(await crypto.subtle.digest("SHA-256", bytes)), byte => byte.toString(16).padStart(2, "0")).join("");
 
-export async function compileSourceModules(input, {entry = "app", ...options} = {}) {
+export async function compileSourceModules(input, {entry = "app", moduleInstructionLimits = {}, ...options} = {}) {
   if (!Array.isArray(input) || input.length < 1 || input.length > REGISTRY_LIMITS.modules || !moduleName(entry)) failure("Expected bounded explicit source modules and entry identity.");
   const names = new Set();
   // Snapshot every caller-owned record, grant and byte view before any await.
@@ -25,6 +25,10 @@ export async function compileSourceModules(input, {entry = "app", ...options} = 
       source: typeof item.source === "string" ? item.source : new Uint8Array(item.source)};
   });
   if (!names.has(entry)) failure("Entry module is not supplied.");
+  if (!moduleInstructionLimits || typeof moduleInstructionLimits !== "object" || Array.isArray(moduleInstructionLimits) ||
+      Object.keys(moduleInstructionLimits).some(name => !names.has(name)))
+    failure("Instruction allowances require explicit registry module names.");
+  const instructionLimits = new Map(Object.entries(moduleInstructionLimits));
   for (const item of modules) {
     if (item.imports.some(name => !names.has(name))) failure("An import grant names a module outside the supplied registry.");
     const parts = item.name.split(".");
@@ -45,7 +49,8 @@ export async function compileSourceModules(input, {entry = "app", ...options} = 
   const compiled = modules.map(item => {
     const filename = "sources/" + item.name.replaceAll(".", "/") + (item.package ? "/__init__.py" : ".py");
     if (workLeft < 1) failure("Registry compilation work budget exceeded.", "COMPILE_BUDGET");
-    const result = compileSource(item.source, {...options, filename, maxWork: workLeft});
+    const result = compileSource(item.source, {...options, filename, maxWork: workLeft,
+      ...(instructionLimits.has(item.name) ? {maxInstructions: instructionLimits.get(item.name)} : {})});
     workLeft -= result.stats.work;
     totalBytes += result.stats.bytes + result.stats.bytecodeBytes + encoder.encode(item.notice).byteLength;
     if (totalBytes > REGISTRY_LIMITS.totalBytes) failure("Registry compilation byte budget exceeded.", "COMPILE_BUDGET");
