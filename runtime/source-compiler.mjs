@@ -1,6 +1,6 @@
 import {parseSource, freezeSourceTree} from "./source-parser.mjs";
 import {SourceError, SOURCE_LIMITS, syntaxDiagnostic} from "./source-tokens.mjs";
-import {verifyFunctions, FUNCTION_LIMITS} from "./function-bytecode.mjs";
+import {verifyFunctions, FUNCTION_LIMITS, MAX_MODULE_INSTRUCTIONS} from "./function-bytecode.mjs";
 import {allowsClassSpecial} from "./class-policy.mjs";
 import {isPythonIdentifier} from "./source-identifiers.mjs";
 import {GENERIC_ALIAS_ORIGINS, ValueRuntime} from "./values.mjs";
@@ -20,6 +20,11 @@ class Compiler {
     this.parsed = parsed; this.options = options; this.work = parsed.stats.work;
     this.classes = parsed.languageProfile === "classes-source/1";
     this.program = {format: "pocket-python-bytecode", version: this.classes ? 5 : 4, constants: [], functions: [], ...(options.mode ? {mode: options.mode} : {})};
+    this.maxInstructions = options.maxInstructions ?? FUNCTION_LIMITS.instructions;
+    if (!Number.isSafeInteger(this.maxInstructions) || this.maxInstructions < 1 || this.maxInstructions > MAX_MODULE_INSTRUCTIONS ||
+        this.maxInstructions > FUNCTION_LIMITS.instructions && (!this.classes || options.mode))
+      throw new TypeError("Invalid module instruction allowance.");
+    if (this.maxInstructions > FUNCTION_LIMITS.instructions) this.program.maxInstructions = this.maxInstructions;
     this.constants = new Map(); this.scopes = []; this.scopeOf = new WeakMap(); this.annotatorOf = new WeakMap();
     this.declarationFactories = new WeakMap(); this.imports = [];
     this.instructions = 0; this.blocks = 0; this.tempSerial = 0;
@@ -614,7 +619,7 @@ class Compiler {
       fn.blocks.push(block);
       const emit = (site, ...instruction) => {
         this.charge(site);
-        if (++this.instructions > FUNCTION_LIMITS.instructions) this.fail("Instruction budget exceeded.", site, "COMPILE_BUDGET");
+        if (++this.instructions > this.maxInstructions) this.fail("Instruction budget exceeded.", site, "COMPILE_BUDGET");
         instructions.push(instruction); spans.push(site.span); return instructions.length - 1;
       };
       const pushNone = site => emit(site, "const", this.constant(NONE, site));
@@ -1105,12 +1110,12 @@ class Compiler {
         else if (value.kind === "With") {
           if (value.items.length >= FUNCTION_LIMITS.depth) this.fail("With nesting budget exceeded.", value, "COMPILE_BUDGET");
           const [{manager, target}, ...remaining] = value.items;
-          const body = remaining.length ? [{kind: "With", span: remaining[0].manager.span, items: remaining, body: value.body}] : value.body;
+          const body = remaining.length ? [{...value, span: remaining[0].manager.span, items: remaining}] : value.body;
           const generalTarget = target && target.kind !== "Name";
           const binding = generalTarget ? this.temporary(scope, target) : target?.name ?? null;
           const statements = generalTarget ? [{kind: "WithBinding", span: target.span, target, binding}, ...body] : body;
           expr(manager);
-          emit(value, "with", binding, makeBlock(statements));
+          emit(value, value.asynchronous ? "async-with" : "with", binding, makeBlock(statements));
         }
         else if (value.kind === "WithBinding") {
           const before = new Set(scope.locals), span = value.span;

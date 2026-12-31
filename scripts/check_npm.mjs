@@ -170,7 +170,7 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
   writeFileSync(resolve(temporary, "check.mjs"), `
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {compileProfileSource, libraryProfile, ModuleSession, runSourceRequest} from '@echidnae/python';
+import {compileProfileSource, compileSelectedModules, libraryProfile, verifyLibraries, ModuleSession, runSourceRequest} from '@echidnae/python';
 ${layoutHelper}
 for (const item of ${JSON.stringify(layoutPrograms ?? [])}) {
   const profile = 'spatial-ui-layout/1';
@@ -208,16 +208,15 @@ ${rendererHelper}
 const renderer = ${JSON.stringify(renderer)};
 if (renderer) {
   const base = new URL('./node_modules/@echidnae/python/lib/', import.meta.url);
-  const {verifyLibraries} = await import(new URL('library-selection.mjs', base));
-  const {compileSelectedModules} = await import(new URL('source-modules.mjs', base));
   const libraries = libraryProfile('spatial-ui-renderer/1').modules.map(({name, package: isPackage, imports, source, notice}) => ({
     name, package: isPackage, imports, source: readFileSync(new URL(source.path, base), 'utf8'),
     notice: readFileSync(new URL(notice.path, base), 'utf8'),
   }));
-  const reports = await replayRenderers(renderer, libraries, {verifyLibraries, compileSelectedModules, ModuleSession});
-  assert.deepEqual(reports.map(item => item.id).sort(), ['ordinary-renderer:original', 'ordinary-renderer:reduced']);
-  for (const item of reports) assert.deepEqual(item.output, renderer.expected, item.id);
-  console.log('Installed npm renderer matched CPython for both variants');
+  const reports = await replayRenderers(renderer, libraries, {verifyLibraries, compileSelectedModules, ModuleSession, qualifyLayout});
+  const expected = new Map(renderer.flatMap(workload => workload.cases.map(item => [item.id, workload.expected])));
+  assert.deepEqual(reports.map(item => item.id).sort(), [...expected.keys()].sort());
+  for (const item of reports) assert.deepEqual(item.output, expected.get(item.id), item.id);
+  console.log('Installed npm ordinary, responsive, table and ASGI lifespan workloads matched CPython for both variants');
 }
 const result = await runSourceRequest({modules: [{name:'app', package:false, imports:[], notice:'Installed package fixture', source:'print(sorted([3, 1, 2]))\\n'}]});
 assert.equal(result.ok, true, JSON.stringify(result.error));

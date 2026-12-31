@@ -44,3 +44,8 @@ class SplitResult(tuple):
 
 def urlsplit(url, scheme='', allow_fragments=True):
     return SplitResult(*_renderer_urlsplit(url, scheme, bool(allow_fragments)))
+
+
+
+def quote(*args, **kwargs):
+    raise RuntimeError('URL quoting is outside this selected profile.')
