@@ -39,7 +39,8 @@
     "LA520",
     "LA521",
     "LA534",
-    "LA535"
+    "LA535",
+    "LA536"
   ],
   "cases": [
     {
@@ -963,6 +964,15 @@
       "stage": "LA535",
       "source": "calls = []\ndef load():\n    calls.append('load')\n    return Later\n\nclass Handler[*Ts = *load()]:\n    pass\n\nprint(Handler[(),].__args__ == ((),), calls)\ntry:\n    Handler[()]\nexcept NameError as error:\n    print(error.name, calls)\nLater = tuple[int, str]\nfirst = Handler[()]\nLater = tuple[bytes]\nprint(first.__args__ == (int, str), first is Handler[()], calls)\nprint(Handler[bytes].__args__ == (bytes,), Handler[int, str] == first)\n",
       "stdout": "True []\nLater ['load']\nTrue True ['load', 'load']\nTrue True\n",
+      "profiles": [
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "installed-typevartuple-class",
+      "stage": "LA536",
+      "source": "class Handler[*Args = *tuple[int, str]]:\n    pass\n\nomitted = Handler[()]\nexplicit = Handler[(),]\ndirect = Handler[int, str]\nprint(omitted.__args__ == (int, str), omitted.__origin__ is Handler)\nprint(explicit.__args__ == ((),), explicit is Handler[(),])\nprint(omitted is Handler[()], omitted is direct, omitted == direct)\n",
+      "stdout": "True True\nTrue True\nTrue False True\n",
       "profiles": [
         "classes-source/1"
       ]
