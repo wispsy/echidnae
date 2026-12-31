@@ -31,6 +31,7 @@ test('code exposure requires independent verification and never adopts foreign p
   assert.throws(()=>classes.codeObject(bad,0),{name:'TypeError'});
   const forged=classes.make(CodeValue,bad,0);roots.push(forged);
   assert.throws(()=>classes.write(fn,'__code__',forged),{name:'TypeError'});assert.equal(classes.get(fn,'__code__'),original);
+  memory.collect([], {cleanup: true});
   const reserve=memory.external(memory.limits.maxBytes-memory.stats().bytes-8);
   try{assert.throws(()=>classes.write(fn,'__code__',classes.codeObject(fn.pool,2)),{code:'OOM'});assert.equal(classes.get(fn,'__code__'),original);}finally{reserve();}
   const cell=classes.make(Cell);roots.push(cell);classes.write(cell,'cell_contents',7n);

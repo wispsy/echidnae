@@ -62,7 +62,7 @@ export class ModuleContext {
   binding(environment, key, value) {
     if (environment.dictionary !== null) {
       const values = new ValueRuntime({memory: this.memory, charge: amount => this.charge(amount)});
-      const name = values.string(Array.from(key, char => char.codePointAt(0)));
+      const name = values.namespaceName(key);
       return values.set(environment.dictionary, name, value);
     }
     let cell = environment.cells.get(key);
