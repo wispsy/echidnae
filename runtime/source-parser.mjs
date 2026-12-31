@@ -269,7 +269,7 @@ class Parser {
       if (this.at("if")) return [this.branch()];
       if (this.at("while") || this.at("for")) return [this.loop()];
       if (this.at("try")) return [this.attempt()];
-      if (this.at("with") && this.classes) return [this.withStatement()];
+      if (this.classes && (this.at("with") || this.at("async") && this.peek(1).value === "with")) return [this.withStatement()];
       if (this.matchHeader()) return [this.matchStatement()];
       if (["class", "async", "with", "@"].some(value => this.at(value))) this.unsupported(this.classes ?
         "Async and context managers require later stages." : "Classes, async, context managers and decorators are not adopted.");
@@ -900,9 +900,10 @@ class Parser {
       repeated = parsed.repeated;
       this.expect(")");
     }
-    const before = [this.functionDepth, this.loopDepth]; this.functionDepth = 0; this.loopDepth = 0;
+    const before = [this.functionDepth, this.loopDepth, this.coroutineBody];
+    this.functionDepth = 0; this.loopDepth = 0; this.coroutineBody = false;
     let body;
-    try { body = this.suite(start); } finally { [this.functionDepth, this.loopDepth] = before; }
+    try { body = this.suite(start); } finally { [this.functionDepth, this.loopDepth, this.coroutineBody] = before; }
     const value = this.node("Class", start, {name, bases, body,
       ...(typeParameters ? {typeParameters: typeParameters.parameters} : {}),
       ...((keywords.some(item => item.name !== "metaclass") || bases.some(item => item.kind === "StarredArgument")) ? {keywords} : metaclass ? {metaclass} : {}),
@@ -1163,7 +1164,10 @@ class Parser {
     }
   }
   withStatement() {
-    const start = this.expect("with"), grouped = this.groupedWithItems(), items = [];
+    const asynchronous = !!this.eat("async"), start = asynchronous ? this.previous : this.peek();
+    this.expect("with");
+    if (asynchronous && !this.coroutineBody) this.fail("'async with' outside async function", start);
+    const grouped = this.groupedWithItems(), items = [];
     if (grouped) this.take();
     do {
       if (this.at("yield")) this.fail("Expected a with-item expression.");
@@ -1174,7 +1178,7 @@ class Parser {
     } while (this.eat(",") && !(grouped && this.at(")")));
     if (grouped) this.expect(")");
     const body = this.suite(start);
-    return this.node("With", start, {items, body}, body.at(-1));
+    return this.node("With", start, {items, body, ...(asynchronous ? {asynchronous} : {})}, body.at(-1));
   }
   attempt() {
     const start = this.expect("try"), body = this.suite(start), handlers = [];
@@ -1440,8 +1444,11 @@ class Parser {
       return this.node("Unary", start, {operator: {"+": "positive", "-": "negative", "~": "invert"}[start.value], value}, value);
     }
     if (this.typeExpression && (this.at("yield") || this.at("await"))) this.fail("Yield and await cannot occur in type expressions.");
-    if (["await", "yield"].some(value => this.at(value))) this.unsupported("This generator/async expression is not adopted.");
-    const value = this.primary();
+    if (this.at("yield") || !this.classes && this.at("await")) this.unsupported("This generator/async expression is not adopted.");
+    const awaited = this.eat("await") ? this.previous : null;
+    if (awaited && !this.coroutineBody) this.fail("'await' outside async function", awaited);
+    const primary = this.primary();
+    const value = awaited ? this.node("Await", awaited, {value: primary}, primary) : primary;
     if (this.eat("**")) {
       const right = this.rightOperand(() => this.guard(() => this.unary()));
       return this.node("Binary", value, {operator: "power", left: value, right}, right);

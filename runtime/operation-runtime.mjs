@@ -3387,12 +3387,14 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             callTask(plan.callable, plan.args, [], [], site, continuation("invoke", {args: hookArgs, keywords: [], keywordValues: [], after: target, depth}), depth);
           continue;
         }
-        if (task.kind === "unary" && ["with-exit", "with-enter"].includes(task.operation)) {
+        if (task.kind === "unary" && ["with-exit", "with-enter", "async-with-exit", "async-with-enter"].includes(task.operation)) {
           state.temporaries = operationRoots(task);
-          if (values.isView(task.value)) hard("UNSUPPORTED", "UnsupportedOperationError", "Native memoryview context methods remain under #117.");
-          const type = classes.typeOf(task.value), name = task.operation === "with-exit" ? "__exit__" : "__enter__";
+          const asynchronous = task.operation.startsWith("async-");
+          if (!asynchronous && values.isView(task.value)) hard("UNSUPPORTED", "UnsupportedOperationError", "Native memoryview context methods remain under #117.");
+          const type = classes.typeOf(task.value), method = task.operation.endsWith("exit") ? "exit" : "enter";
+          const name = "__" + (asynchronous ? "a" : "") + method + "__";
           const entry = classes.lookup(type, name);
-          if (!entry.found) python("TypeError", "'" + type.name + "' object does not support the context manager protocol (missed " + name + " method)");
+          if (!entry.found) python("TypeError", "'" + type.name + "' object does not support the " + (asynchronous ? "asynchronous " : "") + "context manager protocol (missed " + name + " method)");
           const plan = classes.bindAttribute(entry.value, task.value, type);
           task = plan.kind === "value" ? valueTask(plan.value, site, completion) : callTask(plan.callable, plan.args, [], [], site, completion);
           continue;
@@ -4282,6 +4284,25 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               if (args.length !== 1) python("TypeError", "expected 0 arguments, got " + (args.length - 1));
               task = exceptionRepr(args[0], site, completion, depth); continue;
             }
+          }
+          if (nativeOwner === "str" && nativeName === "lower" &&
+              moduleContext?.libraryProfile === "spatial-ui-renderer/1") {
+            const receiver = classes.payload(args[0]), rest = args.slice(1);
+            if (keywords.length) python("TypeError", "str.lower() takes no keyword arguments");
+            if (rest.length) python("TypeError", "str.lower() takes no arguments (" + rest.length + " given)");
+            charge(receiver.points.length);
+            if (receiver.points.some(point => point > 127)) hard("UNSUPPORTED", "UnsupportedOperationError", "Non-ASCII str.lower requires a separate text stage.");
+            task = valueTask(values.string(receiver.points.map(point => point >= 65 && point <= 90 ? point + 32 : point)), site, completion);
+            continue;
+          }
+          if (nativeOwner === "str" && nativeName === "isascii" &&
+              moduleContext?.libraryProfile === "spatial-ui-renderer/1") {
+            const receiver = classes.payload(args[0]);
+            if (keywords.length) python("TypeError", "str.isascii() takes no keyword arguments");
+            if (args.length !== 1) python("TypeError", "str.isascii() takes no arguments");
+            charge(receiver.points.length);
+            task = valueTask(receiver.points.every(point => point < 128), site, completion);
+            continue;
           }
           const containerOwner = callable instanceof ValueMethod && CONTAINER_METHOD_NAMES.has(nativeName) ? values.typeName(classes.payload(callable.receiver)) : nativeOwner;
           if (CONTAINER_METHODS[containerOwner]?.includes(nativeName)) {

@@ -215,7 +215,7 @@
     },
     {
       "path": "runtime/operation-runtime.mjs",
-      "site": "if (values.isView(task.value)) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Native memoryview context methods remain under #117.\");",
+      "site": "if (!asynchronous && values.isView(task.value)) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Native memoryview context methods remain under #117.\");",
       "owner": "#117",
       "boundary": "Native memoryview entry and release on exit have a separate contract."
     },
@@ -719,7 +719,7 @@
     },
     {
       "path": "runtime/source-parser.mjs",
-      "site": "if ([\"await\", \"yield\"].some(value => this.at(value))) this.unsupported(\"This generator/async expression is not adopted.\");",
+      "site": "if (this.at(\"yield\") || !this.classes && this.at(\"await\")) this.unsupported(\"This generator/async expression is not adopted.\");",
       "owner": "#34",
       "boundary": "Async syntax/protocols; mixed context forms also retain #121."
     },
@@ -1106,6 +1106,18 @@
       "site": "this.fail(\"UnsupportedOperationError\", \"This ParamSpec argument is outside the adopted profile.\", \"UNSUPPORTED\");",
       "owner": "#125",
       "boundary": "ParamSpec argument normalization"
+    },
+    {
+      "path": "runtime/source-compiler.mjs",
+      "site": "if (!fn.coroutine) this.fail(\"Await in an implicit generator needs the async comprehension stage.\", value, \"UNSUPPORTED\");",
+      "owner": "#34",
+      "boundary": "Await in generator-expression bodies needs the async comprehension stage."
+    },
+    {
+      "path": "runtime/operation-runtime.mjs",
+      "site": "if (receiver.points.some(point => point > 127)) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Non-ASCII str.lower requires a separate text stage.\");",
+      "owner": "#116",
+      "boundary": "Table rendering uses ASCII boolean text case conversion."
     }
   ],
   "native_tables": {

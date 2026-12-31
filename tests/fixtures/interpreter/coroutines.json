@@ -5,7 +5,8 @@
   "reference_version": "3.14.7",
   "implemented_stages": [
     "LA555",
-    "LA557"
+    "LA557",
+    "LA546"
   ],
   "cases": [
     {
@@ -49,6 +50,43 @@
       "stage": "LA557",
       "source": "class Invalid:\n    def __await__(self):\n        print('looked up on class')\n        return None\nasync def run(value):\n    return await value\nfor value in (Invalid(), False):\n    try:\n        run(value).send(None)\n    except TypeError as error:\n        print(str(error))\n",
       "stdout": "looked up on class\n__await__() returned non-iterator of type 'NoneType'\n'bool' object can't be awaited\n"
+    },
+    {
+      "id": "upstream-cpython-test-await-7",
+      "stage": "LA557",
+      "upstream": {
+        "file": "Lib/test/test_coroutines.py",
+        "file_sha256": "e92e517fbc5da70f90e2455cfbe8546fa53405fb42362a91fffc8da4e6731164",
+        "method": "CoroutineTest.test_await_7",
+        "helper": "run_async",
+        "excerpt_sha256": "bef8f4b37b68bfdbf91e6588d4702e347a9193e95f98cb1c2eaa0e713c799625",
+        "license": "tests/fixtures/cpython/3.14.7/LICENSE"
+      },
+      "source": "import types\n\nclass TestCase:\n    def assertEqual(self, first, second):\n        assert first == second, (first, second)\n\ndef run_async(coro):\n    assert coro.__class__ in {types.GeneratorType, types.CoroutineType}\n\n    buffer = []\n    result = None\n    while True:\n        try:\n            buffer.append(coro.send(None))\n        except StopIteration as ex:\n            result = ex.args[0] if ex.args else None\n            break\n    return buffer, result\n\n\nclass CoroutineTest(TestCase):\n    def test_await_7(self):\n        class Awaitable:\n            def __await__(self):\n                yield 42\n                return 100\n\n        async def foo():\n            return (await Awaitable())\n\n        self.assertEqual(run_async(foo()), ([42], 100))\n\nCoroutineTest().test_await_7()\nprint('passed')\n",
+      "stdout": "passed\n",
+      "imports": [
+        "types"
+      ],
+      "modules": [
+        {
+          "name": "types",
+          "package": false,
+          "imports": [],
+          "source": "def generator(): yield\n\nasync def coroutine(): pass\n\nGeneratorType = type(generator())\nvalue = coroutine()\nCoroutineType = type(value)\nvalue.close()\n"
+        }
+      ]
+    },
+    {
+      "id": "async-with-parks-enter-and-exit",
+      "stage": "LA546",
+      "source": "class Pause:\n    def __init__(self, position):\n        self.position = position\n    def __await__(self):\n        return (yield self.position)\nclass Scope:\n    async def __aenter__(self):\n        return await Pause('enter')\n    async def __aexit__(self, error_type, error, trace):\n        print(error_type is ValueError, str(error), trace is not None)\n        return await Pause('exit')\nasync def main():\n    async with Scope() as entered:\n        print(entered)\n        raise ValueError('body')\n    return 'suppressed'\ntask = main()\nprint(task.send(None))\nprint(task.send('entered'))\ntry:\n    task.send(True)\nexcept StopIteration as done:\n    print(done.args[0])\n",
+      "stdout": "enter\nentered\nTrue body True\nexit\nsuppressed\n"
+    },
+    {
+      "id": "async-with-errors-and-acquisition-order",
+      "stage": "LA546",
+      "source": "class EnterOnly:\n    async def __aenter__(self):\n        print('too soon')\nclass Invalid:\n    def __aenter__(self):\n        return None\n    async def __aexit__(self, kind, error, trace):\n        print('too soon')\nasync def main(scope):\n    async with scope:\n        print('unexpected body')\nfor scope in (EnterOnly(), Invalid()):\n    try:\n        main(scope).send(None)\n    except TypeError as error:\n        print(str(error))\n",
+      "stdout": "'EnterOnly' object does not support the asynchronous context manager protocol (missed __aexit__ method)\n'async with' received an object from __aenter__ that does not implement __await__: NoneType\n"
     }
   ]
 }

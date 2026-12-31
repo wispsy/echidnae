@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import {readFileSync} from 'node:fs';
 import {compileSource} from './source-compiler.mjs';
 import {ModuleSession} from './module-session.mjs';
 import {compileSourceModules} from './source-modules.mjs';
 import {verifyFunctions} from './function-bytecode.mjs';
+import {runExecutionRequest} from './execution_checks.mjs';
 
 const languageProfile = 'classes-source/1';
 
@@ -54,3 +56,17 @@ job.send(None)
     registry.close();
   }
 });
+
+const corpus = JSON.parse(readFileSync(new URL('../tests/fixtures/interpreter/coroutines.json', import.meta.url)));
+for (const fixture of corpus.cases) {
+  test('coroutine reference across parked execution: ' + fixture.id, async () => {
+    const modules = [{name: 'app', package: false, imports: fixture.imports ?? [], source: fixture.source},
+      ...(fixture.modules ?? [])].map(module => ({...module, notice: 'Coroutine qualification fixture'}));
+    for (const quantum of [1, 1000]) {
+      const result = await runExecutionRequest({modules, compileOptions: {languageProfile}, quantum, collectAtPark: true});
+      assert.equal(result.ok, true, JSON.stringify(result.error));
+      assert.equal(result.stdout, fixture.stdout);
+      for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(result.closed[key], 0, key);
+    }
+  });
+}

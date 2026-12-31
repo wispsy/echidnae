@@ -121,6 +121,60 @@ def renderer_observations():
             'calls': calls, 'failures': failures, 'invalid_placement': invalid_placement}
 
 
+
+def asgi_lifespan_observations():
+    """Drive the real package entry without opening a server or a connection."""
+    import asyncio
+    from hashlib import sha256
+    from spatial_ui import ASGIApp, App
+
+    def factory():
+        raise AssertionError('A lifespan event must not create a user session.')
+
+    async def observe():
+        app = ASGIApp(App(factory), origin='https://example.test')
+
+        def closed():
+            return (app._executor is None and app._loop is None and app._pid is None
+                    and not app._tickets and not app._app._sessions)
+
+        async def run(events):
+            received = iter(events)
+            messages = []
+            assets = {}
+            owner_states = []
+
+            async def receive():
+                return {'type': next(received)}
+
+            async def send(message):
+                messages.append(message)
+                owner_states.append(app._executor is not None)
+                if message['type'] == 'lifespan.startup.complete':
+                    assets.update({'static/' + name: {'sha256': sha256(data).hexdigest(), 'size_bytes': len(data)}
+                                   for name, data in sorted(app._assets.items())})
+
+            error = None
+            try:
+                await app({'type': 'lifespan'}, receive, send)
+            except RuntimeError as failure:
+                error = str(failure)
+            if not closed():
+                raise AssertionError('The lifespan retained its process, loop, worker, ticket or sessions.')
+            return {'messages': messages, 'owner_states': owner_states, 'assets': assets,
+                    'error': error, 'closed': True}
+
+        normal = ('lifespan.startup', 'lifespan.shutdown')
+        return {
+            'success': await run(normal),
+            'wrong_first_event': await run(('lifespan.shutdown',)),
+            'wrong_second_event': await run(('lifespan.startup', 'lifespan.startup')),
+            'restart': await run(normal),
+        }
+
+    return asyncio.run(observe())
+
+
 def main():
     from spatial_ui import __version__
 
@@ -137,7 +191,7 @@ def main():
     with redirect_stdout(layout := StringIO()):
         layout_observations()
     observations.update(constructors=constructors.getvalue(), layout=layout.getvalue(), version=__version__,
-                        live_configuration=[live.path, live.retry_limit])
+                        live_configuration=[live.path, live.retry_limit], asgi_lifespan=asgi_lifespan_observations())
     print(json.dumps(observations, sort_keys=True))
 
 

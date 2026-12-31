@@ -49,15 +49,24 @@ No package installation, standard-library loading or host access happens implici
 For persistent or stepped execution, use `compileSourceModules` and `ModuleSession`;
 close both the session and registry in `finally`. The root also exports
 `compileSource`, `parseSource`, `SourceError`, `SOURCE_LIMITS`, `MemoryArena`
-and `ResourceError`. Browser host/worker entry points are available as
+and `ResourceError`. For an explicit module registry with a reviewed library
+profile, pass its matching source, notices and import records to
+`verifyLibraries(profileId, records)`, then pass the verified selection to
+`compileSelectedModules(modules, selection, {languageProfile})`. Each module
+declares its imports by name, including any imports from the profile. Use
+`libraryProfile(profileId)` to discover the required records and asset paths
+relative to the installed `lib/` directory.
+
+Browser host/worker entry points are available as
 `@echidnae/python/host` and `@echidnae/python/worker` for bundlers and explicit
 worker assembly.
 
 This is an **alpha runtime with bounded profiles**, not unrestricted Python
 compatibility. `core-source/1` admits a selected scalar/container/function
 profile; `classes-source/1` additionally admits the qualified class protocols.
-Async Python, unrestricted standard-library/third-party packages, native
-extensions and arbitrary browser APIs are not implied. See the
+The selected async scope includes owned coroutine creation, await, and
+async context management. Native extensions and ambient browser or OS
+capabilities remain outside the runtime. See the
 [language scope](https://github.com/wispsy/echidnae/blob/main/docs/interpreter-source.md),
 [compatibility inventory](https://github.com/wispsy/echidnae/blob/main/docs/interpreter-compatibility.md)
 and [testing guide](https://github.com/wispsy/echidnae/blob/main/docs/testing.md).
@@ -77,13 +86,17 @@ The [Track A language notes](https://github.com/wispsy/echidnae/blob/main/docs/i
 describe ordinary generic functions, generic class declarations and subscriptions
 in `classes-source/1`, and the opt-in `annotationlib/1` inspection profile.
 
-The 0.3.0-alpha.11 qualification runs the pinned original and reduced Spatial UI
-renderer in a single interpreter session. The
+The pinned original and reduced Spatial UI renderer runs with explicitly
+selected modules. The
 [renderer profile](https://github.com/wispsy/echidnae/blob/main/docs/interpreter-spatial-ui-probe.md)
 documents the module selections, explicit UUID and token inputs, and the
-8,192-object session allowance. Packed npm and offline wheel checks compare
-markup, CSS, callbacks and selected failures against CPython. Whole-package
-ASGI support is a separate milestone.
+4,096-object default session limit. Packed npm and offline wheel checks compare
+ordinary and responsive markup and CSS, plus a staged detached table with
+explicit callback and digest inputs, against CPython. The same installed
+checks qualify startup and shutdown through the pinned original and reduced
+Spatial UI package using a deterministic in-process ASGI lifespan fixture.
+That fixture uses a separate 8,192-object limit and exact grants for the two
+static JavaScript resources.
 
 The npm source is assembled from the monorepo's reviewed `runtime/` closure.
 The tarball includes the original MIT, CPython and Unicode notices in
