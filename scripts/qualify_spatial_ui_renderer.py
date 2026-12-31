@@ -72,6 +72,95 @@ def verify_reduced_resources(root, manifest, expected):
             raise ValueError(f'Reduced renderer resource bytes differ for {name}.')
 
 
+def interpreter_lifespan_resources(installed, reduced, expected, target, channel):
+    """Qualify the finite resource expression without an ambient loader."""
+    entry = {
+        'name': 'app', 'package': False, 'imports': ['importlib.resources'],
+        'notice': 'Spatial UI lifecycle resource qualification fixture.',
+        'source': """
+from importlib.resources import files
+
+runtime = files('spatial_ui').joinpath('static', 'runtime.js').read_bytes()
+live = files('spatial_ui').joinpath('static', 'live.js').read_bytes()
+for package, directory, name in (('other', 'static', 'runtime.js'),
+                                 ('spatial_ui', '..', 'runtime.js'),
+                                 ('spatial_ui', 'static', 'demo.css')):
+    try:
+        files(package).joinpath(directory, name).read_bytes()
+    except ValueError as error:
+        print(str(error))
+    else:
+        raise AssertionError('An undeclared resource was returned.')
+""",
+    }
+    parent = {**entry, 'name': 'importlib', 'package': True, 'imports': [], 'source': ''}
+    cases = []
+    for variant, root in (('original', installed), ('reduced', reduced)):
+        data = {name: (root / 'spatial_ui' / name).read_bytes() for name in expected}
+        for name, content in data.items():
+            if len(content) != expected[name]['size_bytes'] or hashlib.sha256(content).hexdigest() != expected[name]['sha256']:
+                raise ValueError('The renderer resource differs from its pinned identity: ' + name)
+        loader = {**entry, 'name': 'importlib.resources', 'imports': [], 'source': f"""
+_ASSETS = {data!r}
+
+class Resource:
+    def __init__(self, path):
+        self.path = path
+
+    def read_bytes(self):
+        return _ASSETS[self.path]
+
+
+class Package:
+    def joinpath(self, directory, filename):
+        path = directory + '/' + filename
+        if path not in _ASSETS:
+            raise ValueError('Resource is outside the lifespan grant.')
+        return Resource(path)
+
+
+def files(package):
+    if package != 'spatial_ui':
+        raise ValueError('Package is outside the lifespan grant.')
+    return Package()
+"""}
+        cases.append({'id': variant, 'modules': [entry, parent, loader],
+                      'compileOptions': {'languageProfile': 'classes-source/1'}, 'exports': ['runtime', 'live'],
+                      'options': {'maxSteps': 10000, 'maxWork': 20000000}})
+    if target == 'node':
+        response = subprocess.run(['node', str(ROOT / 'runtime/source-runner.mjs')],
+                                  input=json.dumps(cases), capture_output=True, text=True,
+                                  encoding='utf-8', check=True, timeout=30)
+        report = json.loads(response.stdout)
+        host, results = report['host'], report['results']
+    else:
+        host, results = run_browser({'worker': 'source-worker.mjs'}, cases, channel)
+    if sorted(result['id'] for result in results) != sorted(case['id'] for case in cases):
+        raise ValueError('A lifespan resource variant is missing.')
+    reports = {}
+    for result in results:
+        variant = result['id']
+        if not result['ok']:
+            raise ValueError(f'Spatial UI lifespan resource replay {variant} failed: {result["error"]}')
+        refusals = result['stdout'].splitlines()
+        resources = {}
+        for name in RENDERER_RESOURCES:
+            value = result['exports'][Path(name).stem]
+            if value['type'] != 'bytes':
+                raise ValueError('A lifespan resource must be immutable bytes: ' + name)
+            content = bytes(value['bytes'])
+            resources[name] = {'sha256': hashlib.sha256(content).hexdigest(), 'size_bytes': len(content)}
+        if resources != expected or refusals != ['Package is outside the lifespan grant.',
+                                                  'Resource is outside the lifespan grant.',
+                                                  'Resource is outside the lifespan grant.']:
+            raise ValueError('The lifespan resource response exceeded the selected scope.')
+        closed = result['closed']
+        if any(closed[key] for key in ('bytes', 'objects', 'roots', 'frames', 'external')):
+            raise ValueError('The lifespan resource replay retained state.')
+        reports[variant] = {'assets': resources, 'refusals': refusals, 'closed': closed}
+    return {'host': host, 'variants': reports}
+
+
 def explain_reduction(shimify, workload, installed, resources):
     explicit_policy = (
         'import json, sys; from pathlib import Path; sys.path.insert(0, sys.argv[1]); '
@@ -836,6 +925,10 @@ def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=No
         records = json.loads(manifest)
         verify_reduced_resources(reduced_root, records, resource_policy)
         report['reduced'] = completed_output(process(str(reduced_root / 'run.py')))
+        if interpreter_target:
+            report['lifespan_resource_fixture'] = interpreter_lifespan_resources(
+                installed, reduced_root / '_sources', resource_policy, interpreter_target, channel)
+
         inventory = report['renderer_entry_inventory']
         original_entry = cpython_renderer_entry(installed, app, workload, inventory)
         reduced_entry = cpython_renderer_entry(reduced_root / '_sources', app, workload, inventory)

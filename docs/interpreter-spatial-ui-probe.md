@@ -279,3 +279,10 @@ execution. Both variants reach the 4,096-instruction compile limit in
 `spatial_ui.table_binding` at line 451. The package initializer imports
 that module even for a lifespan-only request. Full-package acceptance
 also requires the explicit resource and server import contracts.
+
+An isolated resource fixture exercises the exact `files(...).joinpath(...).read_bytes()`
+expression in Node and Chromium. Its two explicit byte grants are built only
+after verifying the pinned original and reduced files. Both exports match
+the reference digests. Requests for another package, a parent directory or an
+unlisted asset fail, and session teardown releases all accounted state. The
+fixture supplies a finite resource module to the probe.
