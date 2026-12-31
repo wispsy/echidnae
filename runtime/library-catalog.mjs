@@ -146,7 +146,7 @@ export const LIBRARY_CATALOG = {
     ]
   },
   "renderer-text/1": {
-    "fingerprint": "31220baaeb5bb167b6494b89edac6dafce605f508aa200073236f5d0c5ed91d9",
+    "fingerprint": "ddf8cfc3082847aa246fa787523f89672b112609e8e69d018f891fb69d7c018b",
     "id": "renderer-text/1",
     "language_profile": "classes-source/1",
     "modules": [
@@ -161,8 +161,8 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/re.py",
-          "sha256": "ec514f36b7dcd9b70d77696725a09de82ee05471ddecfe21b92b930e2143128f",
-          "size_bytes": 2490
+          "sha256": "317b78279f2b6f7158076edee44d2687087e73092684c7703923e7fc82781d9f",
+          "size_bytes": 2651
         }
       },
       {
@@ -312,7 +312,7 @@ export const LIBRARY_CATALOG = {
     ]
   },
   "spatial-ui-live/1": {
-    "fingerprint": "96c14a89c7369d9a8dc992eb5d3d08319ea53d987bf8265f79852814356633db",
+    "fingerprint": "71e554e08b2ca25bb2416a3ab5f2965e4cd85965b104dbe0555a410f849fec68",
     "id": "spatial-ui-live/1",
     "language_profile": "classes-source/1",
     "modules": [
@@ -357,8 +357,8 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/re.py",
-          "sha256": "ec514f36b7dcd9b70d77696725a09de82ee05471ddecfe21b92b930e2143128f",
-          "size_bytes": 2490
+          "sha256": "317b78279f2b6f7158076edee44d2687087e73092684c7703923e7fc82781d9f",
+          "size_bytes": 2651
         }
       },
       {
@@ -560,7 +560,7 @@ export const LIBRARY_CATALOG = {
     ]
   },
   "spatial-ui-renderer/1": {
-    "fingerprint": "eafe24a23785af2ba34b9fc358a9968d3e53d6a2f319581136c6697cec0ec1d4",
+    "fingerprint": "30609bfddcf41b559e81df018f15786651fe83b315b18de102a6db4518df14bb",
     "id": "spatial-ui-renderer/1",
     "language_profile": "classes-source/1",
     "modules": [
@@ -622,8 +622,8 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/re.py",
-          "sha256": "ec514f36b7dcd9b70d77696725a09de82ee05471ddecfe21b92b930e2143128f",
-          "size_bytes": 2490
+          "sha256": "317b78279f2b6f7158076edee44d2687087e73092684c7703923e7fc82781d9f",
+          "size_bytes": 2651
         }
       },
       {

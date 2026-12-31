@@ -1112,6 +1112,12 @@
       "site": "if (!fn.coroutine) this.fail(\"Await in an implicit generator needs the async comprehension stage.\", value, \"UNSUPPORTED\");",
       "owner": "#34",
       "boundary": "Await in generator-expression bodies needs the async comprehension stage."
+    },
+    {
+      "path": "runtime/operation-runtime.mjs",
+      "site": "if (receiver.points.some(point => point > 127)) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Non-ASCII str.lower requires a separate text stage.\");",
+      "owner": "#116",
+      "boundary": "Table rendering uses ASCII boolean text case conversion."
     }
   ],
   "native_tables": {

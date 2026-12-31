@@ -244,3 +244,24 @@ module and kind of directly identifiable retained owners, with separate
 counts for shared and unattributed owners. They also record the zero-owner
 state after close. Table rendering, the ASGI package entry, and general
 self-referential dataclass field introspection retain separate coverage.
+
+### Responsive placement and detached tables
+
+The responsive workload compares widths 399, 400, 799 and 800, including
+exact breakpoint equality, ordered container CSS, nested grid markup and an
+out-of-bounds placement diagnostic. Both pinned variants use the renderer
+session's default limits.
+
+The detached table workload grants `spatial_ui.table` to the renderer
+explicitly. It compares the original and reduced table sources against CPython
+for HTML, emitted CSS, sort and cell callbacks, event order and rejected
+selection. Its registry supplies a declaration-only component base, four
+SHA-256 results for fixed table keys, and unavailable form, live and layout
+constructors. That scope keeps each activation within the same limits at the
+default 4,096 objects. Installation replay covers initialization, preparation,
+rendering, cancellation and complete ownership release.
+
+In npm, use `verifyLibraries` and `compileSelectedModules` from
+`@echidnae/python` to compose an explicit registry with a verified profile.
+Declare imports in each source record and close the resulting session and
+registry after use.

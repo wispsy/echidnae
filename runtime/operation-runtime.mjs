@@ -4283,6 +4283,16 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               task = exceptionRepr(args[0], site, completion, depth); continue;
             }
           }
+          if (nativeOwner === "str" && nativeName === "lower" &&
+              moduleContext.libraryProfile === "spatial-ui-renderer/1") {
+            const receiver = classes.payload(args[0]), rest = args.slice(1);
+            if (keywords.length) python("TypeError", "str.lower() takes no keyword arguments");
+            if (rest.length) python("TypeError", "str.lower() takes no arguments (" + rest.length + " given)");
+            charge(receiver.points.length);
+            if (receiver.points.some(point => point > 127)) hard("UNSUPPORTED", "UnsupportedOperationError", "Non-ASCII str.lower requires a separate text stage.");
+            task = valueTask(values.string(receiver.points.map(point => point >= 65 && point <= 90 ? point + 32 : point)), site, completion);
+            continue;
+          }
           const containerOwner = callable instanceof ValueMethod && CONTAINER_METHOD_NAMES.has(nativeName) ? values.typeName(classes.payload(callable.receiver)) : nativeOwner;
           if (CONTAINER_METHODS[containerOwner]?.includes(nativeName)) {
             const original = callable instanceof ValueMethod ? callable.receiver : args[0];
