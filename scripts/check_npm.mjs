@@ -216,7 +216,7 @@ if (renderer) {
   const expected = new Map(renderer.flatMap(workload => workload.cases.map(item => [item.id, workload.expected])));
   assert.deepEqual(reports.map(item => item.id).sort(), [...expected.keys()].sort());
   for (const item of reports) assert.deepEqual(item.output, expected.get(item.id), item.id);
-  console.log('Installed npm ordinary, responsive and table renderers matched CPython for both variants');
+  console.log('Installed npm ordinary, responsive, table and ASGI lifespan workloads matched CPython for both variants');
 }
 const result = await runSourceRequest({modules: [{name:'app', package:false, imports:[], notice:'Installed package fixture', source:'print(sorted([3, 1, 2]))\\n'}]});
 assert.equal(result.ok, true, JSON.stringify(result.error));

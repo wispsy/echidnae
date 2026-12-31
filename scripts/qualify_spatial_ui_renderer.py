@@ -14,6 +14,7 @@ import tempfile
 import tomllib
 
 from probe_spatial_ui import ROOT, renderer_closure, request, run_browser
+from spatial_ui_lifespan import lifespan_modules, lifespan_source, unit
 
 
 WORKLOAD = ROOT / 'tests/fixtures/interpreter/spatial_ui_renderer_workload.py'
@@ -72,6 +73,37 @@ def verify_reduced_resources(root, manifest, expected):
             raise ValueError(f'Reduced renderer resource bytes differ for {name}.')
 
 
+def lifespan_resource_module(root, expected):
+    data = {name: (root / 'spatial_ui' / name).read_bytes() for name in expected}
+    for name, content in data.items():
+        if len(content) != expected[name]['size_bytes'] or hashlib.sha256(content).hexdigest() != expected[name]['sha256']:
+            raise ValueError('The renderer resource differs from its pinned identity: ' + name)
+    return unit('importlib.resources', f"""
+_ASSETS = {data!r}
+
+class Resource:
+    def __init__(self, path):
+        self.path = path
+
+    def read_bytes(self):
+        return _ASSETS[self.path]
+
+
+class Package:
+    def joinpath(self, directory, filename):
+        path = directory + '/' + filename
+        if path not in _ASSETS:
+            raise ValueError('Resource is outside the lifespan grant.')
+        return Resource(path)
+
+
+def files(package):
+    if package != 'spatial_ui':
+        raise ValueError('Package is outside the lifespan grant.')
+    return Package()
+""")
+
+
 def interpreter_lifespan_resources(installed, reduced, expected, target, channel):
     """Qualify the finite resource expression without an ambient loader."""
     entry = {
@@ -96,34 +128,7 @@ for package, directory, name in (('other', 'static', 'runtime.js'),
     parent = {**entry, 'name': 'importlib', 'package': True, 'imports': [], 'source': ''}
     cases = []
     for variant, root in (('original', installed), ('reduced', reduced)):
-        data = {name: (root / 'spatial_ui' / name).read_bytes() for name in expected}
-        for name, content in data.items():
-            if len(content) != expected[name]['size_bytes'] or hashlib.sha256(content).hexdigest() != expected[name]['sha256']:
-                raise ValueError('The renderer resource differs from its pinned identity: ' + name)
-        loader = {**entry, 'name': 'importlib.resources', 'imports': [], 'source': f"""
-_ASSETS = {data!r}
-
-class Resource:
-    def __init__(self, path):
-        self.path = path
-
-    def read_bytes(self):
-        return _ASSETS[self.path]
-
-
-class Package:
-    def joinpath(self, directory, filename):
-        path = directory + '/' + filename
-        if path not in _ASSETS:
-            raise ValueError('Resource is outside the lifespan grant.')
-        return Resource(path)
-
-
-def files(package):
-    if package != 'spatial_ui':
-        raise ValueError('Package is outside the lifespan grant.')
-    return Package()
-"""}
+        loader = lifespan_resource_module(root, expected)
         cases.append({'id': variant, 'modules': [entry, parent, loader],
                       'compileOptions': {'languageProfile': 'classes-source/1'}, 'exports': ['runtime', 'live'],
                       'options': {'maxSteps': 10000, 'maxWork': 20000000}})
@@ -269,6 +274,28 @@ def interpreter_package_closure(variants, external_imports, target, channel):
         raise ValueError(f'Original and reduced package import observations differ: {results}')
     return {'host': host, 'external_imports': external_imports, 'variants': results,
             'modules': sorted(item['name'] for item in variants['original'])}
+
+
+def composed_lifespan_cases(variants, closure, installed, reduced, assets, expected):
+    profile = 'spatial-ui-renderer/1'
+    libraries = profile_libraries(profile)
+    entry = unit('app', lifespan_source(assets), imports=('json', 'importlib.resources', 'spatial_ui'))
+    cases = []
+    for variant, root in (('original', installed), ('reduced', reduced)):
+        external = lifespan_modules(lifespan_resource_module(root, assets))
+        granted = {module['name'] for module in (*external, *libraries)} | closure['modules'].keys()
+        modules = []
+        for module in variants[variant]:
+            imports = closure['modules'][module['name']]['imports']
+            modules.append({**module, 'imports': sorted({item['module'] for item in imports} & granted)})
+        cases.append({
+            'id': f'asgi-lifespan:{variant}', 'modules': [entry, *modules, *external], 'profile': profile,
+            'libraries': libraries, 'compileOptions': {'languageProfile': 'classes-source/1',
+                'moduleInstructionLimits': {'spatial_ui.table_binding': 8192}},
+            'options': {'maxSteps': 100000, 'maxWork': 100000000}, 'memoryLimits': {'maxObjects': 8192},
+            'measureWork': True, 'measureOwners': True,
+        })
+    return {'cases': cases, 'expected': expected}
 
 
 def cpython_renderer_entry(root, app, workload, inventory):
@@ -636,11 +663,11 @@ def interpreter_composed_renderer(manifest, target, channel):
     for case in cases:
         result = observations[case['id']]
         if not result['ok']:
-            raise ValueError(f"Ordinary renderer {case['id']} did not complete: {result['error']}")
+            raise ValueError(f"Spatial UI workload {case['id']} did not complete: {result['error']}")
         if json.loads(result['stdout']) != manifest['expected']:
-            raise ValueError(f"Ordinary renderer {case['id']} differs from CPython: {result['stdout']}")
+            raise ValueError(f"Spatial UI workload {case['id']} differs from CPython: {result['stdout']}")
         if any(result['closed'][key] for key in ('bytes', 'objects', 'roots', 'frames', 'external')):
-            raise ValueError(f"Ordinary renderer {case['id']} retained interpreter state.")
+            raise ValueError(f"Spatial UI workload {case['id']} retained interpreter state.")
         if 'layoutEntries' in case:
             if not result['cancelled'] or len(result['measurements']) != case['layoutEntries'] + 1:
                 raise ValueError(f"Table renderer {case['id']} did not replay each staged activation.")
@@ -975,6 +1002,9 @@ def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=No
                     'reference': table,
                     **interpreter_composed_renderer(table_cases, interpreter_target, channel),
                 }
+                asgi_cases = composed_lifespan_cases(
+                    variants, closure, installed, reduced_root / '_sources', resource_policy, lifespan)
+                report['asgi_lifespan'] = interpreter_composed_renderer(asgi_cases, interpreter_target, channel)
                 output_path = renderer_programs or (layout_programs.with_suffix('.renderer.json') if layout_programs else None)
                 if output_path:
                     manifests = [
@@ -982,7 +1012,7 @@ def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=No
                             {key: value for key, value in case.items() if key not in (
                                 'libraries', 'profile', 'measureWork', 'measureOwners')}
                             for case in workload['cases']]}
-                        for workload in (composed, responsive_cases, table_cases)
+                        for workload in (composed, responsive_cases, table_cases, asgi_cases)
                     ]
                     output_path.write_text(json.dumps(manifests, indent=2) + '\n', encoding='utf-8')
                 report['interpreter_closure'] = interpreter_closure(sources, interpreter_target, channel)

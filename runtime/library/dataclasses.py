@@ -195,3 +195,8 @@ def dataclass(cls=None, /, *, init=True, repr=True, eq=True, frozen=False, slots
 
 
 _repr = repr
+
+
+
+def replace(*args, **kwargs):
+    raise RuntimeError('Dataclass replacement is outside this selected profile.')
