@@ -15,7 +15,7 @@ CORPUS = ROOT.parent / 'tests/fixtures/interpreter/traceback-chains.json'
 OWNERS = ('bytes', 'objects', 'roots', 'frames', 'external')
 
 
-def reference_predecessor(source):
+def reference_diagnostic(source):
     script = """
 import json
 import traceback
@@ -25,10 +25,18 @@ try:
     exec(compile(json.loads(input()), 'sources/app.py', 'exec'), namespace)
 except BaseException as error:
     result = traceback.TracebackException.from_exception(error)
-    kind = 'cause' if result.__cause__ else 'context'
-    prior = result.__cause__ or (None if result.__suppress_context__ else result.__context__)
-    summary = {'kind': kind, 'type': prior.exc_type_str, 'message': str(prior)} if prior else None
-    print(json.dumps({'predecessor': summary, 'notes': result.__notes__ or []}))
+    chain = []
+    prior = result
+    while len(chain) < 4:
+        kind = 'cause' if prior.__cause__ else 'context'
+        prior = prior.__cause__ or (None if prior.__suppress_context__ else prior.__context__)
+        if prior is None:
+            break
+        frames = [{'function': f.name, 'line': f.lineno} for f in prior.stack if f.filename == 'sources/app.py']
+        chain.append({'kind': kind, 'type': prior.exc_type_str, 'message': str(prior),
+                      'notes': prior.__notes__ or [], 'frames': frames[-8:]})
+    predecessor = {key: chain[0][key] for key in ('kind', 'type', 'message')} if chain else None
+    print(json.dumps({'predecessor': predecessor, 'notes': result.__notes__ or [], 'chain': chain}))
 """
     lines = subprocess.check_output([sys.executable, '-I', '-S', '-X', 'utf8', '-c', script],
                                     input=json.dumps(source), text=True, encoding='utf-8', timeout=5).splitlines()
@@ -41,10 +49,18 @@ def qualify(target, channel=None):
     for observation in report['cases']:
         case = cases[observation['id']]
         expected = {key: case[key] for key in ('predecessor', 'notes')}
-        assert reference_predecessor(case['source']) == expected, case['id']
+        oracle = reference_diagnostic(case['source'])
+        assert {key: oracle[key] for key in expected} == expected, case['id']
+        if 'chain' in case:
+            assert oracle['chain'] == case['chain'], case['id']
         result = observation['actual']
-        observed = {'predecessor': result['error'].get('predecessor'), 'notes': result['error'].get('notes', [])}
+        error = result['error']
+        observed = {'predecessor': error.get('predecessor'), 'notes': error.get('notes', [])}
         assert observed == expected and not any(result['closed'][key] for key in OWNERS), observation
+        chain = [{**item, 'frames': [{'function': frame['function'], 'line': frame['location']['span'][0]}
+                                     for frame in item['frames'] if frame.get('location')]}
+                 for item in error.get('chain', [])]
+        assert chain == oracle['chain'], observation
     # The generator holds the replacement link and active exception when its
     # yield returns. Cancel at the next value-work boundary before it closes.
     case = cases['traceback-chain-explicit']

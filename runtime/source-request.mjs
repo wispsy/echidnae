@@ -15,7 +15,8 @@ export async function runSourceRequest(request) {
       phase: error.phase || "execute", message: error.message, location: error.location || null,
       traceback: error.traceback || [], ...(error.notes ? {notes: error.notes} : {}), context: error.context || null, cause: error.cause || null,
       suppressContext: error.suppressContext === true,
-      ...(error.predecessor ? {predecessor: error.predecessor} : {})}, stats: session?.stats() || null};
+      ...(error.predecessor ? {predecessor: error.predecessor} : {}),
+      ...(error.chain ? {chain: error.chain} : {})}, stats: session?.stats() || null};
   } finally {
     session?.close(); registry?.close();
     if (session) response.closed = session.stats();

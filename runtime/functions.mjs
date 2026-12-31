@@ -748,27 +748,44 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     else if (mode === "throw") injectGenerator(value);
     else if (!fresh) frame.tasks.at(-1).stack.push(value);
   };
-  const diagnostic = value => {
-    const error = new ExecutionError("PYTHON", value.type?.name ?? value.name, value.message, state.current?.instruction ?? null, null);
-    // Copy diagnostics without exporting unleased VM objects or frame locals.
-    const trace = Object.hasOwn(value, "tracebackView") ? [] : value.traceback;
+  const diagnosticFrames = (value, limit = 256) => {
+    const trace = Object.hasOwn(value, "tracebackView") ? [] : value.traceback.slice(-limit);
     for (let link = value.tracebackView; link && trace.length < 256; link = link.next) trace.push(link.site);
-    error.traceback = trace.map(frame => ({function: frame.function, location: frame.location}));
+    return trace.slice(-limit).map(frame => ({function: frame.function, location: frame.location}));
+  };
+  const diagnosticNotes = (value, limit) => {
     const attributes = value.attributes;
     const stored = attributes instanceof Map ? attributes.get("__notes__") :
       attributes?.entries.find(entry => entry.key instanceof StringValue && values.text(entry.key) === "__notes__")?.value;
     const notes = classes.payload(stored);
-    if (values.isSequenceType(notes, "list") && notes.items.every(note => values.isString(classes.payload(note))))
-      error.notes = notes.items.map(note => values.text(classes.payload(note)));
+    if (!values.isSequenceType(notes, "list") || !notes.items.every(note => values.isString(classes.payload(note)))) return undefined;
+    return notes.items.slice(0, limit).map(note => values.text(classes.payload(note)));
+  };
+  const diagnosticSummary = value => ({type: value.type?.name ?? value.name, message: value.message});
+  const diagnostic = value => {
+    const error = new ExecutionError("PYTHON", value.type?.name ?? value.name, value.message, state.current?.instruction ?? null, null);
+    // Copy only detached data. The seen set is local to this diagnostic.
+    error.traceback = diagnosticFrames(value);
+    const notes = diagnosticNotes(value, undefined);
+    if (notes) error.notes = notes;
     error.location = error.traceback.at(-1)?.location || null;
-    error.context = value.context ? {type: value.context.type?.name ?? value.context.name, message: value.context.message} : null;
-    error.cause = value.cause ? {type: value.cause.type?.name ?? value.cause.name, message: value.cause.message} : null;
+    error.context = value.context ? diagnosticSummary(value.context) : null;
+    error.cause = value.cause ? diagnosticSummary(value.cause) : null;
     error.suppressContext = value.suppressContext === true;
-    // A visible predecessor is detached summary data, just like the direct
-    // cause and context fields. Self-links do not repeat the final diagnostic.
-    if (value.cause && value.cause !== value) error.predecessor = {kind: "cause", ...error.cause};
-    else if (!value.cause && !error.suppressContext && value.context && value.context !== value)
-      error.predecessor = {kind: "context", ...error.context};
+    const chain = [], seen = new Set([value]);
+    for (let current = value; chain.length < 4;) {
+      const kind = current.cause ? "cause" : "context";
+      const preceding = current.cause || (!current.suppressContext && current.context);
+      if (!preceding || seen.has(preceding)) break;
+      seen.add(preceding);
+      const summary = diagnosticSummary(preceding);
+      if (!chain.length) error.predecessor = {kind, ...summary};
+      chain.push({kind, type: summary.type.slice(0, 64), message: summary.message.slice(0, 1024),
+        frames: diagnosticFrames(preceding, 8),
+        notes: (diagnosticNotes(preceding, 4) || []).map(note => note.slice(0, 1024))});
+      current = preceding;
+    }
+    if (chain.length) error.chain = chain;
     return error;
   };
   const settle = signal => {
