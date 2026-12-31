@@ -251,9 +251,11 @@ def interpreter_renderer_entry(variants, inventory, prerequisites, target, chann
         ('original-grants', (), 'math'),
         ('math', ('math',), 'collections.abc'),
         ('math-and-literal', ('math', 'typing'), 'collections.abc'),
+        ('mapping', ('math', 'typing', 'collections.abc'), 'dataclasses'),
     )
     cases = []
     for stage, grants, _ in stages:
+        profile = 'pattern-abcs/1' if 'collections.abc' in grants else None
         if not set(grants) <= set(inventory['external_imports']):
             raise ValueError(f'Unexpected external renderer grant in {stage}.')
         for variant, modules in variants.items():
@@ -269,8 +271,10 @@ def interpreter_renderer_entry(variants, inventory, prerequisites, target, chann
                 imports = sorted(lexical & (allowed | set(grants)))
                 selected.append({**module, 'imports': imports})
             cases.append({'id': f'{stage}:{variant}',
-                          'modules': [entry, *selected, *(prerequisites[name] for name in grants)],
-                          'compileOptions': {'languageProfile': 'classes-source/1'}})
+                          'modules': [entry, *selected, *(prerequisites[name] for name in grants if name in prerequisites)],
+                          'compileOptions': {'languageProfile': 'classes-source/1'},
+                          'options': {'maxSteps': 100000, 'maxWork': 100000000},
+                          **({'profile': profile, 'libraries': profile_libraries(profile)} if profile else {})})
     host, observations = run_interpreter_cases(cases, target, channel)
     comparisons = {}
     for stage, grants, next_import in stages:
@@ -288,7 +292,7 @@ def interpreter_renderer_entry(variants, inventory, prerequisites, target, chann
         if results['original'] != results['reduced']:
             raise ValueError(f'Original and reduced renderer entry observations differ at {stage}: {results}')
         comparisons[stage] = {'variants': results, 'external_imports_granted': list(grants)}
-    return {'host': host, **comparisons['math-and-literal'], 'stages': comparisons}
+    return {'host': host, **comparisons['mapping'], 'stages': comparisons}
 
 
 def run_interpreter_cases(cases, target, channel=None, *, worker_timeout=10_000, node_timeout=30):
