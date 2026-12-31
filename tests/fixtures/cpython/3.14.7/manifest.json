@@ -1,0 +1,21 @@
+{
+  "reference": "3.14.7",
+  "revision": "823f0323ee6ec1402088b73bce1a38473cac36dc",
+  "source": "Lib/test/test_colorsys.py",
+  "sha256": {
+    "test_colorsys.py": "f48dd64aaf7497c5f5809803345581f1daac03d5a5ed148a661066d0200d7661",
+    "LICENSE": "b0e25a78cffb43f4d92de8b61ccfa1f1f98ecbc22330b54b5251e7b6ba010231"
+  },
+  "selected": [
+    "test_hsv_roundtrip",
+    "test_hsv_values"
+  ],
+  "exclusions": {
+    "test_hls_roundtrip": "HLS is outside colorsys-hsv/1.",
+    "test_hls_values": "HLS is outside colorsys-hsv/1.",
+    "test_hls_nearwhite": "HLS is outside colorsys-hsv/1.",
+    "test_yiq_roundtrip": "YIQ is outside colorsys-hsv/1.",
+    "test_yiq_to_rgb_clamping": "YIQ and unittest subTest are outside the selected profile.",
+    "test_yiq_values": "YIQ is outside colorsys-hsv/1."
+  }
+}
