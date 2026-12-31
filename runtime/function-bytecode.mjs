@@ -5,6 +5,7 @@ import {ValueRuntime} from "./values.mjs";
 
 export const FUNCTION_LIMITS = Object.freeze({functions: 128, blocks: 512, instructions: 4096,
   names: 128, depth: 32, stack: 256});
+export const MAX_MODULE_INSTRUCTIONS = 8192;
 const BINARY = new Set(["add", "subtract", "multiply", "floor-divide", "modulo", "divide",
   "power", "matmul", "inplace-matmul", "bit-and", "bit-or", "bit-xor", "left-shift", "right-shift",
   "inplace-power", "inplace-bit-and", "inplace-bit-or", "inplace-bit-xor", "inplace-left-shift", "inplace-right-shift",
@@ -36,7 +37,12 @@ function fields(value, expected) {
 
 export function verifyFunctions(program) {
   const modeFields = Object.hasOwn(program, "mode") ? ["mode"] : [];
-  fields(program, ["format", "version", "constants", "functions", ...modeFields]);
+  const instructionFields = Object.hasOwn(program, "maxInstructions") ? ["maxInstructions"] : [];
+  fields(program, ["format", "version", "constants", "functions", ...modeFields, ...instructionFields]);
+  if (instructionFields.length && (program.version !== 5 || modeFields.length ||
+      !integer(program.maxInstructions, MAX_MODULE_INSTRUCTIONS) || program.maxInstructions <= FUNCTION_LIMITS.instructions))
+    fail("Invalid module instruction allowance.");
+  const instructionLimit = program.maxInstructions ?? FUNCTION_LIMITS.instructions;
   if (modeFields.length && (program.version < 4 || !["exec", "eval", "single"].includes(program.mode))) fail("Invalid source execution mode.");
   if (program.format !== "pocket-python-bytecode" || ![3, 4, 5].includes(program.version) || !Array.isArray(program.functions) ||
       !integer(program.functions.length - 1, FUNCTION_LIMITS.functions - 1)) fail("Expected bounded pocket-python-bytecode version 3, 4 or 5 functions.");
@@ -113,7 +119,7 @@ export function verifyFunctions(program) {
     const blocks = Array.from(fn.blocks, block => {
       fields(block, ["kind", "instructions", "source"]);
       if (!["statement", "expression"].includes(block.kind) || !Array.isArray(block.instructions) ||
-          block.instructions.length < 1 || (count += block.instructions.length) > FUNCTION_LIMITS.instructions) fail("Block instruction budget exceeded.");
+          block.instructions.length < 1 || (count += block.instructions.length) > instructionLimit) fail("Block instruction budget exceeded.");
       let location = null;
       if (block.source !== null) {
         if (!record(block.source) || typeof block.source.filename !== "string" || !block.source.filename && !modeFields.length ||
@@ -347,7 +353,8 @@ export function verifyFunctions(program) {
       !(fn.kind === "class" && key === "__class__" && fn.locals.includes("@source:class")) &&
       (fn.kind === "class" || !fn.locals.includes(key)) && !fn.free.includes(key))) fail("Function/class capture has no lexical cell.");
   }
-  const code = Object.freeze({format: program.format, version: program.version, constants, functions: Object.freeze(functions), ...(modeFields.length ? {mode: program.mode} : {})});
+  const code = Object.freeze({format: program.format, version: program.version, constants, functions: Object.freeze(functions), ...(modeFields.length ? {mode: program.mode} : {}),
+    ...(instructionFields.length ? {maxInstructions: instructionLimit} : {})});
   verifiedCode.add(code);
   return Object.freeze({code, bytes: 64 + 2 * JSON.stringify({constants: program.constants, functions}).length});
 }

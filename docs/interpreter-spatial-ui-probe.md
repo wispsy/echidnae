@@ -242,8 +242,7 @@ namespace keys within the arena, both variants reach 3,971 objects at a
 successful trace and use about 27.1 million work units. Reports include the
 module and kind of directly identifiable retained owners, with separate
 counts for shared and unattributed owners. They also record the zero-owner
-state after close. Table rendering, the ASGI package entry, and general
-self-referential dataclass field introspection retain separate coverage.
+state after close. The following sections cover the later table and ASGI workloads.
 
 ### Responsive placement and detached tables
 
@@ -273,12 +272,20 @@ adapter without a listening server. Original and reduced runs agree on
 startup, shutdown, restart, rejection of invalid event order, release of
 the worker and loop, and both resource digests.
 
-The interpreter compiles the pinned ASGI module after adding owned async
-context managers. The full registry still fails before import or
-execution. Both variants reach the 4,096-instruction compile limit in
-`spatial_ui.table_binding` at line 451. The package initializer imports
-that module even for a lifespan-only request. Full-package acceptance
-also requires the explicit resource and server import contracts.
+Both complete pinned package variants now run the same startup, shutdown,
+invalid event order and restart observations in the interpreter. The
+qualification supplies a deterministic in-process loop and single-worker
+adapter, explicit metadata, and the two verified static resources.
+Server imports are explicit. The fixture's HTTP and socket constructors
+reject use, and the lifespan never opens a connection or creates a user
+session.
+
+The whole package uses an explicit 8,192-instruction compile allowance
+for `spatial_ui.table_binding` (4,930 instructions per variant) and an
+8,192-object session allowance. Both variants peak at 6,245 tracked objects
+in the Node measurement and release all owners on close. The default source
+compile and renderer session limits remain 4,096. Saved qualification
+inputs replay all four runs from packed npm and the offline wheel.
 
 An isolated resource fixture exercises the exact `files(...).joinpath(...).read_bytes()`
 expression in Node and Chromium. Its two explicit byte grants are built only

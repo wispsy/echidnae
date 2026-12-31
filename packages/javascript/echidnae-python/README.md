@@ -64,8 +64,9 @@ worker assembly.
 This is an **alpha runtime with bounded profiles**, not unrestricted Python
 compatibility. `core-source/1` admits a selected scalar/container/function
 profile; `classes-source/1` additionally admits the qualified class protocols.
-Async Python, unrestricted standard-library/third-party packages, native
-extensions and arbitrary browser APIs are not implied. See the
+The selected async scope includes owned coroutine creation, await, and
+async context management. Native extensions and ambient browser or OS
+capabilities remain outside the runtime. See the
 [language scope](https://github.com/wispsy/echidnae/blob/main/docs/interpreter-source.md),
 [compatibility inventory](https://github.com/wispsy/echidnae/blob/main/docs/interpreter-compatibility.md)
 and [testing guide](https://github.com/wispsy/echidnae/blob/main/docs/testing.md).
@@ -91,7 +92,11 @@ selected modules. The
 documents the module selections, explicit UUID and token inputs, and the
 4,096-object default session limit. Packed npm and offline wheel checks compare
 ordinary and responsive markup and CSS, plus a staged detached table with
-explicit callback and digest inputs, against CPython.
+explicit callback and digest inputs, against CPython. The same installed
+checks qualify startup and shutdown through the pinned original and reduced
+Spatial UI package using a deterministic in-process ASGI lifespan fixture.
+That fixture uses a separate 8,192-object limit and exact grants for the two
+static JavaScript resources.
 
 The npm source is assembled from the monorepo's reviewed `runtime/` closure.
 The tarball includes the original MIT, CPython and Unicode notices in

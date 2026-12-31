@@ -5,7 +5,7 @@ export async function replayRenderers(manifests, libraries, {verifyLibraries, co
     const {registry} = await compileSelectedModules(test.modules, selection, test.compileOptions);
     let session, stdout = "", measurements;
     try {
-      session = new ModuleSession(registry);
+      session = new ModuleSession(registry, {memoryLimits: test.memoryLimits});
       if (test.layoutEntries) {
         const staged = await qualifyLayout(session, test.layoutEntries, test.options);
         if (!staged.cancelled || staged.measurements.length !== test.layoutEntries + 1)
