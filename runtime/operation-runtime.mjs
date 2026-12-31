@@ -1150,7 +1150,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   const keywordArgument = (receiver, name, item, site) => {
     argumentOwner(receiver);
     if (receiver.keywordMap === null) { appendKeyword(receiver, name, item); return valueTask(receiver, site); }
-    const key = values.string(Array.from(name, char => char.codePointAt(0))); state.temporaries.push(receiver, key, item);
+    const key = values.namespaceName(name); state.temporaries.push(receiver, key, item);
     return unaryTask("hash", key, site, continuation("call-map-hash", {receiver, key, item, mode: "keyword"}));
   };
   const expandMapping = (receiver, mapping, site, mode = "mapping") => {
@@ -3337,7 +3337,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               if (writing) { task = valueTask(classes.reassignClass(receiver, task.item, operation.includes("delete")), site, completion); continue; }
               task = valueTask(classes.classAttribute(receiver), site, completion); continue;
             }
-            const key = task.key || values.string(Array.from(name, char => char.codePointAt(0))); state.temporaries.push(key);
+            const key = task.key || values.namespaceName(name); state.temporaries.push(key);
             if (writing) {
               task = moduleMutation(receiver, name, key, task.item, operation.endsWith("delete"), site, completion, depth); continue;
             }
@@ -3355,7 +3355,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             receiver instanceof GenericAliasValue && receiver.origin instanceof TypeAliasValue);
           if (!(aliasAttribute || receiver instanceof ModuleValue && name === "__path__" || receiver instanceof FrameValue || receiver instanceof FrameLocalsValue || receiver instanceof GeneratorValue || receiver instanceof FunctionValue || classes.isPythonMethod(receiver) || receiver instanceof ClassValue && writing && name === "__mro__" || (receiver instanceof InstanceValue || receiver instanceof ClassValue) && name === "__dict__" || (writing ? classes.isReflectiveValue(receiver) || advertisedWrite || identityWrite || allowsClassSpecial(name, "mutate") : allowsClassSpecial(name, "attribute") || ["__class__", "__name__", "__qualname__", "__module__", "__bases__", "__mro__"].includes(name))))
             hard("UNSUPPORTED", "UnsupportedOperationError", "This special attribute is outside classes-source/1.");
-          const key = task.key ?? values.string(Array.from(name, char => char.codePointAt(0)));
+          const key = task.key ?? values.namespaceName(name);
           state.temporaries.push(key);
           if (writing) completion = continuation("attribute-write", {receiver, after: completion});
           if (operation === "get" && classes.hasAttributeHook(receiver, "__getattr__")) {
