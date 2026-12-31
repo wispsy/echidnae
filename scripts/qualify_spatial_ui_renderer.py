@@ -803,6 +803,20 @@ def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=No
                   'runpy.run_path(sys.argv[3], run_name="__main__")')
         original = process('-c', launch, str(installed), str(app), str(workload))
         report['original'] = completed_output(original)
+        lifespan = report['original']['asgi_lifespan']
+        successful = [{'type': 'lifespan.startup.complete'}, {'type': 'lifespan.shutdown.complete'}]
+        for name in ('success', 'restart'):
+            observed = lifespan[name]
+            if (observed['messages'] != successful or observed['owner_states'] != [True, False]
+                    or observed['assets'] != resource_policy or observed['error'] is not None or not observed['closed']):
+                raise ValueError(f'The isolated ASGI {name} observation differs from its lifecycle contract.')
+        for name, messages, owners, assets, error in (
+            ('wrong_first_event', [], [], {}, 'Expected lifespan.startup'),
+            ('wrong_second_event', successful[:1], [True], resource_policy, 'Expected lifespan.shutdown'),
+        ):
+            expected = {'messages': messages, 'owner_states': owners, 'assets': assets, 'error': error, 'closed': True}
+            if lifespan[name] != expected:
+                raise ValueError(f'The isolated ASGI {name} failure differs from its lifecycle contract.')
 
         shimify_cli = ('import runpy, sys; sys.path[:0] = sys.argv[1:3]; del sys.argv[1:3]; '
                        'runpy.run_module("shimify", run_name="__main__")')
