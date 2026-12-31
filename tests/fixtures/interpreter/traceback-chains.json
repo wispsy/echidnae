@@ -5,7 +5,8 @@
   "reference_version": "3.14.7",
   "implemented_stages": [
     "LA522",
-    "LA537"
+    "LA537",
+    "LA539"
   ],
   "cases": [
     {
@@ -228,6 +229,55 @@
               "line": 7
             }
           ]
+        }
+      ]
+    },
+    {
+      "id": "traceback-chain-export-limit",
+      "stage": "LA539",
+      "source": "error = ValueError(\"base\")\nfor index in range(6):\n    outer = TypeError(str(index))\n    outer.__cause__ = error\n    error = outer\nraise error\n",
+      "stdout": "",
+      "error_type": "TypeError",
+      "error_frames": [
+        {
+          "function": "<module>",
+          "line": 6
+        }
+      ],
+      "predecessor": {
+        "kind": "cause",
+        "type": "TypeError",
+        "message": "4"
+      },
+      "notes": [],
+      "chain": [
+        {
+          "kind": "cause",
+          "type": "TypeError",
+          "message": "4",
+          "notes": [],
+          "frames": []
+        },
+        {
+          "kind": "cause",
+          "type": "TypeError",
+          "message": "3",
+          "notes": [],
+          "frames": []
+        },
+        {
+          "kind": "cause",
+          "type": "TypeError",
+          "message": "2",
+          "notes": [],
+          "frames": []
+        },
+        {
+          "kind": "cause",
+          "type": "TypeError",
+          "message": "1",
+          "notes": [],
+          "frames": []
         }
       ]
     }
