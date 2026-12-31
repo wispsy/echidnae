@@ -120,8 +120,11 @@ ParamSpec on a generic class accepts concrete types, explicit empty tuples
 or lists, ellipsis and a lazy default from an omitted pack. A failed default
 lookup can be retried. The finite class cache keys the original hashable
 argument shape and keeps list subscriptions uncached. The cache retains up
-to 128 entries per class under the normal arena limits. Other class packs,
-mixed parameters and async declarations retain their separate scope.
+to 128 entries per class under the normal arena limits. A sole TypeVarTuple
+class accepts concrete and explicit empty packs, including a nested empty
+tuple argument, and retries a missing lookup before caching an unpacked
+tuple default. Both installed artifacts replay the selected shapes.
+Mixed parameters and async declarations retain their separate scope.
 
 Ordinary generic classes use a declaration scope for their bases, body and
 methods in classes-source. Their original bases retain the admitted aliases
