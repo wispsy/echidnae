@@ -1,11 +1,11 @@
 {
   "schema_version": 1,
   "baseline": "execution-accounting/4 (O68)",
-  "contract": "execution-accounting/23: Refresh the inherited Track A counters and account for retained source traceback frames. Instruction counts, root counts and complete teardown remain stable. The previous reference counters remain in accounting_22_cases.",
+  "contract": "execution-accounting/24: Check instruction roots against the last traced heap with conservative headroom. Mutation and allocation still preflight the live graph. A traversed edge and a newly visited object each contribute work. Preserve instruction counts, retained objects and teardown.",
   "cases": {
     "nested-binding-truth-finally": {
       "steps": 81,
-      "work": 82456,
+      "work": 50336,
       "state": "open",
       "bytes": 30071,
       "peakBytes": 31963,
@@ -15,11 +15,11 @@
       "external": 1,
       "allocations": 176,
       "reclaimed": 104,
-      "collections": 383
+      "collections": 302
     },
     "import-during-pending-return": {
       "steps": 57,
-      "work": 41210,
+      "work": 25536,
       "state": "open",
       "bytes": 22234,
       "peakBytes": 24678,
@@ -29,11 +29,11 @@
       "external": 1,
       "allocations": 125,
       "reclaimed": 64,
-      "collections": 280
+      "collections": 223
     },
     "import-failure-retry-in-truth-finally": {
       "steps": 100,
-      "work": 81541,
+      "work": 51686,
       "state": "open",
       "bytes": 20927,
       "peakBytes": 27205,
@@ -43,11 +43,11 @@
       "external": 1,
       "allocations": 199,
       "reclaimed": 140,
-      "collections": 424
+      "collections": 324
     },
     "import-inherits-active-exception": {
       "steps": 44,
-      "work": 27231,
+      "work": 17645,
       "state": "open",
       "bytes": 16486,
       "peakBytes": 20338,
@@ -57,11 +57,11 @@
       "external": 1,
       "allocations": 103,
       "reclaimed": 61,
-      "collections": 221
+      "collections": 177
     },
     "notification-snapshot-and-init": {
       "steps": 69,
-      "work": 44364,
+      "work": 25032,
       "state": "open",
       "bytes": 19570,
       "peakBytes": 21508,
@@ -71,11 +71,11 @@
       "external": 1,
       "allocations": 114,
       "reclaimed": 67,
-      "collections": 270
+      "collections": 201
     },
     "nested-import-source-error": {
       "steps": 37,
-      "work": 34006,
+      "work": 23259,
       "state": "open",
       "bytes": 5869,
       "peakBytes": 25163,
@@ -85,11 +85,11 @@
       "external": 1,
       "allocations": 113,
       "reclaimed": 102,
-      "collections": 246
+      "collections": 209
     },
     "binding-error-with-outer-operands": {
       "steps": 39,
-      "work": 28749,
+      "work": 18090,
       "state": "open",
       "bytes": 4222,
       "peakBytes": 18550,
@@ -99,11 +99,11 @@
       "external": 1,
       "allocations": 99,
       "reclaimed": 94,
-      "collections": 204
+      "collections": 165
     },
     "truth-failure-replaces-pending-return": {
       "steps": 31,
-      "work": 16247,
+      "work": 9684,
       "state": "open",
       "bytes": 13690,
       "peakBytes": 15480,
@@ -113,7 +113,7 @@
       "external": 1,
       "allocations": 67,
       "reclaimed": 30,
-      "collections": 150
+      "collections": 119
     }
   },
   "previous_cases": {
@@ -2396,6 +2396,120 @@
       "allocations": 64,
       "reclaimed": 27,
       "collections": 153
+    }
+  },
+  "accounting_23_cases": {
+    "nested-binding-truth-finally": {
+      "steps": 81,
+      "work": 82456,
+      "state": "open",
+      "bytes": 30071,
+      "peakBytes": 31963,
+      "objects": 80,
+      "roots": 1,
+      "frames": 0,
+      "external": 1,
+      "allocations": 176,
+      "reclaimed": 104,
+      "collections": 383
+    },
+    "import-during-pending-return": {
+      "steps": 57,
+      "work": 41210,
+      "state": "open",
+      "bytes": 22234,
+      "peakBytes": 24678,
+      "objects": 65,
+      "roots": 1,
+      "frames": 0,
+      "external": 1,
+      "allocations": 125,
+      "reclaimed": 64,
+      "collections": 280
+    },
+    "import-failure-retry-in-truth-finally": {
+      "steps": 100,
+      "work": 81541,
+      "state": "open",
+      "bytes": 20927,
+      "peakBytes": 27205,
+      "objects": 61,
+      "roots": 1,
+      "frames": 0,
+      "external": 1,
+      "allocations": 199,
+      "reclaimed": 140,
+      "collections": 424
+    },
+    "import-inherits-active-exception": {
+      "steps": 44,
+      "work": 27231,
+      "state": "open",
+      "bytes": 16486,
+      "peakBytes": 20338,
+      "objects": 44,
+      "roots": 1,
+      "frames": 0,
+      "external": 1,
+      "allocations": 103,
+      "reclaimed": 61,
+      "collections": 221
+    },
+    "notification-snapshot-and-init": {
+      "steps": 69,
+      "work": 44364,
+      "state": "open",
+      "bytes": 19570,
+      "peakBytes": 21508,
+      "objects": 51,
+      "roots": 1,
+      "frames": 0,
+      "external": 1,
+      "allocations": 114,
+      "reclaimed": 67,
+      "collections": 270
+    },
+    "nested-import-source-error": {
+      "steps": 37,
+      "work": 34006,
+      "state": "open",
+      "bytes": 5869,
+      "peakBytes": 25163,
+      "objects": 13,
+      "roots": 1,
+      "frames": 0,
+      "external": 1,
+      "allocations": 113,
+      "reclaimed": 102,
+      "collections": 246
+    },
+    "binding-error-with-outer-operands": {
+      "steps": 39,
+      "work": 28749,
+      "state": "open",
+      "bytes": 4222,
+      "peakBytes": 18550,
+      "objects": 9,
+      "roots": 1,
+      "frames": 0,
+      "external": 1,
+      "allocations": 99,
+      "reclaimed": 94,
+      "collections": 204
+    },
+    "truth-failure-replaces-pending-return": {
+      "steps": 31,
+      "work": 16247,
+      "state": "open",
+      "bytes": 13690,
+      "peakBytes": 15480,
+      "objects": 39,
+      "roots": 1,
+      "frames": 0,
+      "external": 1,
+      "allocations": 67,
+      "reclaimed": 30,
+      "collections": 150
     }
   }
 }
