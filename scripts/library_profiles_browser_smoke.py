@@ -60,6 +60,30 @@ def qualify_offline_layout(page, receipt, programs):
     }""", {'receipt': receipt, 'programs': programs})
 
 
+def qualify_offline_renderer(page, receipt, manifest):
+    helper = (ROOT / 'runtime/renderer-qualification.mjs').read_text(encoding='utf-8').removeprefix('export ')
+    results = page.evaluate("""async ({receipt, manifest}) => {
+      """ + helper + """
+      const base = new URL(receipt.engine.entrypoint, location.href);
+      const {compileSelectedModules} = await import(new URL('./source-modules.mjs', base));
+      const {verifyLibraries} = await import(new URL('./library-selection.mjs', base));
+      const {ModuleSession} = await import(new URL('./module-session.mjs', base));
+      const read = async record => {
+        const response = await fetch(new URL(record.path, location.href));
+        if (!response.ok) throw new Error('Missing offline renderer library: ' + record.path);
+        return response.text();
+      };
+      const libraries = await Promise.all(receipt.libraries.map(async ({
+        name, package: isPackage, imports, source, notice
+      }) => ({name, package: isPackage, imports, source: await read(source), notice: await read(notice)})));
+      return replayRenderers(manifest, libraries, {verifyLibraries, compileSelectedModules, ModuleSession});
+    }""", {'receipt': receipt, 'manifest': manifest})
+    assert sorted(case['id'] for case in results) == ['ordinary-renderer:original', 'ordinary-renderer:reduced']
+    for case in results:
+        assert case['output'] == manifest['expected'], case
+    return results
+
+
 def observe_ordinary_layout(page, program):
     page.fill('#input', program['source'] + 'layout_observations()\n')
     page.click('#run')
@@ -177,7 +201,8 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
         if not names or sorted(case['id'] for case in selected) != expected_ids:
             raise ValueError('Expected one original and one reduced program for each renderer stage.')
         offline_examples.update((case['id'], (case['source'], case['stdout'])) for case in selected)
-    checks, common, layout, ordinary_layout = [], [], [], []
+    checks, common, layout, ordinary_layout, renderer = [], [], [], [], []
+    renderer_manifest = json.loads(layout_programs.with_suffix('.renderer.json').read_bytes()) if layout_programs else None
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
         source = EXAMPLE.write_source(root / 'input')
@@ -185,6 +210,11 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
         full_engine = read_interpreter(ROOT / 'runtime', library_profile=profile)
         core = build_interpreter(source, core_engine, root / 'site/core', title='Core library profile', **language)
         full = build_interpreter(source, full_engine, root / 'site/nested/full', title=f'{profile} library profile', **language)
+        renderer_receipt = None
+        if renderer_manifest:
+            renderer_engine = read_interpreter(ROOT / 'runtime', library_profile='spatial-ui-renderer/1')
+            renderer_receipt = build_interpreter(source, renderer_engine, root / 'site/renderer',
+                                                title='Spatial UI renderer', **language)
         if colorsys:
             record, = full['libraries']
             assert record['name'] == 'colorsys' and record['imports'] == []
@@ -241,6 +271,10 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
                         page.wait_for_function("prefix=>document.querySelector('#status').textContent.startsWith(prefix)", arg=prefix)
 
                     core_page, full_page = context.new_page(), context.new_page()
+                    renderer_page = context.new_page() if renderer_receipt else None
+                    if renderer_page:
+                        renderer_page.goto(origin + '/renderer/')
+                        ready(renderer_page)
                     core_page.goto(origin + '/core/')
                     full_page.goto(origin + '/nested/full/')
                     ready(core_page)
@@ -317,6 +351,11 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
                             full_page.click('#restart')
                             ready(full_page)
                         checks.append('installed-ordinary-layout-cpython-parity')
+                        renderer_page.reload()
+                        ready(renderer_page)
+                        renderer = qualify_offline_renderer(renderer_page, renderer_receipt, renderer_manifest)
+                        renderer_page.close()
+                        checks.append('installed-ordinary-renderer-cpython-parity')
                     for example, (example_source, example_stdout) in offline_examples.items():
                         run(full_page, example_source, example_stdout)
                         checks.append('installed-' + example.replace('_', '-') + '-offline')
@@ -363,7 +402,7 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
     return {'schema_version': 1, 'suite': 'library-profile-console/1', 'browser': version, 'source_execution': True,
             'engine': core['engine'], 'profiles': [core['library_profile'], full['library_profile']],
             'payload_bytes': {'core': core['size'], profile.split('/')[0]: full['size']}, 'common_cases': common,
-            **({'layout': layout, 'ordinary_layout': ordinary_layout} if layout else {}),
+            **({'layout': layout, 'ordinary_layout': ordinary_layout, 'renderer': renderer} if layout else {}),
             'checks': [{'id': item, 'status': 'pass'} for item in checks],
             'script_sha256': hashlib.sha256(Path(__file__).read_bytes().replace(b'\r\n', b'\n')).hexdigest(),
             'summary': {'pass': len(checks) + len(common), 'fail': 0}}
