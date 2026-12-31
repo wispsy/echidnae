@@ -6,6 +6,27 @@ import {memoryChecks} from "./memory_checks.mjs";
 
 for (const [name, run] of memoryChecks) test(name, run);
 
+test("synthetic namespace keys share one live owner without pinning it", () => {
+  const memory = new MemoryArena({maxObjects: 1}), roots = [];
+  const leave = memory.enter(() => roots);
+  try {
+    const values = new ValueRuntime({memory});
+    const first = values.namespaceName("field");
+    roots.push(first);
+    assert.equal(values.namespaceName("field"), first);
+    assert.throws(() => values.namespaceName("other"), {code: "OOM"});
+    assert.throws(() => values.string([102, 105, 101, 108, 100]), {code: "OOM"});
+    assert.equal(memory.stats().objects, 1);
+    roots.pop();
+    memory.collect();
+    assert.equal(memory.stats().objects, 0);
+    assert.notEqual(values.namespaceName("field"), first);
+  } finally {
+    leave();
+    memory.close();
+  }
+});
+
 
 test('read-only live-limit validation checks roots without changing collection observations', () => {
   const memory = new MemoryArena({maxBytes: 1000}), roots = [];

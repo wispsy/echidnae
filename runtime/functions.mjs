@@ -180,7 +180,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
   const python = (name, message, args = null, codec = null, attribute = null, syntax = false) => { throw new Raised(exception(name, message, args, codec, attribute, syntax)); };
   const nameError = (message, key) => {
     const error = exception("NameError", message); state.temporaries.push(error);
-    const name = values.string(Array.from(key, char => char.codePointAt(0)));
+    const name = values.namespaceName(key);
     mutate(error, () => { error.nativeFields.set("name", name); return () => { error.nativeFields.set("name", null); }; });
     throw new Raised(error);
   };
@@ -276,7 +276,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
   const store = (frame, key, value, bound = true, after = null) => {
     const environment = frame.callable.globals;
     if (className(frame, key) && !frame.fn.nonlocals?.includes(key) && frame.namespaceEnvironment) {
-      const name = values.string(Array.from(key, char => char.codePointAt(0))); state.temporaries.push(name);
+      const name = values.namespaceName(key); state.temporaries.push(name);
       const dictionary = frame.namespaceEnvironment.dictionary;
       if (!values.isDict(dictionary)) return itemTask(dictionary, name, state.current, after || continuation("name-stored"), 0, bound ? "set" : "delete", value);
       if (!dictionary.ownedKeys) {
@@ -287,7 +287,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       return dictionaryTask(frame.namespaceEnvironment.dictionary, name, state.current, after || continuation("name-stored"), 0, bound ? "set" : "discard", value);
     }
     if (!key.startsWith("@source:") && (frame.index === 0 || frame.fn.globals?.includes(key)) && environment.dictionary !== null) {
-      const name = values.string(Array.from(key, char => char.codePointAt(0))); state.temporaries.push(name);
+      const name = values.namespaceName(key); state.temporaries.push(name);
       return dictionaryTask(environment.dictionary, name, state.current, after || continuation("name-stored"), 0, bound ? "set" : "discard", value);
     }
     setCell(targetCell(frame, key, bound), value, bound);
@@ -319,7 +319,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     if (namespace instanceof Environment && namespace !== moduleContext?.defaultBuiltins && dictionary === null) dictionary = values.environmentDictionary(namespace);
     if ((namespace === null || namespace === undefined) && frame.callable.builtins === undefined || dictionary === null && namespace instanceof Environment || frame.pool.code.version < 5)
       return {value: name === "__import__" && frame.pool.code.version === 5 ? nativeBuiltin(name) : load(frame, name, true)};
-    const key = values.string(Array.from(name, char => char.codePointAt(0))); state.temporaries.push(key);
+    const key = values.namespaceName(name); state.temporaries.push(key);
     return {task: values.isDict(dictionary) ? dictionaryTask(dictionary, key, site, continuation("builtin-name", {receiver: dictionary, name, after}), 0, "probe") : itemTask(dictionary, key, site, continuation("builtin-mapping-name", {receiver: dictionary, name, after}))};
   };
   const loadName = (frame, name, site, after = null, globalOnly = false) => {
@@ -333,7 +333,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       const value = load(frame, name, globalOnly, () => { result = builtinLookup(frame, name, site, after); return null; });
       return result || (after ? {value, after} : {value});
     }
-    const key = values.string(Array.from(name, char => char.codePointAt(0))); state.temporaries.push(key);
+    const key = values.namespaceName(name); state.temporaries.push(key);
     if (!localNamespace && dictionary instanceof InstanceValue && values.isDict(dictionary.nativePayload))
       return {task: itemTask(dictionary, key, site, continuation("global-mapping-name", {name, receiver: dictionary, after}))};
     if (localNamespace && !values.isDict(dictionary))
@@ -521,7 +521,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     if (p.kwarg) {
       const packed = values.dict([]); state.temporaries.push(packed); bindings.set(p.kwarg, packed);
       for (const [key, value] of extraKeywords) {
-        const name = values.string(Array.from(key, char => char.codePointAt(0))); state.temporaries.push(name);
+        const name = values.namespaceName(key); state.temporaries.push(name);
         values.set(packed, name, value);
       }
     }

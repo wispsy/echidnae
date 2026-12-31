@@ -1414,7 +1414,7 @@ export class ClassRuntime {
         if (!entries) this.fail("UnsupportedOperationError", "This native namespace is owned by O78.", "UNSUPPORTED");
         for (const [index, [key, kind, data]] of entries.entries()) {
           this.charge(key.length + 1);
-          const label = owner.namespaceKeys?.[index] ?? this.values.string(Array.from(key, char => char.codePointAt(0))); roots.push(label);
+          const label = owner.namespaceKeys?.[index] ?? this.values.namespaceName(key); roots.push(label);
           let value;
           if (kind === "value") value = data.type === "text" ? this.values.string(Array.from(data.value, char => char.codePointAt(0))) : this.values.decode(data);
           else if (kind === "staticmethod") value = this.make(MethodWrapperValue, "staticmethod", this.namespaceDescriptor(owner, key, "builtin_function_or_method"));
@@ -1425,7 +1425,7 @@ export class ClassRuntime {
         for (const key of this.ownClassDirectoryNames(owner, true)) {
           this.charge(1);
           const stored = owner.namespaceEntries?.find(entry => typeof key === "string" ? this.values.text(entry.key) === key : entry.key === key);
-          const label = stored?.key || (typeof key === "string" ? this.values.string(Array.from(key, char => char.codePointAt(0))) : key); roots.push(label);
+          const label = stored?.key || (typeof key === "string" ? this.values.namespaceName(key) : key); roots.push(label);
           let value;
           if (owner.namespace.has(key)) value = owner.namespace.get(key);
           else if (key === "__module__") value = this.values.string(Array.from(owner.module, char => char.codePointAt(0)));
@@ -1796,7 +1796,7 @@ export class ClassRuntime {
     try {
       for (const [name] of entries) {
         this.charge(name.length + 1);
-        keys.push(this.values.string(Array.from(name, char => char.codePointAt(0))));
+        keys.push(this.values.namespaceName(name));
       }
       owner.namespaceKeys = keys;
       try { const layout = valueLayout(owner); this.memory?.resize(owner, layout.bytes, layout.children); }
