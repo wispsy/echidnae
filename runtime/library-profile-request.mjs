@@ -1,7 +1,7 @@
-import {compileProfileSource} from "./library-profiles.mjs";
+import {compileProfileSource, verifyLibraries} from "./library-profiles.mjs";
 import {qualifyLayout} from "./layout-qualification.mjs";
 import {ModuleSession} from "./module-session.mjs";
-import {compileSourceModules} from "./source-modules.mjs";
+import {compileSelectedModules, compileSourceModules} from "./source-modules.mjs";
 
 export async function runLibraryProfileRequest(request) {
   let registry = null, session = null, stdout = "", response;
@@ -9,7 +9,10 @@ export async function runLibraryProfileRequest(request) {
   const collections = Object.create(null);
   try {
     const result = request.modules
-      ? await compileSourceModules(request.modules, request.compileOptions)
+      ? request.profile === undefined
+        ? await compileSourceModules(request.modules, request.compileOptions)
+        : await compileSelectedModules(request.modules, await verifyLibraries(request.profile, request.libraries),
+          request.compileOptions)
       : await compileProfileSource(request.source, {profile: request.profile,
         libraries: request.libraries, host: request.host, ...request.compileOptions});
     registry = result.registry;

@@ -65,12 +65,19 @@ export async function compileSourceModules(input, {entry = "app", ...options} = 
   return Object.freeze({registry, compilations: Object.freeze(compilations), languageProfile: options.languageProfile ?? "core-source/1"});
 }
 
-export async function compileSelectedSource(source, selection, options = {}) {
+export async function compileSelectedModules(modules, selection, options = {}) {
   requireLibraryLanguage(selection, options.languageProfile);
-  const result = await compileSourceModules(profileModules(source, selection), {...options, entry: "app",
+  if (!Array.isArray(modules)) failure("Expected explicit source modules.");
+  const result = await compileSourceModules([...modules, ...selection.modules], {...options,
     annotationFormats: selection.id === "annotationlib/1"});
   registryProfiles.set(result.registry, selection.id);
   return result;
+}
+
+export async function compileSelectedSource(source, selection, options = {}) {
+  requireLibraryLanguage(selection, options.languageProfile);
+  const [entry] = profileModules(source, selection);
+  return compileSelectedModules([entry], selection, {...options, entry: "app"});
 }
 
 export const registryLibraryProfile = registry => registryProfiles.get(registry);
