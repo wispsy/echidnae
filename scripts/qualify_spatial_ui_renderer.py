@@ -295,7 +295,57 @@ def interpreter_renderer_entry(variants, inventory, prerequisites, target, chann
     return {'host': host, **comparisons['mapping'], 'stages': comparisons}
 
 
-def composed_renderer_cases(variants, inventory, expected):
+RESPONSIVE_SOURCE = '''
+from spatial_ui.layout import Breakpoint, Grid, LayoutError, at
+from spatial_ui.rendering import render
+from spatial_ui.templates import html
+
+
+def observe_responsive():
+    grid = Grid(4, 4, mode='reflow', breakpoints=(
+        Breakpoint(400, 6, 4, {'card': at(1, 0, 3, 2)}),
+        Breakpoint(800, 8, 3, {'card': at(4, 0, 4, 2)}),
+    ))
+    base = at(0, 0, 3, 2)
+    widths = []
+    for width in (399, 400, 799, 800):
+        layout = grid.resolve({'card': base}, container_width=width)
+        card = layout.rects['card']
+        widths.append([width, layout.columns, layout.rows, card.x, card.width])
+
+    result = render(html(t'<main layout={grid}>'
+                         t'<section key="card" place={base} layout={Grid(2, 2)}>'
+                         t'<p key="child" place={at(0, 0, 2, 2)}>Nested</p>'
+                         t'</section></main>'))
+    invalid = Grid(4, 4, mode='reflow', breakpoints=(Breakpoint(400, 1, 1),))
+    try:
+        invalid.resolve({'card': base}, container_width=400)
+    except LayoutError as error:
+        rejected = [type(error).__name__, str(error)]
+    else:
+        raise AssertionError('The breakpoint allowed an out-of-bounds placement.')
+    return {'widths': widths, 'markup': result.markup, 'css': result.css, 'rejected': rejected}
+'''
+
+
+def cpython_responsive(root, app):
+    launch = (
+        'import json, sys, types; '
+        'from unittest.mock import patch; '
+        'package = types.ModuleType("spatial_ui"); '
+        'package.__path__ = [sys.argv[1]]; sys.modules["spatial_ui"] = package; '
+        'sys.path.insert(0, sys.argv[2]); '
+        'from spatial_ui import templates; from spatial_ui_fixture_inputs import FixtureInputs; '
+        'inputs = FixtureInputs(("0123456789abcdef0123456789abcdef",), ())\n'
+        'with patch.object(templates, "uuid", inputs):\n'
+        ' namespace = {}; exec(sys.argv[3], namespace)\n'
+        ' result = namespace["observe_responsive"]()\n'
+        'inputs.require_exhausted(); print(json.dumps(result))'
+    )
+    return completed_output(process('-c', launch, str(root / 'spatial_ui'), str(app), RESPONSIVE_SOURCE))
+
+
+def composed_renderer_cases(variants, inventory, expected, *, responsive=False):
     profile = 'spatial-ui-renderer/1'
     libraries = profile_libraries(profile)
     admitted_libraries = {module['name'] for module in libraries}
@@ -332,8 +382,19 @@ def token_urlsafe(size):
     allowed = selected | admitted_libraries | {'spatial_ui.rest', 'spatial_ui', 'uuid', 'secrets'}
     if not selected <= inventory['modules'].keys():
         raise ValueError('The pinned renderer dependency inventory changed.')
-    entry = record('app', WORKLOAD.with_name('spatial_ui_renderer_console.py').read_text(encoding='utf-8'),
-                   ['json', 'renderer_inputs', *RENDERER_ENTRY_MODULES])
+    if responsive:
+        source = RESPONSIVE_SOURCE + '''
+
+import json
+import renderer_inputs
+
+renderer_inputs.configure(('0123456789abcdef0123456789abcdef',), ())
+print(json.dumps(observe_responsive(), ensure_ascii=False, allow_nan=False, separators=(',', ':')))
+renderer_inputs.require_exhausted()
+'''
+    else:
+        source = WORKLOAD.with_name('spatial_ui_renderer_console.py').read_text(encoding='utf-8')
+    entry = record('app', source, ['json', 'renderer_inputs', *RENDERER_ENTRY_MODULES])
     rest = (ROOT / 'runtime/library/spatial_ui/rest.py').read_text(encoding='utf-8')
     cases = []
     for variant, modules in variants.items():
@@ -345,7 +406,8 @@ def token_urlsafe(size):
         for name in sorted(selected):
             lexical = {item['module'] for item in inventory['modules'][name]['imports']}
             closure.append({**by_name[name], 'imports': sorted(lexical & allowed)})
-        cases.append({'id': f'ordinary-renderer:{variant}', 'modules': [entry, *closure, *inputs],
+        workload = 'responsive-renderer' if responsive else 'ordinary-renderer'
+        cases.append({'id': f'{workload}:{variant}', 'modules': [entry, *closure, *inputs],
                       'compileOptions': {'languageProfile': 'classes-source/1'},
                       'profile': profile, 'libraries': libraries,
                       'options': {'maxSteps': 100000, 'maxWork': 100000000},
@@ -660,6 +722,14 @@ def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=No
                     variants, report['renderer_entry_inventory'], prerequisites, interpreter_target, channel)
                 composed = composed_renderer_cases(variants, inventory, original_entry['result'])
                 report['ordinary_renderer'] = interpreter_composed_renderer(composed, interpreter_target, channel)
+                responsive = cpython_responsive(installed, app)
+                if responsive != cpython_responsive(reduced_root / '_sources', app):
+                    raise ValueError('Original and reduced responsive observations differ.')
+                responsive_cases = composed_renderer_cases(variants, inventory, responsive, responsive=True)
+                report['responsive_renderer'] = {
+                    'reference': responsive,
+                    **interpreter_composed_renderer(responsive_cases, interpreter_target, channel),
+                }
                 output_path = renderer_programs or (layout_programs.with_suffix('.renderer.json') if layout_programs else None)
                 if output_path:
                     manifest = {**composed, 'cases': [
