@@ -77,6 +77,14 @@ The [Track A language notes](https://github.com/wispsy/echidnae/blob/main/docs/i
 describe ordinary generic functions, generic class declarations and subscriptions
 in `classes-source/1`, and the opt-in `annotationlib/1` inspection profile.
 
+The 0.3.0-alpha.11 qualification runs the pinned original and reduced Spatial UI
+renderer in a single interpreter session. The
+[renderer profile](https://github.com/wispsy/echidnae/blob/main/docs/interpreter-spatial-ui-probe.md)
+documents the module selections, explicit UUID and token inputs, and the
+8,192-object session allowance. Packed npm and offline wheel checks compare
+markup, CSS, callbacks and selected failures against CPython. Whole-package
+ASGI support is a separate milestone.
+
 The npm source is assembled from the monorepo's reviewed `runtime/` closure.
 The tarball includes the original MIT, CPython and Unicode notices in
 `lib/licenses/`. Preserve these notices when redistributing runtime assets.
