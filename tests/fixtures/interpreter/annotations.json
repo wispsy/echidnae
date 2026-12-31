@@ -37,7 +37,10 @@
     "LA509",
     "LA519",
     "LA520",
-    "LA521"
+    "LA521",
+    "LA534",
+    "LA535",
+    "LA536"
   ],
   "cases": [
     {
@@ -943,6 +946,33 @@
       "stage": "LA521",
       "source": "def signature():\n    print('default')\n    return [bytes, str]\n\nclass Callback[**P = signature()]:\n    pass\n\nempty = Callback[[],]\nexplicit = Callback[bytes, str]\nprint(empty.__args__, explicit.__origin__ is Callback)\nomitted = Callback[()]\nprint(omitted.__args__ == ((bytes, str),), omitted is Callback[()], omitted == explicit)\nprint(Callback[[bytes, str]] is explicit, Callback[bytes, str] is explicit)\n",
       "stdout": "((),) True\ndefault\nTrue True True\nFalse True\n",
+      "profiles": [
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "typevartuple-class-argument-keys",
+      "stage": "LA534",
+      "source": "class Handler[*Ts = *tuple[str, bytes]]:\n    pass\n\nfirst = Handler[()]\nexplicit = Handler[(),]\nfixed = Handler[str, bytes]\nprint(first.__origin__ is Handler, first.__args__ == (str, bytes))\nprint(first is Handler[()], first is fixed, first == fixed)\nprint(explicit.__args__ == ((),), explicit is Handler[(),])\nprint(Handler[int] is Handler[int], Handler[int] is Handler[int,], Handler[int] == Handler[int,])\nprint(Handler[(int, str),].__args__ == ((int, str),))\nprint(Handler[int, ...].__args__ == (int, ...), Handler[None].__args__ == (type(None),))\n\nclass NoDefault[*Ts]:\n    pass\n\nprint(NoDefault[()].__args__ == (), NoDefault[()] is NoDefault[()])\n",
+      "stdout": "True True\nTrue False True\nTrue True\nTrue False True\nTrue\nTrue True\nTrue True\n",
+      "profiles": [
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "typevartuple-class-lazy-default",
+      "stage": "LA535",
+      "source": "calls = []\ndef load():\n    calls.append('load')\n    return Later\n\nclass Handler[*Ts = *load()]:\n    pass\n\nprint(Handler[(),].__args__ == ((),), calls)\ntry:\n    Handler[()]\nexcept NameError as error:\n    print(error.name, calls)\nLater = tuple[int, str]\nfirst = Handler[()]\nLater = tuple[bytes]\nprint(first.__args__ == (int, str), first is Handler[()], calls)\nprint(Handler[bytes].__args__ == (bytes,), Handler[int, str] == first)\n",
+      "stdout": "True []\nLater ['load']\nTrue True ['load', 'load']\nTrue True\n",
+      "profiles": [
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "installed-typevartuple-class",
+      "stage": "LA536",
+      "source": "class Handler[*Args = *tuple[int, str]]:\n    pass\n\nomitted = Handler[()]\nexplicit = Handler[(),]\ndirect = Handler[int, str]\nprint(omitted.__args__ == (int, str), omitted.__origin__ is Handler)\nprint(explicit.__args__ == ((),), explicit is Handler[(),])\nprint(omitted is Handler[()], omitted is direct, omitted == direct)\n",
+      "stdout": "True True\nTrue True\nTrue False True\n",
       "profiles": [
         "classes-source/1"
       ]
