@@ -111,6 +111,16 @@ def catalog():
              'source': descriptor('library/collections/abc.py'), 'notice': notice},
         ]},
     ]
+    by_id = {profile['id']: profile for profile in profiles}
+    renderer_sources = ('pattern-abcs/1', 'renderer-text/1', 'spatial-ui-layout/1', 'templatelib/1', 'annotationlib/1')
+    renderer = [module for name in renderer_sources for module in by_id[name]['modules']
+                if not module['name'].startswith('spatial_ui')]
+    renderer = [{**module, 'imports': ['annotationlib']} if module['name'] == 'dataclasses' else module
+                for module in renderer]
+    renderer.extend({'name': name, 'package': False, 'imports': [],
+                     'source': descriptor(f'library/{name}.py'), 'notice': notice}
+                    for name in ('json', 'math', 'typing'))
+    profiles.append({'id': 'spatial-ui-renderer/1', 'language_profile': 'classes-source/1', 'modules': renderer})
     return {value['id']: {**value, 'fingerprint': hashlib.sha256(encoded(value)).hexdigest()}
             for value in profiles}
 

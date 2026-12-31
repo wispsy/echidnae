@@ -49,7 +49,7 @@ export const LIBRARY_CATALOG = {
     "modules": []
   },
   "dataclass-records/1": {
-    "fingerprint": "3bdba1e57ded5c73a685445add59d5fd55376bbbb281348928c16dc2fd252177",
+    "fingerprint": "2409b407575321f0e47da466c988103a3ebabb00d01bf938d39b5ea940839062",
     "id": "dataclass-records/1",
     "language_profile": "classes-source/1",
     "modules": [
@@ -64,8 +64,8 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/dataclasses.py",
-          "sha256": "72b2317dae53a72bd12aa99b4429a3b9d5621be3c471862e075e8cc915f59bb4",
-          "size_bytes": 8001
+          "sha256": "151d6f3de0b58d0a0538f7439e4a07850e0397926d7c759f58f4f786d3194917",
+          "size_bytes": 8409
         }
       }
     ]
@@ -228,7 +228,7 @@ export const LIBRARY_CATALOG = {
     ]
   },
   "spatial-ui-layout/1": {
-    "fingerprint": "0510099c8a54d5bb6fe5afe9554e63d4374cf51dc8e3cc6b6761e5cd8bfdb06f",
+    "fingerprint": "48d177ebd78e36ef9fe38964db6c337152b2bebe36dcf8f93470c149dd267fb7",
     "id": "spatial-ui-layout/1",
     "language_profile": "classes-source/1",
     "modules": [
@@ -243,8 +243,8 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/dataclasses.py",
-          "sha256": "72b2317dae53a72bd12aa99b4429a3b9d5621be3c471862e075e8cc915f59bb4",
-          "size_bytes": 8001
+          "sha256": "151d6f3de0b58d0a0538f7439e4a07850e0397926d7c759f58f4f786d3194917",
+          "size_bytes": 8409
         }
       },
       {
@@ -312,7 +312,7 @@ export const LIBRARY_CATALOG = {
     ]
   },
   "spatial-ui-live/1": {
-    "fingerprint": "5fa83463691a2437a367e5eec15e8f2ab8cb78a852da1bd607af676cd491e69d",
+    "fingerprint": "96c14a89c7369d9a8dc992eb5d3d08319ea53d987bf8265f79852814356633db",
     "id": "spatial-ui-live/1",
     "language_profile": "classes-source/1",
     "modules": [
@@ -327,8 +327,8 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/dataclasses.py",
-          "sha256": "72b2317dae53a72bd12aa99b4429a3b9d5621be3c471862e075e8cc915f59bb4",
-          "size_bytes": 8001
+          "sha256": "151d6f3de0b58d0a0538f7439e4a07850e0397926d7c759f58f4f786d3194917",
+          "size_bytes": 8409
         }
       },
       {
@@ -488,7 +488,7 @@ export const LIBRARY_CATALOG = {
     ]
   },
   "spatial-ui-records/1": {
-    "fingerprint": "0b7a2f4e4c3cf2976190d85b5c5953e9138c809aa321b9f1a33449ed6a5f46b6",
+    "fingerprint": "200d5d15f1ce18f475c9327526148839b301854cd2a8d3f6d09ed08b6f510abd",
     "id": "spatial-ui-records/1",
     "language_profile": "classes-source/1",
     "modules": [
@@ -503,8 +503,8 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/dataclasses.py",
-          "sha256": "72b2317dae53a72bd12aa99b4429a3b9d5621be3c471862e075e8cc915f59bb4",
-          "size_bytes": 8001
+          "sha256": "151d6f3de0b58d0a0538f7439e4a07850e0397926d7c759f58f4f786d3194917",
+          "size_bytes": 8409
         }
       },
       {
@@ -555,6 +555,272 @@ export const LIBRARY_CATALOG = {
           "path": "library/spatial_ui/motion.py",
           "sha256": "8803208637660ea7d6b5593fe636c1b5702ce783ba570e483cbe5b24fae7d146",
           "size_bytes": 629
+        }
+      }
+    ]
+  },
+  "spatial-ui-renderer/1": {
+    "fingerprint": "eafe24a23785af2ba34b9fc358a9968d3e53d6a2f319581136c6697cec0ec1d4",
+    "id": "spatial-ui-renderer/1",
+    "language_profile": "classes-source/1",
+    "modules": [
+      {
+        "imports": [],
+        "name": "abc",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/abc.py",
+          "sha256": "7b57fe803a75b80a4d016c495fb6be5f31a8931f13ce1297faa0a32459df2597",
+          "size_bytes": 1493
+        }
+      },
+      {
+        "imports": [],
+        "name": "collections",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": true,
+        "source": {
+          "path": "library/collections/__init__.py",
+          "sha256": "44cccc9ad244e0bb3da43243632a8d7b7cfd4e8e91ccdd3bbc676142f73545a0",
+          "size_bytes": 75
+        }
+      },
+      {
+        "imports": [
+          "abc"
+        ],
+        "name": "collections.abc",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/collections/abc.py",
+          "sha256": "f41b718915bc41253a11099608b6fabbcd9876545fe0061ecfec616fbddd6309",
+          "size_bytes": 1786
+        }
+      },
+      {
+        "imports": [],
+        "name": "re",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/re.py",
+          "sha256": "ec514f36b7dcd9b70d77696725a09de82ee05471ddecfe21b92b930e2143128f",
+          "size_bytes": 2490
+        }
+      },
+      {
+        "imports": [],
+        "name": "html",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": true,
+        "source": {
+          "path": "library/html/__init__.py",
+          "sha256": "f9eaf5ef4d295827d23e6ee82274e32b34a238e05a7cdb3225337f17c6493508",
+          "size_bytes": 299
+        }
+      },
+      {
+        "imports": [],
+        "name": "html.parser",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/html/parser.py",
+          "sha256": "e8937955bb7966f17f8a53fefb6b775c0ad00c7ce7ac8e2c71b0bef1f8e11058",
+          "size_bytes": 2038
+        }
+      },
+      {
+        "imports": [],
+        "name": "urllib",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": true,
+        "source": {
+          "path": "library/urllib/__init__.py",
+          "sha256": "c51178949aaaf23a522136d5d76065d6ab32b39dd6a284ea60ff3da48b60ac65",
+          "size_bytes": 36
+        }
+      },
+      {
+        "imports": [],
+        "name": "urllib.parse",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/urllib/parse.py",
+          "sha256": "e5d32e07af30be4838edae5793f263c5703851b9343d2328e35876e8209c999d",
+          "size_bytes": 1488
+        }
+      },
+      {
+        "imports": [
+          "annotationlib"
+        ],
+        "name": "dataclasses",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/dataclasses.py",
+          "sha256": "151d6f3de0b58d0a0538f7439e4a07850e0397926d7c759f58f4f786d3194917",
+          "size_bytes": 8409
+        }
+      },
+      {
+        "imports": [],
+        "name": "graphlib",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/graphlib.py",
+          "sha256": "e7322b7fcc8d4acf7bcdc7e163103bd4149314863b0412957512fe3036761fca",
+          "size_bytes": 2794
+        }
+      },
+      {
+        "imports": [],
+        "name": "types",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/types.py",
+          "sha256": "064ed39a4f5ce44b6caffe39a67921a57d14c2040aca8c06ee0c4a632da37383",
+          "size_bytes": 108
+        }
+      },
+      {
+        "imports": [],
+        "name": "string",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": true,
+        "source": {
+          "path": "library/string/__init__.py",
+          "sha256": "6f986887aaf6068a13584212a76b5ac63cf6b3a4a11c26e75d7d2bd78ee84edf",
+          "size_bytes": 62
+        }
+      },
+      {
+        "imports": [],
+        "name": "string.templatelib",
+        "notice": {
+          "path": "licenses/CPYTHON.txt",
+          "sha256": "b0e25a78cffb43f4d92de8b61ccfa1f1f98ecbc22330b54b5251e7b6ba010231",
+          "size_bytes": 13804
+        },
+        "package": false,
+        "source": {
+          "path": "library/string/templatelib.py",
+          "sha256": "5e12c94ff92bec55bdc1a2c72a5407ad641a9714cecb9066a354c71aa6f3d867",
+          "size_bytes": 681
+        }
+      },
+      {
+        "imports": [],
+        "name": "annotationlib",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/annotationlib.py",
+          "sha256": "d74af1b97517c9b6c7ba1d27e25bbfb261ac82adfd5350c1c25065196727ed68",
+          "size_bytes": 2165
+        }
+      },
+      {
+        "imports": [],
+        "name": "json",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/json.py",
+          "sha256": "6a99169310a8c0ecaacefd0e6c5ccad1053bb4e2f5a0d86b2f546ebb39040063",
+          "size_bytes": 1216
+        }
+      },
+      {
+        "imports": [],
+        "name": "math",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/math.py",
+          "sha256": "5af7c1e91d562ed460149ad05abe44e6481b1144663609b421a46bd5b5643376",
+          "size_bytes": 291
+        }
+      },
+      {
+        "imports": [],
+        "name": "typing",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/typing.py",
+          "sha256": "4aa9bb1730ba917f5343d4841d527f5160dbbe2b43f3cf0e74ab852daf47bb8c",
+          "size_bytes": 791
         }
       }
     ]

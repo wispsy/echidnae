@@ -3743,7 +3743,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           if (values.dictionaryNeedsProtocol(receiver, key)) { task = dictionaryTask(receiver, key, site, completion, depth, operation, item); continue; }
           if (operation === "get" && receiver instanceof ClassValue &&
               (!receiver.metaclass || !classes.hasSlot(receiver.metaclass, "__getitem__"))) {
-            const collectionABCs = moduleContext?.libraryProfile === "pattern-abcs/1" && moduleContext.module("collections.abc");
+            const collectionABCs = ["pattern-abcs/1", "spatial-ui-renderer/1"].includes(moduleContext?.libraryProfile) &&
+              moduleContext.module("collections.abc");
             if (collectionABCs && receiver === environmentCell(collectionABCs.environment, "Mapping")?.value) {
               const alias = values.genericAlias(receiver, key, value => classes.isType(value));
               task = valueTask(alias, site, completion); continue;

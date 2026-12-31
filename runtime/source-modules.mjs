@@ -69,7 +69,7 @@ export async function compileSelectedModules(modules, selection, options = {}) {
   requireLibraryLanguage(selection, options.languageProfile);
   if (!Array.isArray(modules)) failure("Expected explicit source modules.");
   const result = await compileSourceModules([...modules, ...selection.modules], {...options,
-    annotationFormats: selection.id === "annotationlib/1"});
+    annotationFormats: ["annotationlib/1", "spatial-ui-renderer/1"].includes(selection.id)});
   registryProfiles.set(result.registry, selection.id);
   return result;
 }
