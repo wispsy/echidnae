@@ -218,3 +218,9 @@ grant and the same import boundary. It still uses the empty package parent
 and no binary resource grants. The complete package keeps the ASGI boundary,
 and [#1497](https://github.com/wispsy/echidnae/issues/1497) owns original and
 reduced renderer composition.
+
+The ordinary default-width layout now completes in one execution. The
+original and verified reduced methods match all seven CPython observations.
+The measured source runs used 77.6 million of the 100 million work units.
+The offline console uses its existing ten-second deadline, and packed npm
+and offline wheel checks require complete output from both variants.

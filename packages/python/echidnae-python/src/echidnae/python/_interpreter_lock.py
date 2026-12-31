@@ -1,17 +1,17 @@
 """Known source-console assets, canonical LF bytes; refresh with scripts/lock_interpreter.py."""
 
-ENGINE_FINGERPRINT = '0afeb15eeba786c9e429d7cc540ac00fcbc6724e28fbade8bf2f5324bd223aa4'
+ENGINE_FINGERPRINT = '55c8a4ebe99cc63975219f5c01e0a39792041cbb7cd30e5cdfc5043c0a814caa'
 ENGINE_FILES = (
     ('browser-protocol.mjs', 11969, '2559d132f4b16768be03f654b3cf28864626996509471ead61016e71d617e542'),
     ('bytecode.mjs', 6836, 'e76fabeea879bc1da8016283f7e74df5974479666b100199c2d3c31a53b8ecf4'),
     ('class-policy.mjs', 6314, '1e684ca60c43455de2bcc5957f0aa30985bd9769afc68315cd767499c66de275'),
-    ('class-values.mjs', 176431, '447dd7f44c1c067294fce9b1af0538354a40f1375b115a486e328ff80638de19'),
+    ('class-values.mjs', 176603, '49764ffab0ad4e9be9311a8ad1542bf39adde77def8db0e9ac37ff24af39bd6f'),
     ('dynamic-evaluation.mjs', 6820, '44ad82dae7fa185c524e163440a96db953e800e96baa372249dd5e9d613b9eca'),
     ('dynamic-imports.mjs', 9307, '9996c3f3f7e82cd440cf16244176d37e9456c8dd9bbac2e5ac675cf22497c951'),
     ('dynamic-source.mjs', 7550, 'aed9367c9b981e547ce78dd461de1cc30ffeb39648eb24f51a5b19ab2a4b457d'),
     ('function-bytecode.mjs', 30414, 'fa0c3b5bbbfdb22d1ce643df637f5b833eb31416a6a44a17aa7df519c36b1905'),
     ('function-objects.mjs', 14805, '52918c4bff998809be42c55e9b7ac06dd5b4d72b6c80271201b7a79995d02d3d'),
-    ('functions.mjs', 126331, '6766b679736b86fde71b965393c465b1bdb324509bd01398592e37311c318291'),
+    ('functions.mjs', 126334, '0779bdff83c58904b3405bbceffd6e97f1819b115666979e180f47322359f095'),
     ('interpreter-host.mjs', 7318, '4afadfd987000afa6221ee73dcd64e9c00a2d13c4324718248d396302a39296d'),
     ('interpreter-worker.mjs', 9246, 'c3d8f7b923a04f95d486979530413eea9d86c3e7b504bd1e6ec7e1a2249a7b56'),
     ('lazy-iteration.mjs', 6946, 'd418ea65c1f0ac8a171b560f18b5d341fc2a4c16c410cdd91ada6699d3e5d748'),
@@ -20,7 +20,7 @@ ENGINE_FILES = (
     ('licenses/CPYTHON.txt', 13804, 'b0e25a78cffb43f4d92de8b61ccfa1f1f98ecbc22330b54b5251e7b6ba010231'),
     ('licenses/POCKET-PYTHON.txt', 1066, '30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85'),
     ('licenses/UNICODE.txt', 1995, 'e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96'),
-    ('memory.mjs', 9894, '22679f4662b7d0217100cc0ec519c8ea83a530bd1e24326e3bebe48820fe797e'),
+    ('memory.mjs', 11389, 'a1a539af5fe86e6ed6be040614240933c4c724f2a305854fdb67747eedba5b20'),
     ('module-context.mjs', 9724, '8a943a67e7f70aead3bea7b90139ead26e0283571bcf69df92967e3113e267bf'),
     ('module-registry.mjs', 10658, 'd2c9cfae557438266d5819632706109c2e50521cfcf4880c5d390b0aa34a10da'),
     ('module-session.mjs', 12883, 'b7b7859d18ecfee53cc79fbb3eb92820eabe0ad67ea97f5d317d5c59bd0619f1'),

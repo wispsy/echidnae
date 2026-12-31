@@ -2290,12 +2290,17 @@ export class ClassRuntime {
   abcSubclass(type, parent) {
     if (!this.isType(type)) this.fail("TypeError", "issubclass() arg 1 must be a class");
     const pending = [type], seen = new Set();
+    let checkedWeakEdges = false;
     while (pending.length) {
       for (const base of this.mro(pending.pop())) {
         this.charge(1);
         if (base === parent || base instanceof BuiltinValue && ABC_NATIVE_TYPES[parent.abcPatternBase]?.has(base.name)) return true;
         if (seen.has(base)) continue;
         seen.add(base);
+        if (!checkedWeakEdges && base.abcParents?.length) {
+          this.memory.collect();
+          checkedWeakEdges = true;
+        }
         for (const edge of base.abcParents ?? []) {
           this.charge(1);
           const target = edge.deref();

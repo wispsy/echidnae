@@ -1034,7 +1034,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
   const step = () => {
     if (moduleContext) moduleContext.tick(hard);
     else if (++state.steps > maxSteps) hard("BUDGET", "ExecutionLimitError", "Instruction budget exceeded.");
-    charge(1); state.temporaries = []; classes.lookupCache = null; memory.collect();
+    charge(1); state.temporaries = []; classes.lookupCache = null; memory.checkpoint();
     const frame = state.frames.at(-1), cursor = frame.tasks.at(-1), stack = cursor.stack;
     state.current = {...summary(frame, cursor), instruction: cursor.pc};
     const [op, arg, extra, fourth, fifth] = cursor.block.instructions[cursor.pc++];

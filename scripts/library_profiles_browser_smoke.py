@@ -310,10 +310,13 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
                         layout = qualify_offline_layout(full_page, full, programs)
                         checks.append('installed-staged-layout-with-cancellation')
                         for case in programs:
-                            ordinary_layout.append(observe_ordinary_layout(full_page, case))
+                            observation = observe_ordinary_layout(full_page, case)
+                            if observation['outcome'] != 'complete':
+                                raise AssertionError(f"Ordinary installed layout did not complete: {observation}")
+                            ordinary_layout.append(observation)
                             full_page.click('#restart')
                             ready(full_page)
-                        checks.append('installed-ordinary-layout-bounded-outcome')
+                        checks.append('installed-ordinary-layout-cpython-parity')
                     for example, (example_source, example_stdout) in offline_examples.items():
                         run(full_page, example_source, example_stdout)
                         checks.append('installed-' + example.replace('_', '-') + '-offline')
