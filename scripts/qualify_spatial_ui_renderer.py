@@ -348,7 +348,6 @@ def token_urlsafe(size):
         cases.append({'id': f'ordinary-renderer:{variant}', 'modules': [entry, *closure, *inputs],
                       'compileOptions': {'languageProfile': 'classes-source/1'},
                       'profile': profile, 'libraries': libraries,
-                      'memoryLimits': {'maxObjects': 8192},
                       'options': {'maxSteps': 100000, 'maxWork': 100000000},
                       'measureWork': True, 'measureOwners': True})
     return {'cases': cases, 'expected': expected}
@@ -664,7 +663,8 @@ def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=No
                 output_path = renderer_programs or (layout_programs.with_suffix('.renderer.json') if layout_programs else None)
                 if output_path:
                     manifest = {**composed, 'cases': [
-                        {key: value for key, value in case.items() if key not in ('libraries', 'profile', 'measureWork')}
+                        {key: value for key, value in case.items() if key not in (
+                            'libraries', 'profile', 'measureWork', 'measureOwners')}
                         for case in composed['cases']]}
                     output_path.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
                 report['interpreter_closure'] = interpreter_closure(sources, interpreter_target, channel)

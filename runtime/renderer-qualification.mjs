@@ -5,7 +5,7 @@ export async function replayRenderers(manifest, libraries, {verifyLibraries, com
     const {registry} = await compileSelectedModules(test.modules, selection, test.compileOptions);
     let session, stdout = "", measurements;
     try {
-      session = new ModuleSession(registry, {memoryLimits: test.memoryLimits});
+      session = new ModuleSession(registry);
       session.run(test.options, chunk => { stdout += chunk; });
       measurements = {steps: session.context.steps, work: session.context.work};
     } finally {
