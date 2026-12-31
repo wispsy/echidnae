@@ -12,6 +12,7 @@ dependencies = []
 classifiers = ["Development Status :: 3 - Alpha", "Programming Language :: Python :: 3.14"]
 
 [project.urls]
+Documentation = "https://echidnae.readthedocs.io/en/latest/packages.html#echidnae-python"
 Repository = "https://github.com/wispsy/echidnae"
 Issues = "https://github.com/wispsy/echidnae/issues"
 

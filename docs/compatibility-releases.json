@@ -1,0 +1,46 @@
+[
+  {
+    "version": "0.3.0-alpha.10",
+    "commit": "6f94cac1df8157e05e4b6549a65cd64549fae8e3",
+    "features": {
+      "deferred": 3,
+      "host-restricted": 2,
+      "partial": 20,
+      "supported": 14
+    },
+    "builtins": {
+      "deferred": 2,
+      "host-restricted": 4,
+      "partial": 56,
+      "supported": 9
+    },
+    "probes": {
+      "deferred": 15,
+      "host-restricted": 4,
+      "supported": 740
+    },
+    "workloads": []
+  },
+  {
+    "version": "0.3.0-alpha.11",
+    "commit": "b62b038d8524078992d75d77dd8e35f9a8187c6f",
+    "features": {
+      "deferred": 3,
+      "host-restricted": 2,
+      "partial": 20,
+      "supported": 14
+    },
+    "builtins": {
+      "deferred": 2,
+      "host-restricted": 4,
+      "partial": 56,
+      "supported": 9
+    },
+    "probes": {
+      "deferred": 15,
+      "host-restricted": 4,
+      "supported": 740
+    },
+    "workloads": []
+  }
+]
