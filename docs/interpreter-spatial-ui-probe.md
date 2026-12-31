@@ -224,3 +224,20 @@ original and verified reduced methods match all seven CPython observations.
 The measured source runs used 77.6 million of the 100 million work units.
 The offline console uses its existing ten-second deadline, and packed npm
 and offline wheel checks require complete output from both variants.
+
+The renderer-only comparison runs the verified original and reduced
+template, rendering, layout and record sources in one activation. Its
+declared library closure includes the reviewed ABC, template, parser,
+annotation and offline record modules. The fixture grants the existing
+offline REST record module for type declarations and supplies UUIDs
+and tokens explicitly. It exercises complete markup, CSS, callback
+identity and dispatch, invalid placement, and missing input errors.
+The packed npm client and the wheel's cached Chromium assets replay
+the same cases without network access.
+
+The renderer fixture uses the normal module-session API with 8,192
+accounted objects and the existing byte and work ceilings. The selected
+workload takes 33.5 million work units. The ordinary layout console uses
+its existing limits. Table rendering, the ASGI package entry, and
+general self-referential dataclass field introspection retain separate
+coverage.

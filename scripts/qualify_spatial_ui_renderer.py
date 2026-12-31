@@ -295,6 +295,81 @@ def interpreter_renderer_entry(variants, inventory, prerequisites, target, chann
     return {'host': host, **comparisons['mapping'], 'stages': comparisons}
 
 
+def composed_renderer_cases(variants, inventory, expected):
+    profile = 'spatial-ui-renderer/1'
+    libraries = profile_libraries(profile)
+    admitted_libraries = {module['name'] for module in libraries}
+    notice = (ROOT / 'runtime/licenses/POCKET-PYTHON.txt').read_text(encoding='utf-8')
+
+    def record(name, source, imports=()):
+        return {'name': name, 'source': source, 'imports': list(imports), 'package': False, 'notice': notice}
+
+    fixtures = INPUTS.read_text(encoding='utf-8') + '''
+
+_active = FixtureInputs((), ())
+
+
+def configure(uuids, tokens):
+    global _active
+    _active = FixtureInputs(uuids, tokens)
+
+
+def require_exhausted():
+    _active.require_exhausted()
+
+
+def uuid4():
+    return _active.uuid4()
+
+
+def token_urlsafe(size):
+    return _active.token_urlsafe(size)
+'''
+    inputs = [record('renderer_inputs', fixtures),
+              record('uuid', 'from renderer_inputs import uuid4\n', ('renderer_inputs',)),
+              record('secrets', 'from renderer_inputs import token_urlsafe\n', ('renderer_inputs',))]
+    selected = {*RENDERER_ENTRY_MODULES, 'spatial_ui.geometry', 'spatial_ui.forms', 'spatial_ui.live'}
+    allowed = selected | admitted_libraries | {'spatial_ui.rest', 'spatial_ui', 'uuid', 'secrets'}
+    if not selected <= inventory['modules'].keys():
+        raise ValueError('The pinned renderer dependency inventory changed.')
+    entry = record('app', WORKLOAD.with_name('spatial_ui_renderer_console.py').read_text(encoding='utf-8'),
+                   ['json', 'renderer_inputs', *RENDERER_ENTRY_MODULES])
+    rest = (ROOT / 'runtime/library/spatial_ui/rest.py').read_text(encoding='utf-8')
+    cases = []
+    for variant, modules in variants.items():
+        by_name = {module['name']: module for module in modules}
+        parent = {**by_name['spatial_ui'], 'source': '', 'imports': []}
+        offline_rest = {**by_name['spatial_ui.rest'], 'source': rest,
+                        'imports': ['dataclasses', 're', 'types']}
+        closure = [parent, offline_rest]
+        for name in sorted(selected):
+            lexical = {item['module'] for item in inventory['modules'][name]['imports']}
+            closure.append({**by_name[name], 'imports': sorted(lexical & allowed)})
+        cases.append({'id': f'ordinary-renderer:{variant}', 'modules': [entry, *closure, *inputs],
+                      'compileOptions': {'languageProfile': 'classes-source/1'},
+                      'profile': profile, 'libraries': libraries,
+                      'memoryLimits': {'maxObjects': 8192},
+                      'options': {'maxSteps': 100000, 'maxWork': 100000000},
+                      'measureWork': True})
+    return {'cases': cases, 'expected': expected}
+
+
+def interpreter_composed_renderer(manifest, target, channel):
+    cases = manifest['cases']
+    host, observations = run_interpreter_cases(cases, target, channel, worker_timeout=60_000, node_timeout=120)
+    results = {}
+    for case in cases:
+        result = observations[case['id']]
+        if not result['ok']:
+            raise ValueError(f"Ordinary renderer {case['id']} did not complete: {result['error']}")
+        if json.loads(result['stdout']) != manifest['expected']:
+            raise ValueError(f"Ordinary renderer {case['id']} differs from CPython: {result['stdout']}")
+        if any(result['closed'][key] for key in ('bytes', 'objects', 'roots', 'frames', 'external')):
+            raise ValueError(f"Ordinary renderer {case['id']} retained interpreter state.")
+        results[case['id']] = {'measurement': result['measurement'], 'closed': result['closed']}
+    return {'host': host, 'equal': True, 'variants': results}
+
+
 def run_interpreter_cases(cases, target, channel=None, *, worker_timeout=10_000, node_timeout=30):
     if target == 'node':
         result = subprocess.check_output(['node', str(ROOT / 'runtime/source-runner.mjs')],
@@ -519,7 +594,7 @@ def interpreter_stages(programs, target, channel, profile_id='renderer-text/1'):
     return {'host': host, 'checks': checks, 'summary': {'pass': len(checks), 'fail': 0}}
 
 
-def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=None, stage_programs=None, constructor_programs=None, layout=False, layout_programs=None):
+def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=None, stage_programs=None, constructor_programs=None, layout=False, layout_programs=None, renderer_programs=None):
     if sys.version_info[:3] != (3, 14, 7):
         raise ValueError('This workload requires CPython 3.14.7.')
     closure = renderer_closure(checkout)
@@ -583,6 +658,14 @@ def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=No
                 report['renderer_mapping'] = mapping_fixture(interpreter_target, channel)
                 report['renderer_entry'] = interpreter_renderer_entry(
                     variants, report['renderer_entry_inventory'], prerequisites, interpreter_target, channel)
+                composed = composed_renderer_cases(variants, inventory, original_entry['result'])
+                report['ordinary_renderer'] = interpreter_composed_renderer(composed, interpreter_target, channel)
+                output_path = renderer_programs or (layout_programs.with_suffix('.renderer.json') if layout_programs else None)
+                if output_path:
+                    manifest = {**composed, 'cases': [
+                        {key: value for key, value in case.items() if key not in ('libraries', 'profile', 'measureWork')}
+                        for case in composed['cases']]}
+                    output_path.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
                 report['interpreter_closure'] = interpreter_closure(sources, interpreter_target, channel)
                 report['interpreter_stages'] = interpreter_stages(programs, interpreter_target, channel)
             if layout_programs:
@@ -614,13 +697,14 @@ if __name__ == '__main__':
     parser.add_argument('--channel')
     parser.add_argument('--stage-programs', type=Path, help='Save the verified original and reduced stage programs for offline replay.')
     parser.add_argument('--constructor-programs', type=Path, help='Save both pinned constructor cases for offline replay.')
+    parser.add_argument('--renderer-programs', type=Path, help='Save the verified ordinary renderer inputs.')
     parser.add_argument('--layout-programs', type=Path, help='Save the verified staged layout inputs.')
     parser.add_argument('--layout', action='store_true', help='Compare selected graph paths and the composed layout boundary.')
     args = parser.parse_args()
     report = qualify(args.checkout, args.installed, args.shimify,
                      interpreter_target=args.interpreter_target, channel=args.channel, stage_programs=args.stage_programs,
                      constructor_programs=args.constructor_programs, layout=args.layout,
-                     layout_programs=args.layout_programs)
+                     layout_programs=args.layout_programs, renderer_programs=args.renderer_programs)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     if report.get('equal') is not True:

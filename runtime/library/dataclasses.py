@@ -105,7 +105,16 @@ def dataclass(cls=None, /, *, init=True, repr=True, eq=True, frozen=False, slots
             raise TypeError('the selected dataclass profile requires a direct object base')
         if slots and '__slots__' in namespace:
             raise TypeError(record.__name__ + ' already specifies __slots__')
-        annotations = record.__annotations__
+        try:
+            annotations = record.__annotations__
+        except NameError as unresolved:
+            try:
+                from annotationlib import Format, get_annotations
+            except ImportError:
+                raise unresolved
+            # The renderer only consumes the ordered field names and
+            # defaults when a record refers to its own class.
+            annotations = get_annotations(record, format=Format.STRING)
         members = {}
         for name in annotations:
             if not _identifier(name) or (name[:2] == '__' and name[-2:] == '__'):

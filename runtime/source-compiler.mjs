@@ -358,6 +358,10 @@ class Compiler {
       const items = joinTuple(node);
       return items === null ? null : "(" + items + ")";
     }
+    if (node.kind === "List") {
+      const items = node.items.map(render);
+      return items.includes(null) ? null : "[" + items.join(", ") + "]";
+    }
     if (node.kind === "Subscript" && ["Name", "Attribute", "Subscript"].includes(node.value.kind)) {
       const owner = render(node.value);
       const index = node.index.kind === "Tuple" && node.index.items.length ? joinTuple(node.index) : render(node.index);

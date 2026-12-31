@@ -74,33 +74,41 @@ export class MemoryArena {
     };
   }
 
-  checkpoint() {
-    this.active();
-    // Allocation and mutation still trace the exact graph. At an instruction
-    // boundary, keep every previously validated object and add a conservative
-    // bound for the current scope slots and scalar roots.
-    if (++this.#checkpoints >= 128) return this.collect();
+  #headroom(extraBytes, extraObjects, children) {
+    if (this.#records.size + extraObjects > this.limits.maxObjects) return false;
     const scope = this.#scopes.at(-1);
-    let bytes = this.#bytes;
+    let bytes = this.#bytes + extraBytes;
+    const include = roots => {
+      for (const value of roots) {
+        scope?.charge(1);
+        if (value !== null && typeof value === "object") {
+          if (!this.#records.has(value)) return false;
+        } else {
+          const layout = valueLayout(value);
+          if (layout.work) scope?.charge(layout.work);
+          bytes += layout.bytes;
+        }
+        if (bytes > this.limits.maxBytes) return false;
+      }
+      return true;
+    };
+    if (!include(children)) return false;
+    const allocated = bytes;
     for (const group of [...this.#parked.values(), this.#scopes]) {
       for (const item of group) {
         const roots = item.roots();
         if (!Array.isArray(roots)) throw new TypeError("Execution roots must be an array.");
         bytes += 128 + 8 * roots.length;
-        if (bytes > this.limits.maxBytes) return this.collect();
-        for (const value of roots) {
-          scope?.charge(1);
-          if (value !== null && typeof value === "object") {
-            if (!this.#records.has(value)) return this.collect();
-          } else {
-            const layout = valueLayout(value);
-            if (layout.work) scope?.charge(layout.work);
-            bytes += layout.bytes;
-            if (bytes > this.limits.maxBytes) return this.collect();
-          }
-        }
+        if (bytes > this.limits.maxBytes || !include(roots)) return false;
       }
     }
+    return bytes <= this.limits.maxBytes ? allocated : false;
+  }
+
+  checkpoint() {
+    this.active();
+    // Retain the last traced heap and account conservatively for new slots.
+    if (++this.#checkpoints >= 128 || this.#headroom(0, 0, []) === false) return this.collect();
   }
 
   collect(extraRoots = [], {probe = null, replacement = null, extraBytes = 0, cleanup = false, validateOnly = false} = {}) {
@@ -177,15 +185,31 @@ export class MemoryArena {
     return this.stats();
   }
 
+  #reserve(bytes, objects, children) {
+    this.active();
+    if (!this.#scopes.length) return false;
+    const upperBound = this.#headroom(bytes, objects, children);
+    if (upperBound === false) return false;
+    this.#bytes = upperBound;
+    this.#peak = Math.max(this.#peak, upperBound);
+    return true;
+  }
+
   allocate(bytes, children, create) {
-    this.collect([], {probe: {bytes, children}});
+    if (!this.#reserve(bytes, 1, children)) this.collect([], {probe: {bytes, children}});
     const value = create();
     owners.set(value, this);
     this.#records.add(value);
     this.#allocations++;
     return value;
   }
-  resize(value, bytes, children) { this.collect([value], {replacement: {value, bytes, children}}); }
+
+  resize(value, bytes, children) {
+    // The old allocation is already counted. Keep it in the upper bound
+    // until the next exact trace so shrinking cannot hide retained edges.
+    if (!this.#records.has(value) || !this.#reserve(bytes, 0, children))
+      this.collect([value], {replacement: {value, bytes, children}});
+  }
   primitive(value) { this.collect([value]); return value; }
 
   pin(roots) {

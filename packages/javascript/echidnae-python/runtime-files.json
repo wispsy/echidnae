@@ -37,6 +37,8 @@
   "library/spatial_ui/rest.py",
   "library/string/__init__.py",
   "library/string/templatelib.py",
+  "library/math.py",
+  "library/typing.py",
   "library/types.py",
   "library/urllib/__init__.py",
   "library/urllib/parse.py",
