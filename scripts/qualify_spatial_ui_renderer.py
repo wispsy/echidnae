@@ -443,10 +443,8 @@ def interpreter_layout(sources, expected, target, channel):
         variants[program['id']] = {'equal': comparison, 'ok': result['ok'], 'stdout': result['stdout'],
                                    'error': {key: error.get(key) for key in ('type', 'code', 'message', 'location')},
                                    'measurement': result['measurement']}
-        if (not result['ok'] and (error.get('code') != 'BUDGET' or
-                                  error.get('message') != 'Value work budget exceeded.' or
-                                  not expected.startswith(result['stdout']))) or (result['ok'] and not comparison):
-            raise ValueError(f'Unexpected layout observation: {variants[program["id"]]}')
+        if not comparison:
+            raise ValueError(f'Ordinary layout differs from CPython: {variants[program["id"]]}')
     original, reduced = variants.values()
     if original != reduced:
         raise ValueError('Layout variants reached different boundaries.')

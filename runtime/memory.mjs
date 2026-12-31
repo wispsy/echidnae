@@ -21,6 +21,7 @@ export class MemoryArena {
   #allocations = 0;
   #reclaimed = 0;
   #collections = 0;
+  #checkpoints = 0;
   #leases = new WeakSet();
   #identityHashes = new WeakMap();
   #nextIdentityHash = 1n;
@@ -73,17 +74,54 @@ export class MemoryArena {
     };
   }
 
+  checkpoint() {
+    this.active();
+    // Allocation and mutation still trace the exact graph. At an instruction
+    // boundary, keep every previously validated object and add a conservative
+    // bound for the current scope slots and scalar roots.
+    if (++this.#checkpoints >= 128) return this.collect();
+    const scope = this.#scopes.at(-1);
+    let bytes = this.#bytes;
+    for (const group of [...this.#parked.values(), this.#scopes]) {
+      for (const item of group) {
+        const roots = item.roots();
+        if (!Array.isArray(roots)) throw new TypeError("Execution roots must be an array.");
+        bytes += 128 + 8 * roots.length;
+        if (bytes > this.limits.maxBytes) return this.collect();
+        for (const value of roots) {
+          scope?.charge(1);
+          if (value !== null && typeof value === "object") {
+            if (!this.#records.has(value)) return this.collect();
+          } else {
+            const layout = valueLayout(value);
+            if (layout.work) scope?.charge(layout.work);
+            bytes += layout.bytes;
+            if (bytes > this.limits.maxBytes) return this.collect();
+          }
+        }
+      }
+    }
+  }
+
   collect(extraRoots = [], {probe = null, replacement = null, extraBytes = 0, cleanup = false, validateOnly = false} = {}) {
     this.active();
     const pending = [...extraRoots], records = new Set(), unowned = [];
-    let bytes = extraBytes, objects = 0, work = 0;
-    const scope = this.#scopes.at(-1);
+    let bytes = extraBytes, objects = 0, work = 0, reported = 0;
+    const scope = cleanup ? null : this.#scopes.at(-1);
+    const flush = () => {
+      if (scope && work > reported) scope.charge(work - reported);
+      reported = work;
+    };
     const charge = (amount = 1) => {
-      if ((work += amount) > 1_000_000) this.fail("BUDGET", "ExecutionLimitError", "Collection work budget exceeded.");
-      if (!cleanup) scope?.charge(amount);
+      work += amount;
+      if (work - reported >= 64) flush();
+      if (work > 1_000_000) this.fail("BUDGET", "ExecutionLimitError", "Collection work budget exceeded.");
     };
     const check = () => {
-      if (bytes > this.limits.maxBytes || objects > this.limits.maxObjects) this.fail("OOM", "MemoryError", "Accounted live-memory budget exceeded.");
+      if (bytes > this.limits.maxBytes || objects > this.limits.maxObjects) {
+        flush();
+        this.fail("OOM", "MemoryError", "Accounted live-memory budget exceeded.");
+      }
     };
     for (const roots of this.#pins.values()) { bytes += 32 + 8 * roots.length; pending.push(...roots); }
     for (const amount of this.#external.values()) bytes += amount;
@@ -96,12 +134,15 @@ export class MemoryArena {
     if (probe) { bytes += probe.bytes; objects++; pending.push(...probe.children); }
     check();
     while (pending.length) {
-      charge();
       const value = pending.pop();
       if (value !== null && typeof value === "object") {
         if (records.has(value)) continue;
+        charge();
         const owner = owners.get(value);
-        if (owner && owner !== this) this.fail("STALE_HANDLE", "ReferenceError", "Value belongs to another memory arena.");
+        if (owner && owner !== this) {
+          flush();
+          this.fail("STALE_HANDLE", "ReferenceError", "Value belongs to another memory arena.");
+        }
         if (!owner) unowned.push(value);
         const layout = replacement?.value === value ? replacement : valueLayout(value);
         bytes += layout.bytes; objects++;
@@ -111,6 +152,7 @@ export class MemoryArena {
         if (layout.children.length) charge(layout.children.length);
         for (const child of layout.children) pending.push(child);
       } else {
+        charge();
         const layout = valueLayout(value);
         if (layout.work) charge(layout.work);
         bytes += layout.bytes;
@@ -121,6 +163,7 @@ export class MemoryArena {
       }
       check();
     }
+    flush();
     if (validateOnly) return this.stats();
     for (const [integer, identity] of this.#integerIdentities) if (!records.has(identity)) this.#integerIdentities.delete(integer);
     for (const value of this.#records.keys()) if (!records.has(value)) this.#reclaimed++;
@@ -130,6 +173,7 @@ export class MemoryArena {
     this.#bytes = bytes;
     this.#peak = Math.max(this.#peak, bytes);
     this.#collections++;
+    this.#checkpoints = 0;
     return this.stats();
   }
 

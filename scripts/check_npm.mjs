@@ -186,6 +186,18 @@ for (const item of ${JSON.stringify(layoutPrograms ?? [])}) {
   } finally {
     registry.close();
   }
+  const ordinary = await compileProfileSource(item.source + 'layout_observations()\\n',
+    {languageProfile: 'classes-source/1', profile, libraries});
+  const ordinarySession = new ModuleSession(ordinary.registry);
+  let output = '';
+  try {
+    ordinarySession.run({maxSteps: 100000, maxWork: 100000000}, text => { output += text; });
+    assert.equal(output, item.stdout, item.id);
+  } finally {
+    ordinarySession.close();
+    ordinary.registry.close();
+    for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(ordinarySession.stats()[key], 0, key);
+  }
 }
 const result = await runSourceRequest({modules: [{name:'app', package:false, imports:[], notice:'Installed package fixture', source:'print(sorted([3, 1, 2]))\\n'}]});
 assert.equal(result.ok, true, JSON.stringify(result.error));
