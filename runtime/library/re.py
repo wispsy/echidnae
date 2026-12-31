@@ -1,6 +1,10 @@
 """Selected regular-expression operations for the renderer text profile."""
 
 
+ASCII = 256
+_ASCII_TABLE_PATTERNS = (r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z", r"[1-9][0-9]{0,18}")
+
+
 def escape(pattern):
     if type(pattern) is not str:
         raise TypeError('the renderer text profile requires a string pattern')
@@ -64,7 +68,7 @@ class Pattern:
 
 
 def compile(pattern, flags=0):
-    if flags != 0:
+    if flags != 0 and not (flags == ASCII and pattern in _ASCII_TABLE_PATTERNS):
         raise NotImplementedError('regular-expression flags are outside the renderer text profile')
     return pattern if isinstance(pattern, Pattern) else Pattern(pattern)
 

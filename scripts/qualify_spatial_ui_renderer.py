@@ -345,6 +345,121 @@ def cpython_responsive(root, app):
     return completed_output(process('-c', launch, str(root / 'spatial_ui'), str(app), RESPONSIVE_SOURCE))
 
 
+TABLE_SOURCE = r'''
+import json
+import renderer_inputs
+from spatial_ui import table
+from spatial_ui.rendering import render
+
+def layout_case(index):
+    global view, calls
+    if index == 0:
+        column = table.TableColumn('name', 'Display & name', True)
+        page = table.TablePage('products', '1', (column,), (table.TableRow('r1', ('tea <milk>',)),))
+        view = table.TableView(page, title='Inventory', order=(('name', True),))
+        calls = []
+        view.on_sort = lambda name: calls.append(name)
+        renderer_inputs.configure(tuple(str(i) * 32 for i in range(1, 6)), ('A' * 32, 'B' * 32))
+        return
+
+    observed = render(view.render())
+    for callback in observed.events.values():
+        callback()
+    renderer_inputs.require_exhausted()
+    try:
+        view.select('missing', 'name')
+    except table.TableError as error:
+        rejected = str(error)
+    print(json.dumps({'markup': observed.markup, 'css': observed.css, 'table_css': table.TABLE_CSS,
+                      'events': list(observed.events), 'calls': calls, 'selected': list(view.selected),
+                      'rejected': rejected}, ensure_ascii=False, allow_nan=False, separators=(',', ':')))
+'''
+
+
+def cpython_table(root, app):
+    launch = '''
+import sys, types
+from unittest.mock import patch
+
+package = types.ModuleType("spatial_ui")
+package.__path__ = [sys.argv[1]]
+sys.modules["spatial_ui"] = package
+sys.path.insert(0, sys.argv[2])
+from spatial_ui import rendering, templates
+from spatial_ui_fixture_inputs import FixtureInputs
+
+inputs = types.ModuleType("renderer_inputs")
+sys.modules["renderer_inputs"] = inputs
+
+def configure(markers, tokens):
+    inputs.active = FixtureInputs(markers, tokens)
+    templates.uuid = rendering.secrets = inputs.active
+
+inputs.configure = configure
+inputs.require_exhausted = lambda: inputs.active.require_exhausted()
+namespace = {}
+with patch.object(templates, "uuid", None), patch.object(rendering, "secrets", None):
+    exec(sys.argv[3], namespace)
+    for index in range(2):
+        namespace["layout_case"](index)
+'''
+    return completed_output(process('-c', launch, str(root / 'spatial_ui'), str(app), TABLE_SOURCE))
+
+
+def table_renderer_cases(variants, inventory, expected):
+    manifest = composed_renderer_cases(variants, inventory, expected)
+    # The detached table uses four deterministic cell keys. Grant only these
+    # input bytes, with their CPython hashlib results. Other calls fail lookup.
+    values = ('name', 'r1', 'r1\0name', 'r1\0name\0button')
+    digests = {value.encode(): hashlib.sha256(value.encode()).hexdigest() for value in values}
+    digest_source = f'''
+class Digest:
+    def __init__(self, value):
+        self.value = value
+
+    def hexdigest(self):
+        return self.value
+
+
+_DIGESTS = {digests!r}
+
+
+def sha256(data, /):
+    return Digest(_DIGESTS[data])
+'''
+    for case, (variant, modules) in zip(manifest['cases'], variants.items(), strict=True):
+        by_name = {module['name']: module for module in modules}
+        entry, *grants = case['modules']
+        entry.update(source=TABLE_SOURCE, imports=['json', 'renderer_inputs', 'spatial_ui',
+                                                  'spatial_ui.table', 'spatial_ui.rendering'])
+        # Forms, live and layout declarations are unused in a detached table. Retain
+        # only their annotation types, with construction explicitly refused.
+        grants = [module for module in grants if module['name'] != 'spatial_ui.rest']
+        for name, bindings in (
+                ('forms', ('FormBinding',)), ('live', ('LiveBinding',)),
+                ('layout', ('Centered', 'Grid', 'Placement', 'Relative', 'Layout'))):
+            module = next(module for module in grants if module['name'] == f'spatial_ui.{name}')
+            module.update(imports=[], source='\n'.join(f'''class {binding}:
+    def __init__(self, *args, **kwargs):
+        raise RuntimeError("This dependency is outside the detached table fixture.")
+''' for binding in bindings))
+        rendering = next(module for module in grants if module['name'] == 'spatial_ui.rendering')
+        rendering['imports'].append('spatial_ui.table')
+        component = by_name['spatial_ui.components']
+        cls, = (node for node in ast.parse(component['source']).body
+                if isinstance(node, ast.ClassDef) and node.name == 'Component')
+        if ast.unparse(cls.bases[0]) != 'Renderable' or cls.decorator_list or cls.keywords or len(cls.bases) != 1 or len(cls.body) != 1 or not ast.get_docstring(cls):
+            raise ValueError('The table renderer requires the pinned declaration-only Component base.')
+        component_source = 'from spatial_ui.templates import Renderable\n\n' + ast.get_source_segment(component['source'], cls)
+        case.update(id=f'table-renderer:{variant}', layoutEntries=2, measureWork=False, measureOwners=False,
+                    modules=[entry, *grants,
+                             {**component, 'source': component_source, 'imports': ['spatial_ui.templates']},
+                             {**by_name['spatial_ui.table'], 'imports': ['dataclasses', 'hashlib', 're',
+                                                                       'spatial_ui.components', 'spatial_ui.templates']},
+                             {**entry, 'name': 'hashlib', 'source': digest_source, 'imports': []}])
+    return manifest
+
+
 def composed_renderer_cases(variants, inventory, expected, *, responsive=False):
     profile = 'spatial-ui-renderer/1'
     libraries = profile_libraries(profile)
@@ -427,8 +542,13 @@ def interpreter_composed_renderer(manifest, target, channel):
             raise ValueError(f"Ordinary renderer {case['id']} differs from CPython: {result['stdout']}")
         if any(result['closed'][key] for key in ('bytes', 'objects', 'roots', 'frames', 'external')):
             raise ValueError(f"Ordinary renderer {case['id']} retained interpreter state.")
-        results[case['id']] = {'measurement': result['measurement'], 'closed': result['closed'],
-                               'retained_owners': result['retainedOwners']}
+        if 'layoutEntries' in case:
+            if not result['cancelled'] or len(result['measurements']) != case['layoutEntries'] + 1:
+                raise ValueError(f"Table renderer {case['id']} did not replay each staged activation.")
+            results[case['id']] = {'measurements': result['measurements'], 'closed': result['closed']}
+        else:
+            results[case['id']] = {'measurement': result['measurement'], 'closed': result['closed'],
+                                   'retained_owners': result['retainedOwners']}
     return {'host': host, 'equal': True, 'variants': results}
 
 
@@ -729,6 +849,14 @@ def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=No
                 report['responsive_renderer'] = {
                     'reference': responsive,
                     **interpreter_composed_renderer(responsive_cases, interpreter_target, channel),
+                }
+                table = cpython_table(installed, app)
+                if table != cpython_table(reduced_root / '_sources', app):
+                    raise ValueError('Original and reduced table observations differ.')
+                table_cases = table_renderer_cases(variants, inventory, table)
+                report['table_renderer'] = {
+                    'reference': table,
+                    **interpreter_composed_renderer(table_cases, interpreter_target, channel),
                 }
                 output_path = renderer_programs or (layout_programs.with_suffix('.renderer.json') if layout_programs else None)
                 if output_path:

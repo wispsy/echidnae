@@ -4280,6 +4280,14 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             const original = callable instanceof ValueMethod ? callable.receiver : args[0];
             const receiver = classes.payload(original), rest = callable instanceof ValueMethod ? args : args.slice(1);
             if (containerOwner === "str") {
+              if (nativeName === "lower") {
+                if (keywords.length) python("TypeError", "str.lower() takes no keyword arguments");
+                if (rest.length) python("TypeError", "str.lower() takes no arguments (" + rest.length + " given)");
+                charge(receiver.points.length);
+                if (receiver.points.some(point => point > 127)) hard("UNSUPPORTED", "UnsupportedOperationError", "Non-ASCII str.lower requires a separate text stage.");
+                task = valueTask(values.string(receiver.points.map(point => point >= 65 && point <= 90 ? point + 32 : point)), site, completion);
+                continue;
+              }
               if (nativeName === "format") {
                 task = textFormat.start(original, rest, keywords, keywordValues, site, completion, depth); continue;
               }
