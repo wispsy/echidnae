@@ -1,0 +1,54 @@
+{
+  "schema_version": 1,
+  "suite": "interpreter-coroutines/1",
+  "profile": "classes-source/1",
+  "reference_version": "3.14.7",
+  "implemented_stages": [
+    "LA555",
+    "LA557"
+  ],
+  "cases": [
+    {
+      "id": "factory-defers-body-and-retains-captures",
+      "stage": "LA555",
+      "source": "def factory(value):\n    async def result(other):\n        effects.append('resumed')\n        return value, other\n    return result\neffects = []\nleft, right = [], []\ncoro = factory(left)(right)\nprint(type(coro).__name__, effects == [])\ntry:\n    coro.send(None)\nexcept StopIteration as finished:\n    print(finished.args[0][0] is left, finished.args[0][1] is right, effects)\ntry:\n    coro.send(None)\nexcept RuntimeError as error:\n    print(str(error))\n",
+      "stdout": "coroutine True\nTrue True ['resumed']\ncannot reuse already awaited coroutine\n"
+    },
+    {
+      "id": "unstarted-close-and-first-send",
+      "stage": "LA555",
+      "source": "async def body(value):\n    try:\n        print('body', value)\n    finally:\n        print('finally')\ncoro = body('closed early')\nprint(coro.close(), coro.close())\ncoro = body('continued')\ntry:\n    coro.send(1)\nexcept TypeError as error:\n    print(str(error))\ntry:\n    coro.send(None)\nexcept StopIteration:\n    print('finished')\n",
+      "stdout": "None None\ncan't send non-None value to a just-started coroutine\nbody continued\nfinally\nfinished\n"
+    },
+    {
+      "id": "exception-order-and-reuse",
+      "stage": "LA555",
+      "source": "async def fails(error):\n    try:\n        raise error\n    finally:\n        print('cleanup')\nfailure = ValueError('from inside')\ncoro = fails(failure)\ntry:\n    coro.send(None)\nexcept ValueError as error:\n    print(error is failure)\ntry:\n    coro.send(None)\nexcept RuntimeError as error:\n    print(str(error))\nasync def iteration_error():\n    raise StopIteration('escaped')\ntry:\n    iteration_error().send(None)\nexcept RuntimeError as error:\n    print(str(error), str(error.__cause__))\n",
+      "stdout": "cleanup\nTrue\ncannot reuse already awaited coroutine\ncoroutine raised StopIteration escaped\n"
+    },
+    {
+      "id": "factory-argument-validation-and-non-iterability",
+      "stage": "LA555",
+      "source": "async def body(value):\n    return value\ntry:\n    body()\nexcept TypeError as error:\n    print(str(error))\ncoro = body(3)\ntry:\n    iter(coro)\nexcept TypeError as error:\n    print(str(error))\nfinally:\n    coro.close()\n",
+      "stdout": "body() missing 1 required positional argument: 'value'\n'coroutine' object is not iterable\n"
+    },
+    {
+      "id": "await-resume-result-and-suspended-close",
+      "stage": "LA557",
+      "source": "class OneTurn:\n    def __await__(self):\n        try:\n            value = yield 'parked'\n            return value\n        finally:\n            print('await cleanup')\nasync def run():\n    try:\n        return await OneTurn()\n    finally:\n        print('coroutine cleanup')\ncoro = run()\nprint(coro.send(None))\ntry:\n    coro.send('answer')\nexcept StopIteration as finished:\n    print(finished.args[0])\ncoro = run()\nprint(coro.send(None))\nprint(coro.close())\n",
+      "stdout": "parked\nawait cleanup\ncoroutine cleanup\nanswer\nparked\nawait cleanup\ncoroutine cleanup\nNone\n"
+    },
+    {
+      "id": "await-nested-coroutine",
+      "stage": "LA557",
+      "source": "async def leaf(value):\n    return value\nasync def root(value):\n    return await leaf(value)\nvalue = []\ntry:\n    root(value).send(None)\nexcept StopIteration as finished:\n    print(finished.args[0] is value)\n",
+      "stdout": "True\n"
+    },
+    {
+      "id": "await-special-lookup-and-failure",
+      "stage": "LA557",
+      "source": "class Invalid:\n    def __await__(self):\n        print('looked up on class')\n        return None\nasync def run(value):\n    return await value\nfor value in (Invalid(), False):\n    try:\n        run(value).send(None)\n    except TypeError as error:\n        print(str(error))\n",
+      "stdout": "looked up on class\n__await__() returned non-iterator of type 'NoneType'\n'bool' object can't be awaited\n"
+    }
+  ]
+}
