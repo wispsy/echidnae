@@ -644,7 +644,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     frame.suspensionSite = task.type === "delegate" ? task.site : {function: frame.fn.name, location: state.current.location};
     const mode = frame.generatorMode, site = frame.callsite;
     const completion = leaveGenerator(frame, "suspended");
-    if (mode === "close") python("RuntimeError", "generator ignored GeneratorExit");
+    if (mode === "close") python("RuntimeError", (frame.generator instanceof CoroutineValue ? "coroutine" : "generator") + " ignored GeneratorExit");
     dispatch(deliver(value, completion, site));
   };
   const delegateMethod = (iterator, name) => {
@@ -678,6 +678,10 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     if (mode === "throw" && isException(value, "GeneratorExit")) mode = "close";
     if (mode === "close") task.closing = value instanceof ExceptionValue ? value : allocate(ExceptionValue, "GeneratorExit", [], "");
     const finish = continuation(mode === "close" ? "delegate-close" : "delegate-next", {receiver: frame.generator});
+    if (task.iterator instanceof CoroutineValue) {
+      resumeGenerator(task.iterator, mode, mode === "close" ? null : value, site, finish);
+      return;
+    }
     if (mode === "send" && value === null) { dispatch(unaryTask("next", task.iterator, site, finish)); return; }
     let plan;
     try { plan = delegateMethod(task.iterator, mode); }
@@ -694,7 +698,14 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
   };
   const delegateResult = (kind, value, site) => {
     const frame = state.frames.at(-1), task = frame.tasks.at(-1);
-    if (kind === "delegate-iter") { task.iterator = value; delegateAdvance("send", null); }
+    if (kind === "delegate-await") {
+      if (value instanceof CoroutineValue) python("TypeError", "__await__() returned a coroutine");
+      if (!values.isIterator(value) && !(value instanceof LazyIteratorValue) &&
+          !(userProtocol(value) && classes.hasSlot(classes.checkingType(value), "__next__"))) {
+        python("TypeError", "__await__() returned non-iterator of type '" + classes.typeOf(value).name + "'");
+      }
+    }
+    if (kind === "delegate-iter" || kind === "delegate-await") { task.iterator = value; delegateAdvance("send", null); }
     else if (kind === "delegate-next") yieldGenerator(value);
     else if (kind === "delegate-close") injectGenerator(task.closing);
     else { frame.tasks.pop(); frame.tasks.at(-1).stack.push(value); }
@@ -1217,10 +1228,21 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
           if (pending) dispatch(pending);
         }
       } else if (op === "yield") yieldGenerator(stack.pop());
-      else if (op === "yield-from") {
-        const iterable = stack.pop();
-        frame.tasks.push({type: "delegate", iterator: null, site: summary(frame, cursor)});
-        dispatch(unaryTask("iter", iterable, summary(frame, cursor), continuation("delegate-iter", {receiver: frame.generator})));
+      else if (op === "yield-from" || op === "await") {
+        const iterable = stack.pop(), site = summary(frame, cursor);
+        frame.tasks.push({type: "delegate", iterator: null, site});
+        if (op === "yield-from") {
+          dispatch(unaryTask("iter", iterable, site, continuation("delegate-iter", {receiver: frame.generator})));
+        } else if (iterable instanceof CoroutineValue) {
+          delegateResult("delegate-iter", iterable, site);
+        } else {
+          const plan = userProtocol(iterable) ? classes.special(iterable, "__await__") : null;
+          if (!plan) python("TypeError", "'" + classes.typeOf(iterable).name + "' object can't be awaited");
+          const finish = continuation("delegate-await", {receiver: frame.generator});
+          if (plan.kind === "value") call(plan.value, [], [], [], site, finish);
+          else call(plan.callable, plan.args, [], [], site,
+            continuation("invoke", {args: [], keywords: [], keywordValues: [], after: finish, depth: 0}));
+        }
       } else if (op === "assertion-error") {
         const args = arg ? [stack.pop()] : [];
         const callable = moduleContext.builtin("AssertionError", () => allocate(BuiltinValue, "AssertionError"));

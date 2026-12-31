@@ -1622,8 +1622,8 @@
     {
       "id": "async-language",
       "status": "partial",
-      "scope": "Classes-source/1 creates owned coroutines with deferred bodies, ordinary argument binding and closures, explicit send and close, and result and exception transport.",
-      "gaps": "Await, async generators, async iteration, async context managers and awaited host capabilities have separate gates.",
+      "scope": "Classes-source/1 creates owned coroutines with deferred bodies, ordinary argument binding and closures, explicit send and close, and result and exception transport. Native coroutine delegation and a selected owned __await__ iterator preserve suspension, result values, errors and explicit close.",
+      "gaps": "Async generators, async iteration, async context managers, loop scheduling, coroutine reflection and awaited host capabilities have separate gates.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -1638,7 +1638,9 @@
       ],
       "evidence": [
         "tests/fixtures/interpreter/coroutines.json:factory-defers-body-and-retains-captures",
-        "tests/fixtures/interpreter/coroutines.json:unstarted-close-and-first-send"
+        "tests/fixtures/interpreter/coroutines.json:unstarted-close-and-first-send",
+        "tests/fixtures/interpreter/coroutines.json:await-resume-result-and-suspended-close",
+        "tests/fixtures/interpreter/coroutines.json:upstream-cpython-test-await-7"
       ]
     },
     {

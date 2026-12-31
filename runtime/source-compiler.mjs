@@ -730,6 +730,10 @@ class Compiler {
           emit(value, value.spec ? "format-with-spec" : "format-value");
         }
         else if (value.kind === "Yield") { value.value ? expr(value.value) : pushNone(value); emit(value, value.delegate ? "yield-from" : "yield"); }
+        else if (value.kind === "Await") {
+          if (!fn.coroutine) this.fail("Await in an implicit generator needs the async comprehension stage.", value, "UNSUPPORTED");
+          expr(value.value); emit(value, "await");
+        }
         else if (value.kind === "NamedExpression") { expr(value.value); emit(value, "dup"); emit(value, "store", value.name); }
         else if (value.kind === "Lambda") makeFunction(value);
         else if (value.kind === "ComprehensionCall") {

@@ -719,7 +719,7 @@
     },
     {
       "path": "runtime/source-parser.mjs",
-      "site": "if ([\"await\", \"yield\"].some(value => this.at(value))) this.unsupported(\"This generator/async expression is not adopted.\");",
+      "site": "if (this.at(\"yield\") || !this.classes && this.at(\"await\")) this.unsupported(\"This generator/async expression is not adopted.\");",
       "owner": "#34",
       "boundary": "Async syntax/protocols; mixed context forms also retain #121."
     },
@@ -1106,6 +1106,12 @@
       "site": "this.fail(\"UnsupportedOperationError\", \"This ParamSpec argument is outside the adopted profile.\", \"UNSUPPORTED\");",
       "owner": "#125",
       "boundary": "ParamSpec argument normalization"
+    },
+    {
+      "path": "runtime/source-compiler.mjs",
+      "site": "if (!fn.coroutine) this.fail(\"Await in an implicit generator needs the async comprehension stage.\", value, \"UNSUPPORTED\");",
+      "owner": "#34",
+      "boundary": "Await in generator-expression bodies needs the async comprehension stage."
     }
   ],
   "native_tables": {

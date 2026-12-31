@@ -187,7 +187,8 @@ export function verifyFunctions(program) {
           if (!integer(arg, 128 - attributes.length)) fail("Invalid class pattern operand count.");
         }
         else if (classes && ["match-mapping-keys", "match-mapping-rest"].includes(op)) {}
-        else if (modern && ["yield", "yield-from", "list-push", "list-extend", "list-to-tuple", "dict-merge", "dict-insert", "set-insert", "set-extend"].includes(op)) {
+        else if (modern && ["yield", "yield-from", "await", "list-push", "list-extend", "list-to-tuple", "dict-merge", "dict-insert", "set-insert", "set-extend"].includes(op)) {
+          if (op === "await" && !fn.coroutine) fail("Await requires coroutine bytecode.");
           if (["yield", "yield-from"].includes(op)) {
             if (functionIndex === 0 || kind === "class") fail("Yield requires a function body.");
             if (fn.coroutine) fail("Coroutine bytecode cannot yield directly.");
@@ -275,7 +276,7 @@ export function verifyFunctions(program) {
           ["build-string", "build-template"].includes(op) ? arg : op === "build-interpolation" ? 4 :
           ["make-generic-type-alias", "annotation-forward-alias"].includes(op) ? 2 :
           op === "make-type-var" ? Number(!!(extra & 3)) + Number(!!(extra & 4)) :
-          UNARY.has(op) || ["unpack-type-default", "unpack-type-parameter", "make-generic-base", "make-type-alias", "capture-annotation-namespace", "install-annotations", "check-annotation-format", "format-value", "convert-value", "match-sequence", "match-mapping-shape", "yield", "yield-from", "attribute-get", "attribute-delete", "module-get", "import-from", "store", "display", "pop", "dup", "if", "with", "jump-if-false", "return", "raise"].includes(op) ? 1 : 0;
+          UNARY.has(op) || ["unpack-type-default", "unpack-type-parameter", "make-generic-base", "make-type-alias", "capture-annotation-namespace", "install-annotations", "check-annotation-format", "format-value", "convert-value", "match-sequence", "match-mapping-shape", "yield", "yield-from", "await", "attribute-get", "attribute-delete", "module-get", "import-from", "store", "display", "pop", "dup", "if", "with", "jump-if-false", "return", "raise"].includes(op) ? 1 : 0;
         if (before < needs) fail("Reachable function stack underflow.");
         if (["end", "return", "raise", "raise-from", "reraise", "break", "continue"].includes(op)) {
           if (before !== (op === "end" ? Number(block.kind === "expression") : needs)) fail("Block completion requires an exact stack height.");

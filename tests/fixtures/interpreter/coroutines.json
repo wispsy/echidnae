@@ -49,6 +49,29 @@
       "stage": "LA557",
       "source": "class Invalid:\n    def __await__(self):\n        print('looked up on class')\n        return None\nasync def run(value):\n    return await value\nfor value in (Invalid(), False):\n    try:\n        run(value).send(None)\n    except TypeError as error:\n        print(str(error))\n",
       "stdout": "looked up on class\n__await__() returned non-iterator of type 'NoneType'\n'bool' object can't be awaited\n"
+    },
+    {
+      "id": "upstream-cpython-test-await-7",
+      "stage": "LA557",
+      "upstream": {
+        "file": "Lib/test/test_coroutines.py",
+        "file_sha256": "e92e517fbc5da70f90e2455cfbe8546fa53405fb42362a91fffc8da4e6731164",
+        "method": "CoroutineTest.test_await_7",
+        "helper": "run_async",
+        "excerpt_sha256": "bef8f4b37b68bfdbf91e6588d4702e347a9193e95f98cb1c2eaa0e713c799625",
+        "license": "tests/fixtures/cpython/3.14.7/LICENSE"
+      },
+      "source": "import types\n\nclass TestCase:\n    def assertEqual(self, first, second):\n        assert first == second, (first, second)\n\ndef run_async(coro):\n    assert coro.__class__ in {types.GeneratorType, types.CoroutineType}\n\n    buffer = []\n    result = None\n    while True:\n        try:\n            buffer.append(coro.send(None))\n        except StopIteration as ex:\n            result = ex.args[0] if ex.args else None\n            break\n    return buffer, result\n\n\nclass CoroutineTest(TestCase):\n    def test_await_7(self):\n        class Awaitable:\n            def __await__(self):\n                yield 42\n                return 100\n\n        async def foo():\n            return (await Awaitable())\n\n        self.assertEqual(run_async(foo()), ([42], 100))\n\nCoroutineTest().test_await_7()\nprint('passed')\n",
+      "stdout": "passed\n",
+      "imports": ["types"],
+      "modules": [
+        {
+          "name": "types",
+          "package": false,
+          "imports": [],
+          "source": "def generator(): yield\n\nasync def coroutine(): pass\n\nGeneratorType = type(generator())\nvalue = coroutine()\nCoroutineType = type(value)\nvalue.close()\n"
+        }
+      ]
     }
   ]
 }

@@ -900,9 +900,10 @@ class Parser {
       repeated = parsed.repeated;
       this.expect(")");
     }
-    const before = [this.functionDepth, this.loopDepth]; this.functionDepth = 0; this.loopDepth = 0;
+    const before = [this.functionDepth, this.loopDepth, this.coroutineBody];
+    this.functionDepth = 0; this.loopDepth = 0; this.coroutineBody = false;
     let body;
-    try { body = this.suite(start); } finally { [this.functionDepth, this.loopDepth] = before; }
+    try { body = this.suite(start); } finally { [this.functionDepth, this.loopDepth, this.coroutineBody] = before; }
     const value = this.node("Class", start, {name, bases, body,
       ...(typeParameters ? {typeParameters: typeParameters.parameters} : {}),
       ...((keywords.some(item => item.name !== "metaclass") || bases.some(item => item.kind === "StarredArgument")) ? {keywords} : metaclass ? {metaclass} : {}),
@@ -1440,8 +1441,11 @@ class Parser {
       return this.node("Unary", start, {operator: {"+": "positive", "-": "negative", "~": "invert"}[start.value], value}, value);
     }
     if (this.typeExpression && (this.at("yield") || this.at("await"))) this.fail("Yield and await cannot occur in type expressions.");
-    if (["await", "yield"].some(value => this.at(value))) this.unsupported("This generator/async expression is not adopted.");
-    const value = this.primary();
+    if (this.at("yield") || !this.classes && this.at("await")) this.unsupported("This generator/async expression is not adopted.");
+    const awaited = this.eat("await") ? this.previous : null;
+    if (awaited && !this.coroutineBody) this.fail("'await' outside async function", awaited);
+    const primary = this.primary();
+    const value = awaited ? this.node("Await", awaited, {value: primary}, primary) : primary;
     if (this.eat("**")) {
       const right = this.rightOperand(() => this.guard(() => this.unary()));
       return this.node("Binary", value, {operator: "power", left: value, right}, right);
