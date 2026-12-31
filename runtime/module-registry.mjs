@@ -147,6 +147,7 @@ export async function verifyRegistry(manifest, suppliedAssets) {
     catch { fail("Bytecode asset is not valid UTF-8 JSON: " + value.record.bytecode.path); }
     const checked = verifyFunctions(program).code;
     value.program = freezeJSON({format: checked.format, version: checked.version, constants: program.constants, ...(checked.mode ? {mode: checked.mode} : {}),
+      ...(checked.maxInstructions ? {maxInstructions: checked.maxInstructions} : {}),
       functions: checked.functions.map(fn => ({name: fn.name, qualname: fn.qualname, params: fn.params,
         locals: fn.locals, free: fn.free, body: fn.body, ...(checked.version === 5 ? {kind: fn.kind} : {}),
         ...(fn.namespace ? {namespace: fn.namespace} : {}),
@@ -154,6 +155,7 @@ export async function verifyRegistry(manifest, suppliedAssets) {
         ...(Object.hasOwn(fn, "doc") ? {doc: fn.doc} : {}),
         ...(fn.annotationStrings ? {annotationStrings: fn.annotationStrings} : {}),
         ...(fn.staticAttributes ? {staticAttributes: fn.staticAttributes} : {}),
+        ...(fn.coroutine ? {coroutine: true} : {}),
         ...(Object.hasOwn(fn, "firstLine") ? {firstLine: fn.firstLine} : {}),
         ...Object.fromEntries(["globals", "nonlocals"].filter(key => Object.hasOwn(fn, key)).map(key => [key, fn[key]])),
         blocks: fn.blocks.map(block => ({kind: block.kind, instructions: block.instructions, source: block.source}))}))});

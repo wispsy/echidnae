@@ -1,6 +1,6 @@
 import {isVerifiedFunctionCode} from "./function-bytecode.mjs";
 import {NATIVE_NAMESPACES, NATIVE_DOC_COPIES, NATIVE_CALLABLE_DOCS, NATIVE_CALLABLE_SIGNATURES} from "./native-namespaces.mjs";
-import {ClassValue, HierarchyTransaction, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupRequest, InstanceValue, BoundMethodValue, SuperValue, FunctionValue, BuiltinValue, ExceptionValue, EXCEPTIONS, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, PropertyValue, MethodWrapperValue, PropertyAccessorValue, GeneratorValue, FrameValue, FrameLocalsValue, ModuleValue, CodeValue, Cell, NotImplementedValue, EllipsisValue, ProtocolIteratorValue, LazyIteratorValue, AppendValue, ValueMethod, TracebackValue} from "./function-objects.mjs";
+import {ClassValue, HierarchyTransaction, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupRequest, InstanceValue, BoundMethodValue, SuperValue, FunctionValue, BuiltinValue, ExceptionValue, EXCEPTIONS, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, PropertyValue, MethodWrapperValue, PropertyAccessorValue, GeneratorValue, CoroutineValue, FrameValue, FrameLocalsValue, ModuleValue, CodeValue, Cell, NotImplementedValue, EllipsisValue, ProtocolIteratorValue, LazyIteratorValue, AppendValue, ValueMethod, TracebackValue} from "./function-objects.mjs";
 import {allowsClassSpecial, isSpecialName, METACLASS_PROTOCOLS, NATIVE_PROTOCOL_KEYS} from "./class-policy.mjs";
 import {ValueRuntime, valueLayout, IteratorValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES} from "./values.mjs";
 import {isPythonIdentifier} from "./source-identifiers.mjs";
@@ -23,7 +23,7 @@ const NATIVE_MATCH_KINDS = Object.freeze({
   dict: "mapping", mappingproxy: "mapping", FrameLocalsProxy: "mapping",
 });
 const NATIVE_TYPES = new Set(["list_reverseiterator", "reversed", "map", "filter", "enumerate", "zip", "type", "bool", "int", "float", "complex", "str", "list", "tuple", "dict", "range", "slice", "set", "frozenset", "bytes", "bytearray", "memoryview",
-  "mappingproxy", "super", "property", "staticmethod", "classmethod", "NoneType", "NotImplementedType", "NoDefaultType", "ellipsis", "function", "method", "method-wrapper", "method_descriptor", "wrapper_descriptor", "builtin_function_or_method", "generator", "module", "code", "frame", "FrameLocalsProxy", "cell", "traceback",
+  "mappingproxy", "super", "property", "staticmethod", "classmethod", "NoneType", "NotImplementedType", "NoDefaultType", "ellipsis", "function", "method", "method-wrapper", "method_descriptor", "wrapper_descriptor", "builtin_function_or_method", "generator", "coroutine", "module", "code", "frame", "FrameLocalsProxy", "cell", "traceback",
   "list_iterator", "tuple_iterator", "str_iterator", "str_ascii_iterator", "dict_keyiterator", "range_iterator", "longrange_iterator", "set_iterator", "bytes_iterator", "bytearray_iterator", "memory_iterator", "iterator", "callable_iterator",
   ...Object.keys(TYPE_EXPRESSION_MODULES), ...TEMPLATE_TYPE_NAMES, ...Object.keys(EXCEPTIONS)]);
 for (const name of Object.keys(NATIVE_NAMESPACES)) if (name !== "object") NATIVE_TYPES.add(name);
@@ -556,6 +556,7 @@ export class ClassRuntime {
       else if (value instanceof MethodWrapperValue) name = value.kind;
       else if (value instanceof SuperValue) name = "super";
       else if (value instanceof GeneratorValue) name = "generator";
+      else if (value instanceof CoroutineValue) name = "coroutine";
       else if (value instanceof ModuleValue) name = "module";
       else if (value instanceof Cell) name = "cell";
       else if (value instanceof NotImplementedValue) name = "NotImplementedType";
@@ -960,6 +961,11 @@ export class ClassRuntime {
         args: [receiver, key ?? this.values.string(Array.from(name, char => char.codePointAt(0)))]};
     }
     if (receiver instanceof FunctionValue && name === "__class__") return value(this.builtin("function"));
+    if (receiver instanceof CoroutineValue) {
+      if (name === "__class__") return value(this.builtin("coroutine"));
+      if (["send", "close"].includes(name)) return value(this.make(ValueMethod, receiver, name));
+      this.fail("AttributeError", "'coroutine' object has no attribute '" + name + "'");
+    }
     if (receiver instanceof GeneratorValue) {
       if (name === "__class__") return value(this.builtin("generator"));
       if (name === "__doc__") return value(this.nativeDocumentation(this.builtin("generator")));
@@ -1918,7 +1924,7 @@ export class ClassRuntime {
     else if (name === "co_varnames") result = strings(locals);
     else if (name === "co_freevars") result = strings(fn.free);
     else if (name === "co_cellvars") result = strings(fn.kind === "class" ? fn.locals.includes("@source:class") ? ["__class__"] : [] : [...parameters.filter(name => captured.has(name)), ...[...captured].filter(name => !parameters.includes(name)).sort()]);
-    else if (name === "co_flags") result = this.values.int(BigInt((fn.kind === "function" ? 3 : 0) | (p.vararg ? 4 : 0) | (p.kwarg ? 8 : 0) | (fn.kind === "function" && fn.qualname.includes("<locals>") ? 16 : 0) | (instructions.some(([op]) => ["yield", "yield-from"].includes(op)) ? 32 : 0)));
+    else if (name === "co_flags") result = this.values.int(BigInt((fn.kind === "function" ? 3 : 0) | (p.vararg ? 4 : 0) | (p.kwarg ? 8 : 0) | (fn.kind === "function" && fn.qualname.includes("<locals>") ? 16 : 0) | (instructions.some(([op]) => ["yield", "yield-from"].includes(op)) ? 32 : 0) | (fn.coroutine ? 128 : 0)));
     else if (name === "co_names") result = strings([...new Set(instructions.filter(([op,key]) => ["attribute-get", "attribute-set", "attribute-delete"].includes(op) || ["load", "store", "delete"].includes(op) && (fn.kind !== "function" || !fn.locals.includes(key)) && !fn.free.includes(key)).map(([,key]) => key))]);
     else if (name === "co_consts") {
       const items = [fn.doc === undefined ? null : code.pool.code.constants[fn.doc]], roots = [code, ...items], leave = this.memory?.enter(() => roots, {charge: this.charge});

@@ -292,7 +292,7 @@ export function completion(kind, fields = {}) {
         throw new TypeError("Invalid dictionary comparison versions.");
       if (record.serial !== null && (!Number.isSafeInteger(record.serial) || record.serial < 0)) throw new TypeError("Invalid dictionary comparison position.");
       break;
-    case "delegate-iter": case "delegate-next": case "delegate-return": case "delegate-close":
+    case "delegate-iter": case "delegate-await": case "delegate-next": case "delegate-return": case "delegate-close":
     case "iter-result": case "indexed-result": case "callable-result": record = {kind, receiver: fields.receiver, after}; break;
     case "reverse-bound": case "reverse-length": record = {kind, receiver: fields.receiver, depth: fields.depth, after}; break;
     case "reverse-item": case "reverse-hint": record = {kind, receiver: fields.receiver, index: fields.index, after}; break;
@@ -477,7 +477,7 @@ export function completion(kind, fields = {}) {
       if (!["if", "while", "jump"].includes(fields.control)) throw new TypeError("Invalid condition destination.");
       record = {kind, control: fields.control, body: fields.body, otherwise: fields.otherwise, target: fields.target}; break;
     case "name-stored": record = {kind}; break;
-    case "with-exit-bound": case "with-enter-bound": case "with-entered": case "with-exited": case "with-tested": record = {kind}; break;
+    case "with-exit-bound": case "with-enter-bound": case "with-entered": case "with-exited": case "with-tested": case "with-await-enter": case "with-await-exit": record = {kind}; break;
     case "match-sequence-length": record = {kind, receiver: fields.receiver, count: fields.count, star: fields.star, mode: fields.mode}; break;
     case "match-mapping-length": record = {kind, count: fields.count}; break;
     case "match-mapping-duplicate": record = {kind}; break;
@@ -525,7 +525,7 @@ function visit(record) {
     case "module-entry": case "module-hook": return [record.receiver, record.key, ...completionRoots(record.after)];
     case "module-mutate": return [record.receiver, record.key, ...completionRoots(record.after)];
     case "class": case "condition": case "name-stored": case "discard": case "for-iter": case "for-next": case "for-exhausted": return [];
-    case "with-exit-bound": case "with-enter-bound": case "with-entered": case "with-exited": case "with-tested": return [];
+    case "with-exit-bound": case "with-enter-bound": case "with-entered": case "with-exited": case "with-tested": case "with-await-enter": case "with-await-exit": return [];
     case "match-sequence-length": return [record.receiver];
     case "match-mapping-length": case "match-mapping-duplicate": return [];
     case "match-mapping-lookup": return [record.receiver, record.keys, record.seen, record.result, record.getter, record.sentinel];
@@ -624,7 +624,7 @@ function visit(record) {
       ...(["set", "set-default"].includes(record.operation) ? [record.item] : []), ...completionRoots(record.after)];
     case "dict-build": return [record.receiver, ...record.parts, ...completionRoots(record.after)];
     case "dict-pair": case "dict-value": case "dict-value-truth": return [record.left, record.right, record.value, ...completionRoots(record.after)];
-    case "delegate-iter": case "delegate-next": case "delegate-return": case "delegate-close":
+    case "delegate-iter": case "delegate-await": case "delegate-next": case "delegate-return": case "delegate-close":
     case "reverse-bound": case "reverse-length": case "iter-result": case "indexed-result": case "callable-result": return [record.receiver, ...completionRoots(record.after)];
     case "reverse-item": case "reverse-hint": return [record.receiver, record.index, ...completionRoots(record.after)];
     case "next-default": return [record.receiver, record.default, ...completionRoots(record.after)];

@@ -25,3 +25,13 @@ class _LiteralForm:
 
 
 Literal = _LiteralForm()
+
+
+
+Self = object()
+
+
+def overload(function):
+    def unsupported(*args, **kwargs):
+        raise RuntimeError('An overload declaration has no implementation.')
+    return unsupported

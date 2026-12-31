@@ -520,17 +520,15 @@
     },
     {
       "id": "async-functions",
-      "source": "async def f(): return 7\nprint(callable(f))\n",
-      "classification": "deferred",
+      "source": "class OneTurn:\n    def __await__(self):\n        try:\n            value = yield 'parked'\n            return value\n        finally:\n            print('await cleanup')\nasync def run():\n    try:\n        return await OneTurn()\n    finally:\n        print('coroutine cleanup')\ncoro = run()\nprint(coro.send(None))\ntry:\n    coro.send('answer')\nexcept StopIteration as finished:\n    print(finished.args[0])\ncoro = run()\nprint(coro.send(None))\nprint(coro.close())\n",
+      "classification": "supported",
       "reference": {
-        "stdout": "True\n",
+        "stdout": "parked\nawait cleanup\ncoroutine cleanup\nanswer\nparked\nawait cleanup\ncoroutine cleanup\nNone\n",
         "error_type": null
       },
       "engine": {
-        "stdout": "",
-        "error_type": null,
-        "code": "UNSUPPORTED",
-        "phase": "parse"
+        "stdout": "parked\nawait cleanup\ncoroutine cleanup\nanswer\nparked\nawait cleanup\ncoroutine cleanup\nNone\n",
+        "error_type": null
       }
     },
     {
