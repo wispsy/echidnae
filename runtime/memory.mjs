@@ -26,6 +26,7 @@ export class MemoryArena {
   #identityHashes = new WeakMap();
   #nextIdentityHash = 1n;
   #integerIdentities = new Map();
+  #namespaceNames = new Map();
 
   constructor(options = {}) {
     const limits = {...MEMORY_LIMITS, ...options};
@@ -174,7 +175,12 @@ export class MemoryArena {
     flush();
     if (validateOnly) return this.stats();
     for (const [integer, identity] of this.#integerIdentities) if (!records.has(identity)) this.#integerIdentities.delete(integer);
-    for (const value of this.#records.keys()) if (!records.has(value)) this.#reclaimed++;
+    for (const value of this.#records) {
+      if (records.has(value)) continue;
+      if (value.namespaceName !== undefined && this.#namespaceNames.get(value.namespaceName) === value)
+        this.#namespaceNames.delete(value.namespaceName);
+      this.#reclaimed++;
+    }
     for (const value of unowned) owners.set(value, this);
     this.#allocations += unowned.length;
     this.#records = records;
@@ -193,6 +199,15 @@ export class MemoryArena {
     this.#bytes = upperBound;
     this.#peak = Math.max(this.#peak, upperBound);
     return true;
+  }
+
+  namespaceName(name, create) {
+    this.active();
+    const existing = this.#namespaceNames.get(name);
+    if (existing !== undefined) return existing;
+    const value = create();
+    this.#namespaceNames.set(name, value);
+    return value;
   }
 
   allocate(bytes, children, create) {
@@ -238,6 +253,10 @@ export class MemoryArena {
     return lease;
   }
   owns(lease) { return this.#leases.has(lease); }
+  visitRetained(visit) {
+    this.active();
+    for (const value of this.#records) visit(value);
+  }
   liveValues(Type) {
     this.collect();
     const result = [];
@@ -290,6 +309,6 @@ export class MemoryArena {
     this.#reclaimed += this.#records.size;
     this.#records.clear(); this.#pins.clear(); this.#external.clear(); this.#scopes.length = 0; this.#parked.clear(); this.#bytes = 0;
     this.#identityHashes = new WeakMap(); this.#nextIdentityHash = 1n;
-    this.#integerIdentities.clear();
+    this.#integerIdentities.clear(); this.#namespaceNames.clear();
   }
 }
