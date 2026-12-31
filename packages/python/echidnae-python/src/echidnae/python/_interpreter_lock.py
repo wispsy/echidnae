@@ -1,6 +1,6 @@
 """Known source-console assets, canonical LF bytes; refresh with scripts/lock_interpreter.py."""
 
-ENGINE_FINGERPRINT = '55c8a4ebe99cc63975219f5c01e0a39792041cbb7cd30e5cdfc5043c0a814caa'
+ENGINE_FINGERPRINT = '0a425378792248d5193467e26b8ffeff3b5114ba48559c3f0b2c129d410bbff2'
 ENGINE_FILES = (
     ('browser-protocol.mjs', 11969, '2559d132f4b16768be03f654b3cf28864626996509471ead61016e71d617e542'),
     ('bytecode.mjs', 6836, 'e76fabeea879bc1da8016283f7e74df5974479666b100199c2d3c31a53b8ecf4'),
@@ -26,13 +26,13 @@ ENGINE_FILES = (
     ('module-session.mjs', 12883, 'b7b7859d18ecfee53cc79fbb3eb92820eabe0ad67ea97f5d317d5c59bd0619f1'),
     ('native-namespaces.mjs', 223688, '2bc19572e1aa72d713a6b5b6466036cfb88221d1ff5f4faf785028bbd47c4470'),
     ('numeric.mjs', 20301, '31bd6f8a327fe9fa4140db11902cccecea7845a253573a1f64adbcd916e6d793'),
-    ('operation-runtime.mjs', 441300, '645f1381979e2e42206ba74f923320ae3c4e15cad4d97e4f9fa71dff2253671e'),
+    ('operation-runtime.mjs', 441589, 'a470bd9c6b84cc3cf0d5521935961199e6f885eeaf23e39b6c24bade7c9e3df2'),
     ('operations.mjs', 75776, '0a677a867826fcbd80a916f5639d81cef6b8841b24643d29e6b0556b29aace8b'),
     ('renderer-text.mjs', 9247, '1b1e9a44c2cac252c91b41d903c956bd87fd03439b6fe577af42884c24bc2da3'),
     ('sorting.mjs', 6221, '4ada6a8eed99eec1d71d438fb0d344a0debbdf0dc8fdeb610ec595b894f6339e'),
     ('source-compiler.mjs', 82214, 'd8c439cbe6f3dfcfe044d338884d1bf6153674c670f16b5b35bb39a9ab3b45fe'),
     ('source-identifiers.mjs', 25949, '1e4e6a90728a2d9393eb4b2055d4bd759542f4768d1870b508d629c6888e8914'),
-    ('source-modules.mjs', 5701, '97c171c2fbee5585837371e5b12622e5231866c35c648d2a27ef7e9c6ed4130f'),
+    ('source-modules.mjs', 6045, 'a95a11a9db92e6ae90224aab2d8b468c78d2e33a1e62c058e1ccefdd815f8778'),
     ('source-parser.mjs', 118822, 'd0753d1759e4a657586025799a505395c4b9c945c88eaa7dd40941fe20891f12'),
     ('source-tokens.mjs', 29439, '8b3346a159b8ddbf4f39ca495c6d55dcc3da72fa3a57e4fa6900fc55971bbdd9'),
     ('string-printability.mjs', 13287, '355a086a142e06822eff821dd0ac6a2ca70c4e06f4ec659236dc3cea1ddd639f'),

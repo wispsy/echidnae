@@ -3744,6 +3744,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           if (operation === "get" && receiver instanceof ClassValue &&
               (!receiver.metaclass || !classes.hasSlot(receiver.metaclass, "__getitem__"))) {
             const collectionABCs = moduleContext?.libraryProfile === "pattern-abcs/1" && moduleContext.module("collections.abc");
+            if (collectionABCs && receiver === environmentCell(collectionABCs.environment, "Mapping")?.value) {
+              const alias = values.genericAlias(receiver, key, value => classes.isType(value));
+              task = valueTask(alias, site, completion); continue;
+            }
             if (collectionABCs && receiver === environmentCell(collectionABCs.environment, "Callable")?.value) {
               task = callTask(classes.builtin("_abc_callable_alias"), [receiver, key], [], [], site, completion, depth);
               continue;

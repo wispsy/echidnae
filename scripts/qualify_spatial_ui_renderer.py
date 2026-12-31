@@ -217,6 +217,27 @@ def interpreter_renderer_prerequisites(modules, target, channel):
             'closed': result['closed']}
 
 
+def mapping_fixture(target, channel):
+    path = WORKLOAD.with_name('spatial_ui_renderer_mapping.py')
+    entry = {'name': 'app', 'package': False, 'imports': ['collections.abc', 'types'],
+             'source': path.read_text(encoding='utf-8'), 'notice': 'Spatial UI Mapping observations.'}
+    types = {'name': 'types', 'package': False, 'imports': [],
+             'source': (ROOT / 'runtime/library/types.py').read_text(encoding='utf-8'),
+             'notice': (ROOT / 'runtime/licenses/POCKET-PYTHON.txt').read_text(encoding='utf-8')}
+    case = {'id': 'renderer-mapping', 'modules': [entry, types],
+            'compileOptions': {'languageProfile': 'classes-source/1'},
+            'options': {'maxSteps': 100000, 'maxWork': 100000000},
+            'profile': 'pattern-abcs/1', 'libraries': profile_libraries('pattern-abcs/1')}
+    host, observations = run_interpreter_cases([case], target, channel)
+    result = observations[case['id']]
+    expected = completed_text(process(str(path)))
+    if not result['ok'] or result['stdout'] != expected:
+        raise ValueError(f"Renderer Mapping differs from CPython: {result.get('error') or result['stdout']}")
+    if any(result['closed'][key] for key in ('bytes', 'objects', 'roots', 'frames', 'external')):
+        raise ValueError('Renderer Mapping probe retained interpreter state.')
+    return {'host': host, 'stdout': expected, 'closed': result['closed']}
+
+
 def interpreter_renderer_entry(variants, inventory, prerequisites, target, channel):
     allowed = set(inventory['modules']) | {'spatial_ui'}
     source = ('from spatial_ui.layout import Grid, at\n'
@@ -230,9 +251,11 @@ def interpreter_renderer_entry(variants, inventory, prerequisites, target, chann
         ('original-grants', (), 'math'),
         ('math', ('math',), 'collections.abc'),
         ('math-and-literal', ('math', 'typing'), 'collections.abc'),
+        ('mapping', ('math', 'typing', 'collections.abc'), 'dataclasses'),
     )
     cases = []
     for stage, grants, _ in stages:
+        profile = 'pattern-abcs/1' if 'collections.abc' in grants else None
         if not set(grants) <= set(inventory['external_imports']):
             raise ValueError(f'Unexpected external renderer grant in {stage}.')
         for variant, modules in variants.items():
@@ -248,8 +271,10 @@ def interpreter_renderer_entry(variants, inventory, prerequisites, target, chann
                 imports = sorted(lexical & (allowed | set(grants)))
                 selected.append({**module, 'imports': imports})
             cases.append({'id': f'{stage}:{variant}',
-                          'modules': [entry, *selected, *(prerequisites[name] for name in grants)],
-                          'compileOptions': {'languageProfile': 'classes-source/1'}})
+                          'modules': [entry, *selected, *(prerequisites[name] for name in grants if name in prerequisites)],
+                          'compileOptions': {'languageProfile': 'classes-source/1'},
+                          'options': {'maxSteps': 100000, 'maxWork': 100000000},
+                          **({'profile': profile, 'libraries': profile_libraries(profile)} if profile else {})})
     host, observations = run_interpreter_cases(cases, target, channel)
     comparisons = {}
     for stage, grants, next_import in stages:
@@ -267,7 +292,7 @@ def interpreter_renderer_entry(variants, inventory, prerequisites, target, chann
         if results['original'] != results['reduced']:
             raise ValueError(f'Original and reduced renderer entry observations differ at {stage}: {results}')
         comparisons[stage] = {'variants': results, 'external_imports_granted': list(grants)}
-    return {'host': host, **comparisons['math-and-literal'], 'stages': comparisons}
+    return {'host': host, **comparisons['mapping'], 'stages': comparisons}
 
 
 def run_interpreter_cases(cases, target, channel=None, *, worker_timeout=10_000, node_timeout=30):
@@ -462,12 +487,15 @@ def completed_text(result):
     return result.stdout
 
 
-def stage_observations(programs, target, channel, profile_id, *, worker_timeout=10_000, node_timeout=30):
+def profile_libraries(profile_id):
     lock = ROOT / 'packages/python/echidnae-python/src/echidnae/python/_library_lock.py'
     profile = runpy.run_path(str(lock))['LIBRARY_PROFILES'][profile_id]
-    libraries = [{**{key: item[key] for key in ('name', 'package', 'imports')},
+    return [{**{key: item[key] for key in ('name', 'package', 'imports')},
                   **{key: (ROOT / 'runtime' / item[key]['path']).read_text(encoding='utf-8') for key in ('source', 'notice')}}
                  for item in profile['modules']]
+
+def stage_observations(programs, target, channel, profile_id, *, worker_timeout=10_000, node_timeout=30):
+    libraries = profile_libraries(profile_id)
     cases = [{'id': item['id'], 'source': item['source'], 'profile': profile_id,
               'libraries': libraries, 'compileOptions': {'languageProfile': 'classes-source/1'},
               'options': {'maxSteps': 100000, 'maxWork': 100000000},
@@ -552,6 +580,7 @@ def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=No
                 prerequisites = renderer_prerequisite_modules()
                 report['renderer_prerequisites'] = interpreter_renderer_prerequisites(
                     prerequisites, interpreter_target, channel)
+                report['renderer_mapping'] = mapping_fixture(interpreter_target, channel)
                 report['renderer_entry'] = interpreter_renderer_entry(
                     variants, report['renderer_entry_inventory'], prerequisites, interpreter_target, channel)
                 report['interpreter_closure'] = interpreter_closure(sources, interpreter_target, channel)
