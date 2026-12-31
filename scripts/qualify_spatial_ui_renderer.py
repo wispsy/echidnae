@@ -860,11 +860,14 @@ def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=No
                 }
                 output_path = renderer_programs or (layout_programs.with_suffix('.renderer.json') if layout_programs else None)
                 if output_path:
-                    manifest = {**composed, 'cases': [
-                        {key: value for key, value in case.items() if key not in (
-                            'libraries', 'profile', 'measureWork', 'measureOwners')}
-                        for case in composed['cases']]}
-                    output_path.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
+                    manifests = [
+                        {'expected': workload['expected'], 'cases': [
+                            {key: value for key, value in case.items() if key not in (
+                                'libraries', 'profile', 'measureWork', 'measureOwners')}
+                            for case in workload['cases']]}
+                        for workload in (composed, responsive_cases, table_cases)
+                    ]
+                    output_path.write_text(json.dumps(manifests, indent=2) + '\n', encoding='utf-8')
                 report['interpreter_closure'] = interpreter_closure(sources, interpreter_target, channel)
                 report['interpreter_stages'] = interpreter_stages(programs, interpreter_target, channel)
             if layout_programs:
