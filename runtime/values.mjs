@@ -33,7 +33,11 @@ class FloatValue {
   }
 }
 export class StringValue {
-  constructor(points) { this.points = Object.freeze([...points]); Object.freeze(this); }
+  constructor(points, namespaceName) {
+    this.points = Object.freeze([...points]);
+    if (namespaceName !== undefined) this.namespaceName = namespaceName;
+    Object.freeze(this);
+  }
 }
 export class TextFormatBuffer {
   constructor() { this.points = []; this.first = null; }
@@ -596,6 +600,15 @@ export class ValueRuntime {
   string(points) {
     this.limit(points.length <= VALUE_LIMITS.text, "String length budget exceeded.");
     this.charge(points.length + 1); return this.make(64 + 4 * points.length, [], () => new StringValue(points));
+  }
+  namespaceName(name) {
+    const points = Array.from(name, char => char.codePointAt(0));
+    if (!this.memory) return this.string(points);
+    this.limit(points.length <= VALUE_LIMITS.text, "String length budget exceeded.");
+    this.charge(points.length + 1);
+    // Account for the arena's index as part of the name's allocation.
+    return this.memory.namespaceName(name, () => this.make(96 + 4 * points.length + 2 * name.length,
+      [], () => new StringValue(points, name)));
   }
   joinStringParts(parts) {
     const length = parts.reduce((total, part) => total + part.points.length, 0);
@@ -2001,7 +2014,7 @@ export class ValueRuntime {
         this.charge(name.length + 1);
         const cell = environment.cells.get(name);
         if (!cell?.bound || name.startsWith("@source:")) continue;
-        const key = this.string(Array.from(name, char => char.codePointAt(0))); roots.push(key);
+        const key = this.namespaceName(name); roots.push(key);
         this.set(dictionary, key, cell.value);
       }
       // Publish only after all allocations succeed. Cells cease to own stale
@@ -2598,7 +2611,8 @@ export function encodeValue(value) {
 const layoutTupleValue = value => ({bytes: 64 + 8 * value.items.length, children: value.items});
 const layoutNotImplementedValue = () => ({bytes: 48, children: []});
 const vmLayouts = new Map([
-  [StringValue.prototype, value => ({bytes: 64 + 4 * value.points.length, children: []})],
+  [StringValue.prototype, value => ({bytes: 64 + 4 * value.points.length +
+    (value.namespaceName === undefined ? 0 : 32 + 2 * value.namespaceName.length), children: []})],
   [Cell.prototype, value => ({bytes: 48, children: value.bound ? [value.value] : []})],
   [PropertyAccessorValue.prototype, value => ({bytes: 64, children: [value.property]})],
   [AppendValue.prototype, value => ({bytes: 64, children: [value.receiver]})],
