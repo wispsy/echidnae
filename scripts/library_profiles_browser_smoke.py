@@ -60,10 +60,11 @@ def qualify_offline_layout(page, receipt, programs):
     }""", {'receipt': receipt, 'programs': programs})
 
 
-def qualify_offline_renderer(page, receipt, manifest):
+def qualify_offline_renderer(page, receipt, manifests):
     helper = (ROOT / 'runtime/renderer-qualification.mjs').read_text(encoding='utf-8').removeprefix('export ')
-    results = page.evaluate("""async ({receipt, manifest}) => {
-      """ + helper + """
+    staged = (ROOT / 'runtime/layout-qualification.mjs').read_text(encoding='utf-8').removeprefix('export ')
+    results = page.evaluate("""async ({receipt, manifests}) => {
+      """ + helper + staged + """
       const base = new URL(receipt.engine.entrypoint, location.href);
       const {compileSelectedModules} = await import(new URL('./source-modules.mjs', base));
       const {verifyLibraries} = await import(new URL('./library-selection.mjs', base));
@@ -76,11 +77,12 @@ def qualify_offline_renderer(page, receipt, manifest):
       const libraries = await Promise.all(receipt.libraries.map(async ({
         name, package: isPackage, imports, source, notice
       }) => ({name, package: isPackage, imports, source: await read(source), notice: await read(notice)})));
-      return replayRenderers(manifest, libraries, {verifyLibraries, compileSelectedModules, ModuleSession});
-    }""", {'receipt': receipt, 'manifest': manifest})
-    assert sorted(case['id'] for case in results) == ['ordinary-renderer:original', 'ordinary-renderer:reduced']
+      return replayRenderers(manifests, libraries, {verifyLibraries, compileSelectedModules, ModuleSession, qualifyLayout});
+    }""", {'receipt': receipt, 'manifests': manifests})
+    expected = {case['id']: workload['expected'] for workload in manifests for case in workload['cases']}
+    assert sorted(case['id'] for case in results) == sorted(expected)
     for case in results:
-        assert case['output'] == manifest['expected'], case
+        assert case['output'] == expected[case['id']], case
     return results
 
 
