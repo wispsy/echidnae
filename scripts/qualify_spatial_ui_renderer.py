@@ -350,7 +350,7 @@ def token_urlsafe(size):
                       'profile': profile, 'libraries': libraries,
                       'memoryLimits': {'maxObjects': 8192},
                       'options': {'maxSteps': 100000, 'maxWork': 100000000},
-                      'measureWork': True})
+                      'measureWork': True, 'measureOwners': True})
     return {'cases': cases, 'expected': expected}
 
 
@@ -366,7 +366,8 @@ def interpreter_composed_renderer(manifest, target, channel):
             raise ValueError(f"Ordinary renderer {case['id']} differs from CPython: {result['stdout']}")
         if any(result['closed'][key] for key in ('bytes', 'objects', 'roots', 'frames', 'external')):
             raise ValueError(f"Ordinary renderer {case['id']} retained interpreter state.")
-        results[case['id']] = {'measurement': result['measurement'], 'closed': result['closed']}
+        results[case['id']] = {'measurement': result['measurement'], 'closed': result['closed'],
+                               'retained_owners': result['retainedOwners']}
     return {'host': host, 'equal': True, 'variants': results}
 
 

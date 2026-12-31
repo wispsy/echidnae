@@ -238,6 +238,10 @@ export class MemoryArena {
     return lease;
   }
   owns(lease) { return this.#leases.has(lease); }
+  visitRetained(visit) {
+    this.active();
+    for (const value of this.#records) visit(value);
+  }
   liveValues(Type) {
     this.collect();
     const result = [];
