@@ -14,6 +14,7 @@ dependencies = ["echidnae-javascript>=0.3.0,<0.4.0", "echidnae-json>=0.1.1,<0.2.
 python = ["echidnae-python>=0.3.0,<0.4.0"]
 
 [project.urls]
+Documentation = "https://echidnae.readthedocs.io/en/latest/"
 Repository = "https://github.com/wispsy/echidnae"
 Issues = "https://github.com/wispsy/echidnae/issues"
 

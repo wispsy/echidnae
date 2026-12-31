@@ -21,7 +21,7 @@
     "url": "git+https://github.com/wispsy/echidnae.git",
     "directory": "packages/javascript/echidnae-python"
   },
-  "homepage": "https://github.com/wispsy/echidnae/blob/main/packages/javascript/echidnae-python/README.md",
+  "homepage": "https://echidnae.readthedocs.io/en/latest/packages.html#echidnae-python-npm",
   "bugs": {
     "url": "https://github.com/wispsy/echidnae/issues"
   },

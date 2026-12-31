@@ -56,7 +56,8 @@ The [O21/O22 comprehension contract](interpreter-comprehension-reflection.md) ad
 
 ## Evidence and interpretation
 
-The 753 trusted probes include representative source programs and all 71 names
+The [representative corpus](../tests/fixtures/interpreter/compatibility.json)
+includes source programs and all 71 names
 in the Python 3.14 built-in-functions index. Builtin exceptions and constants are
 separate language/value surfaces. A positive callable(NAME) result proves name
 availability only, not every signature or value family. Negative availability
@@ -76,9 +77,9 @@ python runtime/check_compatibility.py --target browser --report build/compatibil
 Each report hashes its inventory, corpus and implementation inputs, records the
 actual source output/diagnostic/phase and checks logical teardown. A passing
 observation means the recorded behavior was reproduced. Only supported positive
-cases earn support credit. The current observations contain 713 supported, 36
-deferred and four host-restricted results, with no recorded known divergence.
-These are representative observations, not a percentage of Python coverage.
+cases earn support credit. The compatibility dashboard builds its counts from the current corpus.
+The [frozen reference](cpython-reference-scope.md) defines a separate
+denominator for future evidence links.
 
 The [O23/O24 subclass contract](interpreter-subclass-initialization.md) adds
 inherited initialization after descriptor notifications, cooperative C3 binding,
@@ -87,8 +88,8 @@ type/metaclass construction. Expanded class bases/keyword mappings and custom
 namespace preparation retain their separate boundaries.
 
 The function-binding and ordinary-syntax contracts adopt their finite signatures
-and expression/target forms. The annotation contract covers selected generic aliases,
-unions and lazy type aliases without type parameters. The [value-family contract](interpreter-value-families.md)
+and expression/target forms. The [annotation contract](interpreter-track-a-gaps.md) covers selected generic
+aliases, unions, lazy type aliases and ordinary and variadic type parameters. The [value-family contract](interpreter-value-families.md)
 adds 122 semantic cases and 14 explicit future refusals in classes-source/1,
 with 103 shared core observations. Each profile runs in Node/Chromium with drain
 and instruction-boundary drivers. Broader builtin APIs remain in their existing
@@ -245,12 +246,13 @@ unlisted behavior remains deferred until another explicit contract adopts it.
 
 ## Libraries, packages and repository integration
 
-The implemented library profiles are core-only/1, operator/1, the selected
-pattern-abcs/1 API, colorsys-hsv/1 and templatelib/1. The
+The [library catalog](../runtime/library-catalog.mjs) defines the selectable
+profiles, including annotationlib/1 and spatial-ui-renderer/1. The
 [RGB/HSV workload](interpreter-track-a-gaps.md#a-rgb-and-hsv-workload) qualifies
 two functions with a pinned original, notices and an independently tested
 Shimify reduction. The [Spatial UI probe](interpreter-spatial-ui-probe.md)
-records the measured library prerequisites for a downstream workload.
+records the qualified renderer-only workload with Shimify 0.3.2. The full
+package entry still reaches the ASGI async definition.
 
 INT-PKG-01 separately qualifies one bounded real package use. spatial_ui's
 browser adapter, t-string requirements, expose_api's optional online service and

@@ -4,6 +4,9 @@ version = "0.1.0"
 requires-python = ">=3.14"
 dependencies = ["echidnae==0.1.1", "echidnae-python==0.3.1"]
 
+[project.urls]
+Documentation = "https://echidnae.readthedocs.io/en/latest/"
+
 [tool.uv]
 package = false
 
