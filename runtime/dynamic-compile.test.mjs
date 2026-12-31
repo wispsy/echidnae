@@ -32,11 +32,19 @@ test('source modes and interactive display are independently verified', async ()
 });
 test('AST, future, async flags and unsupported grammar never become executable code', async () => {
   for (const expression of ['compile("7","x","eval",1024)', 'compile("7","x","eval",8192)',
-    'compile("7","x","eval",16777216)', 'compile("await x","x","eval")',
+    'compile("7","x","eval",16777216)',
     'compile("from __future__ import annotations","x","exec")']) {
     const result = await runSourceRequest({modules: [unit('print("before")\n' + expression + '\n')], compileOptions: profile});
     assert.equal(result.stdout, 'before\n'); assert.equal(result.error.code, 'UNSUPPORTED'); closed(result.closed);
   }
+});
+test('dynamic compile reports await outside a coroutine as SyntaxError', async () => {
+  const result = await runSourceRequest({
+    modules: [unit('compile("await x","x","eval")\n')], compileOptions: profile,
+  });
+  assert.equal(result.error.type, 'SyntaxError');
+  assert.equal(result.error.message, "'await' outside async function");
+  closed(result.closed);
 });
 test('compilation failures share work, memory and cancellation with their caller', async () => {
   const source = 'i=0\nwhile i<100:\n try: compile("broken =","x","exec")\n except SyntaxError: i+=1\n';

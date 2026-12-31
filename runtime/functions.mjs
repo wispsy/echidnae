@@ -603,9 +603,14 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     const frame = state.frames.at(-1), task = frame.tasks.at(-1);
     if (kind === "with-exit-bound") {
       task.exit = value;
-      return unaryTask("with-enter", task.receiver, site, continuation("with-enter-bound"));
+      return unaryTask(task.asynchronous ? "async-with-enter" : "with-enter", task.receiver, site, continuation("with-enter-bound"));
     }
-    if (kind === "with-enter-bound") return callTask(value, [], [], [], site, continuation("with-entered"));
+    if (kind === "with-enter-bound") return callTask(value, [], [], [], site,
+      continuation(task.asynchronous ? "with-await-enter" : "with-entered"));
+    if (kind === "with-await-enter" || kind === "with-await-exit") {
+      startAwait(value, site, kind === "with-await-enter" ? "with-entered" : "with-exited");
+      return null;
+    }
     if (kind === "with-entered") {
       task.phase = "body";
       task.receiver = null;
@@ -708,8 +713,33 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     if (kind === "delegate-iter" || kind === "delegate-await") { task.iterator = value; delegateAdvance("send", null); }
     else if (kind === "delegate-next") yieldGenerator(value);
     else if (kind === "delegate-close") injectGenerator(task.closing);
-    else { frame.tasks.pop(); frame.tasks.at(-1).stack.push(value); }
+    else {
+      frame.tasks.pop();
+      if (task.after) dispatch(deliver(value, continuation(task.after), site));
+      else frame.tasks.at(-1).stack.push(value);
+    }
     return null;
+  };
+  const startAwait = (value, site, after = null) => {
+    const frame = state.frames.at(-1);
+    frame.tasks.push({type: "delegate", iterator: null, site, after});
+    if (value instanceof CoroutineValue) {
+      delegateResult("delegate-iter", value, site);
+      return;
+    }
+    const plan = userProtocol(value) ? classes.special(value, "__await__") : null;
+    if (!plan) {
+      const type = classes.typeOf(value).name;
+      if (after) {
+        const method = after === "with-entered" ? "__aenter__" : "__aexit__";
+        python("TypeError", "'async with' received an object from " + method + " that does not implement __await__: " + type);
+      }
+      python("TypeError", "'" + type + "' object can't be awaited");
+    }
+    const finish = continuation("delegate-await", {receiver: frame.generator});
+    if (plan.kind === "value") call(plan.value, [], [], [], site, finish);
+    else call(plan.callable, plan.args, [], [], site,
+      continuation("invoke", {args: [], keywords: [], keywordValues: [], after: finish, depth: 0}));
   };
   const resumeGenerator = (generator, mode, value, site, completion, directThrow = false) => {
     if (mode === "throw" && value instanceof ClassValue && exceptionClass(value)) {
@@ -851,7 +881,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
               frame.activeException = signal.value; frame.ownsException = true;
               args = [classes.typeOf(signal.value), signal.value, exceptionTraceback(signal.value)];
             }
-            call(task.exit, args, [], [], task.site, continuation("with-exited")); return;
+            call(task.exit, args, [], [], task.site, continuation(task.asynchronous ? "with-await-exit" : "with-exited")); return;
           }
           frame.tasks.pop();
           if (Object.hasOwn(task, "previous")) {
@@ -1228,21 +1258,11 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
           if (pending) dispatch(pending);
         }
       } else if (op === "yield") yieldGenerator(stack.pop());
-      else if (op === "yield-from" || op === "await") {
+      else if (op === "await") startAwait(stack.pop(), summary(frame, cursor));
+      else if (op === "yield-from") {
         const iterable = stack.pop(), site = summary(frame, cursor);
         frame.tasks.push({type: "delegate", iterator: null, site});
-        if (op === "yield-from") {
-          dispatch(unaryTask("iter", iterable, site, continuation("delegate-iter", {receiver: frame.generator})));
-        } else if (iterable instanceof CoroutineValue) {
-          delegateResult("delegate-iter", iterable, site);
-        } else {
-          const plan = userProtocol(iterable) ? classes.special(iterable, "__await__") : null;
-          if (!plan) python("TypeError", "'" + classes.typeOf(iterable).name + "' object can't be awaited");
-          const finish = continuation("delegate-await", {receiver: frame.generator});
-          if (plan.kind === "value") call(plan.value, [], [], [], site, finish);
-          else call(plan.callable, plan.args, [], [], site,
-            continuation("invoke", {args: [], keywords: [], keywordValues: [], after: finish, depth: 0}));
-        }
+        dispatch(unaryTask("iter", iterable, site, continuation("delegate-iter", {receiver: frame.generator})));
       } else if (op === "assertion-error") {
         const args = arg ? [stack.pop()] : [];
         const callable = moduleContext.builtin("AssertionError", () => allocate(BuiltinValue, "AssertionError"));
@@ -1377,10 +1397,11 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
         continuation("condition", {control: "if", body: arg, otherwise: extra})));
       else if (op === "while") { frame.tasks.push({type: "while", phase: "test", test: arg, body: extra, otherwise: fourth, site: summary(frame, cursor)}); block(frame, arg); }
       else if (["for", "for-iterator"].includes(op)) { frame.tasks.push({type: "for", acquired: op === "for-iterator", phase: "iterable", target: arg, body: fourth, otherwise: fifth, iterator: null, site: summary(frame, cursor)}); block(frame, extra); }
-      else if (op === "with") {
-        const receiver = stack.pop(), site = state.current;
-        frame.tasks.push({type: "with", phase: "acquire", receiver, target: arg, body: extra, site, exit: null, pending: null});
-        dispatch(unaryTask("with-exit", receiver, site, continuation("with-exit-bound")));
+      else if (op === "with" || op === "async-with") {
+        const receiver = stack.pop(), site = state.current, asynchronous = op === "async-with";
+        frame.tasks.push({type: "with", phase: "acquire", receiver, target: arg, body: extra, site, exit: null, pending: null,
+          ...(asynchronous ? {asynchronous} : {})});
+        dispatch(unaryTask(asynchronous ? "async-with-exit" : "with-exit", receiver, site, continuation("with-exit-bound")));
       }
       else if (op === "try") {
         frame.tasks.push({type: "try", phase: "body", instruction: cursor.block.instructions[cursor.pc - 1], previous: frame.activeException, previousOwned: frame.ownsException === true,
