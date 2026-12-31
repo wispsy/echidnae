@@ -5,7 +5,8 @@ import {compileSourceModules} from "./source-modules.mjs";
 
 export async function runLibraryProfileRequest(request) {
   let registry = null, session = null, stdout = "", response;
-  let parked = 0, collectionWork = 0;
+  let parked = 0;
+  const collections = Object.create(null);
   try {
     const result = request.modules
       ? await compileSourceModules(request.modules, request.compileOptions)
@@ -20,10 +21,17 @@ export async function runLibraryProfileRequest(request) {
     }
     if (request.measureWork) {
       const collect = session.memory.collect.bind(session.memory);
-      session.memory.collect = (...args) => {
-        const before = session.context.work;
-        try { return collect(...args); }
-        finally { collectionWork += session.context.work - before; }
+      session.memory.collect = (roots, options) => {
+        const kind = options?.cleanup ? "cleanup" : options?.probe ? "allocation" :
+          options?.replacement ? "mutation" : options?.extraBytes !== undefined ? "lease" :
+          roots?.length ? "value" : "roots";
+        const measurements = collections[kind] ??= {count: 0, work: 0};
+        const before = session.context.work ?? 0;
+        try { return collect(roots, options); }
+        finally {
+          measurements.count++;
+          measurements.work += (session.context.work ?? 0) - before;
+        }
       };
     }
     const activation = session.start(request.options, text => { stdout += text; });
@@ -46,7 +54,8 @@ export async function runLibraryProfileRequest(request) {
     if (session) {
       response.closed = session.stats();
       if (request.measureWork) response.measurement = {
-        steps: session.context.steps, work: session.context.work, collectionWork,
+        steps: session.context.steps, work: session.context.work, collections,
+        collectionWork: Object.values(collections).reduce((total, item) => total + item.work, 0),
       };
     }
   }
