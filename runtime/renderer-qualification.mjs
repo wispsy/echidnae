@@ -1,13 +1,20 @@
-export async function replayRenderers(manifest, libraries, {verifyLibraries, compileSelectedModules, ModuleSession}) {
+export async function replayRenderers(manifests, libraries, {verifyLibraries, compileSelectedModules, ModuleSession, qualifyLayout}) {
   const selection = await verifyLibraries("spatial-ui-renderer/1", libraries);
   const results = [];
-  for (const test of manifest.cases) {
+  for (const {cases} of manifests) for (const test of cases) {
     const {registry} = await compileSelectedModules(test.modules, selection, test.compileOptions);
     let session, stdout = "", measurements;
     try {
       session = new ModuleSession(registry);
-      session.run(test.options, chunk => { stdout += chunk; });
-      measurements = {steps: session.context.steps, work: session.context.work};
+      if (test.layoutEntries) {
+        const staged = await qualifyLayout(session, test.layoutEntries, test.options);
+        if (!staged.cancelled || staged.measurements.length !== test.layoutEntries + 1)
+          throw new Error("Installed renderer missed an activation: " + test.id);
+        ({stdout, measurements} = staged);
+      } else {
+        session.run(test.options, chunk => { stdout += chunk; });
+        measurements = [{steps: session.context.steps, work: session.context.work}];
+      }
     } finally {
       session?.close();
       registry.close();

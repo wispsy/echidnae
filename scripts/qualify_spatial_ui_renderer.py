@@ -295,7 +295,172 @@ def interpreter_renderer_entry(variants, inventory, prerequisites, target, chann
     return {'host': host, **comparisons['mapping'], 'stages': comparisons}
 
 
-def composed_renderer_cases(variants, inventory, expected):
+RESPONSIVE_SOURCE = '''
+from spatial_ui.layout import Breakpoint, Grid, LayoutError, at
+from spatial_ui.rendering import render
+from spatial_ui.templates import html
+
+
+def observe_responsive():
+    grid = Grid(4, 4, mode='reflow', breakpoints=(
+        Breakpoint(400, 6, 4, {'card': at(1, 0, 3, 2)}),
+        Breakpoint(800, 8, 3, {'card': at(4, 0, 4, 2)}),
+    ))
+    base = at(0, 0, 3, 2)
+    widths = []
+    for width in (399, 400, 799, 800):
+        layout = grid.resolve({'card': base}, container_width=width)
+        card = layout.rects['card']
+        widths.append([width, layout.columns, layout.rows, card.x, card.width])
+
+    result = render(html(t'<main layout={grid}>'
+                         t'<section key="card" place={base} layout={Grid(2, 2)}>'
+                         t'<p key="child" place={at(0, 0, 2, 2)}>Nested</p>'
+                         t'</section></main>'))
+    invalid = Grid(4, 4, mode='reflow', breakpoints=(Breakpoint(400, 1, 1),))
+    try:
+        invalid.resolve({'card': base}, container_width=400)
+    except LayoutError as error:
+        rejected = [type(error).__name__, str(error)]
+    else:
+        raise AssertionError('The breakpoint allowed an out-of-bounds placement.')
+    return {'widths': widths, 'markup': result.markup, 'css': result.css, 'rejected': rejected}
+'''
+
+
+def cpython_responsive(root, app):
+    launch = (
+        'import json, sys, types; '
+        'from unittest.mock import patch; '
+        'package = types.ModuleType("spatial_ui"); '
+        'package.__path__ = [sys.argv[1]]; sys.modules["spatial_ui"] = package; '
+        'sys.path.insert(0, sys.argv[2]); '
+        'from spatial_ui import templates; from spatial_ui_fixture_inputs import FixtureInputs; '
+        'inputs = FixtureInputs(("0123456789abcdef0123456789abcdef",), ())\n'
+        'with patch.object(templates, "uuid", inputs):\n'
+        ' namespace = {}; exec(sys.argv[3], namespace)\n'
+        ' result = namespace["observe_responsive"]()\n'
+        'inputs.require_exhausted(); print(json.dumps(result))'
+    )
+    return completed_output(process('-c', launch, str(root / 'spatial_ui'), str(app), RESPONSIVE_SOURCE))
+
+
+TABLE_SOURCE = r'''
+import json
+import renderer_inputs
+from spatial_ui import table
+from spatial_ui.rendering import render
+
+def layout_case(index):
+    global view, calls
+    if index == 0:
+        column = table.TableColumn('name', 'Display & name', True)
+        page = table.TablePage('products', '1', (column,), (table.TableRow('r1', ('tea <milk>',)),))
+        view = table.TableView(page, title='Inventory', order=(('name', True),))
+        calls = []
+        view.on_sort = lambda name: calls.append(name)
+        renderer_inputs.configure(tuple(str(i) * 32 for i in range(1, 6)), ('A' * 32, 'B' * 32))
+        return
+
+    observed = render(view.render())
+    for callback in observed.events.values():
+        callback()
+    renderer_inputs.require_exhausted()
+    try:
+        view.select('missing', 'name')
+    except table.TableError as error:
+        rejected = str(error)
+    print(json.dumps({'markup': observed.markup, 'css': observed.css, 'table_css': table.TABLE_CSS,
+                      'events': list(observed.events), 'calls': calls, 'selected': list(view.selected),
+                      'rejected': rejected}, ensure_ascii=False, allow_nan=False, separators=(',', ':')))
+'''
+
+
+def cpython_table(root, app):
+    launch = '''
+import sys, types
+from unittest.mock import patch
+
+package = types.ModuleType("spatial_ui")
+package.__path__ = [sys.argv[1]]
+sys.modules["spatial_ui"] = package
+sys.path.insert(0, sys.argv[2])
+from spatial_ui import rendering, templates
+from spatial_ui_fixture_inputs import FixtureInputs
+
+inputs = types.ModuleType("renderer_inputs")
+sys.modules["renderer_inputs"] = inputs
+
+def configure(markers, tokens):
+    inputs.active = FixtureInputs(markers, tokens)
+    templates.uuid = rendering.secrets = inputs.active
+
+inputs.configure = configure
+inputs.require_exhausted = lambda: inputs.active.require_exhausted()
+namespace = {}
+with patch.object(templates, "uuid", None), patch.object(rendering, "secrets", None):
+    exec(sys.argv[3], namespace)
+    for index in range(2):
+        namespace["layout_case"](index)
+'''
+    return completed_output(process('-c', launch, str(root / 'spatial_ui'), str(app), TABLE_SOURCE))
+
+
+def table_renderer_cases(variants, inventory, expected):
+    manifest = composed_renderer_cases(variants, inventory, expected)
+    # The detached table uses four deterministic cell keys. Grant only these
+    # input bytes, with their CPython hashlib results. Other calls fail lookup.
+    values = ('name', 'r1', 'r1\0name', 'r1\0name\0button')
+    digests = {value.encode(): hashlib.sha256(value.encode()).hexdigest() for value in values}
+    digest_source = f'''
+class Digest:
+    def __init__(self, value):
+        self.value = value
+
+    def hexdigest(self):
+        return self.value
+
+
+_DIGESTS = {digests!r}
+
+
+def sha256(data, /):
+    return Digest(_DIGESTS[data])
+'''
+    for case, (variant, modules) in zip(manifest['cases'], variants.items(), strict=True):
+        by_name = {module['name']: module for module in modules}
+        entry, *grants = case['modules']
+        entry.update(source=TABLE_SOURCE, imports=['json', 'renderer_inputs', 'spatial_ui',
+                                                  'spatial_ui.table', 'spatial_ui.rendering'])
+        # Forms, live and layout declarations are unused in a detached table. Retain
+        # only their annotation types, with construction explicitly refused.
+        grants = [module for module in grants if module['name'] != 'spatial_ui.rest']
+        for name, bindings in (
+                ('forms', ('FormBinding',)), ('live', ('LiveBinding',)),
+                ('layout', ('Centered', 'Grid', 'Placement', 'Relative', 'Layout'))):
+            module = next(module for module in grants if module['name'] == f'spatial_ui.{name}')
+            module.update(imports=[], source='\n'.join(f'''class {binding}:
+    def __init__(self, *args, **kwargs):
+        raise RuntimeError("This dependency is outside the detached table fixture.")
+''' for binding in bindings))
+        rendering = next(module for module in grants if module['name'] == 'spatial_ui.rendering')
+        rendering['imports'].append('spatial_ui.table')
+        component = by_name['spatial_ui.components']
+        cls, = (node for node in ast.parse(component['source']).body
+                if isinstance(node, ast.ClassDef) and node.name == 'Component')
+        if ast.unparse(cls.bases[0]) != 'Renderable' or cls.decorator_list or cls.keywords or len(cls.bases) != 1 or len(cls.body) != 1 or not ast.get_docstring(cls):
+            raise ValueError('The table renderer requires the pinned declaration-only Component base.')
+        component_source = 'from spatial_ui.templates import Renderable\n\n' + ast.get_source_segment(component['source'], cls)
+        case.update(id=f'table-renderer:{variant}', layoutEntries=2, measureWork=False, measureOwners=False,
+                    modules=[entry, *grants,
+                             {**component, 'source': component_source, 'imports': ['spatial_ui.templates']},
+                             {**by_name['spatial_ui.table'], 'imports': ['dataclasses', 'hashlib', 're',
+                                                                       'spatial_ui.components', 'spatial_ui.templates']},
+                             {**entry, 'name': 'hashlib', 'source': digest_source, 'imports': []}])
+    return manifest
+
+
+def composed_renderer_cases(variants, inventory, expected, *, responsive=False):
     profile = 'spatial-ui-renderer/1'
     libraries = profile_libraries(profile)
     admitted_libraries = {module['name'] for module in libraries}
@@ -332,8 +497,19 @@ def token_urlsafe(size):
     allowed = selected | admitted_libraries | {'spatial_ui.rest', 'spatial_ui', 'uuid', 'secrets'}
     if not selected <= inventory['modules'].keys():
         raise ValueError('The pinned renderer dependency inventory changed.')
-    entry = record('app', WORKLOAD.with_name('spatial_ui_renderer_console.py').read_text(encoding='utf-8'),
-                   ['json', 'renderer_inputs', *RENDERER_ENTRY_MODULES])
+    if responsive:
+        source = RESPONSIVE_SOURCE + '''
+
+import json
+import renderer_inputs
+
+renderer_inputs.configure(('0123456789abcdef0123456789abcdef',), ())
+print(json.dumps(observe_responsive(), ensure_ascii=False, allow_nan=False, separators=(',', ':')))
+renderer_inputs.require_exhausted()
+'''
+    else:
+        source = WORKLOAD.with_name('spatial_ui_renderer_console.py').read_text(encoding='utf-8')
+    entry = record('app', source, ['json', 'renderer_inputs', *RENDERER_ENTRY_MODULES])
     rest = (ROOT / 'runtime/library/spatial_ui/rest.py').read_text(encoding='utf-8')
     cases = []
     for variant, modules in variants.items():
@@ -345,7 +521,8 @@ def token_urlsafe(size):
         for name in sorted(selected):
             lexical = {item['module'] for item in inventory['modules'][name]['imports']}
             closure.append({**by_name[name], 'imports': sorted(lexical & allowed)})
-        cases.append({'id': f'ordinary-renderer:{variant}', 'modules': [entry, *closure, *inputs],
+        workload = 'responsive-renderer' if responsive else 'ordinary-renderer'
+        cases.append({'id': f'{workload}:{variant}', 'modules': [entry, *closure, *inputs],
                       'compileOptions': {'languageProfile': 'classes-source/1'},
                       'profile': profile, 'libraries': libraries,
                       'options': {'maxSteps': 100000, 'maxWork': 100000000},
@@ -365,8 +542,13 @@ def interpreter_composed_renderer(manifest, target, channel):
             raise ValueError(f"Ordinary renderer {case['id']} differs from CPython: {result['stdout']}")
         if any(result['closed'][key] for key in ('bytes', 'objects', 'roots', 'frames', 'external')):
             raise ValueError(f"Ordinary renderer {case['id']} retained interpreter state.")
-        results[case['id']] = {'measurement': result['measurement'], 'closed': result['closed'],
-                               'retained_owners': result['retainedOwners']}
+        if 'layoutEntries' in case:
+            if not result['cancelled'] or len(result['measurements']) != case['layoutEntries'] + 1:
+                raise ValueError(f"Table renderer {case['id']} did not replay each staged activation.")
+            results[case['id']] = {'measurements': result['measurements'], 'closed': result['closed']}
+        else:
+            results[case['id']] = {'measurement': result['measurement'], 'closed': result['closed'],
+                                   'retained_owners': result['retainedOwners']}
     return {'host': host, 'equal': True, 'variants': results}
 
 
@@ -660,13 +842,32 @@ def qualify(checkout, installed, shimify, *, interpreter_target=None, channel=No
                     variants, report['renderer_entry_inventory'], prerequisites, interpreter_target, channel)
                 composed = composed_renderer_cases(variants, inventory, original_entry['result'])
                 report['ordinary_renderer'] = interpreter_composed_renderer(composed, interpreter_target, channel)
+                responsive = cpython_responsive(installed, app)
+                if responsive != cpython_responsive(reduced_root / '_sources', app):
+                    raise ValueError('Original and reduced responsive observations differ.')
+                responsive_cases = composed_renderer_cases(variants, inventory, responsive, responsive=True)
+                report['responsive_renderer'] = {
+                    'reference': responsive,
+                    **interpreter_composed_renderer(responsive_cases, interpreter_target, channel),
+                }
+                table = cpython_table(installed, app)
+                if table != cpython_table(reduced_root / '_sources', app):
+                    raise ValueError('Original and reduced table observations differ.')
+                table_cases = table_renderer_cases(variants, inventory, table)
+                report['table_renderer'] = {
+                    'reference': table,
+                    **interpreter_composed_renderer(table_cases, interpreter_target, channel),
+                }
                 output_path = renderer_programs or (layout_programs.with_suffix('.renderer.json') if layout_programs else None)
                 if output_path:
-                    manifest = {**composed, 'cases': [
-                        {key: value for key, value in case.items() if key not in (
-                            'libraries', 'profile', 'measureWork', 'measureOwners')}
-                        for case in composed['cases']]}
-                    output_path.write_text(json.dumps(manifest, indent=2) + '\n', encoding='utf-8')
+                    manifests = [
+                        {'expected': workload['expected'], 'cases': [
+                            {key: value for key, value in case.items() if key not in (
+                                'libraries', 'profile', 'measureWork', 'measureOwners')}
+                            for case in workload['cases']]}
+                        for workload in (composed, responsive_cases, table_cases)
+                    ]
+                    output_path.write_text(json.dumps(manifests, indent=2) + '\n', encoding='utf-8')
                 report['interpreter_closure'] = interpreter_closure(sources, interpreter_target, channel)
                 report['interpreter_stages'] = interpreter_stages(programs, interpreter_target, channel)
             if layout_programs:
