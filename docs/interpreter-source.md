@@ -135,6 +135,9 @@ APIs. Bytearray resizing, additional codecs, casts and native buffers are deferr
 Syntax/features fail before target
 execution; runtime value/resource failures retain their named contracts.
 
+See the [owned coroutine and async context contract](interpreter-coroutines.md)
+for the additional `classes-source/1` surface.
+
 `SourceError` has code, phase, name, message and location. SYNTAX includes
 SyntaxError/IndentationError/TabError; UNSUPPORTED, COMPILE_BUDGET and CANCELLED
 are distinct. Phases identify tokenize/parse/bind/compile/registry. Runtime

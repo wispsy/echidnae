@@ -1,9 +1,12 @@
 // Select the patterns used by the pinned renderer before running any match.
 const end = String.raw`(?![\s\S])`;
 const patterns = new Map([
+  [String.raw`[A-Za-z0-9.:[\]-]+`, String.raw`[A-Za-z0-9.:[\]-]+`],
   [String.raw`[a-zA-Z][a-zA-Z0-9_-]*\Z`, `[a-zA-Z][a-zA-Z0-9_-]*${end}`],
   [String.raw`(?:aria|data)-[a-z][a-z0-9_.-]*\Z`, `(?:aria|data)-[a-z][a-z0-9_.-]*${end}`],
   [String.raw`[A-Za-z][A-Za-z0-9_-]{0,63}\Z`, `[A-Za-z][A-Za-z0-9_-]{0,63}${end}`],
+  ["[A-Za-z][A-Za-z0-9_-]{0,63}", "[A-Za-z][A-Za-z0-9_-]{0,63}"],
+  ["[1-9][0-9]{0,18}", "[1-9][0-9]{0,18}"],
   [String.raw`[A-Za-z0-9][A-Za-z0-9._-]{0,127}\Z`, `[A-Za-z0-9][A-Za-z0-9._-]{0,127}${end}`],
   [String.raw`/[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*\Z`, `/[A-Za-z0-9_-]+(?:/[A-Za-z0-9_-]+)*${end}`],
 ]);

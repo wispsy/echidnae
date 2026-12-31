@@ -11,7 +11,7 @@ import {NATIVE_SUBCLASS_BASES, CONTAINER_METHODS, CONTAINER_METHOD_NAMES} from "
 import {ARITHMETIC_SLOTS, ORDERING_SLOTS, CLASS_PROTOCOL_NAMES, NATIVE_PROTOCOL_KEYS, allowsClassSpecial} from "./class-policy.mjs";
 import {VALUE_LIMITS, REAL_FORMAT_PRESENTATIONS, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES} from "./values.mjs";
 import {RegistryError} from "./module-registry.mjs";
-import {ModuleValue, FrameValue, FrameLocalsValue, Environment, SOURCE_BUILTINS, environmentCell, GeneratorValue, FunctionValue, CallArguments, Cell, CodeValue, SuperValue, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, NamespaceLookupRequest, InstanceValue, BoundMethodValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
+import {ModuleValue, FrameValue, FrameLocalsValue, Environment, SOURCE_BUILTINS, environmentCell, GeneratorValue, CoroutineValue, SuspendedFunctionValue, FunctionValue, CallArguments, Cell, CodeValue, SuperValue, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, NamespaceLookupRequest, InstanceValue, BoundMethodValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
 import {completion as continuation, completionRoots, callTask, constructTask, unaryTask, valueTask, itemTask, attributeTask, instanceTask, subclassTask, sliceTask, containsTask, compareTask, dictionaryTask, dictionaryBuildTask, namespaceCreateTask, hierarchyTask, arithmeticTask, numericTask, consumeTask, operationRoots} from "./operations.mjs";
 
 export class Raised { constructor(value) { this.value = value; } }
@@ -1388,6 +1388,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const keys = values.list(record.source instanceof FrameLocalsValue ? frameEntries(record.source).map(([key]) => key) : record.source.entries.map(entry => entry.key)); state.temporaries.push(keys);
     return frameUpdateNext({...record, keys, position: 0, after: continuation("frame-update-boundary", {receiver: record.receiver, inplace: record.self, context: state.frames.at(-1)?.activeException ?? null, after: record.after})}, site);
   };
+  const suspendedType = fn => {
+    if (fn.coroutine) return CoroutineValue;
+    if (fn.blocks.some(block => block.instructions.some(([op]) => ["yield", "yield-from"].includes(op)))) return GeneratorValue;
+    return null;
+  };
   const functionEnter = (record, site) => {
     const bindings = new Map(record.keys.map((key, i) => [key, record.items[i]]));
     const fn = record.receiver.pool.code.functions[record.receiver.index], missing = fn.params.kwonly.filter(name => !bindings.has(name));
@@ -1395,8 +1400,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       const quoted = missing.map(name => "'" + name + "'"), names = quoted.length === 1 ? quoted[0] : quoted.length === 2 ? quoted.join(" and ") : quoted.slice(0, -1).join(", ") + ", and " + quoted.at(-1);
       python("TypeError", fn.qualname + "() missing " + missing.length + " required keyword-only argument" + (missing.length === 1 ? "" : "s") + ": " + names);
     }
-    if (fn.blocks.some(block => block.instructions.some(([op]) => ["yield", "yield-from"].includes(op))))
-      return valueTask(allocate(GeneratorValue, record.receiver, bindings), site, record.after);
+    const suspended = suspendedType(fn);
+    if (suspended) return valueTask(allocate(suspended, record.receiver, bindings), site, record.after);
     enter(record.receiver, bindings, site, record.after); return null;
   };
   const functionDefaultsNext = (record, site) => {
@@ -3353,7 +3358,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           const identityWrite = writing && classes.isPythonMethod(receiver) && ["__name__", "__qualname__", "__module__"].includes(name);
           const aliasAttribute = receiver instanceof TypeAliasValue || receiver instanceof ParamSpecPartValue || !writing && (receiver instanceof TypeVarValue ||
             receiver instanceof GenericAliasValue && receiver.origin instanceof TypeAliasValue);
-          if (!(aliasAttribute || receiver instanceof ModuleValue && name === "__path__" || receiver instanceof FrameValue || receiver instanceof FrameLocalsValue || receiver instanceof GeneratorValue || receiver instanceof FunctionValue || classes.isPythonMethod(receiver) || receiver instanceof ClassValue && writing && name === "__mro__" || (receiver instanceof InstanceValue || receiver instanceof ClassValue) && name === "__dict__" || (writing ? classes.isReflectiveValue(receiver) || advertisedWrite || identityWrite || allowsClassSpecial(name, "mutate") : allowsClassSpecial(name, "attribute") || ["__class__", "__name__", "__qualname__", "__module__", "__bases__", "__mro__"].includes(name))))
+          if (!(aliasAttribute || receiver instanceof ModuleValue && name === "__path__" || receiver instanceof FrameValue || receiver instanceof FrameLocalsValue || receiver instanceof SuspendedFunctionValue || receiver instanceof FunctionValue || classes.isPythonMethod(receiver) || receiver instanceof ClassValue && writing && name === "__mro__" || (receiver instanceof InstanceValue || receiver instanceof ClassValue) && name === "__dict__" || (writing ? classes.isReflectiveValue(receiver) || advertisedWrite || identityWrite || allowsClassSpecial(name, "mutate") : allowsClassSpecial(name, "attribute") || ["__class__", "__name__", "__qualname__", "__module__", "__bases__", "__mro__"].includes(name))))
             hard("UNSUPPORTED", "UnsupportedOperationError", "This special attribute is outside classes-source/1.");
           const key = task.key ?? values.namespaceName(name);
           state.temporaries.push(key);
@@ -3382,12 +3387,14 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             callTask(plan.callable, plan.args, [], [], site, continuation("invoke", {args: hookArgs, keywords: [], keywordValues: [], after: target, depth}), depth);
           continue;
         }
-        if (task.kind === "unary" && ["with-exit", "with-enter"].includes(task.operation)) {
+        if (task.kind === "unary" && ["with-exit", "with-enter", "async-with-exit", "async-with-enter"].includes(task.operation)) {
           state.temporaries = operationRoots(task);
-          if (values.isView(task.value)) hard("UNSUPPORTED", "UnsupportedOperationError", "Native memoryview context methods remain under #117.");
-          const type = classes.typeOf(task.value), name = task.operation === "with-exit" ? "__exit__" : "__enter__";
+          const asynchronous = task.operation.startsWith("async-");
+          if (!asynchronous && values.isView(task.value)) hard("UNSUPPORTED", "UnsupportedOperationError", "Native memoryview context methods remain under #117.");
+          const type = classes.typeOf(task.value), method = task.operation.endsWith("exit") ? "exit" : "enter";
+          const name = "__" + (asynchronous ? "a" : "") + method + "__";
           const entry = classes.lookup(type, name);
-          if (!entry.found) python("TypeError", "'" + type.name + "' object does not support the context manager protocol (missed " + name + " method)");
+          if (!entry.found) python("TypeError", "'" + type.name + "' object does not support the " + (asynchronous ? "asynchronous " : "") + "context manager protocol (missed " + name + " method)");
           const plan = classes.bindAttribute(entry.value, task.value, type);
           task = plan.kind === "value" ? valueTask(plan.value, site, completion) : callTask(plan.callable, plan.args, [], [], site, completion);
           continue;
@@ -3869,6 +3876,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           if (["iter", "iter-indexed", "next", "iterator-stop"].includes(operation)) {
             if (operation === "iterator-stop") python("StopIteration", "");
+            if (value instanceof CoroutineValue) python("TypeError", operation === "next" ?
+              "'coroutine' object is not an iterator" : "'coroutine' object is not iterable");
             if (value instanceof GeneratorValue) {
               if (operation === "iter") { task = deliver(value, completion, site); continue; }
               resumeGenerator(value, "send", null, site, completion); return;
@@ -4089,8 +4098,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (task === null) return;
             continue;
           }
-          if (callable.pool.code.functions[callable.index].blocks.some(block => block.instructions.some(([op]) => ["yield", "yield-from"].includes(op)))) {
-            task = deliver(allocate(GeneratorValue, callable, bindings), completion, site); continue;
+          const suspended = suspendedType(callable.pool.code.functions[callable.index]);
+          if (suspended) {
+            task = deliver(allocate(suspended, callable, bindings), completion, site); continue;
           }
           enter(callable, bindings, site, completion); return;
         }
@@ -4274,6 +4284,25 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               if (args.length !== 1) python("TypeError", "expected 0 arguments, got " + (args.length - 1));
               task = exceptionRepr(args[0], site, completion, depth); continue;
             }
+          }
+          if (nativeOwner === "str" && nativeName === "lower" &&
+              moduleContext?.libraryProfile === "spatial-ui-renderer/1") {
+            const receiver = classes.payload(args[0]), rest = args.slice(1);
+            if (keywords.length) python("TypeError", "str.lower() takes no keyword arguments");
+            if (rest.length) python("TypeError", "str.lower() takes no arguments (" + rest.length + " given)");
+            charge(receiver.points.length);
+            if (receiver.points.some(point => point > 127)) hard("UNSUPPORTED", "UnsupportedOperationError", "Non-ASCII str.lower requires a separate text stage.");
+            task = valueTask(values.string(receiver.points.map(point => point >= 65 && point <= 90 ? point + 32 : point)), site, completion);
+            continue;
+          }
+          if (nativeOwner === "str" && nativeName === "isascii" &&
+              moduleContext?.libraryProfile === "spatial-ui-renderer/1") {
+            const receiver = classes.payload(args[0]);
+            if (keywords.length) python("TypeError", "str.isascii() takes no keyword arguments");
+            if (args.length !== 1) python("TypeError", "str.isascii() takes no arguments");
+            charge(receiver.points.length);
+            task = valueTask(receiver.points.every(point => point < 128), site, completion);
+            continue;
           }
           const containerOwner = callable instanceof ValueMethod && CONTAINER_METHOD_NAMES.has(nativeName) ? values.typeName(classes.payload(callable.receiver)) : nativeOwner;
           if (CONTAINER_METHODS[containerOwner]?.includes(nativeName)) {
@@ -5316,6 +5345,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               callTask(plan.callable, plan.args, [], [], site,
                 plan.kind === "bind-call" ? continuation("invoke", {args: plan.invokeArgs, keywords: [], keywordValues: [], after: target, depth}) : target, depth);
             continue;
+          }
+          if (callable instanceof ValueMethod && callable.receiver instanceof CoroutineValue) {
+            const sending = callable.name === "send";
+            if (keywords.length || args.length !== Number(sending)) python("TypeError", "Invalid coroutine method arguments");
+            resumeGenerator(callable.receiver, callable.name, sending ? args[0] : null, site, completion); return;
           }
           if (callable instanceof ValueMethod && callable.receiver instanceof GeneratorValue) {
             if (keywords.length || args.length !== (callable.name === "close" || callable.name === "__iter__" || callable.name === "__next__" ? 0 : 1)) {

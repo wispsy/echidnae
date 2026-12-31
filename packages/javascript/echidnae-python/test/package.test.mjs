@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import {compileSourceModules, ModuleSession, runSourceRequest} from "../index.mjs";
+import {readFile} from "node:fs/promises";
+import {compileSourceModules, compileSelectedModules, libraryProfile, verifyLibraries, ModuleSession, runSourceRequest} from "../index.mjs";
 
 const module = source => ({name: "app", package: false, imports: [], source, notice: "Synthetic package fixture"});
 
@@ -33,4 +34,34 @@ test("explicit sessions support parked execution and deterministic teardown", as
     assert.equal(stdout, "10\n");
   } finally { session.close(); registry.close(); }
   for (const name of ["bytes", "objects", "roots", "frames", "external"]) assert.equal(session.stats()[name], 0);
+});
+
+test("the package composes explicit imports with a verified library selection", async () => {
+  const profile = "colorsys-hsv/1";
+  const assets = libraryProfile(profile).modules;
+  const read = record => readFile(new URL("../lib/" + record.path, import.meta.url), "utf8");
+  const libraries = await Promise.all(assets.map(async ({name, package: isPackage, imports, source, notice}) =>
+    ({name, package: isPackage, imports, source: await read(source), notice: await read(notice)})));
+  const selection = await verifyLibraries(profile, libraries);
+  const source = "from colorsys import hsv_to_rgb\nprint(hsv_to_rgb(0, 1, 1))\n";
+  const app = {...module(source), imports: ["colorsys"]};
+  const options = {languageProfile: "classes-source/1"};
+  await assert.rejects(compileSelectedModules([app], {...selection}, options), {code: "LIBRARY_PROFILE"});
+  const altered = [{...libraries[0], source: "#" + libraries[0].source.slice(1)}];
+  assert.notEqual(altered[0].source, libraries[0].source);
+  await assert.rejects(verifyLibraries(profile, altered), {code: "LIBRARY_INTEGRITY"});
+  const {registry} = await compileSelectedModules([app], selection, options);
+  const session = new ModuleSession(registry);
+  let stdout = "";
+  try {
+    session.run({}, chunk => { stdout += chunk; });
+    assert.equal(stdout, "(1, 0.0, 0.0)\n");
+  } finally { session.close(); registry.close(); }
+  for (const key of ["bytes", "objects", "roots", "frames", "external"]) assert.equal(session.stats()[key], 0, key);
+
+  const {registry: deniedRegistry} = await compileSelectedModules([module(source)], selection, options);
+  const denied = new ModuleSession(deniedRegistry);
+  try {
+    assert.throws(() => denied.run(), {name: "ImportError", message: "Import is not declared for app: colorsys"});
+  } finally { denied.close(); deniedRegistry.close(); }
 });

@@ -44,7 +44,7 @@ export class FunctionValue {
     this.identityModule = ordinary ? module?.bound ? module.value : null : undefined;
   }
 }
-export class GeneratorValue {
+export class SuspendedFunctionValue {
   constructor(callable, bindings) {
     this.callable = callable; this.bindings = bindings; this.frame = null;
     this.pool = callable.pool; this.index = callable.index; this.closure = callable.closure;
@@ -52,6 +52,8 @@ export class GeneratorValue {
     this.status = "created";
   }
 }
+export class GeneratorValue extends SuspendedFunctionValue {}
+export class CoroutineValue extends SuspendedFunctionValue {}
 export function generatorRoots(value) {
   const frame = value.frame;
   return [value.callable, value.reflector, ...[value.identityName, value.identityQualname].filter(item => item != null), ...(value.pool === value.callable?.pool ? [] : [value.pool]),
