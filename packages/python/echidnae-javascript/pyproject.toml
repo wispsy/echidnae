@@ -12,6 +12,7 @@ dependencies = ['echidnae-fetch>=0.2.1,<0.3.0', 'echidnae-json>=0.1.1,<0.2.0']
 classifiers = ["Development Status :: 3 - Alpha", "Programming Language :: Python :: 3.14"]
 
 [project.urls]
+Documentation = "https://echidnae.readthedocs.io/en/latest/packages.html#echidnae-javascript"
 Repository = "https://github.com/wispsy/echidnae"
 Issues = "https://github.com/wispsy/echidnae/issues"
 

@@ -56,7 +56,8 @@ The [O21/O22 comprehension contract](interpreter-comprehension-reflection.md) ad
 
 ## Evidence and interpretation
 
-The 753 trusted probes include representative source programs and all 71 names
+The [representative corpus](../tests/fixtures/interpreter/compatibility.json)
+includes source programs and all 71 names
 in the Python 3.14 built-in-functions index. Builtin exceptions and constants are
 separate language/value surfaces. A positive callable(NAME) result proves name
 availability only, not every signature or value family. Negative availability
@@ -76,9 +77,9 @@ python runtime/check_compatibility.py --target browser --report build/compatibil
 Each report hashes its inventory, corpus and implementation inputs, records the
 actual source output/diagnostic/phase and checks logical teardown. A passing
 observation means the recorded behavior was reproduced. Only supported positive
-cases earn support credit. The current observations contain 713 supported, 36
-deferred and four host-restricted results, with no recorded known divergence.
-These are representative observations, not a percentage of Python coverage.
+cases earn support credit. The compatibility dashboard builds its counts from the current corpus.
+The [frozen reference](cpython-reference-scope.md) defines a separate
+denominator for future evidence links.
 
 The [O23/O24 subclass contract](interpreter-subclass-initialization.md) adds
 inherited initialization after descriptor notifications, cooperative C3 binding,
@@ -87,8 +88,8 @@ type/metaclass construction. Expanded class bases/keyword mappings and custom
 namespace preparation retain their separate boundaries.
 
 The function-binding and ordinary-syntax contracts adopt their finite signatures
-and expression/target forms. The annotation contract covers selected generic aliases,
-unions and lazy type aliases without type parameters. The [value-family contract](interpreter-value-families.md)
+and expression/target forms. The [annotation contract](interpreter-track-a-gaps.md) covers selected generic
+aliases, unions, lazy type aliases and ordinary and variadic type parameters. The [value-family contract](interpreter-value-families.md)
 adds 122 semantic cases and 14 explicit future refusals in classes-source/1,
 with 103 shared core observations. Each profile runs in Node/Chromium with drain
 and instruction-boundary drivers. Broader builtin APIs remain in their existing
@@ -119,12 +120,12 @@ issue families; availability alone never certifies an entire type or module.
 | imports | partial | Static absolute/relative imports from a finite granted source registry, packages, identity/cache, initialization order, cycles and failed-init retry. O94 adds dynamically selected granted names, the exact __import__ interface, captured import-callable lookup and package/fromlist callbacks. Registry-only imports retain the existing direct initialization-cycle boundary. Ambient filesystem/network/sys.path loaders, wildcard import statements and broader importlib hooks remain separate library/authority contracts. |
 | generators-comprehensions | partial | Generator functions, yield/yield from, next/send/one-argument throw/close with owned suspended frames and shared budgets. Scoped list/dict/set/generator comprehensions with eager outer iterator acquisition. Generator-expression locals/vars snapshots and dir names expose .0, bound targets and captured cells. Inlined list/dict/set comprehensions expose enclosing optimized snapshots or isolated module/class comprehension namespaces, including nested targets and captured-cell order. Async generators, frame objects, multi-argument throw and comprehension assignment expressions remain separate stages. |
 | context-patterns | partial | Classes-source/1 admits synchronous `with` and structural `match`. The [context manager matrix](interpreter-context-managers.md) covers suppression, replacement errors and generator close. The [pattern matrix](interpreter-pattern-matching.md) covers guards, bindings, actual sequence eligibility, class positional metadata, dictionaries, frame locals and live mapping proxies. Native memoryview management remains under #117 and async context managers remain under #34. |
-| annotations-generics | partial | Annotated function locals retain ordinary binding and assignment timing. Non-simple annotated targets preserve operand effects without evaluating the annotation. Ordinary signature and direct module and class annotations evaluate lazily and cache successful value dictionaries. Both profiles adopt Ellipsis, selected built-in generic aliases, ordered unions and lazy type aliases with ordinary type parameters, lazy bounds, constraints and defaults, and specialization. Conditional declarations, alternate formats and setters, variadic parameters, generic classes and functions, and generic bases remain under #125. |
+| annotations-generics | partial | Annotated function locals retain ordinary binding and assignment timing. Non-simple annotated targets preserve operand effects without evaluating the annotation. Ordinary signature and direct module and class annotations evaluate lazily and cache successful value dictionaries. Both profiles adopt Ellipsis, selected built-in generic aliases, ordered unions and lazy type aliases with ordinary type parameters, lazy bounds, constraints and defaults, and specialization. Selected generic classes, functions and aliases, annotationlib formats, ParamSpec forwarding and TypeVarTuple defaults and specialization have bounded coverage. Broader metadata mutation, mixed variadic forms and unqualified generic bases remain under #125. |
 | formatted-strings | partial | Both source profiles admit bounded f-strings and valid structured t-strings with nested specifications and debug fields. The selected library profile exposes Template, Interpolation and convert. [Template scope](interpreter-templates.md) |
 | async-language | deferred | Native coroutine/await semantics, async iteration/generators/context managers and bounded scheduling/cancellation. Parked ownership, cooperative worker quanta/live output/cancellation and module-events/1 persistent callback queues are implemented. Native coroutine/await syntax, async protocols and awaited host capabilities remain deferred; host Promises are not Python coroutines. |
 | dynamic-code-reflection | partial | Owned reflection and identity, live module/class/function/wrapper namespaces, function defaults/namespaces, verified code/cells, generator/source-frame metadata and optimized frame-local proxies in classes-source/1. O91–O93 add bounded compile, owned eval/exec, exact namespaces, closure-cell execution and shared total limits. O94 admits dynamic names within exact registry grants and captured import callables. AST/future/annotation/async modes, raw CPython/JavaScript executable interchange, frame tracing/jumping, ambient loaders and source grammar outside the admitted profile retain their explicit owners/boundaries. |
 | selected-library-apis | partial | core-only/1 has no library modules. Reviewed selections include operator/1, pattern-abcs/1, colorsys-hsv/1 and templatelib/1. json/math/random still require qualification. The Spatial UI probe prioritizes dataclasses, text parsing and URL APIs for the renderer. |
-| real-package-certification | deferred | A pinned package and exact entry-point use with source/resource/license closure, original/reduced differential execution and offline checks. No general package certification. Shimify reachability is not interpreter compatibility; spatial_ui/expose_api and compiler integrations retain consumer-specific contracts. |
+| real-package-certification | partial | The pinned Spatial UI renderer entry matches original and Shimify-reduced execution with npm and offline-wheel evidence. Whole-package initialization, table rendering and other package workloads retain separate acceptance gates. |
 | browser-capabilities | host-restricted | Offline browser worker with explicit source/assets/import grants; no ambient Python process/filesystem/network/device capabilities. Durable sessions/storage, event/view adapters and one bounded awaited host capability remain under INT-10. Device inference needs separate real-device evidence in APP-MODEL-01. |
 | native-abi | host-restricted | Independent JavaScript values and VM, with a separately planned C/Rust-to-Wasm backend. No CPython C-extension ABI, native pointers, process/thread or arbitrary native module compatibility. A Wasm backend alone does not establish CPython ABI support. |
 | later-python-versions | deferred | Reference oracle remains CPython 3.14.7; the live 3.14 documentation describes 3.14.9 at inventory adoption. A documentation or build-Python update does not upgrade language support. Semantic/Unicode deltas and profile decisions require explicit tested adoption. |
@@ -245,12 +246,13 @@ unlisted behavior remains deferred until another explicit contract adopts it.
 
 ## Libraries, packages and repository integration
 
-The implemented library profiles are core-only/1, operator/1, the selected
-pattern-abcs/1 API, colorsys-hsv/1 and templatelib/1. The
+The [library catalog](../runtime/library-catalog.mjs) defines the selectable
+profiles, including annotationlib/1 and spatial-ui-renderer/1. The
 [RGB/HSV workload](interpreter-track-a-gaps.md#a-rgb-and-hsv-workload) qualifies
 two functions with a pinned original, notices and an independently tested
 Shimify reduction. The [Spatial UI probe](interpreter-spatial-ui-probe.md)
-records the measured library prerequisites for a downstream workload.
+records the qualified renderer-only workload with Shimify 0.3.2. The full
+package entry still reaches the ASGI async definition.
 
 INT-PKG-01 separately qualifies one bounded real package use. spatial_ui's
 browser adapter, t-string requirements, expose_api's optional online service and

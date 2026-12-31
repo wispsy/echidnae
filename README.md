@@ -14,6 +14,7 @@
 
 Independent language implementations and interoperability across Python and
 JavaScript, maintained in one monorepo with independently installable packages.
+The [documentation index](docs/index.rst) covers the Python and npm packages.
 
 | Package | Registry | Interface |
 | --- | --- | --- |
@@ -115,3 +116,18 @@ Original component histories are preserved under `history/` branches and in
 their former repositories. MIT license; preserve the bundled CPython and Unicode notices.
 
 [Evok](https://github.com/wispsy/evok) can manage Python environments for the independently installed packages.
+
+### Build the documentation
+
+Install the documentation requirements in an isolated Python environment, then
+build and preview the unified site from the repository root.
+
+```sh
+python -m pip install -r docs/requirements.txt
+python -m sphinx -W -b html docs build/docs
+```
+
+Read the Docs uses the root configuration for one Echidnae project. The
+package metadata targets `echidnae.readthedocs.io` and uses page anchors for
+individual distributions. The build emits `compatibility.json` for the
+dashboard and for reuse on wispsy.tech.
