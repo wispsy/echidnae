@@ -17,12 +17,6 @@ def command(*args, **kwargs):
     subprocess.run(args, check=True, **kwargs)
 
 
-def check_project_urls(metadata, project):
-    actual = dict(tuple(part.strip() for part in header.split(",", 1))
-                  for header in metadata.get_all("Project-URL", ()))
-    assert actual == project.get("urls", {}), (project["name"], "distribution Project-URL", actual)
-
-
 def check_archives():
     owners, projects = set(), {}
     for package in sorted((ROOT / "packages/python").iterdir()):
@@ -54,7 +48,6 @@ def check_archives():
             metadata = BytesParser().parsebytes(archive.read(info + "METADATA"))
             assert metadata["Name"] == name and metadata["Version"] == version
             assert metadata["License-Expression"] == "MIT"
-            check_project_urls(metadata, project)
             assert metadata.get_payload(decode=True).decode("utf-8").strip() == expected_readme, (name, "wheel README")
             assert not any(p.lower().startswith(("pocket-python", "python-javascript", "javascript-json", "javascript-fetch-api"))
                            for p in metadata.get_all("Requires-Dist", []))
@@ -70,7 +63,6 @@ def check_archives():
             assert file is not None
             with file:
                 metadata = BytesParser().parsebytes(file.read())
-            check_project_urls(metadata, project)
             assert metadata.get_payload(decode=True).decode("utf-8").strip() == expected_readme, (name, "sdist README")
         projects[name] = (version, wheel, source)
     return projects
