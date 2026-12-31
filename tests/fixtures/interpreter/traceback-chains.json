@@ -4,7 +4,8 @@
   "profile": "classes-source/1",
   "reference_version": "3.14.7",
   "implemented_stages": [
-    "LA522"
+    "LA522",
+    "LA537"
   ],
   "cases": [
     {
@@ -84,6 +85,126 @@
       ],
       "predecessor": null,
       "notes": []
+    },
+    {
+      "id": "traceback-chain-two-hop",
+      "stage": "LA537",
+      "source": "def original():\n    error = KeyError('root')\n    error.add_note('root note')\n    raise error\n\ndef intermediate():\n    try:\n        original()\n    except KeyError as caught:\n        error = TypeError('middle')\n        error.add_note('middle note')\n        raise error from caught\n\ntry:\n    intermediate()\nexcept TypeError:\n    raise ValueError('outer')\n",
+      "stdout": "",
+      "error_type": "ValueError",
+      "error_frames": [
+        {
+          "function": "<module>",
+          "line": 17
+        }
+      ],
+      "predecessor": {
+        "kind": "context",
+        "type": "TypeError",
+        "message": "middle"
+      },
+      "notes": [],
+      "chain": [
+        {
+          "kind": "context",
+          "type": "TypeError",
+          "message": "middle",
+          "notes": [
+            "middle note"
+          ],
+          "frames": [
+            {
+              "function": "<module>",
+              "line": 15
+            },
+            {
+              "function": "intermediate",
+              "line": 12
+            }
+          ]
+        },
+        {
+          "kind": "cause",
+          "type": "KeyError",
+          "message": "'root'",
+          "notes": [
+            "root note"
+          ],
+          "frames": [
+            {
+              "function": "intermediate",
+              "line": 8
+            },
+            {
+              "function": "original",
+              "line": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "traceback-chain-two-node-cycle",
+      "stage": "LA537",
+      "source": "first = ValueError('first')\nsecond = TypeError('second')\nfirst.__cause__ = second\nsecond.__context__ = first\nraise first\n",
+      "stdout": "",
+      "error_type": "ValueError",
+      "error_frames": [
+        {
+          "function": "<module>",
+          "line": 5
+        }
+      ],
+      "predecessor": {
+        "kind": "cause",
+        "type": "TypeError",
+        "message": "second"
+      },
+      "notes": [],
+      "chain": [
+        {
+          "kind": "cause",
+          "type": "TypeError",
+          "message": "second",
+          "notes": [],
+          "frames": []
+        }
+      ]
+    },
+    {
+      "id": "traceback-chain-suppressed-middle",
+      "stage": "LA537",
+      "source": "try:\n    try:\n        raise LookupError('hidden')\n    except LookupError:\n        error = TypeError('middle')\n        error.add_note('visible note')\n        raise error from None\nexcept TypeError as caught:\n    raise ValueError('outer') from caught\n",
+      "stdout": "",
+      "error_type": "ValueError",
+      "error_frames": [
+        {
+          "function": "<module>",
+          "line": 9
+        }
+      ],
+      "predecessor": {
+        "kind": "cause",
+        "type": "TypeError",
+        "message": "middle"
+      },
+      "notes": [],
+      "chain": [
+        {
+          "kind": "cause",
+          "type": "TypeError",
+          "message": "middle",
+          "notes": [
+            "visible note"
+          ],
+          "frames": [
+            {
+              "function": "<module>",
+              "line": 7
+            }
+          ]
+        }
+      ]
     }
   ]
 }
