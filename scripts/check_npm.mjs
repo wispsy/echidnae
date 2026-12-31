@@ -147,6 +147,8 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
   assert.ok(forwardedVariadic, "Installed variadic forwarding fixture is missing");
   const paramSpecClass = annotationCorpus.cases.find(item => item.id === "installed-paramspec-class");
   assert.ok(paramSpecClass, "Installed ParamSpec class fixture is missing");
+  const tuplePackClass = annotationCorpus.cases.find(item => item.id === "installed-typevartuple-class");
+  assert.ok(tuplePackClass, "Installed TypeVarTuple class fixture is missing");
   const variadicOutput = "7 True\nTrue True\nFalse ['Items', 'Signature']\nTrue True\ntuple[int] True\n"
     + "P.args P.kwargs\nTrue True\nTrue False False\n" + "*tuple[int, str] True True\nTrue\n"
     + "tuple[int, bool, str] True\nTrue True\n" + nestedVariadic.stdout;
@@ -330,7 +332,8 @@ for (const languageProfile of ['core-source/1', 'classes-source/1']) {
     reports.push([${JSON.stringify(annotationSource)}, ${JSON.stringify(annotationOutput)}],
       [${JSON.stringify(genericClassSource)}, ${JSON.stringify(genericClassOutput)}],
       [${JSON.stringify(variadicSource)}, ${JSON.stringify(variadicOutput)}],
-      [${JSON.stringify(paramSpecClass.source)}, ${JSON.stringify(paramSpecClass.stdout)}]);
+      [${JSON.stringify(paramSpecClass.source)}, ${JSON.stringify(paramSpecClass.stdout)}],
+      [${JSON.stringify(tuplePackClass.source)}, ${JSON.stringify(tuplePackClass.stdout)}]);
   for (const [source, expected] of reports) {
     const compiled = await compileProfileSource(source, {
       languageProfile, profile: templateProfile, libraries: loadLibraries(templateProfile)

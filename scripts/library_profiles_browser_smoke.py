@@ -182,6 +182,9 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
         case_id = 'installed-paramspec-class' if paramspec_class else 'installed-variadic-alias-forwarding'
         case = next(case for case in corpus['cases'] if case['id'] == case_id)
         program, expected = case['source'], case['stdout']
+        if paramspec_class:
+            tuple_pack = next(case for case in corpus['cases'] if case['id'] == 'installed-typevartuple-class')
+            offline_examples[tuple_pack['id']] = (tuple_pack['source'], tuple_pack['stdout'])
         assert subprocess.check_output([sys.executable, '-I', '-X', 'utf8', '-c', program],
                                        text=True, encoding='utf-8', timeout=5) == expected
     elif templates:
