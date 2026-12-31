@@ -85,7 +85,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (!args.length && defaultValue === undefined) {
       if (!parameter.evaluators.default) python("TypeError", "Too few arguments for " + className);
       if (!Object.hasOwn(parameter.cached, "default")) {
-        const resume = continuation("paramspec-class-default", {receiver, key, parameter, depth, after});
+        const resume = continuation("variadic-class-default", {receiver, key, parameter, depth, after});
         return callTask(parameter.evaluators.default, [1n], [], [], site,
           continuation("type-var-result", {receiver: parameter, field: "default", after: resume}), depth);
       }
@@ -101,16 +101,46 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const pack = ellipsis ? argument : values.tuple(items);
     state.temporaries.push(pack);
     const alias = values.makeGenericAlias(receiver, values.tuple([pack]), {parameterList: true});
-    if (cacheable) {
-      state.temporaries.push(alias);
-      mutate(receiver, () => {
-        receiver.parameterAliases = [...cache.slice(-127), [key, alias]];
-        return () => {
-          if (cache.length) receiver.parameterAliases = cache;
-          else delete receiver.parameterAliases;
-        };
-      });
+    if (cacheable) rememberClassAlias(receiver, cache, key, alias);
+    return valueTask(alias, site, after);
+  };
+  const rememberClassAlias = (receiver, cache, key, alias) => {
+    state.temporaries.push(alias);
+    mutate(receiver, () => {
+      receiver.parameterAliases = [...cache.slice(-127), [key, alias]];
+      return () => {
+        if (cache.length) receiver.parameterAliases = cache;
+        else delete receiver.parameterAliases;
+      };
+    });
+  };
+  const tuplePackClassSubscription = (receiver, key, parameter, site, after, depth, defaultValue) => {
+    const cache = receiver.parameterAliases ?? [];
+    const previous = cache.find(([old]) => values.equal(old, key));
+    if (previous) return valueTask(previous[1], site, after);
+    let args = values.isTuple(key) ? key.items : [key];
+    if (!args.length && parameter.evaluators.default) {
+      if (defaultValue === undefined) {
+        if (!Object.hasOwn(parameter.cached, "default")) {
+          const resume = continuation("variadic-class-default", {receiver, key, parameter, depth, after});
+          return callTask(parameter.evaluators.default, [1n], [], [], site,
+            continuation("type-var-result", {receiver: parameter, field: "default", after: resume}), depth);
+        }
+        defaultValue = parameter.cached.default;
+      }
+      if (!(defaultValue instanceof GenericAliasValue && defaultValue.unpacked && defaultValue.origin.name === "tuple"))
+        hard("UNSUPPORTED", "UnsupportedOperationError", "This TypeVarTuple class default is outside the adopted profile.");
+      args = defaultValue.args.items;
     }
+    const adopted = value => value === null || value instanceof EllipsisValue || classes.isType(value) ||
+      value instanceof GenericAliasValue || value instanceof UnionValue;
+    if (args.some(value => !adopted(value) && !(values.isTuple(value) && value.items.every(adopted))))
+      hard("UNSUPPORTED", "UnsupportedOperationError", "This TypeVarTuple class argument is outside the adopted profile.");
+    const noneType = classes.builtin("NoneType");
+    const normalized = values.tuple(args.map(value => value ?? noneType));
+    state.temporaries.push(normalized, receiver, key);
+    const alias = values.makeGenericAlias(receiver, normalized, {parameterList: true});
+    rememberClassAlias(receiver, cache, key, alias);
     return valueTask(alias, site, after);
   };
   const genericClassSubscription = (receiver, key, site, after, depth) => {
@@ -124,6 +154,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       python("TypeError", "Generic class parameters must be type variables");
     if (parameters.items.length === 1 && parameters.items[0].kind === "ParamSpec")
       return paramSpecClassSubscription(receiver, key, parameters.items[0], site, after, depth);
+    if (parameters.items.length === 1 && parameters.items[0].kind === "TypeVarTuple")
+      return tuplePackClassSubscription(receiver, key, parameters.items[0], site, after, depth);
     if (parameters.items.some(parameter => parameter.kind !== "TypeVar"))
       hard("UNSUPPORTED", "UnsupportedOperationError", "Variadic type parameter specialization is outside the adopted profile.");
     const args = values.isTuple(key) ? key.items : [key];
@@ -1803,8 +1835,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       });
       return valueTask(value, site, after);
     }
-    if (completion?.kind === "paramspec-class-default") {
-      return paramSpecClassSubscription(completion.receiver, completion.key, completion.parameter,
+    if (completion?.kind === "variadic-class-default") {
+      const specialize = completion.parameter.kind === "TypeVarTuple" ? tuplePackClassSubscription : paramSpecClassSubscription;
+      return specialize(completion.receiver, completion.key, completion.parameter,
         site, completion.after, completion.depth, value);
     }
     if (completion?.kind === "type-specialization-default") {
