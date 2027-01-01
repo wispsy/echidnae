@@ -880,10 +880,14 @@
       "stdout": ""
     },
     {
-      "id": "future-bytearray-resize",
-      "stage": "Future",
-      "source": "a=bytearray(b\"abc\"); a[1:]=b\"d\"\n",
-      "stdout": ""
+      "id": "bytearray-slice-basic-resize",
+      "stage": "V2",
+      "source": "a=bytearray(b\"abc\"); a[1:]=b\"d\"; print(a)\n",
+      "stdout": "bytearray(b'ad')\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
     },
     {
       "id": "future-codec-policy",

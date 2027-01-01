@@ -177,9 +177,12 @@ test('bytes user length hints refuse before hooks while bytearray ignores them',
   assert.equal(bytearray.ok, true, JSON.stringify(bytearray.error)); assert.equal(bytearray.stdout, 'iter\n1\n'); closed(bytearray);
 });
 
-test('deferred bytearray slice mutation reaches its explicit boundary', async () => {
-  const result = await run('a=bytearray(b"abc"); a[1:]=b"d"\n');
-  assert.equal(result.error.code, 'UNSUPPORTED'); closed(result);
+test('bytearray slices resize, snapshot aliases and write through live views', async () => {
+  const result = await run('a=bytearray(b"abcd"); a[2:1]=b"xy"; a[:1]=a; del a[::-3]\n' +
+    'v=memoryview(a); a[::2]=v[::2]; a[::-2]=(88, 89, 90, 87); print(bytes(v))\n' +
+    'try: del a[0:0:2]\nexcept BufferError: print("exported")\n');
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, "b'WxZdYyX'\nexported\n"); closed(result);
 });
 
 test('logical views keep one buffer edge and slices match signed sequence selection', () => {

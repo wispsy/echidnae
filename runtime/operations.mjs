@@ -383,7 +383,7 @@ export function completion(kind, fields = {}) {
     case "aiter-result": record = {kind, forLoop: fields.forLoop === true, after}; break;
     case "index-key": record = {kind, receiver: fields.receiver, key: fields.key, operation: itemOperation(fields.operation ?? "get"), item: fields.item ?? null, after, depth: fields.depth}; depthCheck(record.depth); break;
     case "slice-index":
-      record = {kind, receiver: fields.receiver, parts: operands(fields.parts), position: fields.position, operation: itemOperation(fields.operation ?? "get"), item: fields.item ?? null, after, depth: fields.depth};
+      record = {kind, receiver: fields.receiver, parts: operands(fields.parts), originalParts: operands(fields.originalParts ?? []), position: fields.position, operation: itemOperation(fields.operation ?? "get"), item: fields.item ?? null, after, depth: fields.depth};
       depthCheck(record.depth);
       if (record.parts.length !== 3 || !Number.isSafeInteger(record.position) || record.position < 0 || record.position > 2)
         throw new TypeError("Invalid slice conversion position.");
@@ -414,6 +414,11 @@ export function completion(kind, fields = {}) {
     case "math-real-result": record = {kind, name: fields.name, slot: fields.slot, receiverType: fields.receiverType, after}; break;
     case "random-index": record = {kind, after}; break;
     case "bytearray-index": record = {kind, receiver: fields.receiver, name: fields.name, index: fields.index ?? null, after}; break;
+    case "bytearray-slice-source":
+      record = {kind, receiver: fields.receiver, parts: operands(fields.parts), depth: fields.depth, after};
+      depthCheck(record.depth);
+      if (record.parts.length !== 3) throw new TypeError("Invalid bytearray slice.");
+      break;
     case "bytearray-extend": record = {kind, receiver: fields.receiver, after}; break;
     case "bytearray-insert-index":
       record = {kind, receiver: fields.receiver, item: fields.item, depth: fields.depth, after}; depthCheck(record.depth); break;
@@ -638,6 +643,7 @@ function visit(record) {
     case "float-format-result": return [record.spec, ...completionRoots(record.after)];
     case "math-bound-slot": case "math-real-result": case "random-index": return completionRoots(record.after);
     case "bytearray-index": return [record.receiver, record.index, ...completionRoots(record.after)];
+    case "bytearray-slice-source": return [record.receiver, ...record.parts, ...completionRoots(record.after)];
     case "bytearray-extend": return [record.receiver, ...completionRoots(record.after)];
     case "bytearray-insert-index": return [record.receiver, record.item, ...completionRoots(record.after)];
     case "property-diagnostic": return [record.receiver, record.target, record.name, record.qualification, record.renderedName, ...completionRoots(record.after)];
@@ -706,7 +712,7 @@ function visit(record) {
     case "coroutine-origin-depth": return completionRoots(record.after);
     case "traceback-constructor": return [record.next, record.frame, record.line, ...completionRoots(record.after)];
     case "index-key": return [record.receiver, record.key, ...(record.operation === "set" ? [record.item] : []), ...completionRoots(record.after)];
-    case "slice-index": return [record.receiver, ...record.parts, ...(record.operation === "set" ? [record.item] : []), ...completionRoots(record.after)];
+    case "slice-index": return [record.receiver, ...record.parts, ...record.originalParts, ...(record.operation === "set" ? [record.item] : []), ...completionRoots(record.after)];
     case "raise-value": return [record.cause];
     case "raise-cause": return [record.receiver];
     case "generator-throw-normalize": return [record.receiver, record.type, ...(record.traceback ? [record.traceback] : []), ...completionRoots(record.after)];
