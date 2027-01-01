@@ -198,7 +198,7 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
     "bytearray-slice-general-installed-report", "bytearray-delete-installed-report",
     "view-slice-write-installed-report", "set-update-installed-report", "set-union-installed-report",
     "set-isdisjoint-installed-report", "set-containment-installed-report", "set-intersection-installed-report",
-    "set-difference-installed-report", "set-symmetric-difference-installed-report",
+    "set-difference-installed-report", "set-symmetric-difference-installed-report", "set-pop-installed-report",
     "bytearray-inplace-installed-report", "view-context-installed-report"].map(id => {
     const fixture = valueCorpus.cases.find(item => item.id === id);
     assert.ok(fixture, "Installed value-family fixture is missing: " + id);

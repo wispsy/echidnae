@@ -103,7 +103,7 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                         'bytearray-slice-', 'bytearray-delete-', 'bytearray-inplace-', 'view-slice-write-', 'view-context-')
                         if set_mutations:
                             prefixes = ('set-update-', 'set-union-', 'set-isdisjoint-', 'set-containment-',
-                                        'set-intersection-', 'set-difference-', 'set-symmetric-difference-')
+                                        'set-intersection-', 'set-difference-', 'set-symmetric-difference-', 'set-pop-')
                         selected_cases = [case for case in corpus['cases'] if case['stage'] in corpus['implemented_stages']
                                           and (exception_groups or coroutine_origins or traceback_construction or case['id'].startswith(prefixes))]
                         assert selected_cases, f'Missing {feature} fixtures.'
@@ -241,6 +241,13 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                 f"    print('{marker}')\n    while True: pass\n    yield 3",
                             )
                             stop_restart(symmetric, busy, marker, '', 'set-symmetric-difference-offline-stop-restart')
+                            pop = next(case for case in selected_cases if case['id'] == 'set-pop-installed-report')
+                            marker = 'set pop after removing one key'
+                            busy = pop['source'].replace(
+                                '    result.append(alias.pop())',
+                                f"    result.append(alias.pop())\n    print('{marker}')\n    while True: pass",
+                            )
+                            stop_restart(pop, busy, marker, '', 'set-pop-offline-stop-restart')
                         if bytearray_mutations:
                             resize = next(case for case in selected_cases
                                           if case['id'] == 'bytearray-resize-uses-state-after-owned-index')
