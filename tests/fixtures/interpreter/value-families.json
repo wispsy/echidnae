@@ -1356,6 +1356,126 @@
         "core-source/1",
         "classes-source/1"
       ]
+    },
+    {
+      "id": "bytearray-composed-installed-report",
+      "stage": "V3",
+      "source": "data = bytearray(b'abcd')\nview = memoryview(data)\nchild = view[::2].toreadonly()\ndata.reverse()\nprint(data, list(child))\nview.release()\ntry:\n    data.append(33)\nexcept BufferError as error:\n    print(str(error))\nchild.release()\nprint(data.append(33), data.pop(1), data)\nprint(data.clear(), data)\n",
+      "stdout": "bytearray(b'dcba') [100, 98]\nExisting exports of data: object cannot be re-sized\nNone 99 bytearray(b'dba!')\nNone bytearray(b'')\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "bytearray-repr-quotes-and-controls",
+      "stage": "V2",
+      "source": "a = bytearray(b\"'\")\nb = bytearray(b'\\\"')\nc = bytearray(b\"'\\\"\\n\\xff\")\nprint(repr(a), repr(b), repr(c))\nprint(str(a), str(b), str(c))\nprint(repr(bytes(a)), repr(bytes(b)), repr(bytes(c)))\n",
+      "stdout": "bytearray(b\"\\'\") bytearray(b'\"') bytearray(b'\\'\"\\n\\xff')\nbytearray(b\"\\'\") bytearray(b'\"') bytearray(b'\\'\"\\n\\xff')\nb\"'\" b'\"' b'\\'\"\\n\\xff'\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "bytearray-display-subclass-name-and-descriptors",
+      "stage": "V2",
+      "source": "class Outer:\n    class Packet(bytearray):\n        pass\ndata = Outer.Packet(b'ab')\nprint(repr(data), str(data), format(data), bytearray.__repr__(data), bytearray.__str__(data))\ndata.append(99)\nOuter.Packet.__name__ = 'wide.\u03a9\ud83d\ude00'\nprint(data, repr(data))\nclass Custom(bytearray):\n    def __repr__(self):\n        return 'owned repr'\n    def __str__(self):\n        return 'owned str'\ncustom = Custom(b'cd')\nprint(repr(custom), str(custom), bytearray.__repr__(custom), bytearray.__str__(custom))\n",
+      "stdout": "Packet(b'ab') Packet(b'ab') Packet(b'ab') Packet(b'ab') Packet(b'ab')\n\u03a9\ud83d\ude00(b'abc') \u03a9\ud83d\ude00(b'abc')\nowned repr owned str Custom(b'cd') Custom(b'cd')\n"
+    },
+    {
+      "id": "bytearray-resize-shrink-grow-and-zero-fill",
+      "stage": "V2",
+      "source": "data = bytearray(b'abcd')\nalias = data\nprint(data.resize(2), data, data is alias)\nprint(data.resize(5), list(data))\nprint(data.resize(True), data)\nprint(data.resize(0), data)\n",
+      "stdout": "None bytearray(b'ab') True\nNone [97, 98, 0, 0, 0]\nNone bytearray(b'a')\nNone bytearray(b'')\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "bytearray-resize-export-guard-and-errors",
+      "stage": "V3",
+      "source": "data = bytearray(b'ab')\nview = memoryview(data)\nprint(data.resize(2), list(view))\nfor action in (lambda: data.resize(3), lambda: data.resize(1), lambda: data.resize(-1),\n               lambda: data.resize(2**90), lambda: data.resize('4'), lambda: data.resize(size=4)):\n    try:\n        action()\n    except (BufferError, ValueError, OverflowError, TypeError) as error:\n        print(str(error))\nview.release()\nprint(data.resize(3), data)\n",
+      "stdout": "None [97, 98]\nExisting exports of data: object cannot be re-sized\nExisting exports of data: object cannot be re-sized\nCan only resize to positive sizes, got -1\nPython int too large to convert to C ssize_t\n'str' object cannot be interpreted as an integer\nbytearray.resize() takes no keyword arguments\nNone bytearray(b'ab\\x00')\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "bytearray-resize-uses-state-after-owned-index",
+      "stage": "V3",
+      "source": "class Packet(bytearray):\n    pass\nclass Length:\n    def __index__(self):\n        packet.append(99)\n        views.append(memoryview(packet))\n        return 3\npacket = Packet(b'ab')\nviews = []\nmethod = vars(bytearray)['resize']\nprint(method(packet, Length()), bytes(packet), list(views[0]))\nviews[0].release()\nprint(packet.resize(4), bytes(packet), type(packet) is Packet)\n",
+      "stdout": "None b'abc' [97, 98, 99]\nNone b'abc\\x00' True\n"
+    },
+    {
+      "id": "bytearray-insert-remove-clamps-and-first-match",
+      "stage": "V2",
+      "source": "data = bytearray(b'abac')\nprint(data.remove(97), data)\nprint(data.insert(-99, 120), data)\nprint(data.insert(99, 121), data)\nprint(data.insert(-1, True), list(data))\ntry:\n    data.remove(99 + 1)\nexcept ValueError as error:\n    print(str(error))\n",
+      "stdout": "None bytearray(b'bac')\nNone bytearray(b'xbac')\nNone bytearray(b'xbacy')\nNone [120, 98, 97, 99, 1, 121]\nvalue not found in bytearray\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "bytearray-insert-remove-live-view-errors",
+      "stage": "V3",
+      "source": "data = bytearray(b'ab')\nview = memoryview(data)\nfor action in (lambda: data.insert(0, 97), lambda: data.remove(98), lambda: data.remove(99),\n               lambda: data.insert(2**100, 99), lambda: data.insert(0, -1), lambda: data.remove(256)):\n    try:\n        action()\n    except (BufferError, OverflowError, ValueError) as error:\n        print(str(error))\nprint(list(view), data)\nview.release()\nprint(data.insert(1, 99), data.remove(97), data)\n",
+      "stdout": "Existing exports of data: object cannot be re-sized\nExisting exports of data: object cannot be re-sized\nvalue not found in bytearray\nPython int too large to convert to C ssize_t\nbyte must be in range(0, 256)\nbyte must be in range(0, 256)\n[97, 98] bytearray(b'ab')\nNone None bytearray(b'cb')\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "bytearray-insert-remove-owned-order",
+      "stage": "V2",
+      "source": "class Position:\n    def __init__(self, value):\n        self.value = value\n    def __index__(self):\n        print('position', len(data))\n        return self.value\nclass Item:\n    def __index__(self):\n        print('item', len(data))\n        data.append(100)\n        return 99\ndata = bytearray(b'ab')\ntry:\n    data.insert(Position(2**100), Item())\nexcept OverflowError as error:\n    print(str(error))\ndata.insert(Position(-1), Item())\nprint(data)\nprint(data.remove(Item()), data)\n",
+      "stdout": "position 2\nPython int too large to convert to C ssize_t\nposition 2\nitem 2\nbytearray(b'abcd')\nitem 4\nNone bytearray(b'abdd')\n"
+    },
+    {
+      "id": "bytearray-resize-installed-report",
+      "stage": "V3",
+      "source": "class Packet(bytearray):\n    pass\ndata = Packet(b'abc')\nview = memoryview(data)\nprint(data.resize(3), bytes(data), repr(data))\ntry:\n    data.insert(-3, 120)\nexcept BufferError as error:\n    print(str(error))\nview.release()\ndata.resize(5)\ndata.insert(-1, 121)\ndata.remove(98)\nprint(data, list(data))\n",
+      "stdout": "None b'abc' Packet(b'abc')\nExisting exports of data: object cannot be re-sized\nPacket(b'ac\\x00y\\x00') [97, 99, 0, 121, 0]\n"
+    },
+    {
+      "id": "bytearray-copy-live-export-and-independent-storage",
+      "stage": "V3",
+      "source": "data = bytearray(b'ab')\nview = memoryview(data)\ncopy = data.copy()\nprint(copy is data, copy == data)\ncopy.append(99)\ndata[0] = 120\nprint(list(view), copy)\nprint(bytearray().copy())\n",
+      "stdout": "False True\n[120, 98] bytearray(b'abc')\nbytearray(b'')\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "bytearray-copy-subclass-descriptor",
+      "stage": "V2",
+      "source": "class Packet(bytearray):\n    pass\nsource = Packet(b'ab')\nresult = bytearray.copy(source)\nprint(type(result) is bytearray, type(source) is Packet, source is result, result)\n",
+      "stdout": "True True False bytearray(b'ab')\n"
+    },
+    {
+      "id": "bytearray-extend-self-and-owned-sequences",
+      "stage": "V2",
+      "source": "data = bytearray(b'ab')\nprint(data.extend(data), data)\nprint(data.extend((67, 68)), data)\ntry:\n    data.extend([69, 256])\nexcept ValueError as error:\n    print(str(error), data)\n",
+      "stdout": "None bytearray(b'abab')\nNone bytearray(b'ababCD')\nbyte must be in range(0, 256) bytearray(b'ababCD')\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "bytearray-extend-view-and-export-guards",
+      "stage": "V3",
+      "source": "data = bytearray(b'ab')\nview = memoryview(data)\nprint(data.extend(b''), list(view))\ntry:\n    data.extend(b'cd')\nexcept BufferError as error:\n    print(str(error))\nview.release()\nprint(data.extend(memoryview(b'xyz')[1:]), data)\ntry:\n    data.extend(memoryview(b'xyz')[::2])\nexcept TypeError as error:\n    print(str(error), data)\n",
+      "stdout": "None [97, 98]\nExisting exports of data: object cannot be re-sized\nNone bytearray(b'abyz')\ncan't set bytearray slice from memoryview bytearray(b'abyz')\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
     }
   ]
 }
