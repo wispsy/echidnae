@@ -984,6 +984,8 @@ export class ClassRuntime {
     }
     if (receiver instanceof FunctionValue && name === "__class__") return value(this.builtin("function"));
     if (receiver instanceof AsyncGeneratorValue) {
+      if (name === "__class__") return value(this.builtin("async_generator"));
+      if (name === "__doc__") return value(null);
       if (["__aiter__", "__anext__", "asend", "athrow", "aclose"].includes(name)) return value(this.make(ValueMethod, receiver, name));
       if (name === "ag_code") return value(this.codeObject(receiver.pool, receiver.index));
       if (name === "ag_frame") return {kind: "call", callable: this.builtin("generator-frame"), args: [receiver]};
@@ -999,6 +1001,7 @@ export class ClassRuntime {
       return value(this.make(ValueMethod, receiver, name));
     if (receiver instanceof CoroutineValue) {
       if (name === "__class__") return value(this.builtin("coroutine"));
+      if (name === "__doc__") return value(null);
       if (name === "cr_code") return value(this.codeObject(receiver.pool, receiver.index));
       if (name === "cr_frame") return {kind: "call", callable: this.builtin("generator-frame"), args: [receiver]};
       if (name === "cr_running") return value(receiver.status === "running");
@@ -1420,6 +1423,7 @@ export class ClassRuntime {
     if (["__reduce__", "__reduce_ex__", "__getstate__", "__sizeof__"].includes(key)) return "#126";
     if (Object.hasOwn(EXCEPTIONS, owner)) return "#124";
     if (["reversed", "list_reverseiterator", "map", "filter", "enumerate", "zip"].includes(owner)) return "#116";
+    if (["coroutine", "async_generator"].includes(owner)) return "#34";
     if (owner === "generator" || owner.endsWith("iterator")) return key.startsWith("__") ? "O90" : "#120";
     if (["int", "bool", "float", "complex"].includes(owner)) return key === "__new__" ? "O85" : key.startsWith("__") ? "O90" : "#184";
     if (["str", "list", "tuple", "dict", "range", "slice"].includes(owner)) return key === "__new__" || key === "__init__" ? ["list", "dict"].includes(owner) ? "O86" : "O85" : key.startsWith("__") ? "O90" : "#116";
@@ -1704,7 +1708,7 @@ export class ClassRuntime {
       if (name === "__module__") { this.namespaceDictionary(receiver); const entry = this.ownNamespaceEntry(receiver, name); if (!entry.found) this.fail("AttributeError", "Class has no module"); return {kind: "value", value: entry.value}; }
       return {kind: "value", value: name === "__bases__" ? this.values.tuple(receiver.bases) : name === "__mro__" ? receiver.mroPending ? null : this.values.tuple(receiver.mro) : name === "__base__" ? this.primaryBase(receiver) : receiver[name === "__name__" ? "identityName" : "identityQualname"] ?? this.values.string(Array.from(receiver[name === "__name__" ? "name" : "qualname"], char => char.codePointAt(0)))};
     }
-    if (receiver instanceof FrameValue || receiver instanceof GeneratorValue || receiver instanceof Cell || receiver instanceof CodeValue || receiver instanceof FunctionValue || receiver instanceof PropertyValue || receiver instanceof SuperValue || receiver instanceof BoundMethodValue || receiver instanceof MethodWrapperValue)
+    if (receiver instanceof FrameValue || receiver instanceof SuspendedFunctionValue || receiver instanceof Cell || receiver instanceof CodeValue || receiver instanceof FunctionValue || receiver instanceof PropertyValue || receiver instanceof SuperValue || receiver instanceof BoundMethodValue || receiver instanceof MethodWrapperValue)
       return operation === "get" ? this.read(receiver, name, true) : this.write(receiver, name, item, operation === "delete");
     if (owner instanceof ClassValue && owner.root && name === "__class__") {
       if (operation !== "get") return {kind: "value", value: this.reassignClass(receiver, item, operation === "delete")};
@@ -1836,7 +1840,7 @@ export class ClassRuntime {
   hasFixedDirectory(receiver) {
     if (this.isInstance(receiver)) return false;
     return receiver instanceof ModuleValue || receiver instanceof Cell || receiver instanceof CodeValue || receiver instanceof FrameValue || receiver instanceof FrameLocalsValue || receiver instanceof ExceptionValue || receiver instanceof DictionaryViewValue ||
-      receiver instanceof MethodWrapperValue || receiver instanceof SuperValue || receiver instanceof ClassNamespaceValue || receiver instanceof PropertyValue || receiver instanceof GeneratorValue ||
+      receiver instanceof MethodWrapperValue || receiver instanceof SuperValue || receiver instanceof ClassNamespaceValue || receiver instanceof PropertyValue || receiver instanceof SuspendedFunctionValue ||
       receiver instanceof IteratorValue || receiver instanceof LazyIteratorValue || receiver instanceof ProtocolIteratorValue && ["indexed", "callable", "reverse"].includes(receiver.kind) ||
       this.values.isRange(receiver) || this.values.isSlice(receiver) || this.containerDirectoryNames(receiver) !== null || this.numericDirectoryNames(receiver) !== null || this.nativeCallableDirectoryKind(receiver) !== null;
   }

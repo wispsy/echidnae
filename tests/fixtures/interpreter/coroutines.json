@@ -27,7 +27,8 @@
     "LA631",
     "LA634",
     "LA637",
-    "LA638"
+    "LA638",
+    "LA640"
   ],
   "cases": [
     {
@@ -626,6 +627,18 @@
       "stage": "LA638",
       "source": "class Pause:\n    def __await__(self):\n        return (yield 'next item')\n\nclass Stream:\n    def __aiter__(self):\n        return self\n    async def __anext__(self):\n        value = await Pause()\n        if value is None: raise StopAsyncIteration\n        return value\n\nasync def work(item):\n    return {item: item + 1 async for item in Stream()}, item\n\njob = work(40)\nprint(job.send(None))\nframe = job.cr_frame\nproxy = frame.f_locals\nprint('first', 'item' in proxy)\nprint(job.send(7))\nprint('second', proxy['item'])\ntry: job.send(None)\nexcept StopIteration as done: print(done.value)\nprint('closed', proxy['item'], job.cr_frame is None)\n",
       "stdout": "next item\nfirst False\nnext item\nsecond 7\n({7: 8}, 40)\nclosed 40 True\n"
+    },
+    {
+      "id": "async-coroutine-type-field-descriptors",
+      "stage": "LA640",
+      "source": "class Pause:\n    def __await__(self):\n        yield 'parked'\n\nasync def work():\n    await Pause()\n\njob = work()\nowner = type(job)\nframe = owner.__dict__['cr_frame']\norigin = owner.__dict__['cr_origin']\nprint(owner is job.__class__, owner.__doc__ is None, dir(owner) == dir(job))\nprint(owner.cr_frame is frame, type(frame).__name__, frame.__objclass__ is owner, frame.__name__)\nprint(origin is owner.cr_origin, type(origin).__name__, origin.__get__(job, owner) is None)\nprint(frame.__get__(None, owner) is frame, frame.__get__(job, owner) is job.cr_frame)\nprint(job.send(None))\nprint(owner.cr_await.__get__(job, owner) is job.cr_await, owner.cr_suspended.__get__(job, owner))\nfor field in (frame, origin):\n    try: field.__set__(job, None)\n    except AttributeError as error: print(str(error))\njob.close()\nprint(frame.__get__(job, owner) is None)\n",
+      "stdout": "True True True\nTrue getset_descriptor True cr_frame\nTrue member_descriptor True\nTrue True\nparked\nTrue True\nattribute 'cr_frame' of 'coroutine' objects is not writable\nreadonly attribute\nTrue\n"
+    },
+    {
+      "id": "async-generator-type-field-descriptors",
+      "stage": "LA640",
+      "source": "class Label(str): pass\n\nasync def items():\n    yield 7\n\ngen = items()\nowner = type(gen)\nname = owner.__dict__['__name__']\nrunning = owner.__dict__['ag_running']\nframe = gen.ag_frame\nprint(owner is gen.__class__, owner.__doc__ is None, dir(owner) == dir(gen))\nprint(type(running).__name__, running.__objclass__ is owner, running.__get__(gen, owner))\nprint(owner.ag_frame.__get__(gen, owner) is frame, owner.ag_code.__get__(gen, owner) is frame.f_code)\nlabel = Label('renamed')\nname.__set__(gen, label)\nprint(name.__get__(gen, owner) is label, gen.__name__ is label)\ntry: name.__delete__(gen)\nexcept TypeError as error: print(str(error))\ntry: owner.ag_frame.__get__(label, owner)\nexcept TypeError as error: print(str(error))\ntry: next(gen.aclose())\nexcept StopIteration: pass\nprint(owner.ag_frame.__get__(gen, owner) is None)\n",
+      "stdout": "True True True\nmember_descriptor True False\nTrue True\nTrue True\n__name__ must be set to a string object\ndescriptor 'ag_frame' for 'async_generator' objects doesn't apply to a 'Label' object\nTrue\n"
     }
   ]
 }
