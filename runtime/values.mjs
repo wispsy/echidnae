@@ -967,6 +967,26 @@ export class ValueRuntime {
     else this.fail("TypeError", "can't concat " + (sourceType ?? this.typeName(source)) + " to " + valueType);
     return value;
   }
+  repeatBytesInPlace(value, key, keyType = null) {
+    const count = integer(key);
+    if (typeof count !== "bigint")
+      this.fail("TypeError", "'" + (keyType ?? this.typeName(key)) + "' object cannot be interpreted as an integer");
+    if (count < -(1n << 63n) || count >= 1n << 63n)
+      this.fail("OverflowError", "cannot fit '" + (keyType ?? this.typeName(key)) + "' into an index-sized integer");
+    const previous = value.items.length, length = count <= 0n ? 0n : BigInt(previous) * count;
+    if (length === BigInt(previous)) return value;
+    if (length === 0n) {
+      this.resizeBytes(value, 0n);
+      return value;
+    }
+    this.checkBufferResize(value);
+    this.limit(length <= BigInt(VALUE_LIMITS.text), "Binary length budget exceeded.");
+    const next = Number(length);
+    this.charge(next - previous);
+    this.resize(value, 64 + next, []);
+    for (let index = previous; index < next; index++) value.items[index] = value.items[index % previous];
+    return value;
+  }
   reverseBytes(value) {
     this.charge(value.items.length + 1);
     value.items.reverse();
@@ -1604,7 +1624,7 @@ export class ValueRuntime {
     this.charge(1);
     if (left instanceof BinaryValue && left.mutable) {
       if (operation === "add") return this.concatBytesInPlace(left, right);
-      if (operation === "multiply") this.fail("UnsupportedOperationError", "Bytearray resizing requires a later value stage.", "UNSUPPORTED");
+      if (operation === "multiply") return this.repeatBytesInPlace(left, right);
     }
     if (left instanceof SetValue && ["bit-or", "bit-and", "bit-xor", "subtract"].includes(operation))
       return this.setAlgebra(operation, left, right, !left.frozen);
