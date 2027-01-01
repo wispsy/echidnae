@@ -170,6 +170,16 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                             preceding = ('derive inner 1\nderive inner 1\nderive outer 1\nderive outer 2\nfirst True\n'
                                          'derive inner 1\nderive outer 1\nderive outer 1\nsecond True\nderive inner 1\n')
                             stop_restart(projection, busy, marker, preceding, 'star-subclass-offline-stop-restart')
+                        if async_iteration:
+                            defaulted = next(case for case in selected_cases
+                                             if case['id'] == 'async-builtins-anext-default-suspended')
+                            marker = 'default-bearing anext active'
+                            busy = defaulted['source'].replace(
+                                "        try: return (yield 'waiting')",
+                                f"        try:\n            print('{marker}')\n            while True: pass\n"
+                                "            return (yield 'waiting')",
+                            )
+                            stop_restart(defaulted, busy, marker, '', 'anext-default-offline-stop-restart')
                         return {'schema_version': 1, 'suite': f'interpreter-{checkpoint}-offline/1',
                                 'installed_distribution_required': require_installed, 'package_origin': str(package),
                                 'corpus_sha256': hashlib.sha256(corpus_path.read_bytes()).hexdigest(),

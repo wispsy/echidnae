@@ -8,7 +8,8 @@
     "LA557",
     "LA546",
     "LA558",
-    "LA561"
+    "LA561",
+    "LA591"
   ],
   "cases": [
     {
@@ -121,12 +122,58 @@
       "stdout": "aiter() takes exactly one argument (0 given)\naiter() takes exactly one argument (2 given)\naiter() takes no keyword arguments\n'int' object is not an async iterable\naiter() returned not an async iterator of type 'int'\nanext expected at least 1 argument, got 0\nanext expected at most 2 arguments, got 3\nanext() takes no keyword arguments\n'int' object is not an async iterator\n"
     },
     {
-      "id": "async-builtins-anext-default-boundary",
-      "stage": "AsyncNextDefault",
+      "id": "async-builtins-anext-default-exhaustion",
+      "stage": "LA591",
       "source": "class Empty:\n    async def __anext__(self):\n        raise StopAsyncIteration\n\nasync def read():\n    return await anext(Empty(), 'fallback')\n\ntry:\n    read().send(None)\nexcept StopIteration as done:\n    print(done.value)\n",
       "stdout": "fallback\n",
       "owner": "#34",
       "boundary": "The default overload needs its own awaitable and exhaustion handling."
+    },
+    {
+      "id": "async-builtins-anext-default-identity",
+      "stage": "LA591",
+      "owner": "#34",
+      "boundary": "The default overload requires an owned awaitable.",
+      "source": "events = []\nclass End(StopAsyncIteration):\n    pass\nclass Stream:\n    def __init__(self, value):\n        self.value = value\n    def __anext__(self):\n        events.append('called')\n        return self.step()\n    async def step(self):\n        events.append('awaited')\n        if self.value is None:\n            raise End('empty')\n        return self.value\n\nasync def run():\n    token, value = [], {}\n    pending = anext(Stream(value), token)\n    print(type(pending).__name__, events)\n    print(await pending is value, events)\n    print(await anext(Stream(None), token) is token)\n    print(await anext(Stream(None), None) is None)\n\ntry: run().send(None)\nexcept StopIteration: pass\n",
+      "stdout": "anext_awaitable ['called']\nTrue ['called', 'awaited']\nTrue\nTrue\n"
+    },
+    {
+      "id": "async-builtins-anext-default-errors",
+      "stage": "LA591",
+      "owner": "#34",
+      "boundary": "The default overload requires an owned awaitable.",
+      "source": "class Synchronous:\n    def __anext__(self):\n        raise StopAsyncIteration('during call')\nclass Invalid:\n    def __anext__(self):\n        return 7\nclass Failure:\n    async def __anext__(self):\n        raise LookupError('during await')\n\ntry: anext(Synchronous(), 'default')\nexcept StopAsyncIteration as error: print(error.args[0])\n\nasync def read(iterator):\n    return await anext(iterator, 'default')\n\nfor iterator in (Invalid(), Failure()):\n    try: read(iterator).send(None)\n    except Exception as error: print(type(error).__name__, error.args[0])\n",
+      "stdout": "during call\nTypeError 'int' object can't be awaited\nLookupError during await\n"
+    },
+    {
+      "id": "async-builtins-anext-default-suspended",
+      "stage": "LA591",
+      "owner": "#34",
+      "boundary": "The default overload requires an owned awaitable.",
+      "source": "class Turn:\n    def __await__(self):\n        try: return (yield 'waiting')\n        finally: print('turn cleanup')\nclass Stream:\n    async def __anext__(self):\n        try:\n            value = await Turn()\n            if value == 'stop':\n                raise StopAsyncIteration\n            return value\n        except LookupError:\n            raise StopAsyncIteration\n        finally: print('stream cleanup')\n\nasync def read():\n    return await anext(Stream(), 'fallback')\n\nfor mode in ('normal', 'stop', 'throw', 'close'):\n    coroutine = read()\n    print(mode, coroutine.send(None))\n    try:\n        if mode == 'close': print(coroutine.close())\n        elif mode == 'throw': coroutine.throw(LookupError())\n        else: coroutine.send(mode)\n    except StopIteration as done:\n        print(done.value)\n",
+      "stdout": "normal waiting\nturn cleanup\nstream cleanup\nnormal\nstop waiting\nturn cleanup\nstream cleanup\nfallback\nthrow waiting\nturn cleanup\nstream cleanup\nfallback\nclose waiting\nturn cleanup\nstream cleanup\nNone\n"
+    },
+    {
+      "id": "async-builtins-anext-default-close-exhaustion",
+      "stage": "LA591",
+      "owner": "#34",
+      "boundary": "The default overload requires an owned awaitable.",
+      "source": "class Turn:\n    def __await__(self):\n        yield 'waiting'\nclass Closing:\n    async def __anext__(self):\n        try: return await Turn()\n        except GeneratorExit: raise StopAsyncIteration\n\nasync def read():\n    return await anext(Closing(), 'close fallback')\n\ncoroutine = read()\nprint(coroutine.send(None))\nprint(coroutine.close())\n",
+      "stdout": "waiting\nclose fallback\n"
+    },
+    {
+      "id": "async-builtins-anext-default-nested",
+      "stage": "LA591",
+      "source": "class Inner:\n    async def __anext__(self):\n        raise StopAsyncIteration\nclass Outer:\n    def __anext__(self):\n        return anext(Inner(), 'inner')\n\nasync def read():\n    return await anext(Outer(), 'outer')\n\ntry: read().send(None)\nexcept StopIteration as done: print(done.value)\n",
+      "stdout": "inner\n"
+    },
+    {
+      "id": "async-builtins-anext-default-custom-awaitable",
+      "stage": "AsyncNextCustom",
+      "owner": "#34",
+      "boundary": "Custom awaitables require repeated iterator acquisition in the default wrapper.",
+      "source": "class Turn:\n    def __await__(self):\n        print('await lookup')\n        return iter([1])\nclass Stream:\n    def __anext__(self):\n        return Turn()\nasync def read():\n    return await anext(Stream(), 'fallback')\n\ncoroutine = read()\nprint(coroutine.send(None))\nprint(coroutine.send(None))\ntry: coroutine.close()\nexcept AttributeError as error: print(error.args[0])\n",
+      "stdout": "await lookup\n1\nawait lookup\n1\nawait lookup\n'list_iterator' object has no attribute 'close'\n"
     }
   ]
 }

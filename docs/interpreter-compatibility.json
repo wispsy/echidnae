@@ -1652,7 +1652,7 @@
       "id": "async-language",
       "status": "partial",
       "scope": "Classes-source/1 creates owned coroutines with deferred bodies, ordinary argument binding and closures, explicit send and close, and result and exception transport. Native coroutine delegation and a selected owned __await__ iterator preserve suspension, result values, errors and explicit close. Selected async context managers await both hooks and preserve exception suppression. Bounded async for drives owned iterators with type-level hooks, suspension and StopAsyncIteration. The aiter and one-argument anext builtins call the owned iterator protocol.",
-      "gaps": "Async generators and comprehensions, anext with a default, loop scheduling, coroutine reflection and awaited host capabilities have separate gates.",
+      "gaps": "Async generators and comprehensions, custom default awaitables and direct wrapper methods, loop scheduling, coroutine reflection and awaited host capabilities have separate gates.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -3146,8 +3146,8 @@
     {
       "id": "anext",
       "status": "partial",
-      "scope": "One positional argument in classes-source/1. Type-level lookup calls __anext__ and returns its result intact.",
-      "gaps": "The default-bearing overload requires separate awaitable ownership and exhaustion behavior.",
+      "scope": "Type-level lookup calls __anext__. The one-argument form returns its result intact. The default-bearing form owns await-time exhaustion for native coroutines.",
+      "gaps": "Custom awaitable iterator reacquisition and direct wrapper methods remain separate.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -3161,7 +3161,10 @@
       ],
       "evidence": [
         "tests/fixtures/interpreter/coroutines.json:async-builtins-owned-results",
-        "tests/fixtures/interpreter/coroutines.json:async-builtins-argument-errors"
+        "tests/fixtures/interpreter/coroutines.json:async-builtins-argument-errors",
+        "tests/fixtures/interpreter/coroutines.json:async-builtins-anext-default-identity",
+        "tests/fixtures/interpreter/coroutines.json:async-builtins-anext-default-suspended",
+        "tests/fixtures/interpreter/coroutines.json:async-builtins-anext-default-close-exhaustion"
       ]
     },
     {

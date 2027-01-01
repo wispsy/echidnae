@@ -23,7 +23,7 @@ const NATIVE_MATCH_KINDS = Object.freeze({
   dict: "mapping", mappingproxy: "mapping", FrameLocalsProxy: "mapping",
 });
 const NATIVE_TYPES = new Set(["list_reverseiterator", "reversed", "map", "filter", "enumerate", "zip", "type", "bool", "int", "float", "complex", "str", "list", "tuple", "dict", "range", "slice", "set", "frozenset", "bytes", "bytearray", "memoryview",
-  "mappingproxy", "super", "property", "staticmethod", "classmethod", "NoneType", "NotImplementedType", "NoDefaultType", "ellipsis", "function", "method", "method-wrapper", "method_descriptor", "wrapper_descriptor", "builtin_function_or_method", "generator", "coroutine", "module", "code", "frame", "FrameLocalsProxy", "cell", "traceback",
+  "mappingproxy", "super", "property", "staticmethod", "classmethod", "NoneType", "NotImplementedType", "NoDefaultType", "ellipsis", "function", "method", "method-wrapper", "method_descriptor", "wrapper_descriptor", "builtin_function_or_method", "generator", "coroutine", "anext_awaitable", "module", "code", "frame", "FrameLocalsProxy", "cell", "traceback",
   "list_iterator", "tuple_iterator", "str_iterator", "str_ascii_iterator", "dict_keyiterator", "range_iterator", "longrange_iterator", "set_iterator", "bytes_iterator", "bytearray_iterator", "memory_iterator", "iterator", "callable_iterator",
   ...Object.keys(TYPE_EXPRESSION_MODULES), ...TEMPLATE_TYPE_NAMES, ...Object.keys(EXCEPTIONS)]);
 for (const name of Object.keys(NATIVE_NAMESPACES)) if (name !== "object") NATIVE_TYPES.add(name);
@@ -966,7 +966,7 @@ export class ClassRuntime {
     if (receiver instanceof FunctionValue && name === "__class__") return value(this.builtin("function"));
     if (receiver instanceof CoroutineValue) {
       if (name === "__class__") return value(this.builtin("coroutine"));
-      if (["send", "close"].includes(name)) return value(this.make(ValueMethod, receiver, name));
+      if (["send", "throw", "close"].includes(name)) return value(this.make(ValueMethod, receiver, name));
       this.fail("AttributeError", "'coroutine' object has no attribute '" + name + "'");
     }
     if (receiver instanceof GeneratorValue) {
