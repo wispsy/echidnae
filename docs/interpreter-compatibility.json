@@ -1270,7 +1270,8 @@
         "tests/fixtures/interpreter/exception-groups.json:nongroup-wrap-and-propagate",
         "tests/fixtures/interpreter/exception-groups.json:new-error-and-remainder",
         "tests/fixtures/interpreter/exception-groups.json:except-star-rejects-group-matcher",
-        "tests/fixtures/interpreter/exceptions.json:exception-single-except-star"
+        "tests/fixtures/interpreter/exceptions.json:exception-single-except-star",
+        "tests/fixtures/interpreter/exceptions.json:exception-generator-throw-delegated-class"
       ],
       "boundary_evidence": [
         "tests/fixtures/interpreter/syntax-errors.json:return-operand-lexical-boundary",
@@ -1283,7 +1284,6 @@
         "tests/fixtures/interpreter/exception-groups.json:clause-order-and-finally",
         "tests/fixtures/interpreter/exception-groups.json:bare-reraise-restores-shape",
         "tests/fixtures/interpreter/exception-groups.json:later-clauses-skip-new-errors",
-        "tests/fixtures/interpreter/exceptions.json:exception-generator-throw-delegated-class-deferred",
         "tests/fixtures/interpreter/exceptions.json:exception-generator-throw-renormalization-deferred",
         "tests/fixtures/interpreter/exceptions.json:native-attribute-subtype-type-set",
         "tests/fixtures/interpreter/exceptions.json:delete-metadata-dictionary-syntax",
