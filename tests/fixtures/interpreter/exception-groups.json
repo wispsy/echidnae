@@ -3,11 +3,13 @@
   "suite": "interpreter-exception-groups/1",
   "profile": "classes-source/1",
   "reference_version": "3.14.7",
-  "implemented_stages": [],
+  "implemented_stages": [
+    "LA567"
+  ],
   "cases": [
     {
       "id": "group-constructor-shape",
-      "stage": "GroupAPI",
+      "stage": "LA567",
       "owner": "#124",
       "boundary": "The native group stores an immutable child tuple and selects a compatible base type.",
       "source": "leaf = ValueError(\"leaf\")\noriginal = [leaf]\ngroup = BaseExceptionGroup(\"group\", original)\noriginal.clear()\nprint(type(group).__name__, group.message, group.exceptions[0] is leaf, type(group.exceptions).__name__)\nprint(type(BaseExceptionGroup(\"mixed\", [leaf, KeyboardInterrupt()])).__name__)\nfor children in ([], [7], [KeyboardInterrupt()]):\n    try: ExceptionGroup(\"bad\", children)\n    except Exception as error: print(type(error).__name__)\n",

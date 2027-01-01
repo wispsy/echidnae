@@ -1,11 +1,11 @@
 import {isVerifiedFunctionCode} from "./function-bytecode.mjs";
 import {NATIVE_NAMESPACES, NATIVE_DOC_COPIES, NATIVE_CALLABLE_DOCS, NATIVE_CALLABLE_SIGNATURES} from "./native-namespaces.mjs";
-import {ClassValue, HierarchyTransaction, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupRequest, InstanceValue, BoundMethodValue, SuperValue, FunctionValue, BuiltinValue, ExceptionValue, EXCEPTIONS, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, PropertyValue, MethodWrapperValue, PropertyAccessorValue, GeneratorValue, CoroutineValue, FrameValue, FrameLocalsValue, ModuleValue, CodeValue, Cell, NotImplementedValue, EllipsisValue, ProtocolIteratorValue, LazyIteratorValue, AppendValue, ValueMethod, TracebackValue} from "./function-objects.mjs";
+import {ClassValue, HierarchyTransaction, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupRequest, InstanceValue, BoundMethodValue, SuperValue, FunctionValue, BuiltinValue, ExceptionValue, EXCEPTIONS, EXCEPTION_GROUP_TYPES, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, PropertyValue, MethodWrapperValue, PropertyAccessorValue, GeneratorValue, CoroutineValue, FrameValue, FrameLocalsValue, ModuleValue, CodeValue, Cell, NotImplementedValue, EllipsisValue, ProtocolIteratorValue, LazyIteratorValue, AppendValue, ValueMethod, TracebackValue} from "./function-objects.mjs";
 import {allowsClassSpecial, isSpecialName, METACLASS_PROTOCOLS, NATIVE_PROTOCOL_KEYS} from "./class-policy.mjs";
 import {ValueRuntime, valueLayout, IteratorValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES} from "./values.mjs";
 import {isPythonIdentifier} from "./source-identifiers.mjs";
 
-export const NATIVE_SUBCLASS_BASES = Object.freeze(["int", "float", "complex", "str", "bytes", "tuple", "frozenset", "list", "dict", "set", "bytearray", "property", "staticmethod", "classmethod", "module", "super", ...EXCEPTION_BASES]);
+export const NATIVE_SUBCLASS_BASES = Object.freeze(["int", "float", "complex", "str", "bytes", "tuple", "frozenset", "list", "dict", "set", "bytearray", "property", "staticmethod", "classmethod", "module", "super", ...EXCEPTION_BASES.filter(name => !EXCEPTION_GROUP_TYPES.includes(name))]);
 export const CONTAINER_METHODS = Object.freeze({
   list: Object.freeze(["copy", "clear", "reverse", "insert", "pop", "count", "index", "extend", "remove", "sort"]),
   tuple: Object.freeze(["count", "index"]),
@@ -521,6 +521,8 @@ export class ClassRuntime {
   mro(type) {
     if (type instanceof ClassValue) return type.mro;
     if (!this.isType(type)) this.fail("TypeError", "An adopted type is required");
+    if (type.name === "ExceptionGroup")
+      return [type, this.builtin("BaseExceptionGroup"), this.builtin("Exception"), this.builtin("BaseException"), this.builtin("object")];
     const result = [type];
     let name = type.name;
     while (name === "bool" || EXCEPTIONS[name]) { name = name === "bool" ? "int" : EXCEPTIONS[name]; result.push(this.builtin(name)); }
@@ -870,7 +872,8 @@ export class ClassRuntime {
           char => char.codePointAt(0))));
         if (name === "__mro__") return value(this.values.tuple(this.mro(receiver)));
         if (name === "__base__") return value(this.primaryBase(receiver));
-        if (name === "__bases__") return value(this.values.tuple([this.mro(receiver)[1]]));
+        if (name === "__bases__") return value(this.values.tuple(receiver.name === "ExceptionGroup" ?
+          [this.builtin("BaseExceptionGroup"), this.builtin("Exception")] : [this.mro(receiver)[1]]));
         if (receiver.name === "module" && name === "__dir__") return this.bindAttribute(this.namespaceDescriptor(receiver, name, "method_descriptor"), null, receiver);
         let item = this.nativeProtocolEntry(receiver, name);
         if (!item.found) item = this.lookup(receiver, name);
@@ -1552,6 +1555,7 @@ export class ClassRuntime {
     }
     if (receiver instanceof ExceptionValue && receiver.nativeFields?.has(name) && owner instanceof BuiltinValue && Object.hasOwn(EXCEPTIONS, owner.name)) {
       if (operation === "get") return {kind: "value", value: this.exceptionField(receiver, name)};
+      if (owner.name === "BaseExceptionGroup") this.fail("AttributeError", "readonly attribute");
       if (receiver.unicodeFields !== undefined && ["start", "end"].includes(name)) {
         if (operation === "delete") this.fail("TypeError", "can't delete numeric/char attribute");
         const raw = this.payload(item);
@@ -2247,7 +2251,8 @@ export class ClassRuntime {
     const native = [];
     for (const name of NATIVE_TYPES) {
       const parent = name === "bool" ? "int" : EXCEPTIONS[name] ?? "object";
-      if ((type.root || type instanceof BuiltinValue) && (type.root ? "object" : type.name) === parent) native.push(this.builtin(name));
+      if ((type.root || type instanceof BuiltinValue) && ((type.root ? "object" : type.name) === parent ||
+          type.name === "Exception" && name === "ExceptionGroup")) native.push(this.builtin(name));
     }
     return [...native, ...source];
   }

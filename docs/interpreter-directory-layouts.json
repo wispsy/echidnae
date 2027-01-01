@@ -24,6 +24,11 @@
       "instance_case": "instance-BaseException"
     },
     {
+      "type": "BaseExceptionGroup",
+      "type_case": "type-BaseExceptionGroup",
+      "instance_case": "instance-BaseExceptionGroup"
+    },
+    {
       "type": "BufferError",
       "type_case": "type-BufferError",
       "instance_case": "instance-BufferError"
@@ -32,6 +37,11 @@
       "type": "Exception",
       "type_case": "type-Exception",
       "instance_case": "instance-Exception"
+    },
+    {
+      "type": "ExceptionGroup",
+      "type_case": "type-ExceptionGroup",
+      "instance_case": "instance-ExceptionGroup"
     },
     {
       "type": "FrameLocalsProxy",
@@ -57,6 +67,11 @@
       "type": "KeyError",
       "type_case": "type-KeyError",
       "instance_case": "instance-KeyError"
+    },
+    {
+      "type": "KeyboardInterrupt",
+      "type_case": "type-KeyboardInterrupt",
+      "instance_case": "instance-KeyboardInterrupt"
     },
     {
       "type": "LookupError",

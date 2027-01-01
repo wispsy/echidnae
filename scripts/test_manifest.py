@@ -138,8 +138,7 @@ REFERENCE_CORPORA = {
     'native-descriptors', 'descriptor-binding', 'native-rebinding', 'property-names', 'abstract-flags', 'documentation', 'function-metadata', 'type-reflection', 'special-calls', 'length-truth', 'execution', 'formatting',
     'numeric',
 }
-STAGES = {'exception-groups': ('ExceptStar',),
-          'numeric': ('N1', 'N2', 'N3', 'N4', 'N5', 'Future'),
+STAGES = {'numeric': ('N1', 'N2', 'N3', 'N4', 'N5', 'Future'),
           'sequences': ('Q1', 'Q2', 'Q3', 'LA205')}
 
 
@@ -273,6 +272,8 @@ def checks(costs_path=None):
         '--async-iteration', '--report', 'build/async-iteration-browser-report.json', seconds=10)
     add('delegated-generator-throw-browser', 'browser-integration', 'python', 'scripts/object_integration_browser_smoke.py',
         '--delegated-throw', '--report', 'build/delegated-generator-throw-browser-report.json', seconds=10)
+    add('exception-groups-console-browser', 'browser-integration', 'python', 'scripts/object_integration_browser_smoke.py',
+        '--exception-groups', '--report', 'build/exception-groups-console-browser-report.json', seconds=10)
     add('ordinary-display-browser', 'browser-integration', 'python', 'scripts/ordinary_browser_smoke.py',
         '--report', 'build/ordinary-display-browser-report.json', seconds=30)
     add('ordinary-aggregations-browser', 'browser-integration', 'python', 'scripts/ordinary_browser_smoke.py',

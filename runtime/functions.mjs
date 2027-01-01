@@ -1,6 +1,6 @@
 import {ARITHMETIC_SLOTS, NATIVE_PROTOCOL_KEYS, ORDERING_SLOTS} from "./class-policy.mjs";
 import {verifyFunctions} from "./function-bytecode.mjs";
-import {GeneratorValue, CoroutineValue, SuspendedFunctionValue, FrameValue, FrameLocalsValue, Cell, Environment, environmentCell, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
+import {GeneratorValue, CoroutineValue, SuspendedFunctionValue, FrameValue, FrameLocalsValue, Cell, Environment, environmentCell, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_GROUP_TYPES, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
 import {ClassRuntime, CONTAINER_METHODS, CONTAINER_METHOD_NAMES} from "./class-values.mjs";
 import {ValueRuntime, valueLayout, IteratorValue, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, GENERIC_ALIAS_ORIGINS, TEMPLATE_TYPE_NAMES, diagnosticStringRepr, syntaxLocationSuffix} from "./values.mjs";
 import {MemoryArena} from "./memory.mjs";
@@ -11,7 +11,8 @@ import {callTask, completion as continuation, completionRoots, unaryTask, itemTa
 
 import {Raised, operationRuntime} from "./operation-runtime.mjs";
 class Unhandled { constructor(value) { this.value = value; } }
-const builtinNames = new Set(["print", "str", "repr", "len", ...Object.keys(EXCEPTIONS)]);
+const builtinNames = new Set(["print", "str", "repr", "len", ...Object.keys(EXCEPTIONS).filter(name => !EXCEPTION_GROUP_TYPES.includes(name))]);
+const nativeExceptionGroupClass = value => value instanceof BuiltinValue && EXCEPTION_GROUP_TYPES.includes(value.name);
 const summary = (frame, cursor) => Object.freeze({function: frame.fn.name,
   location: cursor.block.source ? Object.freeze({filename: cursor.block.source.filename,
     ...(frame.pool.source ? {dynamic_source: true} : {}),
@@ -233,7 +234,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     if (frame.pool.code.version === 5 && key === "NotImplemented") return moduleContext.builtin(key, () => allocate(NotImplementedValue));
     if (builtinNames.has(key) || (moduleContext && ["isinstance", "bool", "iter", "next"].includes(key)) ||
         (frame.pool.code.version >= 4 && ["sorted", "reversed", "map", "filter", "enumerate", "zip", "sum", "min", "max", "memoryview", "bytes", "bytearray", "set", "frozenset", "all", "any", "list", "tuple", "range", "int", "float", "complex", "abs", "divmod", "pow", "round", "bin", "oct", "hex", "chr", "ord", "ascii", "format"].includes(key)) ||
-        (frame.pool.code.version === 5 && ["__import__", "exec", "eval", "compile", "id", "globals", "locals", "vars", "dir", "dict", "super", "getattr", "setattr", "delattr", "hasattr", "type", "issubclass", "property", "staticmethod", "classmethod", "callable", "slice", "hash", "reversed", "aiter", "anext"].includes(key))) {
+        (frame.pool.code.version === 5 && ["__import__", "exec", "eval", "compile", "id", "globals", "locals", "vars", "dir", "dict", "super", "getattr", "setattr", "delattr", "hasattr", "type", "issubclass", "property", "staticmethod", "classmethod", "callable", "slice", "hash", "reversed", "aiter", "anext", ...EXCEPTION_GROUP_TYPES].includes(key))) {
       if (moduleContext) return moduleContext.builtin(key, () => allocate(BuiltinValue, key));
       if (!state.builtins.has(key)) state.builtins.set(key, allocate(BuiltinValue, key));
       return state.builtins.get(key);
@@ -402,13 +403,13 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     type instanceof BuiltinValue && matchesException(value.name, type.name);
   const raiseException = (value, cause, explicit, site, valueReady = false, causeReady = false) => {
     const frame = state.frames.at(-1);
-    if (!valueReady && (value instanceof ClassValue || verified.code.version >= 4 && value instanceof BuiltinValue && ["UnicodeTranslateError", "UnicodeEncodeError", "UnicodeDecodeError"].includes(value.name)) && exceptionClass(value))
+    if (!valueReady && (value instanceof ClassValue || nativeExceptionGroupClass(value) || verified.code.version >= 4 && value instanceof BuiltinValue && ["UnicodeTranslateError", "UnicodeEncodeError", "UnicodeDecodeError"].includes(value.name)) && exceptionClass(value))
       return callTask(value, [], [], [], site, continuation("raise-value", {cause, explicit}));
     if (!valueReady && value instanceof BuiltinValue && Object.hasOwn(EXCEPTIONS, value.name)) value = allocate(ExceptionValue, value.name, [], "");
     if (!(value instanceof ExceptionValue)) python("TypeError", "exceptions must derive from BaseException");
     if (explicit) {
       state.temporaries.push(value);
-      if (!causeReady && (cause instanceof ClassValue || verified.code.version >= 4 && cause instanceof BuiltinValue && ["UnicodeTranslateError", "UnicodeEncodeError", "UnicodeDecodeError"].includes(cause.name)) && exceptionClass(cause))
+      if (!causeReady && (cause instanceof ClassValue || nativeExceptionGroupClass(cause) || verified.code.version >= 4 && cause instanceof BuiltinValue && ["UnicodeTranslateError", "UnicodeEncodeError", "UnicodeDecodeError"].includes(cause.name)) && exceptionClass(cause))
         return callTask(cause, [], [], [], site, continuation("raise-cause", {receiver: value}));
       if (!causeReady && cause instanceof BuiltinValue && Object.hasOwn(EXCEPTIONS, cause.name)) cause = allocate(ExceptionValue, cause.name, [], "");
       if (cause !== null && !(cause instanceof ExceptionValue)) python("TypeError", "exception causes must derive from BaseException");
@@ -668,7 +669,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     handle(new Raised(value));
   };
   const injectDelegateThrow = value => {
-    if (!(value instanceof ClassValue)) { injectGenerator(value); return; }
+    if (!(value instanceof ClassValue) && !nativeExceptionGroupClass(value)) { injectGenerator(value); return; }
     // Local normalization may reenter the generator, as in a direct throw.
     const frame = state.frames.at(-1), receiver = frame.generator, site = frame.callsite;
     const after = leaveGenerator(frame, "suspended");
@@ -764,11 +765,11 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       continuation("invoke", {args: [], keywords: [], keywordValues: [], after: finish, depth: 0}));
   };
   const resumeGenerator = (generator, mode, value, site, completion, directThrow = false) => {
-    const userClassThrow = mode === "throw" && value instanceof ClassValue && exceptionClass(value);
-    const delegatedClassThrow = userClassThrow && generator.status === "suspended" && generator.frame.tasks.at(-1).type === "delegate";
+    const classThrow = mode === "throw" && (value instanceof ClassValue || nativeExceptionGroupClass(value)) && exceptionClass(value);
+    const delegatedClassThrow = classThrow && generator.status === "suspended" && generator.frame.tasks.at(-1).type === "delegate";
     if (delegatedClassThrow && generator instanceof CoroutineValue)
       hard("UNSUPPORTED", "UnsupportedOperationError", "Delegated coroutine throw of a user exception class remains under #34");
-    if (userClassThrow && !delegatedClassThrow) {
+    if (classThrow && !delegatedClassThrow) {
       return callTask(value, [], [], [], site, continuation("generator-throw-normalize", {
         receiver: generator, type: value, after: completion,
       }));
