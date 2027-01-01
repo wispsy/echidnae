@@ -59,6 +59,9 @@ keeps the length fixed, so writable, readonly, and strided child views
 observe the reordered bytes through the existing owner.
 `resize(size, /)` accepts an owned index, fills newly grown bytes with
 zero, and leaves equal-length buffers accessible through live exports.
+`insert(index, item, /)` clamps the position after both owned conversions.
+`remove(item, /)` removes the first matching byte. The shared export
+guard runs after conversion and lookup succeed.
 
 ## Verification
 
