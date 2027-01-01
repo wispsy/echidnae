@@ -413,6 +413,7 @@ export function completion(kind, fields = {}) {
     case "math-bound-slot": record = {kind, after, depth: fields.depth}; depthCheck(record.depth); break;
     case "math-real-result": record = {kind, name: fields.name, slot: fields.slot, receiverType: fields.receiverType, after}; break;
     case "random-index": record = {kind, after}; break;
+    case "bytearray-index": record = {kind, receiver: fields.receiver, name: fields.name, after}; break;
     case "template-repr":
       record = {kind, receiver: fields.receiver, first: fields.first ?? null, depth: fields.depth, after};
       depthCheck(record.depth); break;
@@ -633,6 +634,7 @@ function visit(record) {
     case "native-method-compare": return [record.receiver, record.other, ...completionRoots(record.after)];
     case "float-format-result": return [record.spec, ...completionRoots(record.after)];
     case "math-bound-slot": case "math-real-result": case "random-index": return completionRoots(record.after);
+    case "bytearray-index": return [record.receiver, ...completionRoots(record.after)];
     case "property-diagnostic": return [record.receiver, record.target, record.name, record.qualification, record.renderedName, ...completionRoots(record.after)];
     case "abstract-lookup": case "abstract-truth":
     case "hash-result": case "vars-result": case "property-name": case "dir-result": case "dir-iter": case "dir-sort":

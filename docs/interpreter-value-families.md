@@ -12,9 +12,9 @@ V1/V2/V3 are implemented; Future cases retain explicit refusals.
 | Stage | Adopted surface |
 | --- | --- |
 | V1 | `set()` / `frozenset()` with zero or one positional iterable, set displays including starred expansion, length/truth/iteration/membership/equality, primitive subset ordering and `\| & ^ -` algebra. `add`, `discard`, `remove`, `clear`, `copy`; frozen sets are immutable and hashable when their element hashes belong to the adopted primitive families. |
-| V2 | ASCII bytes literals including raw/adjacent literals and byte escapes; `bytes` / `bytearray` from no argument, a nonnegative integer, an adopted iterable of byte integers, another binary value, or text plus an explicit encoding. Integer iteration/indexing, slicing, membership, equality/order, concatenation/repetition, bytearray scalar assignment; `decode`, text `encode` and binary repr/str. |
+| V2 | ASCII bytes literals including raw/adjacent literals and byte escapes; `bytes` / `bytearray` from no argument, a nonnegative integer, an adopted iterable of byte integers, another binary value, or text plus an explicit encoding. Integer iteration/indexing, slicing, membership, equality/order, concatenation/repetition, bytearray scalar assignment, append and pop; `decode`, text `encode` and binary repr/str. |
 | V3 | One-dimensional unsigned-byte `memoryview` over owned bytes/bytearray or another live view. Integer indexing/iteration, strided slicing, scalar writes through mutable aliases, equality, readonly hashing, `release`, `tobytes`, `tolist`, `toreadonly` and finite metadata (`obj`, `readonly`, `format`, `itemsize`, `ndim`, `nbytes`, `shape`, `strides`, `suboffsets`, contiguity flags). |
-| Future | Set comprehensions, broader set methods, set-algebra callbacks, recursive frozen-set hashing containing user objects, bytearray resizing and slice mutation, non-strict codec policies, additional codecs, buffer casts/formats/dimensions, context-manager views and native buffers remain separate slices. |
+| Future | Set comprehensions, broader set methods, set-algebra callbacks, recursive frozen-set hashing containing user objects, additional bytearray resizing and slice mutation, non-strict codec policies, additional codecs, buffer casts/formats/dimensions, context-manager views and native buffers remain separate slices. |
 
 Construction, set membership and selected set mutations use the existing owned
 iterator/hash/equality dispatch for user objects in classes-source/1. Byte
@@ -49,6 +49,11 @@ alias that buffer and survive release of a parent view. Release is idempotent;
 subsequent data operations on that view raise ValueError. Equality retains self identity and returns false against other values; a previously cached readonly hash remains available. Mutable-byte resizing remains
 explicitly unadopted, so this stage makes no exported-buffer resizing claim.
 Readonly views over mutable bytearrays remain unhashable, matching the owner.
+
+`bytearray.append(item, /)` and `pop(index=-1, /)` support owned index
+conversion in classes-source/1. A length change requires every live
+memoryview export, including child views, to be released or collected.
+Argument conversion and range validation precede the resize guard.
 
 ## Verification
 

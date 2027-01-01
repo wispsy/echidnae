@@ -862,14 +862,30 @@ export class ValueRuntime {
     if (value < 0n || value > 255n) this.fail("ValueError", "byte must be in range(0, 256)");
     return Number(value);
   }
-  appendByte(value, item) {
+  appendByte(value, item, checkExport = false) {
     const byte = this.byte(item);
+    if (checkExport) this.checkBufferResize(value);
     this.limit(value.items.length < VALUE_LIMITS.text, "Binary length budget exceeded."); this.charge(1);
     this.resize(value, 65 + value.items.length, []); value.items.push(byte); return null;
   }
+  popByte(value, index) {
+    if (index < -(1n << 63n) || index >= 1n << 63n)
+      this.fail("OverflowError", "Python int too large to convert to C ssize_t");
+    const length = value.items.length;
+    if (length === 0) this.fail("IndexError", "pop from empty bytearray");
+    if (index < 0n) index += BigInt(length);
+    if (index < 0n || index >= BigInt(length)) this.fail("IndexError", "pop index out of range");
+    this.checkBufferResize(value);
+    const position = Number(index);
+    this.charge(length - position);
+    const result = this.int(BigInt(value.items[position]));
+    this.resize(value, 64 + (length - 1), []);
+    value.items.splice(position, 1);
+    return result;
+  }
   binaryMethod(value, name) {
-    if (name === "decode") return;
-    if (value.mutable && ["append", "extend", "insert", "pop", "remove", "clear", "reverse", "resize"].includes(name) ||
+    if (name === "decode" || value.mutable && ["append", "pop"].includes(name)) return;
+    if (value.mutable && ["extend", "insert", "remove", "clear", "reverse", "resize"].includes(name) ||
         ["hex", "fromhex", "join", "split", "replace", "strip", "find", "count", "index", "startswith", "endswith"].includes(name))
       this.fail("UnsupportedOperationError", "This binary method requires a later value stage.", "UNSUPPORTED");
     this.fail("AttributeError", "Binary value has no attribute '" + name + "'");

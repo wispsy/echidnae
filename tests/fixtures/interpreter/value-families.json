@@ -1288,6 +1288,48 @@
       "source": "s={n:=1:2}\n",
       "stdout": "",
       "error_type": "SyntaxError"
+    },
+    {
+      "id": "bytearray-append-pop-positional",
+      "stage": "V2",
+      "source": "data = bytearray(b'ab')\nalias = data\nprint(data.append(255), data.append(True), data)\nprint(data.pop(), data.pop(-2), data.pop(0), data is alias, alias)\n",
+      "stdout": "None None bytearray(b'ab\\xff\\x01')\n1 98 97 True bytearray(b'\\xff')\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "bytearray-append-pop-validation-order",
+      "stage": "V3",
+      "source": "data = bytearray(b'ab')\nview = memoryview(data)\nfor action in (lambda: data.append(-1), lambda: data.append(2**100), lambda: data.append('x'),\n               lambda: data.pop(99), lambda: data.pop(2**100), lambda: data.pop('x'),\n               lambda: data.append(3), lambda: data.pop(), lambda: data.pop(index=0)):\n    try:\n        action()\n    except (ValueError, OverflowError, TypeError, IndexError, BufferError) as error:\n        print(str(error))\nprint(data, list(view))\n",
+      "stdout": "byte must be in range(0, 256)\nbyte must be in range(0, 256)\n'str' object cannot be interpreted as an integer\npop index out of range\nPython int too large to convert to C ssize_t\n'str' object cannot be interpreted as an integer\nExisting exports of data: object cannot be re-sized\nExisting exports of data: object cannot be re-sized\nbytearray.pop() takes no keyword arguments\nbytearray(b'ab') [97, 98]\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "bytearray-append-pop-active-and-released-export",
+      "stage": "V3",
+      "source": "data = bytearray(b'abc')\nview = memoryview(data)\nchild = view[1:]\nview.release()\ntry:\n    data.pop(1)\nexcept BufferError as error:\n    print(str(error))\nchild.release()\nprint(data.pop(1), data.append(255), data)\ndata.pop()\ndata.pop()\ndata.pop()\nempty = memoryview(data)\ntry:\n    data.pop()\nexcept IndexError as error:\n    print(str(error))\nprint(len(empty))\n",
+      "stdout": "Existing exports of data: object cannot be re-sized\n98 None bytearray(b'ac\\xff')\npop from empty bytearray\n0\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "bytearray-append-pop-owned-index",
+      "stage": "V2",
+      "source": "class Bytes(bytearray):\n    pass\nclass Index:\n    def __init__(self, name, value):\n        self.name = name\n        self.value = value\n    def __index__(self):\n        print(self.name, len(data))\n        return self.value\ndata = Bytes(b'ab')\nprint(bytearray.append(data, Index('append', 99)))\nprint(data.pop(Index('pop', -2)), bytes(data))\nprint(type(data) is Bytes, bytearray.pop(data, 0))\n",
+      "stdout": "append 2\nNone\npop 3\n98 b'ac'\nTrue 97\n"
+    },
+    {
+      "id": "bytearray-index-callback-rechecks-live-exports",
+      "stage": "V3",
+      "source": "data = bytearray(b'ab')\nviews = []\nclass ExportDuringIndex:\n    def __index__(self):\n        views.append(memoryview(data))\n        return 1\ntry:\n    data.pop(ExportDuringIndex())\nexcept BufferError as error:\n    print(str(error))\nprint(bytes(data), list(views[0]))\nviews[0].release()\nprint(data.pop(1))\n",
+      "stdout": "Existing exports of data: object cannot be re-sized\nb'ab' [97, 98]\n98\n"
     }
   ]
 }

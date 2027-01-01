@@ -20,6 +20,7 @@ export class Raised { constructor(value) { this.value = value; } }
 const NATIVE_COMPARISONS = Object.freeze({__eq__: "equal", __ne__: "not-equal",
   ...Object.fromEntries(Object.entries(ORDERING_SLOTS).map(([op, slots]) => [slots[0], op]))});
 const MATCH_SELF_TYPES = new Set(["bool", "bytearray", "bytes", "dict", "float", "frozenset", "int", "list", "set", "str", "tuple"]);
+const EXACT_INDEX_COMPLETIONS = new Set(["coroutine-origin-depth", "traceback-constructor", "random-index", "bytearray-index"]);
 const NATIVE_ARITIES = Object.freeze({
   ...Object.fromEntries(["__eq__", "__ne__", "__lt__", "__le__", "__gt__", "__ge__", "__getattribute__", "__delattr__", "__getitem__", "__delitem__", "__contains__", "__delete__"].map(key => [key, [1, 1]])),
   ...Object.fromEntries(["__hash__", "__len__", "__bool__", "__iter__", "__next__", "__neg__", "__pos__", "__invert__", "__int__", "__float__", "__complex__", "__index__", "__abs__", "__bytes__", "__repr__", "__str__"].map(key => [key, [0, 0]])),
@@ -2086,7 +2087,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       } else if (completion.kind === "subclass-result") value = completion.receiver;
       else if (completion.kind === "item-result") value = null;
       else if (completion.kind === "index-result") {
-        const type = ["text-affix-bound", "coroutine-origin-depth", "traceback-constructor", "random-index"].includes(completion.after?.kind) ? classes.typeOf(value).name : null;
+        const exact = completion.after?.kind === "text-affix-bound" || EXACT_INDEX_COMPLETIONS.has(completion.after?.kind);
+        const type = exact ? classes.typeOf(value).name : null;
         value = classes.payload(value);
         if (typeof value !== "bigint" && typeof value !== "boolean")
           python("TypeError", type === null ? "__index__ returned a non-integer value" : "__index__ returned non-int (type " + type + ")");
@@ -3028,6 +3030,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (completion?.kind === "consume-byte") {
       values.appendByte(completion.result, value);
       return consumeNext(completion.name, completion.receiver, completion.result, site, completion.after, completion.depth);
+    }
+    if (completion?.kind === "bytearray-index") {
+      const receiver = classes.payload(completion.receiver);
+      const result = completion.name === "append" ? values.appendByte(receiver, value, true) : values.popByte(receiver, value);
+      return valueTask(result, site, completion.after);
     }
     if (completion?.kind === "binary-count") return valueTask(values.binaryCount(value, completion.mutable), site, completion.after);
     if (completion?.kind === "binary-result") {
@@ -4549,7 +4556,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           if (operation === "index") {
             const indexError = completion?.kind === "text-affix-bound" ?
               "slice indices must be integers or None or have an __index__ method" :
-              ["coroutine-origin-depth", "traceback-constructor", "random-index"].includes(completion?.kind) ?
+              EXACT_INDEX_COMPLETIONS.has(completion?.kind) ?
                 "'" + classes.typeOf(value).name + "' object cannot be interpreted as an integer" : null;
             if (!userProtocol(value)) {
               if (typeof value !== "bigint" && typeof value !== "boolean") python("TypeError", indexError ?? "An integer index is required");
@@ -5023,6 +5030,17 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           if (CONTAINER_METHODS[containerOwner]?.includes(nativeName)) {
             const original = callable instanceof ValueMethod ? callable.receiver : args[0];
             const receiver = classes.payload(original), rest = callable instanceof ValueMethod ? args : args.slice(1);
+            if (containerOwner === "bytearray") {
+              const label = "bytearray." + nativeName + "() ";
+              if (keywords.length) python("TypeError", label + "takes no keyword arguments");
+              if (nativeName === "append" && rest.length !== 1)
+                python("TypeError", label + "takes exactly one argument (" + rest.length + " given)");
+              if (nativeName === "pop" && rest.length > 1)
+                python("TypeError", "pop expected at most 1 argument, got " + rest.length);
+              task = cIndexTask(rest.length ? rest[0] : -1n, site,
+                continuation("bytearray-index", {receiver: original, name: nativeName, after: completion}), depth);
+              continue;
+            }
             if (containerOwner === "str") {
               if (nativeName === "format") {
                 task = textFormat.start(original, rest, keywords, keywordValues, site, completion, depth); continue;
