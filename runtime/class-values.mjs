@@ -794,6 +794,12 @@ export class ClassRuntime {
     if (["__dict__", "__bases__"].includes(name) && !this.isType(receiver) &&
         !(this.isInstance(receiver) || receiver instanceof FunctionValue || receiver instanceof MethodWrapperValue || receiver instanceof SuperValue || this.isPythonMethod(receiver)))
       this.fail("AttributeError", "Object has no attribute " + name);
+    if ((receiver instanceof GeneratorValue || receiver instanceof AsyncGeneratorValue) && ["__name__", "__qualname__"].includes(name)) {
+      const field = name === "__name__" ? "identityName" : "identityQualname";
+      const fn = receiver.pool.code.functions[receiver.index];
+      if (receiver[field] === undefined) this.functionMetadata(receiver, field, this.values.string(Array.from(name === "__name__" ? fn.name : fn.qualname, char => char.codePointAt(0))));
+      return value(receiver[field]);
+    }
     if (this.values.typeName(receiver) !== null) {
       if (name === "__doc__") return value(this.nativeDocumentation(this.typeOf(receiver)));
       if (this.values.isComplex(receiver) && ["real", "imag"].includes(name)) return value(this.values.complexAttribute(receiver, name));
@@ -967,8 +973,14 @@ export class ClassRuntime {
     if (receiver instanceof FunctionValue && name === "__class__") return value(this.builtin("function"));
     if (receiver instanceof AsyncGeneratorValue) {
       if (["__aiter__", "__anext__", "asend", "athrow", "aclose"].includes(name)) return value(this.make(ValueMethod, receiver, name));
-      if (["ag_code", "ag_frame", "ag_running", "ag_await", "ag_suspended"].includes(name))
-        this.fail("UnsupportedOperationError", "This async generator operation requires a separate stage.", "UNSUPPORTED");
+      if (name === "ag_code") return value(this.codeObject(receiver.pool, receiver.index));
+      if (name === "ag_frame") return {kind: "call", callable: this.builtin("generator-frame"), args: [receiver]};
+      if (name === "ag_running") return value(receiver.runningAsync);
+      if (name === "ag_suspended") return value(receiver.status === "suspended");
+      if (name === "ag_await") {
+        const pending = receiver.status === "suspended" ? receiver.frame?.tasks.at(-1) : null;
+        return value(pending?.type === "delegate" ? pending.iterator ?? null : null);
+      }
     }
     if (receiver instanceof AsyncGeneratorAwaitableValue && ["__await__", "__iter__", "__next__", "send", "throw", "close"].includes(name))
       return value(this.make(ValueMethod, receiver, name));
@@ -982,11 +994,6 @@ export class ClassRuntime {
     if (receiver instanceof GeneratorValue) {
       if (name === "__class__") return value(this.builtin("generator"));
       if (name === "__doc__") return value(this.nativeDocumentation(this.builtin("generator")));
-      if (["__name__", "__qualname__"].includes(name)) {
-        const field = name === "__name__" ? "identityName" : "identityQualname";
-        if (receiver[field] === undefined) this.functionMetadata(receiver, field, this.values.string(Array.from(receiver.pool.code.functions[receiver.index][name === "__name__" ? "name" : "qualname"], char => char.codePointAt(0))));
-        return value(receiver[field]);
-      }
       if (name === "gi_code") return value(this.codeObject(receiver.pool, receiver.index));
       if (name === "gi_frame") return {kind: "call", callable: this.builtin("generator-frame"), args: [receiver]};
       if (name === "gi_running") return value(receiver.status === "running");
@@ -1261,9 +1268,15 @@ export class ClassRuntime {
       this.fixedMutationFailure(receiver, name, key, "Scalar attributes are read-only");
     if (this.containerDirectoryNames(receiver) !== null || this.values.isRange(receiver) || this.values.isSlice(receiver))
       this.fixedMutationFailure(receiver, name, key, "Container attributes are read-only");
-    if (receiver instanceof GeneratorValue && ["__name__", "__qualname__"].includes(name)) {
-      if (remove || !this.values.isString(this.payload(value))) this.fail("TypeError", name + " must be a string");
+    if ((receiver instanceof GeneratorValue || receiver instanceof AsyncGeneratorValue) && ["__name__", "__qualname__"].includes(name)) {
+      if (remove || !this.values.isString(this.payload(value)))
+        this.fail("TypeError", name + (receiver instanceof AsyncGeneratorValue ? " must be set to a string object" : " must be a string"));
       return {kind: "value", value: this.functionMetadata(receiver, name === "__name__" ? "identityName" : "identityQualname", value)};
+    }
+    if (receiver instanceof AsyncGeneratorValue) {
+      if (name === "ag_running") this.fail("AttributeError", "readonly attribute");
+      if (["ag_suspended", "ag_await", "ag_frame", "ag_code"].includes(name))
+        this.fail("AttributeError", "attribute '" + name + "' of 'async_generator' objects is not writable");
     }
     if (receiver instanceof GeneratorValue)
       this.fixedMutationFailure(receiver, name, key, "Generator state is read-only");

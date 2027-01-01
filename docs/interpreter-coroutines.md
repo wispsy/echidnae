@@ -80,8 +80,16 @@ generator's exception handler. If that handler first suspends on await, later
 sends to the athrow awaitable follow the reference continuation and exhaustion
 behavior. Single-exception `throw(error)` on a step can forward through its
 pending await or inject from an enclosing coroutine. Legacy throw arities,
-malformed pending throw operands, async generator reflection and abandonment
-finalization have separate acceptance.
+malformed pending throw operands and abandonment finalization have separate
+acceptance.
+
+An async generator instance exposes `ag_running`, `ag_suspended`, `ag_await`,
+`ag_frame` and `ag_code` from the owned execution. Native coroutine and
+generator await delegates retain their identity while parked. A frame viewed
+before execution keeps its identity and locals through suspension and close.
+The generator releases its frame reference at close. `__name__` and
+`__qualname__` accept strings, including string subclasses, and preserve their
+identity. Native type descriptor reflection is outside this instance contract.
 
 The two-argument `anext(iterator, default)` calls `__anext__` immediately.
 Awaiting its wrapper drives an owned native coroutine and returns the same
