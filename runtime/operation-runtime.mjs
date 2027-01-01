@@ -11,7 +11,7 @@ import {NATIVE_SUBCLASS_BASES, CONTAINER_METHODS, CONTAINER_METHOD_NAMES, ASYNC_
 import {ARITHMETIC_SLOTS, ORDERING_SLOTS, CLASS_PROTOCOL_NAMES, NATIVE_PROTOCOL_KEYS, allowsClassSpecial} from "./class-policy.mjs";
 import {VALUE_LIMITS, REAL_FORMAT_PRESENTATIONS, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES, syntaxLocationSuffix} from "./values.mjs";
 import {RegistryError} from "./module-registry.mjs";
-import {ModuleValue, FrameValue, FrameLocalsValue, Environment, SOURCE_BUILTINS, environmentCell, GeneratorValue, CoroutineValue, CoroutineIteratorValue, AnextAwaitableValue, AsyncGeneratorValue, AsyncGeneratorAwaitableValue, SuspendedFunctionValue, inlineComprehension, FunctionValue, CallArguments, Cell, CodeValue, SuperValue, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_GROUP_TYPES, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, NamespaceLookupRequest, InstanceValue, BoundMethodValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
+import {ModuleValue, FrameValue, FrameLocalsValue, Environment, SOURCE_BUILTINS, environmentCell, GeneratorValue, CoroutineValue, CoroutineIteratorValue, AnextAwaitableValue, AsyncGeneratorValue, AsyncGeneratorAwaitableValue, exhaustAsyncGeneratorStep, SuspendedFunctionValue, inlineComprehension, FunctionValue, CallArguments, Cell, CodeValue, SuperValue, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_GROUP_TYPES, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, NamespaceLookupRequest, InstanceValue, BoundMethodValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
 import {completion as continuation, completionRoots, callTask, constructTask, unaryTask, valueTask, itemTask, attributeTask, instanceTask, subclassTask, sliceTask, containsTask, compareTask, dictionaryTask, dictionaryBuildTask, namespaceCreateTask, hierarchyTask, arithmeticTask, numericTask, consumeTask, operationRoots} from "./operations.mjs";
 
 export class Raised { constructor(value) { this.value = value; } }
@@ -63,7 +63,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   };
   const asyncForAwaitFailure = (awaitable, cause, synthetic, site) =>
     unaryTask("async-for-await-failure", cause, site, continuation("async-for-await-failure", {awaitable, synthetic}));
-  const driveAsyncGenerator = (step, mode, value, site, after) => {
+  const throwArityError = (name, count) => count === 0 ?
+    name + " expected at least 1 argument, got 0" : name + " expected at most 3 arguments, got " + count;
+  const driveAsyncGenerator = (step, mode, value, site, after, throwArgs = null) => {
     const generator = step.generator, directClose = mode === "close", fresh = step.status === "created";
     const sendStep = step.operation === "send";
     const directThrow = mode === "throw";
@@ -81,6 +83,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (directClose) return valueTask(null, site, after);
       python(sendStep ? "StopAsyncIteration" : "StopIteration", "", []);
     }
+    if (directThrow && throwArgs !== null && (throwArgs.length === 0 || throwArgs.length > 3)) {
+      exhaustAsyncGeneratorStep(step);
+      python("TypeError", throwArityError("throw", throwArgs.length));
+    }
     if (fresh && sendStep && mode === "send" && value === null) value = step.initialValue;
     if (value !== null && fresh && !sendStep && mode === "send") python("RuntimeError", "can't send non-None value to a just-started coroutine");
     if (value !== null && sendStep && generator.status === "created" && mode === "send") {
@@ -92,10 +98,18 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       drive = generator.status === "created" ? "close" : "throw";
       if (drive === "throw") argument = allocate(ExceptionValue, "GeneratorExit", [], "");
     } else if (directThrow || fresh && mode === "send" && step.operation === "throw") {
-      drive = "throw"; argument = directThrow ? value : step.initialValue;
+      drive = "throw";
+      if (!directThrow) {
+        throwArgs = step.throwArgs;
+        argument = step.initialValue;
+      }
+      if (throwArgs !== null) argument = throwArgs[0] ?? null;
     }
     step.status = "running"; generator.runningAsync = true;
-    return resumeGenerator(generator, drive, argument, site, continuation("async-generator-step", {receiver: step, directClose, after}));
+    if (throwArgs !== null && (throwArgs.length === 0 || throwArgs.length > 3))
+      python("TypeError", throwArityError("athrow", throwArgs.length));
+    return resumeGenerator(generator, drive, argument, site,
+      continuation("async-generator-step", {receiver: step, directClose, after}), false, throwArgs);
   };
   const anextAwaitStep = (awaitable, mode, argument, site, after, legacyArgs = null) => {
     if (awaitable instanceof AsyncGeneratorAwaitableValue) {
@@ -966,21 +980,25 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     return valueTask(error, site, continuation("generator-throw-resume", {receiver, after}));
   };
   const legacyThrow = (receiver, args, site, after, depth) => {
-    if (args.length > 3) python("TypeError", "throw expected at most 3 arguments, got " + args.length);
+    if (args.length > 3) python("TypeError", throwArityError("throw", args.length));
     if (receiver.status === "suspended" && receiver.frame.tasks.at(-1)?.type === "delegate")
       return resumeGenerator(receiver, "throw", args[0], site, after, false, args);
     return normalizeLegacyThrow(receiver, args, site, after, depth);
   };
+  const legacyThrowError = (after, message) => {
+    if (after?.kind === "async-generator-step") exhaustAsyncGeneratorStep(after.receiver);
+    python("TypeError", message);
+  };
   const normalizeLegacyThrow = (receiver, args, site, after, depth = 0) => {
     const [type, value, traceback = null] = args;
     if (traceback !== null && !(traceback instanceof TracebackValue))
-      python("TypeError", "throw() third argument must be a traceback object");
+      legacyThrowError(after, "throw() third argument must be a traceback object");
     if (type instanceof ExceptionValue) {
-      if (value !== null) python("TypeError", "instance exception may not have a separate value");
+      if (value !== null) legacyThrowError(after, "instance exception may not have a separate value");
       return legacyThrowReady(receiver, type, traceback, site, after);
     }
     if (!classes.isType(type) || !classes.subclass(type, classes.builtin("BaseException")))
-      python("TypeError", "exceptions must be classes or instances deriving from BaseException, not " + classes.typeOf(type).name);
+      legacyThrowError(after, "exceptions must be classes or instances deriving from BaseException, not " + classes.typeOf(type).name);
     if (value instanceof ExceptionValue && classes.subclass(classes.typeOf(value), type))
       return legacyThrowReady(receiver, value, traceback, site, after);
     const operand = classes.payload(value);
@@ -5911,21 +5929,23 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (keywords.length) python("TypeError", "async_generator." + name + "() takes no keyword arguments");
             if (name === "asend" && args.length !== 1)
               python("TypeError", "async_generator.asend() takes exactly one argument (" + args.length + " given)");
-            if (name === "athrow" && args.length !== 1)
-              hard("UNSUPPORTED", "UnsupportedOperationError", "Async generator athrow requires one exception argument.");
             if (!["asend", "athrow"].includes(name) && args.length)
               python("TypeError", name === "aclose" ? "async_generator.aclose() takes no arguments (" + args.length + " given)" : "expected 0 arguments, got " + args.length);
             const operation = name === "aclose" ? "close" : name === "athrow" ? "throw" : "send";
-            task = deliver(name === "__aiter__" ? receiver : allocate(AsyncGeneratorAwaitableValue, receiver, operation, args[0] ?? null), completion, site);
+            const throwArgs = name === "athrow" && args.length !== 1 ? Object.freeze([...args]) : null;
+            task = deliver(name === "__aiter__" ? receiver :
+              allocate(AsyncGeneratorAwaitableValue, receiver, operation, throwArgs === null ? args[0] ?? null : null, throwArgs), completion, site);
             continue;
           }
           if (callable instanceof ValueMethod && callable.receiver instanceof AsyncGeneratorAwaitableValue) {
             const {name, receiver} = callable;
-            if (name === "throw" && args.length > 1) hard("UNSUPPORTED", "UnsupportedOperationError", "Multi-argument async generator awaitable throw requires a separate stage.");
-            if (name === "throw" && !args.length) python("TypeError", "throw expected at least 1 argument, got 0");
-            if (keywords.length || args.length !== Number(name === "send" || name === "throw")) python("TypeError", "Invalid async generator awaitable method arguments");
+            if (name === "throw" && keywords.length)
+              python("TypeError", classes.typeOf(receiver).name + ".throw() takes no keyword arguments");
+            if (keywords.length || name !== "throw" && args.length !== Number(name === "send"))
+              python("TypeError", "Invalid async generator awaitable method arguments");
+            const throwArgs = name === "throw" && args.length !== 1 ? args : null;
             task = name === "__iter__" || name === "__await__" ? valueTask(receiver, site, completion) :
-              driveAsyncGenerator(receiver, name === "__next__" ? "send" : name, args[0] ?? null, site, completion);
+              driveAsyncGenerator(receiver, name === "__next__" ? "send" : name, args[0] ?? null, site, completion, throwArgs);
             continue;
           }
           if (callable instanceof ValueMethod && callable.receiver instanceof CoroutineValue) {

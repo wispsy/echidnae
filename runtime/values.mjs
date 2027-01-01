@@ -2715,7 +2715,9 @@ const vmLayouts = new Map([
     children: value.value === null ? [] : value.owner === undefined ? [value.value] : [value.value, value.owner]} : value.value?.namespace ? {bytes: 80, children: [value.value]} : value.value instanceof RangeValue ? {bytes: 80, children: [value.value, value.index]} : {bytes: 64, children: [value.value]}],
   [AnextAwaitableValue.prototype, value => ({bytes: 48, children: [value.awaitable, value.fallback]})],
   [CoroutineIteratorValue.prototype, value => ({bytes: 40, children: [value.coroutine]})],
-  [AsyncGeneratorAwaitableValue.prototype, value => ({bytes: 64, children: [value.generator, value.initialValue]})],
+  [AsyncGeneratorAwaitableValue.prototype, value => ({
+    bytes: 64 + (value.throwArgs === null ? 0 : 8 + 8 * value.throwArgs.length),
+    children: [value.generator, value.initialValue, ...(value.throwArgs ?? [])]})],
   [SuspendedFunctionValue.prototype, value => ({bytes: 152 + 8 * ([value.reflector, value.identityName, value.identityQualname, value.origin].filter(item => item != null).length) + 48 * (value.frame?.tasks.length ?? 0) + 32 * (value.frame?.locals.size ?? value.bindings.size) + 8 * (value.frame?.tasks.reduce((sum, task) => sum + (task.stack?.length ?? 0), 0) ?? 0), children: generatorRoots(value)})],
   [FrameValue.prototype, value => {
     const overlays = value.raw.inlineFrames ?? [];

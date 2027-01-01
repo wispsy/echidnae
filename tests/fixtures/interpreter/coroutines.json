@@ -33,7 +33,8 @@
     "LA646",
     "LA647",
     "LA649",
-    "LA650"
+    "LA650",
+    "LA652"
   ],
   "cases": [
     {
@@ -746,6 +747,24 @@
       "stage": "LA650",
       "source": "class Step:\n    def __await__(self): return self\n    def __next__(self): return 'pending'\n    @property\n    def close(self):\n        print('close lookup')\n        raise AttributeError('no close method')\n\nasync def outer():\n    try: return await Step()\n    except GeneratorExit as error:\n        print('exit payload', error.args)\n        raise\n\njob = outer()\nprint(job.send(None))\ntry: job.throw(GeneratorExit, 'bad', 42)\nexcept TypeError as error: print(str(error), job.cr_suspended)\ntry: job.throw(GeneratorExit, 'done')\nexcept GeneratorExit as error: print(error.args, job.cr_frame is None)\n",
       "stdout": "pending\nclose lookup\nthrow() third argument must be a traceback object True\nclose lookup\nexit payload ('done',)\n('done',) True\n"
+    },
+    {
+      "id": "async-generator-legacy-athrow-retained-traceback",
+      "stage": "LA652",
+      "source": "def original():\n    raise LookupError('origin')\n\ntry: original()\nexcept LookupError as error:\n    tail = error.__traceback__\n\nclass Chosen(Exception):\n    def __init__(self, *parts):\n        print('constructed', parts)\n        super().__init__(*parts)\n\nasync def source():\n    try: yield 'ready'\n    except Chosen as error:\n        print('traceback tail', error.__traceback__.tb_next is tail)\n        yield error.args\n\ngen = source()\ntry: next(anext(gen))\nexcept StopIteration as first: print(first.value)\nstep = gen.athrow(Chosen, (7, 8), tail)\nprint('step created', gen.ag_running)\ntry: next(step)\nexcept StopIteration as done: print(done.value, gen.ag_running)\ntry: next(gen.aclose())\nexcept StopIteration: pass\n",
+      "stdout": "ready\nstep created False\nconstructed (7, 8)\ntraceback tail True\n(7, 8) False\n"
+    },
+    {
+      "id": "async-generator-legacy-step-throw-delegation",
+      "stage": "LA652",
+      "source": "class Step:\n    def __await__(self): return self\n    def __next__(self): return 'pending'\n    def throw(self, *args):\n        print('async legacy packet', len(args), args[0] is first, args[1] is second, args[2] is third)\n        raise StopIteration(second)\n\nasync def source():\n    yield await Step()\n\nfirst, second, third = object(), [], {}\ngen = source()\npending = anext(gen)\nprint(next(pending))\ntry: pending.throw(first, second, third)\nexcept StopIteration as done: print(done.value is second, gen.ag_running)\ntry: next(pending)\nexcept RuntimeError as error: print(str(error))\ntry: next(gen.aclose())\nexcept StopIteration: pass\n",
+      "stdout": "pending\nasync legacy packet 3 True True True\nTrue False\ncannot reuse already awaited __anext__()/asend()\n"
+    },
+    {
+      "id": "async-generator-legacy-step-throw-validation",
+      "stage": "LA652",
+      "source": "async def source():\n    yield 7\n\nfor operands in ((), (ValueError, None, None, 1)):\n    gen = source()\n    pending = gen.athrow(*operands)\n    print('created', gen.ag_running)\n    try: next(pending)\n    except TypeError as error: print(str(error), gen.ag_running)\n    try: next(pending)\n    except StopIteration as done: print(done.value, gen.ag_running)\n    try: next(gen.aclose())\n    except StopIteration: pass\n\ngen = source()\nfor operands in ((), (ValueError, None, None, 1), (ValueError, None, 42)):\n    pending = anext(gen)\n    try: pending.throw(*operands)\n    except TypeError as error: print(str(error), gen.ag_running)\n    try: next(pending)\n    except RuntimeError as error: print(str(error))\ntry: next(gen.aclose())\nexcept StopIteration: pass\n",
+      "stdout": "created False\nathrow expected at least 1 argument, got 0 True\n7 False\ncreated False\nathrow expected at most 3 arguments, got 4 True\n7 False\nthrow expected at least 1 argument, got 0 False\ncannot reuse already awaited __anext__()/asend()\nthrow expected at most 3 arguments, got 4 False\ncannot reuse already awaited __anext__()/asend()\nthrow() third argument must be a traceback object False\ncannot reuse already awaited __anext__()/asend()\n"
     }
   ]
 }
