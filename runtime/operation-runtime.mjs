@@ -3201,7 +3201,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       const fn = frame.pool.code.functions[frame.index];
       const filename = fn.blocks[fn.body]?.source?.filename ?? "<source>";
       const lineNumber = field === -1 && lasti < 0 ? fn.firstLine ?? 1 : field;
-      const location = lineNumber < 1 ? null : {filename, span: [lineNumber, 0, lineNumber, 0]};
+      const location = lineNumber < 1 ? null : {filename, span: [lineNumber, 1, lineNumber, 1],
+        ...(frame.pool.source ? {dynamic_source: true} : {})};
       const traceSite = {function: fn.name, location, frame, lasti, line: lineNumber};
       return valueTask(allocate(TracebackValue, traceSite, next), site, after);
     }
