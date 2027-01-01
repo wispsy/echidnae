@@ -20,7 +20,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def smoke(require_installed=False, containers=False, exceptions=False, syntax_errors=False, tracebacks=False,
-          traceback_descriptors=False, traceback_chains=False, *, async_iteration=False, delegated_throw=False):
+          traceback_descriptors=False, traceback_chains=False, *, async_iteration=False, delegated_throw=False,
+          exception_groups=False):
     package = Path(echidnae.python.__file__).resolve()
     if require_installed:
         assert not package.is_relative_to(ROOT), 'This check requires an isolated installed distribution.'
@@ -32,6 +33,8 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
         feature = 'coroutines'
     if delegated_throw:
         feature = 'generators'
+    if exception_groups:
+        feature = 'exception-groups'
     corpus_path = ROOT / f'tests/fixtures/interpreter/{feature}.json'
     corpus = json.loads(corpus_path.read_bytes())
     example = (ROOT / ('examples/interpreter_generated_syntax.py' if syntax_errors else 'examples/interpreter_native_exceptions.py' if exceptions else 'examples/interpreter_containers.py' if containers else 'examples/interpreter_object_integration.py')).read_text(encoding='utf-8')
@@ -71,10 +74,10 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                     context.set_offline(True)
                     page.reload()
                     ready()
-                    if async_iteration or delegated_throw:
+                    if async_iteration or delegated_throw or exception_groups:
                         prefixes = ('delegated-user-class-',) if delegated_throw else ('async-for-', 'async-builtins-')
                         selected_cases = [case for case in corpus['cases'] if case['stage'] in corpus['implemented_stages']
-                                          and case['id'].startswith(prefixes)]
+                                          and (exception_groups or case['id'].startswith(prefixes))]
                         assert selected_cases, f'Missing {feature} fixtures.'
                         for case in selected_cases:
                             run(case['source'], case['stdout'], case.get('error_type'))
@@ -83,7 +86,12 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                             for frame in case['error_frames']]
                                 assert page.locator('#diagnostic').inner_text().splitlines() == expected, case['id']
                             records.append({'id': case['id'], 'status': 'pass'})
-                        if delegated_throw:
+                        if exception_groups:
+                            suspended = next(case for case in selected_cases if case['id'] == 'native-group-fields-and-ordinary-handlers')
+                            marker, preceding = 'group active', ''
+                            busy = f"group = ExceptionGroup('group', [ValueError('leaf')])\nprint('{marker}')\nwhile True: pass\n"
+                            checkpoint = 'exception-groups'
+                        elif delegated_throw:
                             suspended = next(case for case in selected_cases if case['id'] == 'delegated-user-class-reentrant-normalization')
                             marker, preceding = 'constructor active', '1\n'
                             busy = suspended['source'].replace("print('resumed', next(active))", f"print('{marker}')\n        while True: pass")
@@ -679,11 +687,12 @@ if __name__ == '__main__':
     selection.add_argument('--tracebacks', action='store_true', help='Accept selected ordinary traceback metadata and note export.')
     selection.add_argument('--async-iteration', action='store_true', help='Accept owned async iteration and stop/restart offline.')
     selection.add_argument('--delegated-throw', action='store_true', help='Accept delegated generator throws and stop/restart offline.')
+    selection.add_argument('--exception-groups', action='store_true', help='Accept native exception groups and stop/restart offline.')
     parser.add_argument('--report', type=Path)
     args = parser.parse_args()
     report = smoke(args.require_installed, args.containers, args.exceptions, args.syntax_errors, args.tracebacks,
                    args.traceback_descriptors, args.traceback_chains, async_iteration=args.async_iteration,
-                   delegated_throw=args.delegated_throw)
+                   delegated_throw=args.delegated_throw, exception_groups=args.exception_groups)
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
