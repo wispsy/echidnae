@@ -878,13 +878,35 @@ export class ValueRuntime {
     if (length === 0) this.fail("IndexError", "pop from empty bytearray");
     if (index < 0n) index += BigInt(length);
     if (index < 0n || index >= BigInt(length)) this.fail("IndexError", "pop index out of range");
+    return this.removeByteAt(value, Number(index), true);
+  }
+  removeByte(value, item) {
+    const byte = this.byte(item);
+    this.charge(value.items.length);
+    const position = value.items.indexOf(byte);
+    if (position === -1) this.fail("ValueError", "value not found in bytearray");
+    return this.removeByteAt(value, position, false);
+  }
+  removeByteAt(value, position, returnByte) {
     this.checkBufferResize(value);
-    const position = Number(index);
+    const length = value.items.length;
     this.charge(length - position);
-    const result = this.int(BigInt(value.items[position]));
+    const result = returnByte ? this.int(BigInt(value.items[position])) : null;
     this.resize(value, 64 + (length - 1), []);
     value.items.splice(position, 1);
     return result;
+  }
+  insertByte(value, index, item) {
+    const byte = this.byte(item);
+    const length = value.items.length;
+    const offset = index < 0n ? index + BigInt(length) : index;
+    const position = offset < 0n ? 0 : offset > BigInt(length) ? length : Number(offset);
+    this.checkBufferResize(value);
+    this.limit(length < VALUE_LIMITS.text, "Binary length budget exceeded.");
+    this.charge(length - position + 1);
+    this.resize(value, 65 + length, []);
+    value.items.splice(position, 0, byte);
+    return null;
   }
   resizeBytes(value, size) {
     this.checkBytearrayIndex(size);
@@ -901,15 +923,24 @@ export class ValueRuntime {
     return null;
   }
   clearBytes(value) { return this.resizeBytes(value, 0n); }
+  extendBytes(value, items, offset = 0, count = items.length) {
+    if (!count) return null;
+    this.checkBufferResize(value);
+    const start = value.items.length;
+    this.limit(start + count <= VALUE_LIMITS.text, "Binary length budget exceeded.");
+    this.charge(count);
+    this.resize(value, 64 + start + count, []);
+    for (let index = 0; index < count; index++) value.items[start + index] = items[offset + index];
+    return null;
+  }
   reverseBytes(value) {
     this.charge(value.items.length + 1);
     value.items.reverse();
     return null;
   }
   binaryMethod(value, name) {
-    if (name === "decode" || value.mutable && ["append", "pop", "clear", "reverse", "resize"].includes(name)) return;
-    if (value.mutable && ["extend", "insert", "remove"].includes(name) ||
-        ["hex", "fromhex", "join", "split", "replace", "strip", "find", "count", "index", "startswith", "endswith"].includes(name))
+    if (name === "decode" || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
+    if (["hex", "fromhex", "join", "split", "replace", "strip", "find", "count", "index", "startswith", "endswith"].includes(name))
       this.fail("UnsupportedOperationError", "This binary method requires a later value stage.", "UNSUPPORTED");
     this.fail("AttributeError", "Binary value has no attribute '" + name + "'");
   }
