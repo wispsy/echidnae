@@ -293,7 +293,13 @@ export function completion(kind, fields = {}) {
         throw new TypeError("Invalid dictionary comparison versions.");
       if (record.serial !== null && (!Number.isSafeInteger(record.serial) || record.serial < 0)) throw new TypeError("Invalid dictionary comparison position.");
       break;
-    case "delegate-iter": case "delegate-await": case "delegate-next": case "delegate-return": case "delegate-close":
+    case "anext-default": case "anext-direct": record = {kind, fallback: fields.fallback, after}; break;
+    case "anext-await-iterator": record = {kind, mode: fields.mode, argument: fields.argument, after}; break;
+    case "delegate-next": case "delegate-close":
+      record = {kind, receiver: fields.receiver, defaulted: fields.defaulted, after}; break;
+    case "delegate-await": record = {kind, receiver: fields.receiver, asyncForValue: fields.asyncForValue, after}; break;
+    case "async-for-await-failure": record = {kind, awaitable: fields.awaitable, synthetic: fields.synthetic}; break;
+    case "delegate-iter": case "delegate-return":
     case "iter-result": case "indexed-result": case "callable-result": record = {kind, receiver: fields.receiver, after}; break;
     case "reverse-bound": case "reverse-length": record = {kind, receiver: fields.receiver, depth: fields.depth, after}; break;
     case "reverse-item": case "reverse-hint": record = {kind, receiver: fields.receiver, index: fields.index, after}; break;
@@ -383,6 +389,15 @@ export function completion(kind, fields = {}) {
     case "exception-args": record = {kind, receiver: fields.receiver, after}; break;
     case "exception-repr":
       record = {kind, receiver: fields.receiver, name: fields.name, single: fields.single, after}; break;
+    case "star-partition-result": case "star-merge-result": record = {kind}; break;
+    case "star-merge-projection": record = {kind, errors: operands(fields.errors), after}; break;
+    case "group-candidate-result": case "group-candidate-truth": case "group-partition-matched": case "group-partition-remainder":
+      record = {kind, predicate: fields.predicate, types: operands(fields.types), candidate: fields.candidate, frames: operands(fields.frames),
+        identities: fields.identities ?? null, selected: fields.selected ?? null, split: fields.split, depth: fields.depth, after};
+      depthCheck(record.depth); break;
+    case "group-derive-method": case "group-derive-result": case "group-derive-notes": case "group-derive-note-stored":
+      record = {kind, source: fields.source, children: fields.children, derived: fields.derived ?? null, depth: fields.depth, after};
+      depthCheck(record.depth); break;
     case "exception-note-get": case "exception-note-store":
       record = {kind, receiver: fields.receiver, note: fields.note, result: fields.result ?? null, depth: fields.depth, after};
       depthCheck(record.depth); break;
@@ -628,7 +643,16 @@ function visit(record) {
       ...(["set", "set-default"].includes(record.operation) ? [record.item] : []), ...completionRoots(record.after)];
     case "dict-build": return [record.receiver, ...record.parts, ...completionRoots(record.after)];
     case "dict-pair": case "dict-value": case "dict-value-truth": return [record.left, record.right, record.value, ...completionRoots(record.after)];
-    case "delegate-iter": case "delegate-await": case "delegate-next": case "delegate-return": case "delegate-close":
+    case "anext-default": case "anext-direct": return [record.fallback, ...completionRoots(record.after)];
+    case "anext-await-iterator": return [record.argument, ...completionRoots(record.after)];
+    case "delegate-next": case "delegate-close":
+      return record.defaulted ? [record.receiver, record.defaulted, ...completionRoots(record.after)] :
+        [record.receiver, ...completionRoots(record.after)];
+    case "delegate-await":
+      return record.asyncForValue === undefined ? [record.receiver, ...completionRoots(record.after)] :
+        [record.receiver, record.asyncForValue, ...completionRoots(record.after)];
+    case "async-for-await-failure": return [record.awaitable];
+    case "delegate-iter": case "delegate-return":
     case "reverse-bound": case "reverse-length": case "iter-result": case "indexed-result": case "callable-result": return [record.receiver, ...completionRoots(record.after)];
     case "reverse-item": case "reverse-hint": return [record.receiver, record.index, ...completionRoots(record.after)];
     case "next-default": return [record.receiver, record.default, ...completionRoots(record.after)];
@@ -666,6 +690,13 @@ function visit(record) {
     case "generator-throw-normalize": return [record.receiver, record.type, ...completionRoots(record.after)];
     case "generator-throw-resume": return [record.receiver, ...completionRoots(record.after)];
     case "exception-args": case "exception-repr": return [record.receiver, ...completionRoots(record.after)];
+    case "star-partition-result": case "star-merge-result": return [];
+    case "star-merge-projection": return [...record.errors, ...completionRoots(record.after)];
+    case "group-candidate-result": case "group-candidate-truth": case "group-partition-matched": case "group-partition-remainder":
+      return [record.predicate, ...record.types, record.candidate, record.selected,
+        ...record.frames.flatMap(frame => [frame.group, frame.matched, frame.remainder]), ...completionRoots(record.after)];
+    case "group-derive-method": case "group-derive-result": case "group-derive-notes": case "group-derive-note-stored":
+      return [record.source, record.children, record.derived, ...completionRoots(record.after)];
     case "exception-note-get": case "exception-note-store": return [record.receiver, record.note, record.result, ...completionRoots(record.after)];
     case "print-argument": return [...record.args, ...completionRoots(record.after)];
     case "arithmetic-result": case "arithmetic-index": return [...record.args, ...completionRoots(record.after)];
@@ -815,7 +846,7 @@ function taskRoots(task) {
 export function controlRoots(task) {
   switch (task.type) {
     case "block": return task.stack;
-    case "delegate": return [task.iterator, task.closing ?? null];
+    case "delegate": return task.defaulted ? [task.iterator, task.closing ?? null, task.defaulted] : [task.iterator, task.closing ?? null];
     case "with": return [task.receiver, task.exit, task.pending?.value ?? null, task.previous ?? null];
     case "while": case "for": case "try": {
       const roots = [task.iterator ?? null, task.pending?.value ?? null, task.caught ?? null, task.previous ?? null];

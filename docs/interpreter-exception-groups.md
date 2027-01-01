@@ -2,8 +2,8 @@
 
 The [CPython 3.14.7 corpus](../tests/fixtures/interpreter/exception-groups.json)
 records observations for [#124](https://github.com/wispsy/echidnae/issues/124).
-The corpus distinguishes adopted native APIs and handler stages from reference
-cases that still require explicit source refusal in Node and Chromium.
+The corpus covers native APIs, callable predicates, subclass derivation,
+and ordered starred handlers in Node and Chromium.
 
 | Behavior | Reference observation |
 | --- | --- |
