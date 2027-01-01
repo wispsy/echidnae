@@ -8,7 +8,7 @@ import {SeededRandomState} from "./random-state.mjs";
 import {dynamicEvaluator} from "./dynamic-evaluation.mjs";
 import {dynamicCompiler} from "./dynamic-source.mjs";
 import {isPythonIdentifier} from "./source-identifiers.mjs";
-import {NATIVE_SUBCLASS_BASES, CONTAINER_METHODS, CONTAINER_METHOD_NAMES, ASYNC_FUNCTION_METHODS} from "./class-values.mjs";
+import {NATIVE_SUBCLASS_BASES, CONTAINER_METHODS, CONTAINER_METHOD_NAMES, BYTEARRAY_LOOKUP_METHODS, ASYNC_FUNCTION_METHODS} from "./class-values.mjs";
 import {ARITHMETIC_SLOTS, ORDERING_SLOTS, CLASS_PROTOCOL_NAMES, NATIVE_PROTOCOL_KEYS, allowsClassSpecial} from "./class-policy.mjs";
 import {VALUE_LIMITS, REAL_FORMAT_PRESENTATIONS, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES, syntaxLocationSuffix} from "./values.mjs";
 import {RegistryError} from "./module-registry.mjs";
@@ -20,7 +20,7 @@ export class Raised { constructor(value) { this.value = value; } }
 const NATIVE_COMPARISONS = Object.freeze({__eq__: "equal", __ne__: "not-equal",
   ...Object.fromEntries(Object.entries(ORDERING_SLOTS).map(([op, slots]) => [slots[0], op]))});
 const MATCH_SELF_TYPES = new Set(["bool", "bytearray", "bytes", "dict", "float", "frozenset", "int", "list", "set", "str", "tuple"]);
-const EXACT_INDEX_COMPLETIONS = new Set(["coroutine-origin-depth", "traceback-constructor", "random-index", "bytearray-index"]);
+const EXACT_INDEX_COMPLETIONS = new Set(["coroutine-origin-depth", "traceback-constructor", "random-index", "bytearray-index", "bytearray-insert-index"]);
 const NATIVE_ARITIES = Object.freeze({
   ...Object.fromEntries(["__eq__", "__ne__", "__lt__", "__le__", "__gt__", "__ge__", "__getattribute__", "__delattr__", "__getitem__", "__delitem__", "__contains__", "__delete__"].map(key => [key, [1, 1]])),
   ...Object.fromEntries(["__hash__", "__len__", "__bool__", "__iter__", "__next__", "__neg__", "__pos__", "__invert__", "__int__", "__float__", "__complex__", "__index__", "__abs__", "__bytes__", "__repr__", "__str__"].map(key => [key, [0, 0]])),
@@ -3033,9 +3033,21 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     }
     if (completion?.kind === "bytearray-index") {
       const receiver = classes.payload(completion.receiver);
-      const result = completion.name === "append" ? values.appendByte(receiver, value, true) : values.popByte(receiver, value);
+      let result;
+      if (completion.name === "resize") result = values.resizeBytes(receiver, value);
+      else if (completion.name === "append") result = values.appendByte(receiver, value, true);
+      else if (completion.name === "insert") result = values.insertByte(receiver, completion.index, value);
+      else if (completion.name === "remove") result = values.removeByte(receiver, value);
+      else result = values.popByte(receiver, value);
       return valueTask(result, site, completion.after);
     }
+    if (completion?.kind === "bytearray-insert-index") {
+      values.checkBytearrayIndex(value);
+      return cIndexTask(completion.item, site, continuation("bytearray-index",
+        {receiver: completion.receiver, name: "insert", index: value, after: completion.after}), completion.depth);
+    }
+    if (completion?.kind === "bytearray-extend")
+      return valueTask(values.extendBytes(classes.payload(completion.receiver), value.items), site, completion.after);
     if (completion?.kind === "binary-count") return valueTask(values.binaryCount(value, completion.mutable), site, completion.after);
     if (completion?.kind === "binary-result") {
       if (!values.isBinary(value) || value.mutable) python("TypeError", "__bytes__ returned a non-bytes value");
@@ -5026,7 +5038,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             task = valueTask(receiver.points.every(point => point < 128), site, completion);
             continue;
           }
-          const boundContainer = callable instanceof ValueMethod && (nativeName === "append" ?
+          const boundContainer = callable instanceof ValueMethod && (BYTEARRAY_LOOKUP_METHODS.has(nativeName) ?
             values.isBinary(callable.receiver) : CONTAINER_METHOD_NAMES.has(nativeName));
           const containerOwner = boundContainer ? values.typeName(classes.payload(callable.receiver)) : nativeOwner;
           if (CONTAINER_METHODS[containerOwner]?.includes(nativeName)) {
@@ -5035,13 +5047,38 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (containerOwner === "bytearray") {
               const label = "bytearray." + nativeName + "() ";
               if (keywords.length) python("TypeError", label + "takes no keyword arguments");
-              if (nativeName === "clear" || nativeName === "reverse") {
+              if (["clear", "reverse", "copy"].includes(nativeName)) {
                 if (rest.length) python("TypeError", label + "takes no arguments (" + rest.length + " given)");
-                const result = nativeName === "clear" ? values.clearBytes(receiver) : values.reverseBytes(receiver);
+                let result;
+                if (nativeName === "copy") result = values.binaryValue(receiver.items, true);
+                else if (nativeName === "clear") result = values.clearBytes(receiver);
+                else result = values.reverseBytes(receiver);
                 task = valueTask(result, site, completion); continue;
               }
-              if (nativeName === "append" && rest.length !== 1)
+              if (nativeName === "insert") {
+                if (rest.length !== 2) python("TypeError", "insert expected 2 arguments, got " + rest.length);
+                task = cIndexTask(rest[0], site,
+                  continuation("bytearray-insert-index", {receiver: original, item: rest[1], after: completion, depth}), depth);
+                continue;
+              }
+              if (nativeName !== "pop" && rest.length !== 1)
                 python("TypeError", label + "takes exactly one argument (" + rest.length + " given)");
+              if (nativeName === "extend") {
+                const extension = classes.payload(rest[0]);
+                if (values.isBinary(extension)) task = valueTask(values.extendBytes(receiver, extension.items), site, completion);
+                else if (values.isView(extension)) {
+                  values.liveView(extension);
+                  if (extension.length > 1 && extension.stride !== 1n)
+                    python("TypeError", "can't set bytearray slice from memoryview");
+                  task = valueTask(values.extendBytes(receiver, extension.owner.items, Number(extension.offset), extension.length), site, completion);
+                } else if (extension === rest[0] && (values.isList(extension) || values.isSequenceType(extension, "tuple"))) {
+                  task = consumeTask("bytearray", extension, site,
+                    continuation("bytearray-extend", {receiver: original, after: completion}), depth);
+                } else if (values.isString(extension))
+                  python("TypeError", "expected iterable of integers; got: 'str'");
+                else hard("UNSUPPORTED", "UnsupportedOperationError", "This bytearray extension requires a later iterable stage.");
+                continue;
+              }
               if (nativeName === "pop" && rest.length > 1)
                 python("TypeError", "pop expected at most 1 argument, got " + rest.length);
               task = cIndexTask(rest.length ? rest[0] : -1n, site,
