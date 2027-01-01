@@ -3308,8 +3308,8 @@
     {
       "id": "bytearray",
       "status": "partial",
-      "scope": "Finite binary construction, ASCII literals, indexing/slicing/iteration/membership, scalar bytearray writes, strict UTF-8/ASCII/Latin-1 conversion and binary repr/str. Runtime strict ASCII/UTF-8 decoder failures expose native fields/args, exact spans/reasons and immutable snapshots (LA-41–LA-43). Bytearray append, pop, clear, reverse, resize, insert, remove, copy and bounded extend preserve owned buffer export behavior. Native bytearray display preserves subclass names. Classes-source supports bounded slice assignment and deletion with owned binary values, logical views, and exact lists and tuples.",
-      "gaps": "Broader methods/codecs, non-strict errors, bytes user length hints and general bytearray extension and slice-assignment iterables remain deferred. CPython one-byte bytes-cache identity for runtime decoder snapshots remains a named #117 qualification.",
+      "scope": "Finite binary construction, ASCII literals, indexing/slicing/iteration/membership, scalar bytearray writes, strict UTF-8/ASCII/Latin-1 conversion and binary repr/str. Runtime strict ASCII/UTF-8 decoder failures expose native fields/args, exact spans/reasons and immutable snapshots (LA-41–LA-43). Bytearray append, pop, clear, reverse, resize, insert, remove, copy and extend from adopted iterables preserve owned buffer export behavior. Native bytearray display preserves subclass names. Classes-source supports bounded slice assignment and deletion with owned binary values, logical views, and exact lists and tuples.",
+      "gaps": "Broader methods/codecs, non-strict errors, bytes user length hints and general bytearray slice-assignment iterables remain deferred. CPython one-byte bytes-cache identity for runtime decoder snapshots remains a named #117 qualification.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -3328,6 +3328,7 @@
         "tests/fixtures/interpreter/value-families.json:bytearray-resize-installed-report",
         "tests/fixtures/interpreter/value-families.json:bytearray-copy-live-export-and-independent-storage",
         "tests/fixtures/interpreter/value-families.json:bytearray-extend-view-and-export-guards",
+        "tests/fixtures/interpreter/value-families.json:bytearray-extend-general-installed-report",
         "tests/fixtures/interpreter/value-families.json:bytearray-slice-installed-report"
       ]
     },

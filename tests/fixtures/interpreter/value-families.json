@@ -1500,6 +1500,34 @@
       "stage": "V3",
       "source": "class Packet(bytearray):\n    pass\nclass Bound:\n    def __index__(self):\n        return 1\ndata = Packet(b'abcd')\noriginal = memoryview(data)\ndata[Bound():] = original[1:][::-1]\nprint(bytes(original), repr(data))\ntry:\n    del data[::2]\nexcept BufferError:\n    print('guarded')\noriginal.release()\ndel data[::-2]\nbytearray.__setitem__(data, slice(1, 1), (88, 89))\nprint(bytes(data), isinstance(data, Packet))\n",
       "stdout": "b'adcb' Packet(b'adcb')\nguarded\nb'aXYc' True\n"
+    },
+    {
+      "id": "bytearray-extend-general-native-iterators",
+      "stage": "V2",
+      "source": "data = bytearray(b'ab')\nprint(data.extend(range(65, 68)), data)\nprint(data.extend(iter(data)), data)\ndata.extend({70: None, 71: None})\ndata.extend(reversed((72, 73)))\nprint(data)\nfor source in ('str', 1, None, [None], range(2**70), iter(range(2**70))):\n    try:\n        data.extend(source)\n    except TypeError as error:\n        print('TypeError', str(error), data)\n    except OverflowError as error:\n        print('OverflowError', str(error), data)\n",
+      "stdout": "None bytearray(b'abABC')\nNone bytearray(b'abABCabABC')\nbytearray(b'abABCabABCFGIH')\nTypeError expected iterable of integers; got: 'str' bytearray(b'abABCabABCFGIH')\nTypeError can't extend bytearray with int bytearray(b'abABCabABCFGIH')\nTypeError can't extend bytearray with NoneType bytearray(b'abABCabABCFGIH')\nTypeError 'NoneType' object cannot be interpreted as an integer bytearray(b'abABCabABCFGIH')\nOverflowError Python int too large to convert to C ssize_t bytearray(b'abABCabABCFGIH')\nOverflowError Python int too large to convert to C ssize_t bytearray(b'abABCabABCFGIH')\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "bytearray-extend-general-hint-order-and-indexed-fallback",
+      "stage": "V2",
+      "source": "data = bytearray(b'ab')\nclass Hinted:\n    def __iter__(self):\n        print('iter')\n        return iter([67, 68])\n    def __len__(self):\n        print('len')\n        raise TypeError('use hint')\n    def __length_hint__(self):\n        print('hint')\n        return 100000\nclass Indexed:\n    def __getitem__(self, index):\n        print('indexed', index)\n        if index == 2:\n            raise IndexError\n        return index + 69\n    def __len__(self):\n        print('indexed len')\n        return 2\nclass ListSource(list):\n    def __iter__(self):\n        print('list iter')\n        return iter([71])\nclass TextSource(str):\n    def __iter__(self):\n        print('str iter')\n        return iter([72])\nfor source in (Hinted(), Indexed(), ListSource([1]), TextSource('override')):\n    print(data.extend(source), bytes(data))\n",
+      "stdout": "iter\nlen\nhint\nNone b'abCD'\nindexed len\nindexed 0\nindexed 1\nindexed 2\nNone b'abCDEF'\nlist iter\nNone b'abCDEFG'\nstr iter\nNone b'abCDEFGH'\n"
+    },
+    {
+      "id": "bytearray-extend-general-iterator-failures",
+      "stage": "V2",
+      "source": "data = bytearray(b'ab')\nclass Broken:\n    def __init__(self, error):\n        self.error = error\n    def __iter__(self):\n        raise self.error\nclass NotIterator:\n    def __iter__(self):\n        return []\nclass BadHint:\n    def __iter__(self):\n        return iter([9])\n    def __length_hint__(self):\n        return -1\nclass IndexErrorValue:\n    def __index__(self):\n        raise StopIteration('index')\ndef broken_generator():\n    yield 88\n    raise ValueError('later')\nfor src in (Broken(TypeError('custom')), Broken(ValueError('custom')), Broken(StopIteration('custom')),\n            NotIterator(), BadHint(), iter((88, IndexErrorValue())), broken_generator(), iter((89, 256))):\n    try:\n        data.extend(src)\n    except (ValueError, TypeError, StopIteration) as error:\n        print(type(error).__name__, str(error), error.__context__, bytes(data))\n",
+      "stdout": "TypeError can't extend bytearray with Broken None b'ab'\nValueError custom None b'ab'\nStopIteration custom None b'ab'\nTypeError can't extend bytearray with NotIterator None b'ab'\nValueError __length_hint__() should return >= 0 None b'ab'\nStopIteration index None b'ab'\nValueError later None b'ab'\nValueError byte must be in range(0, 256) None b'ab'\n"
+    },
+    {
+      "id": "bytearray-extend-general-installed-report",
+      "stage": "V3",
+      "source": "data = bytearray(b'ab')\nviews = []\nclass Byte:\n    def __index__(self):\n        return 88\ndef source(keep_view):\n    yield Byte()\n    if keep_view:\n        data.append(99)\n        views.append(memoryview(data))\n    yield 89\ntry:\n    data.extend(source(True))\nexcept BufferError:\n    print('guarded', bytes(views[0]))\nviews[0].release()\nprint(data.extend(source(False)), bytes(data))\nview = memoryview(data)\nprint(data.extend(iter(())), bytes(view))\nview.release()\n",
+      "stdout": "guarded b'abc'\nNone b'abcXY'\nNone b'abcXY'\n"
     }
   ]
 }

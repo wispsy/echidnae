@@ -185,6 +185,17 @@ test('bytearray slices resize, snapshot aliases and write through live views', a
   assert.equal(result.stdout, "b'WxZdYyX'\nexported\n"); closed(result);
 });
 
+test('bytearray extension stages owned iteration before mutation', async () => {
+  const result = await run('a=bytearray(b"ab"); v=memoryview(a)\n' +
+    'def source():\n print("started"); yield 88\n print("finished")\n' +
+    'try: a.extend(source())\nexcept BufferError: print(bytes(v))\n' +
+    'v.release(); a.extend(source()); print(a)\n' +
+    'try: a.extend(iter((89, 256)))\nexcept ValueError: print(a)\n');
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, "started\nfinished\nb'ab'\nstarted\nfinished\nbytearray(b'abX')\nbytearray(b'abX')\n");
+  closed(result);
+});
+
 test('logical views keep one buffer edge and slices match signed sequence selection', () => {
   const values = new ValueRuntime({numeric: true}), owner = values.binaryValue([0, 1, 2, 3, 4, 5, 6, 7], true), view = values.view(owner);
   assert.equal(valueLayout(view).bytes, 112); assert.deepEqual(valueLayout(view).children, [owner]);
