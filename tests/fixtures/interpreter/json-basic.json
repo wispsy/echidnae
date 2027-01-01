@@ -198,6 +198,11 @@
       "id": "loads-error-fields-after-non-bmp-and-newline",
       "source": "from json import JSONDecodeError, loads\nsource = '{\\n  \"\ud83d\ude00\": [1 2]}'\ntry:\n    loads(source)\nexcept JSONDecodeError as error:\n    print(isinstance(error, ValueError), error.doc is source)\n    print(error.msg, error.pos, error.lineno, error.colno)\n    print(error.args[0])\n",
       "stdout": "True True\nExpecting ',' delimiter 12 2 11\nExpecting ',' delimiter: line 2 column 11 (char 12)\n"
+    },
+    {
+      "id": "installed-json-basic-report",
+      "source": "from json import dumps, loads, JSONDecodeError\nsource = r'{\"a\":[9007199254740993,true,null,-0.0,\"\\ud83d\\ude00\"],\"z\":{\"n\":1}}'\nvalue = loads(source)\nprint(dumps(value, separators=(',', ':')))\nprint(dumps(value, ensure_ascii=False))\nprint(loads(dumps(value)) == value)\ntry:\n    loads('[\"\ud83d\ude00\",]')\nexcept JSONDecodeError as error:\n    print(error.msg, error.pos, error.lineno, error.colno)\n",
+      "stdout": "{\"a\":[9007199254740993,true,null,-0.0,\"\\ud83d\\ude00\"],\"z\":{\"n\":1}}\n{\"a\": [9007199254740993, true, null, -0.0, \"\ud83d\ude00\"], \"z\": {\"n\": 1}}\nTrue\nIllegal trailing comma before end of array 4 1 5\n"
     }
   ]
 }

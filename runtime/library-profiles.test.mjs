@@ -6,6 +6,9 @@ import {compileSelectedSource, registryLibraryProfile} from "./source-modules.mj
 import {ModuleSession} from "./module-session.mjs";
 import {ClassValue} from "./function-objects.mjs";
 import {runSourceRequest} from "./source-request.mjs";
+import {runLibraryProfileRequest} from "./library-profile-request.mjs";
+import {MemoryArena} from "./memory.mjs";
+import {SeededRandomState} from "./random-state.mjs";
 
 const text = async name => (await readFile(new URL(name, import.meta.url), "utf8")).replaceAll("\r\n", "\n");
 const supplied = (id = "operator/1") => Promise.all(libraryProfile(id).modules.map(async ({name, package: package_, imports, source, notice}) =>
@@ -109,6 +112,50 @@ print(sys.get_coroutine_origin_tracking_depth())
   });
   assert.equal(unverified.error.type, "NameError");
   assert.equal(unverified.stdout, "");
+});
+
+test("bounded JSON encoding and decoding release partial values after depth refusal", async () => {
+  const profile = "json-basic/1";
+  const base = {
+    profile, libraries: await supplied(profile),
+    compileOptions: {languageProfile: "classes-source/1"},
+    options: {maxDepth: 128, maxSteps: 50000, maxWork: 20000000},
+    memoryLimits: {maxFrames: 128}, quantum: 32,
+  };
+  for (const source of [
+    "from json import loads\nloads('[' * 33 + '0' + ']' * 33)\n",
+    "from json import dumps\nvalue = 0\nfor _ in range(33): value = [value]\ndumps(value)\n",
+  ]) {
+    const result = await runLibraryProfileRequest({...base, source});
+    assert.equal(result.ok, false);
+    assert.equal(result.error.type, "RecursionError");
+    assert.equal(result.error.message, "JSON nesting exceeds the selected limit of 32");
+    assert.ok(result.parked > 0);
+    for (const key of ["bytes", "objects", "roots", "frames", "external"]) assert.equal(result.closed[key], 0, key);
+  }
+});
+
+test("a seeded draw preserves its state after quota or result failure", () => {
+  const arena = new MemoryArena({maxBytes: 8192});
+  const charge = () => {};
+  const generator = SeededRandomState.create(42n, arena, charge);
+  const lease = arena.pin([generator]);
+  try {
+    const pressure = arena.external(4800);
+    try {
+      assert.throws(() => generator.draw(2, arena, charge, output => [...output]), {code: "OOM"});
+    } finally {
+      pressure();
+    }
+    assert.throws(() => generator.draw(2, arena, charge, () => { throw new Error("result allocation failed"); }),
+      {message: "result allocation failed"});
+    assert.equal(arena.stats().external, 0);
+    assert.deepEqual(generator.draw(2, arena, charge, output => [...output]), [2746317213, 478163327]);
+  } finally {
+    lease.release();
+    arena.close();
+  }
+  for (const key of ["bytes", "objects", "roots", "frames", "external"]) assert.equal(arena.stats()[key], 0, key);
 });
 
 test("missing/extra/changed modules, import grants and notices fail before execution", async () => {
