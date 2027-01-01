@@ -138,7 +138,8 @@ test('binary growth limits are checked before repetition and count allocation', 
   assert.throws(() => values.binaryCount(-(10n ** 100n)), {name: 'OverflowError'});
   for (const [source, options, limits, code] of [
     ['bytes(range(256))\n', {maxWork: 500}, undefined, 'BUDGET'],
-    ['bytes(65536)\n', {}, {maxBytes: 12000}, 'OOM']
+    ['bytes(65536)\n', {}, {maxBytes: 12000}, 'OOM'],
+    ['a=bytearray(b"xy"); a*=40000\n', {}, undefined, 'BUDGET']
   ]) {
     const result = await run(source, options, limits); assert.equal(result.error.code, code); closed(result);
   }
@@ -193,6 +194,17 @@ test('bytearray extension stages owned iteration before mutation', async () => {
     'try: a.extend(iter((89, 256)))\nexcept ValueError: print(a)\n');
   assert.equal(result.ok, true, JSON.stringify(result.error));
   assert.equal(result.stdout, "started\nfinished\nb'ab'\nstarted\nfinished\nbytearray(b'abX')\nbytearray(b'abX')\n");
+  closed(result);
+});
+
+test('bytearray slice replacement commits only after general iteration and bound replay', async () => {
+  const result = await run('a=bytearray(b"abc")\n' +
+    'class Key:\n def __index__(self): print("key"); return 1\n' +
+    'def source():\n print("started"); yield 88; a.append(100); yield 89\n' +
+    'a[Key():]=source(); print(a)\n' +
+    'try: a[Key():]=iter((89, 256))\nexcept ValueError: print(a)\n');
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, "key\nstarted\nkey\nbytearray(b'aXY')\nkey\nbytearray(b'aXY')\n");
   closed(result);
 });
 
