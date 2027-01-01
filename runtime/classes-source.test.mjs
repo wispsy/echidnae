@@ -11,6 +11,7 @@ test('classes require explicit source selection and emit frozen verified v5 reco
   assert.equal(compileSource('pass').program.version,4);
   const source='class A:\n def f(self): return 7\nprint(A().f())\n';
   assert.throws(()=>compileSource(source),{code:'UNSUPPORTED'});
+  assert.throws(()=>compileSource('async def f(): yield 1\n'),{code:'UNSUPPORTED'});
   assert.throws(()=>compileSource(source,{languageProfile:'unknown/1'}),{code:'UNSUPPORTED'});
   const compiled=compileSource(source,profile);verifyFunctions(compiled.program);
   assert.equal(compiled.program.version,5);assert.equal(compiled.languageProfile,'classes-source/1');
@@ -41,7 +42,6 @@ test('later class stages refuse before source effects',async()=>{
   for(const source of [
     'class A:\n def __del__(self): pass\n',
     'class A:\n def __buffer__(self,flags): return self\n',
-    'async def f(): yield 1\n'
   ]){
     const result=await run("print('never')\n"+source);
     assert.equal(result.error.code,'UNSUPPORTED',source);assert.equal(result.stdout,'');assert.equal(result.stats,null);
