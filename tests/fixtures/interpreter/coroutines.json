@@ -450,6 +450,24 @@
       "stage": "LA618",
       "source": "class Pause:\n    def __await__(self):\n        return (yield 'await paused')\n\nasync def values():\n    print('body')\n    try:\n        yield 1\n        yield await Pause()\n    finally:\n        print('cleanup')\n\nfor started in [False, True]:\n    for closing in [False, True]:\n        gen = values()\n        if started:\n            try: next(anext(gen))\n            except StopIteration as e: print(e.value)\n        step = gen.aclose() if closing else gen.__anext__()\n        print('close', step.close(), step.close())\n        try: next(anext(gen))\n        except StopAsyncIteration: print('exhausted')\n        try: next(step)\n        except RuntimeError as e: print(str(e))\n\ngen = values()\ntry: next(anext(gen))\nexcept StopIteration as e: print(e.value)\npending = anext(gen)\nprint(next(pending))\nother = gen.aclose()\ntry: other.close()\nexcept RuntimeError as e: print(str(e))\ntry: pending.send(9)\nexcept StopIteration as e: print(e.value)\ntry: next(anext(gen))\nexcept StopAsyncIteration: print('exhausted')\ntry: next(other)\nexcept RuntimeError as e: print(str(e))\n",
       "stdout": "close None None\nexhausted\ncannot reuse already awaited __anext__()/asend()\nclose None None\nexhausted\ncannot reuse already awaited aclose()/athrow()\nbody\n1\ncleanup\nclose None None\nexhausted\ncannot reuse already awaited __anext__()/asend()\nbody\n1\ncleanup\nclose None None\nexhausted\ncannot reuse already awaited aclose()/athrow()\nbody\n1\nawait paused\naclose(): asynchronous generator is already running\n9\ncleanup\nexhausted\ncannot reuse already awaited aclose()/athrow()\n"
+    },
+    {
+      "id": "async-generator-asend-resumes-yield",
+      "stage": "LA619",
+      "source": "async def source():\n    received = yield 'ready'\n    yield received\n\ndef open_source():\n    gen = source()\n    try: next(gen.asend(None))\n    except StopIteration as e: print(e.value)\n    return gen\n\nvalue = []\ngen = open_source()\nstep = gen.asend(value)\nprint(type(step).__name__, iter(step) is step, step.__await__() is step)\ntry: next(step)\nexcept StopIteration as e: print(e.value is value)\ntry: next(step)\nexcept RuntimeError as e: print(str(e))\ntry: next(gen.asend(None))\nexcept StopAsyncIteration: print('exhausted')\n\ngen = open_source()\nstep = gen.asend('stored')\ntry: step.send('override')\nexcept StopIteration as e: print(e.value)\n\ngen = source()\ninvalid = gen.asend(5)\ntry: next(invalid)\nexcept TypeError as e: print(str(e))\ntry: next(invalid)\nexcept RuntimeError as e: print(str(e))\ntry: next(gen.asend(None))\nexcept StopIteration as e: print(e.value)\nfor args in ((), (1, 2)):\n    try: gen.asend(*args)\n    except TypeError as e: print(str(e))\ntry: gen.asend(value=None)\nexcept TypeError as e: print(str(e))\n",
+      "stdout": "ready\nasync_generator_asend True True\nTrue\ncannot reuse already awaited __anext__()/asend()\nexhausted\nready\noverride\ncan't send non-None value to a just-started async generator\ncannot reuse already awaited __anext__()/asend()\nready\nasync_generator.asend() takes exactly one argument (0 given)\nasync_generator.asend() takes exactly one argument (2 given)\nasync_generator.asend() takes no keyword arguments\n"
+    },
+    {
+      "id": "async-generator-asend-pending-value",
+      "stage": "LA619",
+      "source": "class Pause:\n    def __init__(self, payload): self.payload = payload\n    def __await__(self):\n        try:\n            received = yield self.payload\n            return received\n        finally:\n            print('await cleanup')\n\nasync def source():\n    try:\n        held = yield 'ready'\n        yield (held, await Pause(held))\n    finally:\n        print('source cleanup')\n\ndef prepare(gen):\n    value = []\n    value.append(value)\n    return gen.asend(value)\n\ngen = source()\ntry: next(anext(gen))\nexcept StopIteration as e: print(e.value)\nstep = prepare(gen)\ncaptured = next(step)\nprint(captured[0] is captured)\ntry: next(anext(gen))\nexcept RuntimeError as e: print(str(e))\ntry: step.send('sent to await')\nexcept StopIteration as e: print(e.value[0] is captured, e.value[1])\ntry: next(gen.aclose())\nexcept StopIteration: print('closed')\n",
+      "stdout": "ready\nTrue\nanext(): asynchronous generator is already running\nawait cleanup\nTrue sent to await\nsource cleanup\nclosed\n"
+    },
+    {
+      "id": "async-generator-asend-from-coroutine",
+      "stage": "LA619",
+      "source": "async def source():\n    item = yield 'ready'\n    yield item\n\nasync def build():\n    gen = source()\n    print(await anext(gen))\n    payload = {}\n    print(await gen.asend(payload) is payload)\n    print(await gen.aclose())\n\ntry: build().send(None)\nexcept StopIteration: pass\n",
+      "stdout": "ready\nTrue\nNone\n"
     }
   ]
 }
