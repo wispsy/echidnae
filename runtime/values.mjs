@@ -797,6 +797,7 @@ export class ValueRuntime {
   }
   isBinary(value) { return value instanceof BinaryValue; }
   isView(value) { return value instanceof MemoryViewValue; }
+  supportsContiguousExport(value) { return !value.released && (value.length === 1 || value.stride === 1n); }
   liveView(value) { if (value.released) this.fail("ValueError", "operation forbidden on released memoryview object"); }
   checkBufferResize(owner) {
     if (this.memory?.liveValues(MemoryViewValue).some(view => !view.released && view.owner === owner)) this.fail("BufferError", "Existing exports of data: object cannot be re-sized");
@@ -831,8 +832,8 @@ export class ValueRuntime {
     return items;
   }
   viewMethod(name) {
-    if (["release", "tobytes", "tolist", "toreadonly"].includes(name)) return true;
-    if (["cast", "hex", "count", "index", "__enter__", "__exit__"].includes(name))
+    if (["release", "tobytes", "tolist", "toreadonly", "__enter__", "__exit__"].includes(name)) return true;
+    if (["cast", "hex", "count", "index"].includes(name))
       this.fail("UnsupportedOperationError", "This buffer-view API requires a later value stage.", "UNSUPPORTED");
     return false;
   }
@@ -962,9 +963,29 @@ export class ValueRuntime {
     if (source === value && source.items.length)
       this.fail("BufferError", "Existing exports of data: object cannot be re-sized");
     if (source instanceof BinaryValue) this.extendBytes(value, source.items);
-    else if (source instanceof MemoryViewValue && !source.released && (source.length === 1 || source.stride === 1n))
+    else if (source instanceof MemoryViewValue && this.supportsContiguousExport(source))
       this.extendBytes(value, source.owner.items, Number(source.offset), source.length);
     else this.fail("TypeError", "can't concat " + (sourceType ?? this.typeName(source)) + " to " + valueType);
+    return value;
+  }
+  repeatBytesInPlace(value, key, keyType = null) {
+    const count = integer(key);
+    if (typeof count !== "bigint")
+      this.fail("TypeError", "'" + (keyType ?? this.typeName(key)) + "' object cannot be interpreted as an integer");
+    if (count < -(1n << 63n) || count >= 1n << 63n)
+      this.fail("OverflowError", "cannot fit '" + (keyType ?? this.typeName(key)) + "' into an index-sized integer");
+    const previous = value.items.length, length = count <= 0n ? 0n : BigInt(previous) * count;
+    if (length === BigInt(previous)) return value;
+    if (length === 0n) {
+      this.resizeBytes(value, 0n);
+      return value;
+    }
+    this.checkBufferResize(value);
+    this.limit(length <= BigInt(VALUE_LIMITS.text), "Binary length budget exceeded.");
+    const next = Number(length);
+    this.charge(next - previous);
+    this.resize(value, 64 + next, []);
+    for (let index = previous; index < next; index++) value.items[index] = value.items[index % previous];
     return value;
   }
   reverseBytes(value) {
@@ -1604,7 +1625,7 @@ export class ValueRuntime {
     this.charge(1);
     if (left instanceof BinaryValue && left.mutable) {
       if (operation === "add") return this.concatBytesInPlace(left, right);
-      if (operation === "multiply") this.fail("UnsupportedOperationError", "Bytearray resizing requires a later value stage.", "UNSUPPORTED");
+      if (operation === "multiply") return this.repeatBytesInPlace(left, right);
     }
     if (left instanceof SetValue && ["bit-or", "bit-and", "bit-xor", "subtract"].includes(operation))
       return this.setAlgebra(operation, left, right, !left.frozen);
