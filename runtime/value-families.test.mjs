@@ -307,7 +307,7 @@ test('named set difference keeps a detached receiver snapshot through callbacks'
           }
         }
         assert.equal(reached, true);
-        if (mode === 'finish') assert.equal(output, 'entered\n[1, 2, 3] [] True\n');
+        if (mode === 'finish') assert.equal(output, 'entered\n[1, 2, 3] [] False\n');
       } finally { execution.close(); session.context.finish(); session.close(); }
       closed({closed: session.stats()});
     }

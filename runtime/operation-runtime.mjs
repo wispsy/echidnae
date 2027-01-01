@@ -1934,8 +1934,15 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         if (current.after?.kind === "bytearray-slice-source")
           return unaryTask("bytearray-slice-invalid", current.receiver, site, current.after.after);
       }
-      if (current.kind === "set-key-hash" && value.name === "TypeError" && !value.type)
+      if (current.kind === "set-key-hash" && value.name === "TypeError" && !value.type) {
+        if (current.operation === "discard") {
+          state.temporaries.push(value, current.key);
+          return exceptionString(value, site, continuation("set-discard-invalid-key", {
+            receiver: current.key, after: current.after,
+          }), current.depth);
+        }
         return valueTask(value, site, continuation("set-invalid-key", {receiver: current.key, after: current.after}));
+      }
       if (current.kind === "text-join-iter" && isException(value, "TypeError"))
         return valueTask(null, site, continuation("text-join-invalid", {after: current.after}));
       if (current.kind === "match-class" && isException(value, "AttributeError")) {
@@ -3081,8 +3088,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       }), completion.depth);
     if (completion?.kind === "set-scan-probed")
       return value !== completion.expected ? valueTask(false, site, completion.after) : setScanNext(completion, site);
-    if (completion?.kind === "set-invalid-key")
-      python("TypeError", "cannot use '" + classes.typeOf(completion.receiver).name + "' as a set element (" + value.message + ")");
+    if (["set-invalid-key", "set-discard-invalid-key"].includes(completion?.kind)) {
+      const message = completion.kind === "set-discard-invalid-key" ? values.text(value) : value.message;
+      python("TypeError", "cannot use '" + classes.typeOf(completion.receiver).name + "' as a set element (" + message + ")");
+    }
     if (completion?.kind === "consume-next") {
       const {name, receiver, result, after, depth} = completion;
       state.temporaries.push(value);
@@ -3259,8 +3268,14 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (completion?.kind === "view-items-xor-truth") return viewItemsXorMatch(completion, value, site);
     if (completion?.kind === "view-items-xor-stored") return viewItemsXorNext(completion, site);
     if (completion?.kind === "view-set-iter") return viewSetNext({...completion, iterator: value}, site);
-    if (completion?.kind === "view-set-next")
-      return dictionaryTask(completion.result.storage, value, site, continuation("view-set-stored", completion), completion.depth, completion.operation);
+    if (completion?.kind === "view-set-next") {
+      const after = continuation("view-set-stored", completion);
+      if (completion.operation === "discard" && completion.after?.kind === "set-difference-source")
+        return unaryTask("hash", value, site, continuation("set-key-hash", {
+          receiver: completion.result.storage, key: value, operation: "discard", after, depth: completion.depth,
+        }), completion.depth);
+      return dictionaryTask(completion.result.storage, value, site, after, completion.depth, completion.operation);
+    }
     if (completion?.kind === "view-set-stored") return viewSetNext(completion, site);
     if (completion?.kind === "view-intersection-iter") return viewIntersectionNext({...completion, iterator: value}, site);
     if (completion?.kind === "view-intersection-next") {
@@ -3725,7 +3740,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   const namedSetDifference = (name, receiver, sources, keywords, site, after, depth) => {
     if (keywords.length) python("TypeError", values.typeName(receiver) + "." + name + "() takes no keyword arguments");
     if (name === "difference_update") return subtractSetSources(receiver, sources, 0, site, after, depth);
-    if (!sources.length) return valueTask(values.copySet(receiver), site, after);
+    if (!sources.length) {
+      const copy = values.copySet(receiver, false);
+      return valueTask(receiver.frozen ? values.newSet(true, copy.storage) : copy, site, after);
+    }
 
     const source = sources[0], payload = classes.payload(source);
     const left = receiver.storage, right = values.isSet(payload) ? payload.storage : values.isDict(source) ? source : null;

@@ -346,7 +346,7 @@ export function completion(kind, fields = {}) {
         throw new TypeError("Invalid set source position.");
       break;
     case "set-key-hash":
-      record = {kind, receiver: fields.receiver, key: fields.key, depth: fields.depth, operation: fields.operation === "contains" ? "contains" : "set", after};
+      record = {kind, receiver: fields.receiver, key: fields.key, depth: fields.depth, operation: ["contains", "discard"].includes(fields.operation) ? fields.operation : "set", after};
       depthCheck(record.depth); break;
     case "set-match-next": case "set-match-hash": case "set-match-probed": case "set-match-stored":
       record = {kind, receiver: fields.receiver, iterator: fields.iterator ?? null, matches: fields.matches,
@@ -361,7 +361,7 @@ export function completion(kind, fields = {}) {
       record = {kind, receiver: fields.receiver, storage: fields.storage ?? null, iterator: fields.iterator ?? null,
         position: fields.position ?? 0, size: fields.size ?? 0, expected: fields.expected === true, depth: fields.depth, after};
       depthCheck(record.depth); break;
-    case "set-invalid-key": case "set-union-result": case "set-intersection-commit": record = {kind, receiver: fields.receiver, after}; break;
+    case "set-invalid-key": case "set-discard-invalid-key": case "set-union-result": case "set-intersection-commit": record = {kind, receiver: fields.receiver, after}; break;
     case "set-difference-filtered":
       record = {kind, receiver: fields.receiver, depth: fields.depth, after}; depthCheck(record.depth); break;
     case "consume-iter": case "consume-hinted": case "consume-next": case "consume-truth": case "consume-stored": case "consume-byte":
@@ -728,7 +728,7 @@ function visit(record) {
     case "set-scan-iter": case "set-match-iter": return [record.receiver, record.source, ...completionRoots(record.after)];
     case "set-scan-next": case "set-scan-probed":
       return [record.receiver, record.storage, record.iterator, ...completionRoots(record.after)];
-    case "set-invalid-key": case "set-union-result": case "set-intersection-commit": case "set-difference-filtered": return [record.receiver, ...completionRoots(record.after)];
+    case "set-invalid-key": case "set-discard-invalid-key": case "set-union-result": case "set-intersection-commit": case "set-difference-filtered": return [record.receiver, ...completionRoots(record.after)];
     case "consume-iter": case "consume-hinted": case "consume-next": case "consume-truth": case "consume-stored": case "consume-byte": return [record.receiver, record.result, ...completionRoots(record.after)];
     case "contains-result": case "search-iter": case "search-next": case "search-equal": case "search-truth": return [record.receiver, record.key, ...completionRoots(record.after)];
     case "view-compare-size": return [record.receiver, record.other, ...completionRoots(record.after)];
