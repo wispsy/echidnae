@@ -308,6 +308,16 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                             preceding = 'fresh 40 False\nparked\nparked True True 2 3 6 False\n'
                             stop_restart(parked_frame, busy, marker, preceding,
                                          'parked-coroutine-frame-offline-stop-restart')
+                            async_descriptor = next(case for case in selected_cases
+                                                     if case['id'] == 'async-coroutine-type-method-descriptors')
+                            marker = 'native coroutine descriptor handler active'
+                            busy = async_descriptor['source'].replace(
+                                "            print('caught', str(error))",
+                                f"            print('{marker}')\n            while True: pass",
+                            )
+                            preceding, _, _ = async_descriptor['stdout'].partition('caught via descriptor\n')
+                            stop_restart(async_descriptor, busy, marker, preceding,
+                                         'native-coroutine-descriptor-offline-stop-restart')
                         return {'schema_version': 1, 'suite': f'interpreter-{checkpoint}-offline/1',
                                 'installed_distribution_required': require_installed, 'package_origin': str(package),
                                 'corpus_sha256': hashlib.sha256(corpus_path.read_bytes()).hexdigest(),
