@@ -47,7 +47,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   const viewSliceBound = record => record?.kind === "slice-index" &&
     record.operation === "set" && values.isView(record.receiver);
   const setSourceAcquisition = record => ["set-scan-iter", "set-match-iter"].includes(record?.kind) ||
-    record?.kind === "consume-iter" && record.after?.kind === "set-update-source" ||
+    record?.kind === "consume-iter" && ["set-update-source", "set-symmetric-operand"].includes(record.after?.kind) ||
     record?.kind === "view-set-iter" && record.after?.kind === "set-difference-source";
   const mathSlotCall = (callable, site, after, depth) => {
     if (!classes.callable(callable))
@@ -1935,9 +1935,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           return unaryTask("bytearray-slice-invalid", current.receiver, site, current.after.after);
       }
       if (current.kind === "set-key-hash" && value.name === "TypeError" && !value.type) {
-        if (current.operation === "discard") {
+        if (current.formatError) {
           state.temporaries.push(value, current.key);
-          return exceptionString(value, site, continuation("set-discard-invalid-key", {
+          return exceptionString(value, site, continuation("set-key-error-message", {
             receiver: current.key, after: current.after,
           }), current.depth);
         }
@@ -3078,6 +3078,14 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         completion.depth, completion.returnResult);
     if (completion?.kind === "set-difference-filtered")
       return updateViewSet(completion.receiver, value, "discard", false, site, completion.after, completion.depth);
+    if (completion?.kind === "set-symmetric-operand") {
+      const {receiver, update, after, depth} = completion;
+      if (update) return updateViewSet(receiver, value, "toggle", false, site,
+        continuation("discard-set-result", {after}), depth);
+      const result = receiver.frozen ? values.newSet(true, value.storage) : value;
+      return updateViewSet(result, receiver, "toggle", false, site, after, depth);
+    }
+    if (completion?.kind === "discard-set-result") return valueTask(null, site, completion.after);
     if (completion?.kind === "set-intersection-commit")
       return valueTask(values.replaceSetContents(completion.receiver, value), site, completion.after);
     if (completion?.kind === "set-scan-iter") return setScanNext({...completion, iterator: value}, site);
@@ -3088,8 +3096,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       }), completion.depth);
     if (completion?.kind === "set-scan-probed")
       return value !== completion.expected ? valueTask(false, site, completion.after) : setScanNext(completion, site);
-    if (["set-invalid-key", "set-discard-invalid-key"].includes(completion?.kind)) {
-      const message = completion.kind === "set-discard-invalid-key" ? values.text(value) : value.message;
+    if (["set-invalid-key", "set-key-error-message"].includes(completion?.kind)) {
+      const message = completion.kind === "set-key-error-message" ? values.text(value) : value.message;
       python("TypeError", "cannot use '" + classes.typeOf(completion.receiver).name + "' as a set element (" + message + ")");
     }
     if (completion?.kind === "consume-next") {
@@ -3100,8 +3108,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       }
       if (values.isSet(result)) {
         const stored = continuation("consume-stored", completion);
-        return after?.kind === "set-update-source" ?
-          unaryTask("hash", value, site, continuation("set-key-hash", {receiver: result.storage, key: value, depth, after: stored}), depth) :
+        const symmetric = after?.kind === "set-symmetric-operand";
+        return symmetric || after?.kind === "set-update-source" ?
+          unaryTask("hash", value, site, continuation("set-key-hash", {
+            receiver: result.storage, key: value, formatError: symmetric, depth, after: stored,
+          }), depth) :
           dictionaryTask(result.storage, value, site, stored, depth, "set", null);
       }
       if (values.isBinary(result)) return unaryTask("index", value, site, continuation("consume-byte", completion), depth);
@@ -3272,7 +3283,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       const after = continuation("view-set-stored", completion);
       if (completion.operation === "discard" && completion.after?.kind === "set-difference-source")
         return unaryTask("hash", value, site, continuation("set-key-hash", {
-          receiver: completion.result.storage, key: value, operation: "discard", after, depth: completion.depth,
+          receiver: completion.result.storage, key: value, operation: "discard", formatError: true, after, depth: completion.depth,
         }), completion.depth);
       return dictionaryTask(completion.result.storage, value, site, after, completion.depth, completion.operation);
     }
@@ -3776,6 +3787,23 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return updateViewSet(receiver, source, "discard", false, site, next, depth);
     }
     return valueTask(returnResult ? receiver : null, site, after);
+  };
+  const namedSetSymmetricDifference = (name, receiver, args, keywords, site, after, depth) => {
+    const label = values.typeName(receiver) + "." + name + "() ";
+    if (keywords.length) python("TypeError", label + "takes no keyword arguments");
+    if (args.length !== 1) python("TypeError", label + "takes exactly one argument (" + args.length + " given)");
+    const source = args[0], payload = classes.payload(source), update = name === "symmetric_difference_update";
+    const native = values.isSet(payload), dictionary = values.isDict(source);
+    if (update && receiver === payload) return valueTask(values.clearSet(receiver), site, after);
+    if (update && (native || dictionary)) return updateViewSet(receiver, source, "toggle", false, site,
+      continuation("discard-set-result", {after}), depth);
+
+    // Deduplicate an iterable before toggling. A generator can mutate the original receiver while it runs.
+    const finish = continuation("set-symmetric-operand", {receiver, update, after, depth});
+    if (native) return valueTask(values.copySet(payload, false), site, finish);
+    const result = values.newSet(false);
+    return dictionary ? updateViewSet(result, source, "set", false, site, finish, depth) :
+      consumeTask("set-update", source, site, finish, depth, result);
   };
   const setMatchFinish = (record, site) => {
     const {receiver, matches, frozen, after} = record;
@@ -5243,6 +5271,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               nativeOwner === "set" && nativeName === "difference_update") {
             task = namedSetDifference(nativeName, classes.payload(args[0]), args.slice(1), keywords, site, completion, depth); continue;
           }
+          if (["set", "frozenset"].includes(nativeOwner) && nativeName === "symmetric_difference" ||
+              nativeOwner === "set" && nativeName === "symmetric_difference_update") {
+            task = namedSetSymmetricDifference(nativeName, classes.payload(args[0]), args.slice(1), keywords, site, completion, depth); continue;
+          }
           if (nativeOwner === "set" && ["update", "union"].includes(nativeName) || nativeOwner === "frozenset" && nativeName === "union") {
             task = namedSetMerge(nativeName, classes.payload(args[0]), args.slice(1), keywords, site, completion, depth); continue;
           }
@@ -6616,6 +6648,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             }
             if (["difference", "difference_update"].includes(name)) {
               task = namedSetDifference(name, receiver, args, keywords, site, completion, depth); continue;
+            }
+            if (["symmetric_difference", "symmetric_difference_update"].includes(name)) {
+              task = namedSetSymmetricDifference(name, receiver, args, keywords, site, completion, depth); continue;
             }
             if (["update", "union"].includes(name)) {
               task = namedSetMerge(name, receiver, args, keywords, site, completion, depth); continue;

@@ -324,3 +324,43 @@ test('set difference update preserves partial removals and cleans up after error
   assert.equal(result.stdout, "True [3]\n'int' object is not iterable\n0\n");
   closed(result);
 });
+
+test('symmetric difference stages distinct operand keys before updating a receiver', async () => {
+  const source = 'data={1,2}; alias=data\n' +
+    'def keys():\n data.add(4); yield 2; yield 2\n print(sorted(data)); yield 3\n' +
+    'print(data.symmetric_difference_update(keys()),data is alias,sorted(alias))\n' +
+    'def broken():\n yield 1; raise ValueError("failed")\n' +
+    'try: data.symmetric_difference_update(broken())\nexcept ValueError: print(sorted(data))\n' +
+    'print(sorted(data.symmetric_difference([3,3,7])),sorted(data))\n';
+  const result = await run(source);
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, '[1, 2, 4]\nNone True [1, 3, 4]\n[1, 3, 4]\n[1, 4, 7] [1, 3, 4]\n');
+  closed(result);
+});
+
+test('staged symmetric difference survives collection and releases an interrupted operand', async () => {
+  const source = 'data={1,2}\ndef keys():\n yield 2\n print("entered"); yield 3\n' +
+    'print(sorted(data.symmetric_difference(keys())))\n';
+  const {registry} = await compileSourceModules([unit(source)], profile);
+  try {
+    for (const cancel of [false, true]) {
+      const session = new ModuleSession(registry);
+      let output = '', cancelled = false;
+      session.context.begin({shouldCancel: () => cancelled}, text => { output += text; });
+      const execution = Execution.modules(session.context);
+      try {
+        while (execution.state !== 'completed') {
+          execution.advance();
+          session.memory.collect([], {cleanup: true});
+          if (cancel && output === 'entered\n') {
+            cancelled = true;
+            assert.throws(() => execution.advance(), {code: 'CANCELLED'});
+            break;
+          }
+        }
+        assert.equal(output, cancel ? 'entered\n' : 'entered\n[1, 3]\n');
+      } finally { execution.close(); session.context.finish(); session.close(); }
+      closed({closed: session.stats()});
+    }
+  } finally { registry.close(); }
+});
