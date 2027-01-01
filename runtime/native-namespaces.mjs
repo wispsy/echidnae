@@ -34,6 +34,19 @@ export const NATIVE_NAMESPACES = Object.freeze({
     ["__cause__","getset_descriptor"],
     ["__doc__","value",{"type":"text","value":"Common base class for all exceptions"}],
   ],
+  "BaseExceptionGroup": [
+    ["__new__","builtin_function_or_method"],
+    ["__repr__","wrapper_descriptor"],
+    ["__str__","wrapper_descriptor"],
+    ["__init__","wrapper_descriptor"],
+    ["__class_getitem__","classmethod_descriptor"],
+    ["derive","method_descriptor"],
+    ["split","method_descriptor"],
+    ["subgroup","method_descriptor"],
+    ["message","member_descriptor"],
+    ["exceptions","member_descriptor"],
+    ["__doc__","value",{"type":"text","value":"A combination of multiple unrelated exceptions."}],
+  ],
   "BufferError": [
     ["__new__","builtin_function_or_method"],
     ["__doc__","value",{"type":"text","value":"Buffer error."}],
@@ -41,6 +54,11 @@ export const NATIVE_NAMESPACES = Object.freeze({
   "Exception": [
     ["__new__","builtin_function_or_method"],
     ["__doc__","value",{"type":"text","value":"Common base class for all non-exit exceptions."}],
+  ],
+  "ExceptionGroup": [
+    ["__module__","value",{"type":"text","value":"builtins"}],
+    ["__weakref__","getset_descriptor"],
+    ["__doc__","value",{"type":"none"}],
   ],
   "FrameLocalsProxy": [
     ["__new__","builtin_function_or_method"],
@@ -96,6 +114,10 @@ export const NATIVE_NAMESPACES = Object.freeze({
   "KeyError": [
     ["__str__","wrapper_descriptor"],
     ["__doc__","value",{"type":"text","value":"Mapping key not found."}],
+  ],
+  "KeyboardInterrupt": [
+    ["__new__","builtin_function_or_method"],
+    ["__doc__","value",{"type":"text","value":"Program interrupted by user."}],
   ],
   "LookupError": [
     ["__new__","builtin_function_or_method"],
@@ -1493,7 +1515,7 @@ export const NATIVE_NAMESPACES = Object.freeze({
     ["__doc__","value",{"type":"text","value":"The zip object yields n-length tuples, where n is the number of\niterables passed as positional arguments to zip().  The i-th element\nin every tuple comes from the i-th iterable argument to zip().  This\ncontinues until the shortest argument is exhausted.\n\nIf strict is true and one of the arguments is exhausted before the\nothers, raise a ValueError.\n\n   >>> list(zip('abcdefg', range(3), range(4)))\n   [('a', 0, 0), ('b', 1, 1), ('c', 2, 2)]"}],
   ],
 });
-export const NATIVE_DOC_COPIES = Object.freeze(["ArithmeticError", "AssertionError", "AttributeError", "BaseException", "BufferError", "Exception", "GeneratorExit", "ImportError", "IndentationError", "IndexError", "KeyError", "LookupError", "ModuleNotFoundError", "NameError", "NoneType", "NotImplementedType", "OverflowError", "RecursionError", "RuntimeError", "StopAsyncIteration", "StopIteration", "SyntaxError", "SystemError", "TabError", "TypeError", "UnboundLocalError", "UnicodeDecodeError", "UnicodeEncodeError", "UnicodeError", "UnicodeTranslateError", "ValueError", "ZeroDivisionError", "bool", "bytearray", "bytes", "cell", "classmethod", "code", "complex", "dict", "ellipsis", "enumerate", "filter", "float", "frozenset", "function", "int", "list", "map", "mappingproxy", "memoryview", "method", "module", "object", "property", "range", "reversed", "set", "slice", "staticmethod", "str", "super", "traceback", "tuple", "type", "zip"]);
+export const NATIVE_DOC_COPIES = Object.freeze(["ArithmeticError", "AssertionError", "AttributeError", "BaseException", "BaseExceptionGroup", "BufferError", "Exception", "GeneratorExit", "ImportError", "IndentationError", "IndexError", "KeyError", "KeyboardInterrupt", "LookupError", "ModuleNotFoundError", "NameError", "NoneType", "NotImplementedType", "OverflowError", "RecursionError", "RuntimeError", "StopAsyncIteration", "StopIteration", "SyntaxError", "SystemError", "TabError", "TypeError", "UnboundLocalError", "UnicodeDecodeError", "UnicodeEncodeError", "UnicodeError", "UnicodeTranslateError", "ValueError", "ZeroDivisionError", "bool", "bytearray", "bytes", "cell", "classmethod", "code", "complex", "dict", "ellipsis", "enumerate", "filter", "float", "frozenset", "function", "int", "list", "map", "mappingproxy", "memoryview", "method", "module", "object", "property", "range", "reversed", "set", "slice", "staticmethod", "str", "super", "traceback", "tuple", "type", "zip"]);
 export const NATIVE_CALLABLE_DOCS = Object.freeze({
   "ArithmeticError.__new__": "Create and return a new object.  See help(type) for accurate signature.",
   "AssertionError.__new__": "Create and return a new object.  See help(type) for accurate signature.",
@@ -1516,8 +1538,19 @@ export const NATIVE_CALLABLE_DOCS = Object.freeze({
   "BaseException.__traceback__": null,
   "BaseException.__context__": null,
   "BaseException.__cause__": null,
+  "BaseExceptionGroup.__new__": "Create and return a new object.  See help(type) for accurate signature.",
+  "BaseExceptionGroup.__repr__": "Return repr(self).",
+  "BaseExceptionGroup.__str__": "Return str(self).",
+  "BaseExceptionGroup.__init__": "Initialize self.  See help(type(self)) for accurate signature.",
+  "BaseExceptionGroup.__class_getitem__": "Exception groups are generic over the type of their contained exceptions",
+  "BaseExceptionGroup.derive": null,
+  "BaseExceptionGroup.split": null,
+  "BaseExceptionGroup.subgroup": null,
+  "BaseExceptionGroup.message": "exception message",
+  "BaseExceptionGroup.exceptions": "nested exceptions",
   "BufferError.__new__": "Create and return a new object.  See help(type) for accurate signature.",
   "Exception.__new__": "Create and return a new object.  See help(type) for accurate signature.",
+  "ExceptionGroup.__weakref__": "list of weak references to the object",
   "FrameLocalsProxy.__new__": "Create and return a new object.  See help(type) for accurate signature.",
   "FrameLocalsProxy.__repr__": "Return repr(self).",
   "FrameLocalsProxy.__lt__": "Return self<value.",
@@ -1554,6 +1587,7 @@ export const NATIVE_CALLABLE_DOCS = Object.freeze({
   "ImportError.name_from": "name imported from module",
   "IndexError.__new__": "Create and return a new object.  See help(type) for accurate signature.",
   "KeyError.__str__": "Return str(self).",
+  "KeyboardInterrupt.__new__": "Create and return a new object.  See help(type) for accurate signature.",
   "LookupError.__new__": "Create and return a new object.  See help(type) for accurate signature.",
   "NameError.__init__": "Initialize self.  See help(type(self)) for accurate signature.",
   "NameError.name": "name",
@@ -2755,6 +2789,14 @@ export const NATIVE_CALLABLE_SIGNATURES = Object.freeze({
   "BaseException.__setstate__": "($self, state, /)",
   "BaseException.with_traceback": "($self, tb, /)",
   "BaseException.add_note": "($self, note, /)",
+  "BaseExceptionGroup.__new__": "($type, *args, **kwargs)",
+  "BaseExceptionGroup.__repr__": "($self, /)",
+  "BaseExceptionGroup.__str__": "($self, /)",
+  "BaseExceptionGroup.__init__": "($self, /, *args, **kwargs)",
+  "BaseExceptionGroup.__class_getitem__": "($type, object, /)",
+  "BaseExceptionGroup.derive": "($self, excs, /)",
+  "BaseExceptionGroup.split": "($self, matcher_value, /)",
+  "BaseExceptionGroup.subgroup": "($self, matcher_value, /)",
   "BufferError.__new__": "($type, *args, **kwargs)",
   "Exception.__new__": "($type, *args, **kwargs)",
   "FrameLocalsProxy.__new__": "($type, *args, **kwargs)",
@@ -2789,6 +2831,7 @@ export const NATIVE_CALLABLE_SIGNATURES = Object.freeze({
   "ImportError.__reduce__": "($self, /)",
   "IndexError.__new__": "($type, *args, **kwargs)",
   "KeyError.__str__": "($self, /)",
+  "KeyboardInterrupt.__new__": "($type, *args, **kwargs)",
   "LookupError.__new__": "($type, *args, **kwargs)",
   "NameError.__init__": "($self, /, *args, **kwargs)",
   "NoneType.__new__": "($type, *args, **kwargs)",

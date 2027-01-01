@@ -220,9 +220,12 @@ export const EXCEPTIONS = Object.freeze({
   SyntaxError: "Exception", IndentationError: "SyntaxError", TabError: "IndentationError",
   NameError: "Exception", UnboundLocalError: "NameError", RuntimeError: "Exception", SystemError: "Exception",
   RecursionError: "RuntimeError", StopIteration: "Exception", StopAsyncIteration: "Exception", AttributeError: "Exception",
-  ImportError: "Exception", ModuleNotFoundError: "ImportError"
+  ImportError: "Exception", ModuleNotFoundError: "ImportError", KeyboardInterrupt: "BaseException",
+  BaseExceptionGroup: "BaseException", ExceptionGroup: "BaseExceptionGroup"
 });
+export const EXCEPTION_GROUP_TYPES = Object.freeze(["BaseExceptionGroup", "ExceptionGroup"]);
 export function matchesException(name, expected) {
+  if (name === "ExceptionGroup" && expected === "Exception") return true;
   for (let current = name; current; current = EXCEPTIONS[current]) if (expected === current) return true;
   return false;
 }
@@ -232,18 +235,21 @@ export function isException(value, name) {
 // Generic native bases share BaseException storage. Adopted structured bases
 // below keep their distinct solid layouts for multiple-inheritance checks.
 export const GENERIC_EXCEPTION_BASES = Object.freeze(Object.keys(EXCEPTIONS).filter(name =>
-  !["StopIteration", "AttributeError", "ImportError", "ModuleNotFoundError", "NameError", "UnboundLocalError", "SyntaxError", "IndentationError", "TabError", "UnicodeEncodeError", "UnicodeDecodeError", "UnicodeTranslateError"].includes(name)));
+  !["StopIteration", "AttributeError", "ImportError", "ModuleNotFoundError", "NameError", "UnboundLocalError", "SyntaxError", "IndentationError", "TabError", "UnicodeEncodeError", "UnicodeDecodeError", "UnicodeTranslateError", ...EXCEPTION_GROUP_TYPES].includes(name)));
 const SYNTAX_FIELDS = Object.freeze(["msg", "filename", "lineno", "offset", "text", "end_lineno", "end_offset", "print_file_and_line", "_metadata"]);
+const GROUP_FIELDS = Object.freeze(["message", "exceptions"]);
 export const EXCEPTION_FIELDS = Object.freeze({NameError: Object.freeze(["name"]), UnboundLocalError: Object.freeze(["name"]),
   AttributeError: Object.freeze(["name", "obj"]), ImportError: Object.freeze(["msg", "name", "path", "name_from"]),
   ModuleNotFoundError: Object.freeze(["msg", "name", "path", "name_from"]),
   UnicodeTranslateError: Object.freeze(["encoding", "object", "start", "end", "reason"]),
   UnicodeEncodeError: Object.freeze(["encoding", "object", "start", "end", "reason"]),
   UnicodeDecodeError: Object.freeze(["encoding", "object", "start", "end", "reason"]),
-  SyntaxError: SYNTAX_FIELDS, IndentationError: SYNTAX_FIELDS, TabError: SYNTAX_FIELDS});
+  SyntaxError: SYNTAX_FIELDS, IndentationError: SYNTAX_FIELDS, TabError: SYNTAX_FIELDS,
+  BaseExceptionGroup: GROUP_FIELDS, ExceptionGroup: GROUP_FIELDS});
 export const EXCEPTION_LAYOUTS = Object.freeze({...Object.fromEntries(GENERIC_EXCEPTION_BASES.map(name => [name, "BaseException"])),
   NameError: "NameError", UnboundLocalError: "NameError", AttributeError: "AttributeError", ImportError: "ImportError", ModuleNotFoundError: "ImportError", StopIteration: "StopIteration",
-  SyntaxError: "SyntaxError", IndentationError: "SyntaxError", TabError: "SyntaxError", UnicodeTranslateError: "UnicodeTranslateError", UnicodeEncodeError: "UnicodeEncodeError", UnicodeDecodeError: "UnicodeDecodeError"});
+  SyntaxError: "SyntaxError", IndentationError: "SyntaxError", TabError: "SyntaxError", UnicodeTranslateError: "UnicodeTranslateError", UnicodeEncodeError: "UnicodeEncodeError", UnicodeDecodeError: "UnicodeDecodeError",
+  BaseExceptionGroup: "BaseExceptionGroup", ExceptionGroup: "BaseExceptionGroup"});
 export const EXCEPTION_BASES = Object.freeze(Object.keys(EXCEPTION_LAYOUTS));
 
 // The source-visible builtin namespace contains only adopted capabilities.

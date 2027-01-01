@@ -87,6 +87,23 @@ print(make().throw(Error))
 `, 'entered\nTrue\n');
 });
 
+test('exception group child storage retains a cycle after public args are replaced', async () => {
+  await lifetime(`
+def build():
+    leaf = ValueError('leaf')
+    group = ExceptionGroup('group', [leaf])
+    leaf.args = (group,)
+    group.args = ()
+    return group
+
+def use(group):
+    print("entered")
+    print(group.exceptions[0].args[0] is group, group.args == ())
+
+use(build())
+`, 'entered\nTrue True\n');
+});
+
 for (const phase of ['hash', 'equal', 'truth']) test('native key ' + phase + ' retains detached mutation operands across parked collection and interruption', async () => {
   const setup = 'def make():\n value=[7]\n return lambda:value\ntarget=make().__closure__[0]\n';
   const source = phase === 'hash' ? setup + 'class Key(str):\n def __hash__(self):\n  global target\n  target=None\n  print("entered")\n  raise ValueError("suppressed")\nkey=Key("cell_contents")\ntry: setattr(target,key,[9])\nexcept AttributeError as e:\n key.error=e\n e.obj.cell_contents.append(e)\n e.args=()\n print(e.name is key,e.obj.cell_contents[0],e.obj.cell_contents[1] is e,e.__context__ is None)\n' :

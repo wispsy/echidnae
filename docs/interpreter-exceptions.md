@@ -690,3 +690,20 @@ Fresh npm and offline wheel checks compare the selected messages, notes, and
 source frames with CPython. Custom formatting callbacks and other native
 message families remain under
 [#124](https://github.com/wispsy/echidnae/issues/124).
+
+## Native exception group construction
+
+Classes-source/1 supports positional `BaseExceptionGroup(message, exceptions)`
+and `ExceptionGroup(message, exceptions)` for exact lists and tuples. The
+constructor preserves the message object and original args, and exposes an
+immutable tuple of children. A tuple input is reused. A list is copied so
+subsequent list mutation cannot change the group. A BaseExceptionGroup with
+only ordinary exceptions selects ExceptionGroup. A group holding a base
+exception such as KeyboardInterrupt remains a BaseExceptionGroup and is
+excluded from ordinary Exception handlers.
+
+The message and child attributes are read-only. Changing args preserves both
+fields and the native message text. Nested groups, regular exception matching,
+and note and traceback storage use the existing owned exception machinery.
+Subclass construction, other child sequences, partitioning, `except*` and the
+representation of groups with malformed replacement args remain under #124.
