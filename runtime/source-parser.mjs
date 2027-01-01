@@ -1199,7 +1199,6 @@ class Parser {
         const message = "cannot have both 'except' and 'except*' on the same 'try'";
         this.fail(message, clause, "SYNTAX", undefined, this.diagnostic(message, clause.span));
       }
-      if (star && handlers.length) this.unsupported("Multiple except* clauses require the grouped clause stage.", clause);
       starred = star;
       const type = this.at(":") || this.kind("newline") ? null : this.expressionList();
       if (starred && type === null) {

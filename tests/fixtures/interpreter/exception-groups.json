@@ -6,7 +6,8 @@
   "implemented_stages": [
     "LA567",
     "LA570",
-    "LA573"
+    "LA573",
+    "LA576"
   ],
   "cases": [
     {
@@ -43,7 +44,7 @@
     },
     {
       "id": "clause-order-and-finally",
-      "stage": "ExceptStar",
+      "stage": "LA576",
       "owner": "#124",
       "boundary": "Clauses test only the remainder and finally runs once after partition processing.",
       "source": "def select(tag, cls):\n    print(\"select\", tag)\n    return cls\ntry:\n    raise ExceptionGroup(\"group\", [ValueError(\"v\"), TypeError(\"t\")])\nexcept* select(\"first\", ValueError) as matched:\n    print(\"first\", matched.exceptions[0].args[0])\nexcept* select(\"second\", (ValueError, TypeError)) as matched:\n    print(\"second\", len(matched.exceptions), matched.exceptions[0].args[0])\nfinally:\n    print(\"finally\")\n",
@@ -51,7 +52,7 @@
     },
     {
       "id": "bare-reraise-restores-shape",
-      "stage": "ExceptStar",
+      "stage": "LA576",
       "owner": "#124",
       "boundary": "A bare reraise merges with unhandled leaves in the original tree order.",
       "source": "value, bad, key = ValueError(\"v\"), TypeError(\"t\"), KeyError(\"k\")\noriginal = ExceptionGroup(\"outer\", [ExceptionGroup(\"inner\", [value, bad]), key])\ntry:\n    try: raise original\n    except* ValueError: raise\n    except* TypeError: pass\nexcept ExceptionGroup as merged:\n    print(merged.message, merged.exceptions[0].message)\n    print(merged.exceptions[0].exceptions[0] is value, merged.exceptions[1] is key)\n",
@@ -67,7 +68,7 @@
     },
     {
       "id": "later-clauses-skip-new-errors",
-      "stage": "ExceptStar",
+      "stage": "LA576",
       "owner": "#124",
       "boundary": "Exceptions raised by one handler are held for merge instead of fed to later clauses.",
       "source": "try:\n    try: raise ExceptionGroup(\"group\", [ValueError(), TypeError()])\n    except* ValueError: raise TypeError(\"new\")\n    except* TypeError as matched: print(\"matched\", len(matched.exceptions), matched.exceptions[0].args)\nexcept TypeError as replacement:\n    print(\"escaped\", replacement.args[0])\n",
@@ -151,6 +152,42 @@
       "stage": "LA573",
       "source": "def consume():\n    try:\n        raise ValueError('one')\n    except* ValueError:\n        for item in range(3):\n            if item == 0:\n                continue\n            print(item)\n            break\n        def outside_handler():\n            return 7\n        print(outside_handler())\nconsume()\n",
       "stdout": "1\n7\n"
+    },
+    {
+      "id": "multiple-star-exhausted-selectors",
+      "stage": "LA576",
+      "source": "def selector():\n    print('late selector')\n    return TypeError\ndef active():\n    try: raise\n    except RuntimeError: print('no active exception')\n    except ExceptionGroup as error: print(error.exceptions[0].args[0])\n\ntry:\n    raise ValueError('selected')\nexcept* ValueError as bound:\n    active()\nexcept* selector():\n    print('unexpected handler')\nfinally:\n    active()\ntry: bound\nexcept NameError: print('alias cleared')\n",
+      "stdout": "selected\nlate selector\nno active exception\nalias cleared\n"
+    },
+    {
+      "id": "multiple-star-selector-failure-keeps-active-match",
+      "stage": "LA576",
+      "source": "first, second = ValueError('first'), TypeError('second')\ndef fail():\n    raise LookupError('selector')\ntry:\n    try:\n        raise ExceptionGroup('source', [first, second])\n    except* ValueError:\n        raise RuntimeError('earlier handler')\n    except* ():\n        print('unexpected empty match')\n    except* fail():\n        print('unexpected handler')\n    finally:\n        print('finally')\nexcept LookupError as error:\n    print(error.args[0], error.__context__.exceptions[0] is first)\n",
+      "stdout": "finally\nselector True\n"
+    },
+    {
+      "id": "multiple-star-rejects-invalid-exhausted-selector",
+      "stage": "LA576",
+      "source": "try:\n    try: raise ValueError('leaf')\n    except* ValueError: pass\n    except* (int, ExceptionGroup): pass\nexcept TypeError as error:\n    print(error.args[0])\n    print(type(error.__context__).__name__)\n",
+      "stdout": "catching classes that do not inherit from BaseException is not allowed\nExceptionGroup\n"
+    },
+    {
+      "id": "multiple-star-reraised-shape-and-new-order",
+      "stage": "LA576",
+      "source": "first = ValueError('first')\nsecond = TypeError('second')\nthird = KeyError('third')\nfourth = NameError('fourth')\nleftover = LookupError('leftover')\noriginal = ExceptionGroup('outer', [first, ExceptionGroup('inner', [second, third, first]), fourth, leftover])\noriginal.add_note('root')\ntry:\n    try: raise original\n    except* ValueError:\n        raise\n    except* TypeError:\n        raise RuntimeError('new first')\n    except* KeyError:\n        raise\n    except* NameError as selected:\n        raise selected\nexcept ExceptionGroup as result:\n    failure, explicit, projection = result.exceptions\n    print(result.message == '', failure.args[0], failure.__context__.exceptions[0].exceptions[0] is second)\n    print(explicit.exceptions[0] is fourth)\n    print(projection.message, projection.__notes__, projection.__traceback__ is original.__traceback__)\n    print(projection.exceptions[0] is first, projection.exceptions[2] is leftover)\n    inner = projection.exceptions[1]\n    print(inner.message, inner.exceptions[0] is third, inner.exceptions[1] is first)\n",
+      "stdout": "True new first True\nTrue\nouter ['root'] True\nTrue True\ninner True True\n"
+    },
+    {
+      "id": "multiple-star-mutation-distinguishes-reraise",
+      "stage": "LA576",
+      "source": "leaf = ValueError('leaf')\nrest = TypeError('rest')\noriginal = ExceptionGroup('source', [leaf, rest])\ncause = LookupError('changed')\ntry:\n    try: raise original\n    except* ValueError as selected:\n        selected.__cause__ = cause\n        raise\n    except* NameError: pass\nexcept ExceptionGroup as error:\n    changed, remainder = error.exceptions\n    print(error.message == '', changed.__cause__ is cause)\n    print(changed.exceptions[0] is leaf, remainder.exceptions[0] is rest)\n",
+      "stdout": "True True\nTrue True\n"
+    },
+    {
+      "id": "multiple-star-reraise-mixed-base-group",
+      "stage": "LA576",
+      "source": "leaf = ValueError('leaf')\nstop = KeyboardInterrupt('stop')\ntry:\n    try: raise BaseExceptionGroup('mixed', [leaf, stop])\n    except* Exception: pass\n    except* KeyboardInterrupt: raise\nexcept BaseExceptionGroup as propagated:\n    print(type(propagated).__name__, propagated.message, propagated.exceptions[0] is stop)\ntry:\n    try: raise leaf\n    except* ValueError: raise\n    except* Exception: pass\nexcept ExceptionGroup as wrapped:\n    print(wrapped.message == '', wrapped.exceptions[0] is leaf)\n",
+      "stdout": "BaseExceptionGroup mixed True\nTrue True\n"
     }
   ]
 }

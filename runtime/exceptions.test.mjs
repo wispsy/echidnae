@@ -149,6 +149,28 @@ run()
 `, 'entered\nmatched\nremaining\n');
 });
 
+test('a later parked except-star handler retains prior failures and the remaining subgroup', async () => {
+  await lifetime(`
+def run():
+    try:
+        try:
+            raise ExceptionGroup('group', [ValueError('first'), TypeError('second'), KeyError('rest')])
+        except* ValueError:
+            raise RuntimeError('new')
+        except* TypeError as selected:
+            print('entered')
+            print(selected.exceptions[0].args[0])
+        except* NameError:
+            print('unexpected')
+    except ExceptionGroup as outcome:
+        failure, remaining = outcome.exceptions
+        print(failure.args[0], failure.__context__.exceptions[0].args[0])
+        print(remaining.exceptions[0].args[0])
+
+run()
+`, 'entered\nsecond\nnew first\nrest\n');
+});
+
 test('except-star syntax rejects mixed clauses and control transfers leaving its handler', () => {
   const control = "'break', 'continue' and 'return' cannot appear in an except* block";
   const invalid = [
