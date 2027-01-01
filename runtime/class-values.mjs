@@ -8,6 +8,7 @@ import {isPythonIdentifier} from "./source-identifiers.mjs";
 export const NATIVE_SUBCLASS_BASES = Object.freeze(["int", "float", "complex", "str", "bytes", "tuple", "frozenset", "list", "dict", "set", "bytearray", "property", "staticmethod", "classmethod", "module", "super", ...EXCEPTION_BASES]);
 export const CONTAINER_METHODS = Object.freeze({
   list: Object.freeze(["copy", "clear", "reverse", "insert", "pop", "count", "index", "extend", "remove", "sort"]),
+  bytearray: Object.freeze(["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"]),
   tuple: Object.freeze(["count", "index"]),
   dict: Object.freeze(["get", "setdefault", "pop", "keys", "values", "items", "copy", "clear", "popitem", "update"]),
   str: Object.freeze(["strip", "lstrip", "rstrip", "find", "replace", "split", "join", "format", "format_map", "startswith", "endswith"]),
@@ -17,7 +18,9 @@ export const ASYNC_FUNCTION_METHODS = Object.freeze({
   coroutine: Object.freeze(["__await__", "send", "throw", "close"]),
   async_generator: Object.freeze(["__aiter__", "__anext__", "asend", "athrow", "aclose"]),
 });
-export const CONTAINER_METHOD_NAMES = new Set(Object.values(CONTAINER_METHODS).flat());
+// These names use binary-specific lookup to preserve baseline work accounting.
+export const BYTEARRAY_LOOKUP_METHODS = new Set(["append", "resize"]);
+export const CONTAINER_METHOD_NAMES = new Set(Object.values(CONTAINER_METHODS).flat().filter(name => !BYTEARRAY_LOOKUP_METHODS.has(name)));
 export const CLASS_LIMITS = Object.freeze({bases: 16, mro: 64, attributes: 128, name: 256});
 const ABC_NATIVE_TYPES = Object.freeze({
   sequence: new Set(["list", "tuple", "range", "str", "bytes", "bytearray", "memoryview"]),
@@ -1426,7 +1429,7 @@ export class ClassRuntime {
     if (owner === "bytearray" && key === "__alloc__") return "#117";
     if (key === "__length_hint__") return ["reversed", "list_reverseiterator"].includes(owner) ? "#116" : "#120";
     if (key === "__reversed__" || owner === "range" && key === "__hash__") return "#116";
-    if (["int", "float"].includes(owner) && ["__trunc__", "__floor__", "__ceil__"].includes(key)) return "#184";
+    if (["int", "float"].includes(owner) && key === "__trunc__") return "#184";
     if (["str", "bytes", "bytearray"].includes(owner) && ["__mod__", "__rmod__"].includes(key)) return "#127";
     if (["__repr__", "__str__", "__format__"].includes(key)) return "#127";
     if (["__reduce__", "__reduce_ex__", "__getstate__", "__sizeof__"].includes(key)) return "#126";
@@ -1824,7 +1827,8 @@ export class ClassRuntime {
     return null;
   }
   hasNativeProtocol(receiver, name) {
-    return (NATIVE_PROTOCOL_KEYS.includes(name) || CONTAINER_METHOD_NAMES.has(name) && CONTAINER_METHODS[this.values.typeName(this.payload(receiver))]?.includes(name)) && !this.isType(receiver) && !this.protocolObject(receiver) &&
+    return (NATIVE_PROTOCOL_KEYS.includes(name) || BYTEARRAY_LOOKUP_METHODS.has(name) && this.values.isBinary(receiver) && receiver.mutable ||
+      CONTAINER_METHOD_NAMES.has(name) && CONTAINER_METHODS[this.values.typeName(this.payload(receiver))]?.includes(name)) && !this.isType(receiver) && !this.protocolObject(receiver) &&
       !(receiver instanceof FunctionValue || receiver instanceof MethodWrapperValue || receiver instanceof SuperValue) && this.mro(this.typeOf(receiver)).some(base =>
         NATIVE_NAMESPACES[base.root ? "object" : base.name]?.some(entry => entry[0] === name));
   }

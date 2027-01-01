@@ -410,6 +410,13 @@ export function completion(kind, fields = {}) {
       depthCheck(record.depth); break;
     case "format-result": record = {kind, receiver: fields.receiver, slot: fields.slot, after}; break;
     case "float-format-result": record = {kind, spec: fields.spec, after}; break;
+    case "math-bound-slot": record = {kind, after, depth: fields.depth}; depthCheck(record.depth); break;
+    case "math-real-result": record = {kind, name: fields.name, slot: fields.slot, receiverType: fields.receiverType, after}; break;
+    case "random-index": record = {kind, after}; break;
+    case "bytearray-index": record = {kind, receiver: fields.receiver, name: fields.name, index: fields.index ?? null, after}; break;
+    case "bytearray-extend": record = {kind, receiver: fields.receiver, after}; break;
+    case "bytearray-insert-index":
+      record = {kind, receiver: fields.receiver, item: fields.item, depth: fields.depth, after}; depthCheck(record.depth); break;
     case "template-repr":
       record = {kind, receiver: fields.receiver, first: fields.first ?? null, depth: fields.depth, after};
       depthCheck(record.depth); break;
@@ -629,6 +636,10 @@ function visit(record) {
     case "proxy-repr": case "relay": case "subclass-result": case "protocol-result": case "optional-truth": case "format-result": case "index-result": case "item-result": return [record.receiver, ...completionRoots(record.after)];
     case "native-method-compare": return [record.receiver, record.other, ...completionRoots(record.after)];
     case "float-format-result": return [record.spec, ...completionRoots(record.after)];
+    case "math-bound-slot": case "math-real-result": case "random-index": return completionRoots(record.after);
+    case "bytearray-index": return [record.receiver, record.index, ...completionRoots(record.after)];
+    case "bytearray-extend": return [record.receiver, ...completionRoots(record.after)];
+    case "bytearray-insert-index": return [record.receiver, record.item, ...completionRoots(record.after)];
     case "property-diagnostic": return [record.receiver, record.target, record.name, record.qualification, record.renderedName, ...completionRoots(record.after)];
     case "abstract-lookup": case "abstract-truth":
     case "hash-result": case "vars-result": case "property-name": case "dir-result": case "dir-iter": case "dir-sort":
