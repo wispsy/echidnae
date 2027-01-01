@@ -19,7 +19,8 @@ from interpreter_browser_smoke import EXAMPLE, Handler, Server
 ROOT = Path(__file__).resolve().parents[1]
 
 
-def smoke(require_installed=False, containers=False, exceptions=False, syntax_errors=False, tracebacks=False, traceback_descriptors=False, traceback_chains=False):
+def smoke(require_installed=False, containers=False, exceptions=False, syntax_errors=False, tracebacks=False,
+          traceback_descriptors=False, traceback_chains=False, *, async_iteration=False):
     package = Path(echidnae.python.__file__).resolve()
     if require_installed:
         assert not package.is_relative_to(ROOT), 'This check requires an isolated installed distribution.'
@@ -27,6 +28,8 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
     feature = 'syntax-errors' if syntax_errors else 'exceptions' if exceptions else 'practical-containers' if containers else 'object-integration'
     if traceback_chains:
         feature = 'traceback-chains'
+    if async_iteration:
+        feature = 'coroutines'
     corpus_path = ROOT / f'tests/fixtures/interpreter/{feature}.json'
     corpus = json.loads(corpus_path.read_bytes())
     example = (ROOT / ('examples/interpreter_generated_syntax.py' if syntax_errors else 'examples/interpreter_native_exceptions.py' if exceptions else 'examples/interpreter_containers.py' if containers else 'examples/interpreter_object_integration.py')).read_text(encoding='utf-8')
@@ -66,6 +69,38 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                     context.set_offline(True)
                     page.reload()
                     ready()
+                    if async_iteration:
+                        iterations = [case for case in corpus['cases'] if case['id'].startswith('async-for-')]
+                        assert iterations, 'Missing async iteration fixtures.'
+                        for case in iterations:
+                            run(case['source'], case['stdout'])
+                            records.append({'id': case['id'], 'status': 'pass'})
+                        suspended = next(case for case in iterations if case['id'] == 'async-for-suspended-next-close')
+                        busy = suspended['source'].replace("return (yield 'paused')", "print('next active')\n            while True: pass")
+                        assert busy != suspended['source']
+                        page.fill('#input', busy)
+                        page.evaluate('''() => {
+                            const result = document.querySelector('#result');
+                            const observer = new MutationObserver(() => {
+                                if (!result.textContent.includes('next active')) return;
+                                observer.disconnect();
+                                document.querySelector('#stop').click();
+                            });
+                            observer.observe(result, {childList: true, characterData: true, subtree: true});
+                        }''')
+                        page.click('#run')
+                        page.wait_for_function("()=>document.querySelector('#status').textContent==='Stopped'")
+                        assert page.locator('#result').inner_text() == 'next active\n'
+                        page.click('#restart')
+                        ready()
+                        run(suspended['source'], suspended['stdout'])
+                        assert not errors, errors
+                        records.append({'id': 'async-iteration-offline-stop-restart', 'status': 'pass'})
+                        return {'schema_version': 1, 'suite': 'interpreter-async-iteration-offline/1',
+                                'installed_distribution_required': require_installed, 'package_origin': str(package),
+                                'corpus_sha256': hashlib.sha256(corpus_path.read_bytes()).hexdigest(),
+                                'engine_fingerprint': selected['engine']['fingerprint'], 'cases': records,
+                                'summary': {'pass': len(records), 'fail': 0}}
                     if traceback_chains:
                         for case in corpus['cases']:
                             run(case['source'], case['stdout'], case['error_type'])
@@ -626,9 +661,11 @@ if __name__ == '__main__':
     selection.add_argument('--traceback-chains', action='store_true', help='Accept visible exception predecessors offline.')
     selection.add_argument('--traceback-descriptors', action='store_true', help='Accept selected native traceback descriptors.')
     selection.add_argument('--tracebacks', action='store_true', help='Accept selected ordinary traceback metadata and note export.')
+    selection.add_argument('--async-iteration', action='store_true', help='Accept owned async iteration and stop/restart offline.')
     parser.add_argument('--report', type=Path)
     args = parser.parse_args()
-    report = smoke(args.require_installed, args.containers, args.exceptions, args.syntax_errors, args.tracebacks, args.traceback_descriptors, args.traceback_chains)
+    report = smoke(args.require_installed, args.containers, args.exceptions, args.syntax_errors, args.tracebacks,
+                   args.traceback_descriptors, args.traceback_chains, async_iteration=args.async_iteration)
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')

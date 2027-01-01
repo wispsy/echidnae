@@ -141,6 +141,10 @@ export const NATIVE_NAMESPACES = Object.freeze({
     ["__new__","builtin_function_or_method"],
     ["__doc__","value",{"type":"text","value":"Unspecified run-time error."}],
   ],
+  "StopAsyncIteration": [
+    ["__new__","builtin_function_or_method"],
+    ["__doc__","value",{"type":"text","value":"Signal the end from iterator.__anext__()."}],
+  ],
   "StopIteration": [
     ["__init__","wrapper_descriptor"],
     ["value","member_descriptor"],
@@ -1394,10 +1398,13 @@ export const NATIVE_NAMESPACES = Object.freeze({
     ["__doc__","value",{"type":"text","value":"super() -> same as super(__class__, <first argument>)\nsuper(type) -> unbound super object\nsuper(type, obj) -> bound super object; requires isinstance(obj, type)\nsuper(type, type2) -> bound super object; requires\n    issubclass(type2, type)\nTypical use to call a cooperative superclass method:\nclass C(B):\n    def meth(self, arg):\n        super().meth(arg)\nThis works for class methods too:\nclass C(B):\n    @classmethod\n    def cmeth(cls, arg):\n        super().cmeth(arg)\n"}],
   ],
   "traceback": [
+    ["__new__","builtin_function_or_method"],
+    ["__dir__","method_descriptor"],
     ["tb_frame","member_descriptor"],
     ["tb_lasti","member_descriptor"],
     ["tb_next","getset_descriptor"],
     ["tb_lineno","getset_descriptor"],
+    ["__doc__","value",{"type":"text","value":"Create a new traceback object."}],
   ],
   "tuple": [
     ["__new__","builtin_function_or_method"],
@@ -1486,7 +1493,7 @@ export const NATIVE_NAMESPACES = Object.freeze({
     ["__doc__","value",{"type":"text","value":"The zip object yields n-length tuples, where n is the number of\niterables passed as positional arguments to zip().  The i-th element\nin every tuple comes from the i-th iterable argument to zip().  This\ncontinues until the shortest argument is exhausted.\n\nIf strict is true and one of the arguments is exhausted before the\nothers, raise a ValueError.\n\n   >>> list(zip('abcdefg', range(3), range(4)))\n   [('a', 0, 0), ('b', 1, 1), ('c', 2, 2)]"}],
   ],
 });
-export const NATIVE_DOC_COPIES = Object.freeze(["ArithmeticError", "AssertionError", "AttributeError", "BaseException", "BufferError", "Exception", "GeneratorExit", "ImportError", "IndentationError", "IndexError", "KeyError", "LookupError", "ModuleNotFoundError", "NameError", "NoneType", "NotImplementedType", "OverflowError", "RecursionError", "RuntimeError", "StopIteration", "SyntaxError", "SystemError", "TabError", "TypeError", "UnboundLocalError", "UnicodeDecodeError", "UnicodeEncodeError", "UnicodeError", "UnicodeTranslateError", "ValueError", "ZeroDivisionError", "bool", "bytearray", "bytes", "cell", "classmethod", "code", "complex", "dict", "ellipsis", "enumerate", "filter", "float", "frozenset", "function", "int", "list", "map", "mappingproxy", "memoryview", "method", "module", "object", "property", "range", "reversed", "set", "slice", "staticmethod", "str", "super", "tuple", "type", "zip"]);
+export const NATIVE_DOC_COPIES = Object.freeze(["ArithmeticError", "AssertionError", "AttributeError", "BaseException", "BufferError", "Exception", "GeneratorExit", "ImportError", "IndentationError", "IndexError", "KeyError", "LookupError", "ModuleNotFoundError", "NameError", "NoneType", "NotImplementedType", "OverflowError", "RecursionError", "RuntimeError", "StopAsyncIteration", "StopIteration", "SyntaxError", "SystemError", "TabError", "TypeError", "UnboundLocalError", "UnicodeDecodeError", "UnicodeEncodeError", "UnicodeError", "UnicodeTranslateError", "ValueError", "ZeroDivisionError", "bool", "bytearray", "bytes", "cell", "classmethod", "code", "complex", "dict", "ellipsis", "enumerate", "filter", "float", "frozenset", "function", "int", "list", "map", "mappingproxy", "memoryview", "method", "module", "object", "property", "range", "reversed", "set", "slice", "staticmethod", "str", "super", "traceback", "tuple", "type", "zip"]);
 export const NATIVE_CALLABLE_DOCS = Object.freeze({
   "ArithmeticError.__new__": "Create and return a new object.  See help(type) for accurate signature.",
   "AssertionError.__new__": "Create and return a new object.  See help(type) for accurate signature.",
@@ -1567,6 +1574,7 @@ export const NATIVE_CALLABLE_DOCS = Object.freeze({
   "OverflowError.__new__": "Create and return a new object.  See help(type) for accurate signature.",
   "RecursionError.__new__": "Create and return a new object.  See help(type) for accurate signature.",
   "RuntimeError.__new__": "Create and return a new object.  See help(type) for accurate signature.",
+  "StopAsyncIteration.__new__": "Create and return a new object.  See help(type) for accurate signature.",
   "StopIteration.__init__": "Initialize self.  See help(type(self)) for accurate signature.",
   "StopIteration.value": "generator return value",
   "SyntaxError.__str__": "Return str(self).",
@@ -2608,6 +2616,12 @@ export const NATIVE_CALLABLE_DOCS = Object.freeze({
   "super.__thisclass__": "the class invoking super()",
   "super.__self__": "the instance invoking super(); may be None",
   "super.__self_class__": "the type of the instance invoking super(); may be None",
+  "traceback.__new__": "Create and return a new object.  See help(type) for accurate signature.",
+  "traceback.__dir__": null,
+  "traceback.tb_frame": null,
+  "traceback.tb_lasti": null,
+  "traceback.tb_next": null,
+  "traceback.tb_lineno": null,
   "tuple.__new__": "Create and return a new object.  See help(type) for accurate signature.",
   "tuple.__repr__": "Return repr(self).",
   "tuple.__hash__": "Return hash(self).",
@@ -2794,6 +2808,7 @@ export const NATIVE_CALLABLE_SIGNATURES = Object.freeze({
   "OverflowError.__new__": "($type, *args, **kwargs)",
   "RecursionError.__new__": "($type, *args, **kwargs)",
   "RuntimeError.__new__": "($type, *args, **kwargs)",
+  "StopAsyncIteration.__new__": "($type, *args, **kwargs)",
   "StopIteration.__init__": "($self, /, *args, **kwargs)",
   "SyntaxError.__str__": "($self, /)",
   "SyntaxError.__init__": "($self, /, *args, **kwargs)",
@@ -3667,6 +3682,8 @@ export const NATIVE_CALLABLE_SIGNATURES = Object.freeze({
   "super.__getattribute__": "($self, name, /)",
   "super.__get__": "($self, instance, owner=None, /)",
   "super.__init__": "($self, /, *args, **kwargs)",
+  "traceback.__new__": "($type, *args, **kwargs)",
+  "traceback.__dir__": "($self, /)",
   "tuple.__new__": "($type, *args, **kwargs)",
   "tuple.__repr__": "($self, /)",
   "tuple.__hash__": "($self, /)",

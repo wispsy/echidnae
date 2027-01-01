@@ -219,7 +219,7 @@ export const EXCEPTIONS = Object.freeze({
   UnicodeEncodeError: "UnicodeError", UnicodeDecodeError: "UnicodeError", UnicodeTranslateError: "UnicodeError",
   SyntaxError: "Exception", IndentationError: "SyntaxError", TabError: "IndentationError",
   NameError: "Exception", UnboundLocalError: "NameError", RuntimeError: "Exception", SystemError: "Exception",
-  RecursionError: "RuntimeError", StopIteration: "Exception", AttributeError: "Exception",
+  RecursionError: "RuntimeError", StopIteration: "Exception", StopAsyncIteration: "Exception", AttributeError: "Exception",
   ImportError: "Exception", ModuleNotFoundError: "ImportError"
 });
 export function matchesException(name, expected) {
