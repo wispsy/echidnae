@@ -110,6 +110,54 @@ except StopIteration as done:
   }
 });
 
+test('parked anext reacquisition retains an otherwise detached fallback on the second call', async () => {
+  const source = `
+class Step:
+    def __next__(self):
+        return 'first'
+    def send(self, value):
+        raise StopAsyncIteration
+
+class Awaitable:
+    def __init__(self):
+        self.calls = 0
+    def __await__(self):
+        self.calls += 1
+        if self.calls == 2:
+            print('waiting again')
+        return Step()
+
+class Stream:
+    def __anext__(self):
+        return Awaitable()
+
+def pending():
+    fallback = []
+    fallback.append(fallback)
+    return anext(Stream(), fallback)
+
+async def read():
+    return await pending()
+
+coroutine = read()
+print(coroutine.send(None))
+try:
+    coroutine.send('resume')
+except StopIteration as done:
+    print(done.value[0] is done.value)
+`;
+  const modules = [{name: 'app', package: false, imports: [], source, notice: 'Async iterator reacquisition fixture'}];
+  for (const cancel of [false, true]) {
+    const result = await runExecutionRequest({
+      modules, compileOptions: {languageProfile}, parked: true, collectAtPark: true,
+      ...(cancel ? {cancelAfter: 'first\nwaiting again\n'} : {}),
+    });
+    assert.equal(result.stdout, cancel ? 'first\nwaiting again\n' : 'first\nwaiting again\nTrue\n');
+    assert.equal(result.error?.code, cancel ? 'CANCELLED' : undefined);
+    for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(result.closed[key], 0, key);
+  }
+});
+
 for (const fixture of corpus.cases) {
   test('coroutine reference across parked execution: ' + fixture.id, async () => {
     const modules = [{name: 'app', package: false, imports: fixture.imports ?? [], source: fixture.source},

@@ -49,9 +49,12 @@ propagate. Nested default wrappers select the innermost default that handles
 exhaustion. Single-exception coroutine `throw` and explicit `close` share the
 owned unwind path.
 
-Custom default awaitables, direct wrapper methods and reflection, chained
-diagnostics from invalid custom await hooks, async generators and
-comprehensions, and host scheduling retain separate gates.
+A custom default awaitable reacquires its supported iterator through
+`__await__` on each send, throw and close. Exhaustion while operating the
+iterator returns the default. Acquisition failures propagate with their
+original exception type. Generator iterators can run cleanup on abandonment
+and remain outside this slice, along with direct wrapper methods, async
+generators and comprehensions, and host scheduling.
 
 Owned async context managers are also covered in `classes-source/1`.
 The driver resolves the exit method first, awaits entry and exit, and passes

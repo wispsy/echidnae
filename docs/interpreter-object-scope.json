@@ -1114,10 +1114,10 @@
       "boundary": "Await in generator-expression bodies needs the async comprehension stage."
     },
     {
-      "path": "runtime/functions.mjs",
-      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"A default-bearing anext with a custom awaitable requires owned iterator reacquisition.\");",
+      "path": "runtime/operation-runtime.mjs",
+      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Generator and nested wrapper iterators need a separate anext ownership stage.\");",
       "owner": "#34",
-      "boundary": "The default-bearing await path drives owned native coroutines. Custom awaitables need repeated iterator acquisition."
+      "boundary": "Selected custom await iterators are reacquired per operation. Generator abandonment and direct nested wrapper driving remain separate."
     },
     {
       "path": "runtime/operation-runtime.mjs",
