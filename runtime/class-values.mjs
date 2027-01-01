@@ -1015,7 +1015,7 @@ export class ClassRuntime {
       if (name === "cr_running") return value(receiver.status === "running");
       if (name === "cr_suspended") return value(receiver.status === "suspended");
       if (name === "cr_await") return value(this.suspendedAwait(receiver));
-      if (name === "cr_origin") return value(null);
+      if (name === "cr_origin") return value(receiver.origin);
       if (ASYNC_FUNCTION_METHODS.coroutine.includes(name))
         return this.bindNamespaceDescriptor(this.nativeProtocolEntry(this.builtin("coroutine"), name).value, receiver);
       this.fail("AttributeError", "'coroutine' object has no attribute '" + name + "'");
@@ -1430,7 +1430,7 @@ export class ClassRuntime {
     if (["str", "bytes", "bytearray"].includes(owner) && ["__mod__", "__rmod__"].includes(key)) return "#127";
     if (["__repr__", "__str__", "__format__"].includes(key)) return "#127";
     if (["__reduce__", "__reduce_ex__", "__getstate__", "__sizeof__"].includes(key)) return "#126";
-    if (Object.hasOwn(EXCEPTIONS, owner)) return "#124";
+    if (Object.hasOwn(EXCEPTIONS, owner) || owner === "traceback" && key === "__new__") return "#124";
     if (["reversed", "list_reverseiterator", "map", "filter", "enumerate", "zip"].includes(owner)) return "#116";
     if (["coroutine", "async_generator"].includes(owner)) return "#34";
     if (owner === "generator" || owner.endsWith("iterator")) return key.startsWith("__") ? "O90" : "#120";
@@ -1586,10 +1586,13 @@ export class ClassRuntime {
       this.fail("AttributeError", name === "tb_lineno" ?
         "attribute 'tb_lineno' of 'traceback' objects is not writable" : "readonly attribute");
     }
-    if (name === "tb_lineno") return {kind: "value", value: this.values.int(BigInt(receiver.site.location?.span[0] ?? 0))};
+    const {location, lasti, line} = receiver.site;
+    if (name === "tb_lasti" && lasti !== undefined) return {kind: "value", value: this.values.int(BigInt(lasti))};
+    if (name === "tb_lineno" && line !== -1)
+      return {kind: "value", value: this.values.int(BigInt(line ?? location?.span[0] ?? 0))};
     if (name === "tb_next") return {kind: "value", value: receiver.next};
     if (name === "tb_frame" && receiver.site.frame !== null) return {kind: "value", value: receiver.site.frame};
-    if (["tb_frame", "tb_lasti"].includes(name)) this.fail("UnsupportedOperationError", "Traceback frames without source and CPython instruction offsets remain under #124.", "UNSUPPORTED");
+    if (["tb_frame", "tb_lasti", "tb_lineno"].includes(name)) this.fail("UnsupportedOperationError", "Traceback frames without source and CPython instruction offsets remain under #124.", "UNSUPPORTED");
     this.fail("AttributeError", "'traceback' object has no attribute '" + name + "'");
   }
   namespaceGetset(descriptor, receiver, operation = "get", item = null) {

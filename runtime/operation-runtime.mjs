@@ -11,7 +11,7 @@ import {NATIVE_SUBCLASS_BASES, CONTAINER_METHODS, CONTAINER_METHOD_NAMES, ASYNC_
 import {ARITHMETIC_SLOTS, ORDERING_SLOTS, CLASS_PROTOCOL_NAMES, NATIVE_PROTOCOL_KEYS, allowsClassSpecial} from "./class-policy.mjs";
 import {VALUE_LIMITS, REAL_FORMAT_PRESENTATIONS, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES, syntaxLocationSuffix} from "./values.mjs";
 import {RegistryError} from "./module-registry.mjs";
-import {ModuleValue, FrameValue, FrameLocalsValue, Environment, SOURCE_BUILTINS, environmentCell, GeneratorValue, CoroutineValue, CoroutineIteratorValue, AnextAwaitableValue, AsyncGeneratorValue, AsyncGeneratorAwaitableValue, SuspendedFunctionValue, FunctionValue, CallArguments, Cell, CodeValue, SuperValue, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_GROUP_TYPES, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, NamespaceLookupRequest, InstanceValue, BoundMethodValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
+import {ModuleValue, FrameValue, FrameLocalsValue, Environment, SOURCE_BUILTINS, environmentCell, GeneratorValue, CoroutineValue, CoroutineIteratorValue, AnextAwaitableValue, AsyncGeneratorValue, AsyncGeneratorAwaitableValue, exhaustAsyncGeneratorStep, SuspendedFunctionValue, inlineComprehension, FunctionValue, CallArguments, Cell, CodeValue, SuperValue, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_GROUP_TYPES, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, NamespaceLookupRequest, InstanceValue, BoundMethodValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
 import {completion as continuation, completionRoots, callTask, constructTask, unaryTask, valueTask, itemTask, attributeTask, instanceTask, subclassTask, sliceTask, containsTask, compareTask, dictionaryTask, dictionaryBuildTask, namespaceCreateTask, hierarchyTask, arithmeticTask, numericTask, consumeTask, operationRoots} from "./operations.mjs";
 
 export class Raised { constructor(value) { this.value = value; } }
@@ -63,7 +63,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   };
   const asyncForAwaitFailure = (awaitable, cause, synthetic, site) =>
     unaryTask("async-for-await-failure", cause, site, continuation("async-for-await-failure", {awaitable, synthetic}));
-  const driveAsyncGenerator = (step, mode, value, site, after) => {
+  const throwArityError = (name, count) => count === 0 ?
+    name + " expected at least 1 argument, got 0" : name + " expected at most 3 arguments, got " + count;
+  const driveAsyncGenerator = (step, mode, value, site, after, throwArgs = null) => {
     const generator = step.generator, directClose = mode === "close", fresh = step.status === "created";
     const sendStep = step.operation === "send";
     const directThrow = mode === "throw";
@@ -81,6 +83,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (directClose) return valueTask(null, site, after);
       python(sendStep ? "StopAsyncIteration" : "StopIteration", "", []);
     }
+    if (directThrow && throwArgs !== null && (throwArgs.length === 0 || throwArgs.length > 3)) {
+      exhaustAsyncGeneratorStep(step);
+      python("TypeError", throwArityError("throw", throwArgs.length));
+    }
     if (fresh && sendStep && mode === "send" && value === null) value = step.initialValue;
     if (value !== null && fresh && !sendStep && mode === "send") python("RuntimeError", "can't send non-None value to a just-started coroutine");
     if (value !== null && sendStep && generator.status === "created" && mode === "send") {
@@ -92,37 +98,40 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       drive = generator.status === "created" ? "close" : "throw";
       if (drive === "throw") argument = allocate(ExceptionValue, "GeneratorExit", [], "");
     } else if (directThrow || fresh && mode === "send" && step.operation === "throw") {
-      drive = "throw"; argument = directThrow ? value : step.initialValue;
-      if (!(argument instanceof ExceptionValue) && !(classes.isType(argument) && classes.subclass(argument, classes.builtin("BaseException")))) {
-        if (directThrow && step.status === "running") hard("UNSUPPORTED", "UnsupportedOperationError", "Throw into a pending async generator awaitable requires an exception.");
-        step.status = "closed";
-        python("TypeError", "exceptions must be classes or instances deriving from BaseException, not " + classes.typeOf(argument).name);
+      drive = "throw";
+      if (!directThrow) {
+        throwArgs = step.throwArgs;
+        argument = step.initialValue;
       }
+      if (throwArgs !== null) argument = throwArgs[0] ?? null;
     }
     step.status = "running"; generator.runningAsync = true;
-    return resumeGenerator(generator, drive, argument, site, continuation("async-generator-step", {receiver: step, directClose, after}));
+    if (throwArgs !== null && (throwArgs.length === 0 || throwArgs.length > 3))
+      python("TypeError", throwArityError("athrow", throwArgs.length));
+    return resumeGenerator(generator, drive, argument, site,
+      continuation("async-generator-step", {receiver: step, directClose, after}), false, throwArgs);
   };
-  const anextAwaitStep = (awaitable, mode, argument, site, after) => {
+  const anextAwaitStep = (awaitable, mode, argument, site, after, legacyArgs = null) => {
     if (awaitable instanceof AsyncGeneratorAwaitableValue) {
       const method = allocate(ValueMethod, awaitable, mode);
-      return callTask(method, mode === "close" ? [] : [argument], [], [], site, after);
+      return callTask(method, mode === "close" ? [] : legacyArgs ?? [argument], [], [], site, after);
     }
     const plan = userProtocol(awaitable) ? classes.special(awaitable, "__await__") : null;
     if (!plan) python("TypeError", "'" + classes.typeOf(awaitable).name + "' object can't be awaited");
-    const finish = continuation("anext-await-iterator", {mode, argument, after});
+    const finish = continuation("anext-await-iterator", {mode, argument, legacyArgs, after});
     return plan.kind === "value" ? callTask(plan.value, [], [], [], site, finish) :
       callTask(plan.callable, plan.args, [], [], site,
         continuation("invoke", {args: [], keywords: [], keywordValues: [], depth: 0, after: finish}));
   };
-  const driveAnext = (wrapper, mode, argument, site, after) => {
+  const driveAnext = (wrapper, mode, argument, site, after, legacyArgs = null) => {
     const receiver = innermostAnext(wrapper);
     const finish = continuation("anext-direct", {fallback: receiver.fallback, after});
     const awaitable = receiver.awaitable;
     if (awaitable instanceof CoroutineValue) {
       const method = allocate(ValueMethod, awaitable, mode);
-      return callTask(method, mode === "close" ? [] : [argument], [], [], site, finish);
+      return callTask(method, mode === "close" ? [] : legacyArgs ?? [argument], [], [], site, finish);
     }
-    return anextAwaitStep(awaitable, mode, argument, site, finish);
+    return anextAwaitStep(awaitable, mode, argument, site, finish, legacyArgs);
   };
   const sourceDisplay = () => state.frames.at(-1)?.pool.code.version >= 4;
   const containerDisplay = value => sourceDisplay() &&
@@ -265,6 +274,31 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     state.temporaries.push(parameters);
     const template = values.makeGenericAlias(receiver, parameters); state.temporaries.push(template);
     return specializeDefaultedType(template, args, site, after, depth);
+  };
+  const cIntValue = value => {
+    if (value < -2147483648n || value > 2147483647n)
+      python("OverflowError", "Python int too large to convert to C int");
+    return Number(value);
+  };
+  const cIndexTask = (operand, site, after, depth) => {
+    const value = classes.payload(operand);
+    if (typeof value === "bigint" || typeof value === "boolean")
+      return valueTask(typeof value === "boolean" ? values.int(BigInt(value)) : value, site, after);
+    return unaryTask("index", operand, site, after, depth);
+  };
+  const tracebackConstructor = (args, keywords, keywordValues, site, after, depth) => {
+    const names = ["tb_next", "tb_frame", "tb_lasti", "tb_lineno"], count = args.length + keywords.length;
+    if (count > names.length) python("TypeError", "traceback() takes at most 4 arguments (" + count + " given)");
+    const fields = names.map((name, position) => {
+      if (position < args.length) return args[position];
+      const keyword = keywords.indexOf(name);
+      if (keyword < 0) python("TypeError", "traceback() missing required argument '" + name + "' (pos " + (position + 1) + ")");
+      return keywordValues[keyword];
+    });
+    const [next, frame, lasti, line] = fields;
+    if (!(frame instanceof FrameValue))
+      python("TypeError", "traceback() argument 'tb_frame' must be frame, not " + (frame === null ? "None" : classes.typeOf(frame).name));
+    return cIndexTask(lasti, site, continuation("traceback-constructor", {next, frame, line, depth, after}), depth);
   };
   const checkTracebackDescriptorArguments = (descriptor, operation, count, keywords) => {
     if (descriptor?.nativeOwner?.name !== "traceback") return;
@@ -964,6 +998,38 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         else receiver.tracebackView = previous;
       };
     });
+  };
+  const legacyThrowReady = (receiver, error, traceback, site, after) => {
+    state.temporaries.push(error);
+    if (traceback !== null) setTraceback(error, traceback);
+    return valueTask(error, site, continuation("generator-throw-resume", {receiver, after}));
+  };
+  const legacyThrow = (receiver, args, site, after, depth) => {
+    if (args.length > 3) python("TypeError", throwArityError("throw", args.length));
+    if (receiver.status === "suspended" && receiver.frame.tasks.at(-1)?.type === "delegate")
+      return resumeGenerator(receiver, "throw", args[0], site, after, false, args);
+    return normalizeLegacyThrow(receiver, args, site, after, depth);
+  };
+  const legacyThrowError = (after, message) => {
+    if (after?.kind === "async-generator-step") exhaustAsyncGeneratorStep(after.receiver);
+    python("TypeError", message);
+  };
+  const normalizeLegacyThrow = (receiver, args, site, after, depth = 0) => {
+    const [type, value, traceback = null] = args;
+    if (traceback !== null && !(traceback instanceof TracebackValue))
+      legacyThrowError(after, "throw() third argument must be a traceback object");
+    if (type instanceof ExceptionValue) {
+      if (value !== null) legacyThrowError(after, "instance exception may not have a separate value");
+      return legacyThrowReady(receiver, type, traceback, site, after);
+    }
+    if (!classes.isType(type) || !classes.subclass(type, classes.builtin("BaseException")))
+      legacyThrowError(after, "exceptions must be classes or instances deriving from BaseException, not " + classes.typeOf(type).name);
+    if (value instanceof ExceptionValue && classes.subclass(classes.typeOf(value), type))
+      return legacyThrowReady(receiver, value, traceback, site, after);
+    const operand = classes.payload(value);
+    const positional = value === null ? [] : values.isTuple(operand) ? operand.items : [value];
+    return callTask(type, positional, [], [], site,
+      continuation("generator-throw-normalize", {receiver, type, legacy: true, traceback, after}), depth);
   };
   const textCount = value => {
     if (value < -(1n << 63n) || value >= 1n << 63n) python("OverflowError", "Python int too large to convert to C ssize_t");
@@ -1698,6 +1764,35 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (fn.blocks.some(block => block.instructions.some(([op]) => ["yield", "yield-from"].includes(op)))) return GeneratorValue;
     return null;
   };
+  const makeSuspended = (type, callable, bindings, site) => {
+    const depth = moduleContext?.coroutineOriginDepth ?? 0;
+    if (type !== CoroutineValue || depth === 0 || inlineComprehension(callable.pool.code.functions[callable.index]))
+      return allocate(type, callable, bindings);
+    const entries = [];
+    let frame = state.frames.at(-1), location = site?.location;
+    while (frame && entries.length < depth) {
+      charge(1);
+      location ??= frame.currentSite;
+      // Eager comprehensions use their enclosing source frame's name and
+      // the original instruction's line.
+      frame = visibleFrame(frame);
+      if (location) {
+        const filename = values.string(Array.from(location.filename, char => char.codePointAt(0)));
+        state.temporaries.push(filename);
+        const line = values.int(BigInt(location.span[0]));
+        const name = values.string(Array.from(frame.fn.name, char => char.codePointAt(0)));
+        state.temporaries.push(name);
+        const entry = values.tuple([filename, line, name]);
+        state.temporaries.push(entry);
+        entries.push(entry);
+      }
+      frame = frame.parent;
+      location = null;
+    }
+    const origin = values.tuple(entries);
+    state.temporaries.push(origin);
+    return allocate(CoroutineValue, callable, bindings, origin);
+  };
   const functionEnter = (record, site) => {
     const bindings = new Map(record.keys.map((key, i) => [key, record.items[i]]));
     const fn = record.receiver.pool.code.functions[record.receiver.index], missing = fn.params.kwonly.filter(name => !bindings.has(name));
@@ -1706,7 +1801,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       python("TypeError", fn.qualname + "() missing " + missing.length + " required keyword-only argument" + (missing.length === 1 ? "" : "s") + ": " + names);
     }
     const suspended = suspendedType(fn);
-    if (suspended) return valueTask(allocate(suspended, record.receiver, bindings), site, record.after);
+    if (suspended) return valueTask(makeSuspended(suspended, record.receiver, bindings, site), site, record.after);
     enter(record.receiver, bindings, site, record.after); return null;
   };
   const functionDefaultsNext = (record, site) => {
@@ -1859,7 +1954,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (current.kind === "anext-await-iterator") return null;
       if (current.kind === "anext-direct" && isException(value, "StopAsyncIteration"))
         return unaryTask("anext-default-exhausted", current.fallback, site, current.after);
-      if (current.kind === "delegate-bind" && value.name === "AttributeError") return unaryTask("delegate-raise", current.receiver, site);
+      if (current.kind === "delegate-bind" && value.name === "AttributeError") return unaryTask("delegate-raise", current.receiver, site, current);
       if (current.kind.startsWith("call-map-")) {
         if (current.mode === "dict-update") continue;
         if (current.mode === "pattern-rest") {
@@ -1943,7 +2038,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       } else if (completion.kind === "subclass-result") value = completion.receiver;
       else if (completion.kind === "item-result") value = null;
       else if (completion.kind === "index-result") {
-        const type = completion.after?.kind === "text-affix-bound" ? classes.typeOf(value).name : null;
+        const type = ["text-affix-bound", "coroutine-origin-depth", "traceback-constructor"].includes(completion.after?.kind) ? classes.typeOf(value).name : null;
         value = classes.payload(value);
         if (typeof value !== "bigint" && typeof value !== "boolean")
           python("TypeError", type === null ? "__index__ returned a non-integer value" : "__index__ returned non-int (type " + type + ")");
@@ -2316,6 +2411,17 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (completion?.kind === "raise-value") return raiseException(value, completion.cause, completion.explicit, site, true);
     if (completion?.kind === "raise-cause") return raiseException(completion.receiver, value, true, site, true, true);
     if (completion?.kind === "generator-throw-normalize") {
+      if (completion.legacy) {
+        let error = value;
+        if (!(error instanceof ExceptionValue)) {
+          const type = completion.type;
+          const qualified = type.module && type.module !== "builtins" ? type.module + "." + type.qualname : type.name;
+          error = makeException("TypeError", [values.string(Array.from(
+            "calling <class '" + qualified + "'> should have returned an instance of BaseException, not " + classes.typeOf(value).name,
+            char => char.codePointAt(0)))]);
+        }
+        return legacyThrowReady(completion.receiver, error, completion.traceback, site, completion.after);
+      }
       if (!(value instanceof ExceptionValue)) python("TypeError", "Exception constructor did not return a BaseException instance");
       if (!value.type?.mro.includes(completion.type)) hard("UNSUPPORTED", "UnsupportedOperationError", "Generator throw renormalization of an unrelated exception remains under #120");
       return valueTask(value, site, continuation("generator-throw-resume", completion));
@@ -2662,12 +2768,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         hard("UNSUPPORTED", "UnsupportedOperationError", "Generator await iterators require a separate anext abandonment stage.");
       const error = awaitIteratorError(value);
       if (error !== null) python("TypeError", error);
-      const {mode, argument, after} = completion;
-      if (value instanceof AnextAwaitableValue) return driveAnext(value, mode, argument, site, after);
+      const {mode, argument, after, legacyArgs} = completion;
+      if (value instanceof AnextAwaitableValue) return driveAnext(value, mode, argument, site, after, legacyArgs);
       if (mode === "send" && argument === null) return unaryTask("next", value, site, after);
-      if (!userProtocol(value))
+      if (!(userProtocol(value) || value instanceof CoroutineIteratorValue || value instanceof AsyncGeneratorAwaitableValue))
         python("AttributeError", "'" + classes.typeOf(value).name + "' object has no attribute '" + mode + "'");
-      const args = mode === "close" ? [] : [argument];
+      const args = mode === "close" ? [] : legacyArgs ?? [argument];
       return attributeTask(value, mode, site, continuation("invoke", {args, keywords: [], keywordValues: [], depth: 0, after}));
     }
     if (completion?.kind === "delegate-await") {
@@ -3079,6 +3185,26 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         block(frame, task.body);
       }
       return null;
+    }
+    if (completion?.kind === "coroutine-origin-depth") {
+      const depth = cIntValue(value);
+      if (depth < 0) python("ValueError", "depth must be >= 0");
+      moduleContext.coroutineOriginDepth = depth;
+      return valueTask(null, site, completion.after);
+    }
+    if (completion?.kind === "traceback-constructor") {
+      const {next, frame, lasti, line, depth, after} = completion, field = cIntValue(value);
+      if (lasti === null)
+        return cIndexTask(line, site, continuation("traceback-constructor", {...completion, lasti: field}), depth);
+      if (next !== null && !(next instanceof TracebackValue))
+        python("TypeError", "expected traceback object or None, got '" + classes.typeOf(next).name + "'");
+      const fn = frame.pool.code.functions[frame.index];
+      const filename = fn.blocks[fn.body]?.source?.filename ?? "<source>";
+      const lineNumber = field === -1 && lasti < 0 ? fn.firstLine ?? 1 : field;
+      const location = lineNumber < 1 ? null : {filename, span: [lineNumber, 1, lineNumber, 1],
+        ...(frame.pool.source ? {dynamic_source: true} : {})};
+      const traceSite = {function: fn.name, location, frame, lasti, line: lineNumber};
+      return valueTask(allocate(TracebackValue, traceSite, next), site, after);
     }
     if (completion?.kind === "index-key") return itemTask(completion.receiver, value, site, completion.after, completion.depth, completion.operation, completion.item);
     if (completion?.kind === "slice-index") {
@@ -3827,7 +3953,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           state.temporaries = operationRoots(task);
           raiseInvalidAsyncForAwait(completion.awaitable, task.value, completion.synthetic);
         }
-        if (task.kind === "unary" && task.operation === "delegate-raise") { injectDelegateThrow(task.value); return; }
+        if (task.kind === "unary" && task.operation === "delegate-raise") {
+          injectDelegateThrow(task.value, task.completion.legacyArgs); return;
+        }
         if (task.kind === "unary" && task.operation === "attribute-error") throw new Raised(task.value);
         if (task.kind === "unary" && task.operation === "list-sort-mutated") python("ValueError", "list modified during sort");
         if (task.kind === "unary" && task.operation === "class-delete-missing") python("NameError", "name is not defined in class namespace");
@@ -4358,16 +4486,18 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             continue;
           }
           if (operation === "index") {
-            const sliceError = completion?.kind === "text-affix-bound" ?
-              "slice indices must be integers or None or have an __index__ method" : null;
+            const indexError = completion?.kind === "text-affix-bound" ?
+              "slice indices must be integers or None or have an __index__ method" :
+              ["coroutine-origin-depth", "traceback-constructor"].includes(completion?.kind) ?
+                "'" + classes.typeOf(value).name + "' object cannot be interpreted as an integer" : null;
             if (!userProtocol(value)) {
-              if (typeof value !== "bigint" && typeof value !== "boolean") python("TypeError", sliceError ?? "An integer index is required");
+              if (typeof value !== "bigint" && typeof value !== "boolean") python("TypeError", indexError ?? "An integer index is required");
               task = deliver(typeof value === "boolean" ? values.int(BigInt(value)) : value, completion, site); continue;
             }
             charge(1);
             if (++depth > maxDepth) python("RecursionError", "maximum implicit index dispatch depth exceeded");
             const plan = classes.special(value, "__index__");
-            if (!plan) python("TypeError", sliceError ?? "Instance has no integer-index type slot");
+            if (!plan) python("TypeError", indexError ?? "Instance has no integer-index type slot");
             const finish = continuation("index-result", {receiver: value, after: completion});
             if (plan.kind === "value") task = callTask(plan.value, [], [], [], site, finish, depth);
             else task = callTask(plan.callable, plan.args, [], [], site,
@@ -4535,7 +4665,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           const suspended = suspendedType(callable.pool.code.functions[callable.index]);
           if (suspended) {
-            task = deliver(allocate(suspended, callable, bindings), completion, site); continue;
+            task = deliver(makeSuspended(suspended, callable, bindings, site), completion, site); continue;
           }
           enter(callable, bindings, site, completion); return;
         }
@@ -4681,6 +4811,18 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               python("TypeError", "wrapper " + nativeName + "() takes no keyword arguments");
             task = callTask(allocate(ValueMethod, args[0], nativeName), args.slice(1), keywords, keywordValues, site, completion, depth);
             continue;
+          }
+          if (callable.name === "traceback") {
+            task = tracebackConstructor(args, keywords, keywordValues, site, completion, depth); continue;
+          }
+          if (nativeOwner === "traceback" && nativeName === "__new__") {
+            if (!args.length) python("TypeError", "traceback.__new__(): not enough arguments");
+            const owner = args[0];
+            if (!classes.isType(owner))
+              python("TypeError", "traceback.__new__(X): X is not a type object (" + classes.typeOf(owner).name + ")");
+            if (owner !== classes.builtin("traceback"))
+              python("TypeError", "traceback.__new__(" + owner.name + "): " + owner.name + " is not a subtype of traceback");
+            task = tracebackConstructor(args.slice(1), keywords, keywordValues, site, completion, depth); continue;
           }
           if (EXCEPTION_BASES.includes(nativeOwner)) {
             if (nativeOwner === "BaseExceptionGroup" && ["derive", "subgroup", "split"].includes(nativeName)) {
@@ -5602,6 +5744,21 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               continuation("function-annotation-result", {receiver, after: completion}), depth);
             continue;
           }
+          if (callable.name === "get_coroutine_origin_tracking_depth") {
+            if (keywords.length) python("TypeError", "sys.get_coroutine_origin_tracking_depth() takes no keyword arguments");
+            if (args.length) python("TypeError", "sys.get_coroutine_origin_tracking_depth() takes no arguments (" + args.length + " given)");
+            task = valueTask(values.int(BigInt(moduleContext.coroutineOriginDepth)), site, completion); continue;
+          }
+          if (callable.name === "set_coroutine_origin_tracking_depth") {
+            const count = args.length + keywords.length;
+            const label = "set_coroutine_origin_tracking_depth() ";
+            if (keywords.length > 1) python("TypeError", label + "takes at most 1 keyword argument (" + keywords.length + " given)");
+            if (count > 1) python("TypeError", label + "takes at most 1 argument (" + count + " given)");
+            if (!args.length && keywords[0] !== "depth")
+              python("TypeError", label + "missing required argument 'depth' (pos 1)");
+            const item = args.length ? args[0] : keywordValues[0];
+            task = cIndexTask(item, site, continuation("coroutine-origin-depth", {after: completion}), depth); continue;
+          }
           if (callable.name === "_annotationlib_globals") {
             const [argument, owner, moduleName, globals] = args;
             const name = values.text(argument);
@@ -5800,17 +5957,15 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           if (callable instanceof ValueMethod && callable.receiver instanceof AnextAwaitableValue) {
             const {name, receiver} = callable;
             if (keywords.length) python("TypeError", "anext_awaitable." + name + "() takes no keyword arguments");
-            if (name === "throw" && args.length > 1)
-              hard("UNSUPPORTED", "UnsupportedOperationError", "Multi-argument anext_awaitable.throw requires a separate stage.");
             if (name === "send" && args.length !== 1)
               python("TypeError", "anext_awaitable.send() takes exactly one argument (" + args.length + " given)");
-            if (name === "throw" && !args.length) python("TypeError", "throw expected at least 1 argument, got 0");
             if (name === "close" && args.length)
               python("TypeError", "anext_awaitable.close() takes no arguments (" + args.length + " given)");
             if (["__iter__", "__await__", "__next__"].includes(name) && args.length)
               python("TypeError", "expected 0 arguments, got " + args.length);
+            const throwArgs = name === "throw" && args.length !== 1 ? args : null;
             task = name === "__iter__" || name === "__await__" ? valueTask(receiver, site, completion) :
-              driveAnext(receiver, name === "__next__" ? "send" : name, args[0] ?? null, site, completion);
+              driveAnext(receiver, name === "__next__" ? "send" : name, args[0] ?? null, site, completion, throwArgs);
             continue;
           }
           if (callable instanceof ValueMethod && callable.receiver instanceof AsyncGeneratorValue) {
@@ -5818,21 +5973,23 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (keywords.length) python("TypeError", "async_generator." + name + "() takes no keyword arguments");
             if (name === "asend" && args.length !== 1)
               python("TypeError", "async_generator.asend() takes exactly one argument (" + args.length + " given)");
-            if (name === "athrow" && args.length !== 1)
-              hard("UNSUPPORTED", "UnsupportedOperationError", "Async generator athrow requires one exception argument.");
             if (!["asend", "athrow"].includes(name) && args.length)
               python("TypeError", name === "aclose" ? "async_generator.aclose() takes no arguments (" + args.length + " given)" : "expected 0 arguments, got " + args.length);
             const operation = name === "aclose" ? "close" : name === "athrow" ? "throw" : "send";
-            task = deliver(name === "__aiter__" ? receiver : allocate(AsyncGeneratorAwaitableValue, receiver, operation, args[0] ?? null), completion, site);
+            const throwArgs = name === "athrow" && args.length !== 1 ? Object.freeze([...args]) : null;
+            task = deliver(name === "__aiter__" ? receiver :
+              allocate(AsyncGeneratorAwaitableValue, receiver, operation, throwArgs === null ? args[0] ?? null : null, throwArgs), completion, site);
             continue;
           }
           if (callable instanceof ValueMethod && callable.receiver instanceof AsyncGeneratorAwaitableValue) {
             const {name, receiver} = callable;
-            if (name === "throw" && args.length > 1) hard("UNSUPPORTED", "UnsupportedOperationError", "Multi-argument async generator awaitable throw requires a separate stage.");
-            if (name === "throw" && !args.length) python("TypeError", "throw expected at least 1 argument, got 0");
-            if (keywords.length || args.length !== Number(name === "send" || name === "throw")) python("TypeError", "Invalid async generator awaitable method arguments");
+            if (name === "throw" && keywords.length)
+              python("TypeError", classes.typeOf(receiver).name + ".throw() takes no keyword arguments");
+            if (keywords.length || name !== "throw" && args.length !== Number(name === "send"))
+              python("TypeError", "Invalid async generator awaitable method arguments");
+            const throwArgs = name === "throw" && args.length !== 1 ? args : null;
             task = name === "__iter__" || name === "__await__" ? valueTask(receiver, site, completion) :
-              driveAsyncGenerator(receiver, name === "__next__" ? "send" : name, args[0] ?? null, site, completion);
+              driveAsyncGenerator(receiver, name === "__next__" ? "send" : name, args[0] ?? null, site, completion, throwArgs);
             continue;
           }
           if (callable instanceof ValueMethod && callable.receiver instanceof CoroutineValue) {
@@ -5843,8 +6000,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               task = deliver(allocate(CoroutineIteratorValue, receiver), completion, site);
               continue;
             }
-            if (name === "throw" && args.length > 1)
-              hard("UNSUPPORTED", "UnsupportedOperationError", "Multi-argument coroutine.throw requires a separate stage.");
+            if (name === "throw" && args.length > 1) {
+              task = legacyThrow(receiver, args, site, completion, depth); continue;
+            }
             if (name === "throw" && !args.length) python("TypeError", "throw expected at least 1 argument, got 0");
             if (name === "send" && args.length !== 1)
               python("TypeError", "coroutine.send() takes exactly one argument (" + args.length + " given)");
@@ -5856,7 +6014,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           if (callable instanceof ValueMethod && callable.receiver instanceof CoroutineIteratorValue) {
             const {name, receiver} = callable;
             if (keywords.length) python("TypeError", "coroutine_wrapper." + name + "() takes no keyword arguments");
-            if (name === "throw" && args.length > 1) hard("UNSUPPORTED", "UnsupportedOperationError", "Multi-argument coroutine await iterator throw requires a separate stage.");
+            if (name === "throw" && args.length > 1) {
+              task = legacyThrow(receiver.coroutine, args, site, completion, depth); continue;
+            }
             if (name === "throw" && !args.length) python("TypeError", "throw expected at least 1 argument, got 0");
             if (name === "send" && args.length !== 1) python("TypeError", "coroutine_wrapper.send() takes exactly one argument (" + args.length + " given)");
             if (name === "close" && args.length) python("TypeError", "coroutine_wrapper.close() takes no arguments (" + args.length + " given)");
@@ -5866,10 +6026,13 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             continue;
           }
           if (callable instanceof ValueMethod && callable.receiver instanceof GeneratorValue) {
-            if (keywords.length || args.length !== (callable.name === "close" || callable.name === "__iter__" || callable.name === "__next__" ? 0 : 1)) {
-              if (callable.name === "throw" && args.length > 1) hard("UNSUPPORTED", "UnsupportedOperationError", "Multi-argument generator.throw requires a separate stage.");
-              python("TypeError", "Invalid generator method arguments");
+            if (callable.name === "throw") {
+              if (keywords.length) python("TypeError", "generator.throw() takes no keyword arguments");
+              if (!args.length) python("TypeError", "throw expected at least 1 argument, got 0");
+              if (args.length > 1) { task = legacyThrow(callable.receiver, args, site, completion, depth); continue; }
             }
+            if (keywords.length || args.length !== (callable.name === "close" || callable.name === "__iter__" || callable.name === "__next__" ? 0 : 1))
+              python("TypeError", "Invalid generator method arguments");
             if (callable.name === "__iter__") { task = deliver(callable.receiver, completion, site); continue; }
             task = resumeGenerator(callable.receiver, callable.name === "__next__" ? "send" : callable.name, args[0] ?? null, site, completion);
             continue;
@@ -6368,5 +6531,5 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   };
   const call = (callable, args, keywords, keywordValues, site, completion = null) =>
     dispatch(callTask(callable, args, keywords, keywordValues, site, completion));
-  return Object.freeze({dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, matchSequence, matchMappingShape, matchMapping, matchClass, resolveClassBases, prepareClass, splitStar, mergeStar, anextAwaitStep, innermostAnext, importStatement: importer.statement});
+  return Object.freeze({dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, matchSequence, matchMappingShape, matchMapping, matchClass, resolveClassBases, prepareClass, splitStar, mergeStar, anextAwaitStep, innermostAnext, normalizeLegacyThrow, importStatement: importer.statement});
 }
