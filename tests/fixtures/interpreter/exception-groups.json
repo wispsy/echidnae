@@ -132,6 +132,24 @@
       "stdout": "outer\n",
       "owner": "#124",
       "boundary": "Owned predicate callbacks require a separate subgroup stage."
+    },
+    {
+      "id": "single-star-group-remainder-and-finally",
+      "stage": "LA573",
+      "source": "hit, rest = ValueError('hit'), TypeError('rest')\ngroup = ExceptionGroup('outer', [ExceptionGroup('inner', [hit]), rest])\ntry:\n    try:\n        raise group\n    except* ValueError as selected:\n        print(selected.exceptions[0].exceptions[0] is hit)\n        try:\n            raise LookupError('probe')\n        except LookupError as probe:\n            print(probe.__context__ is selected)\n    else:\n        print('unexpected else')\n    finally:\n        print('finally')\nexcept ExceptionGroup as remainder:\n    print(remainder.message, remainder.exceptions[0] is rest)\n    print(remainder.__traceback__ is group.__traceback__)\ntry:\n    selected\nexcept NameError:\n    print('alias cleared')\ntry:\n    print('body')\nexcept* ValueError:\n    print('unexpected handler')\nelse:\n    print('else')\n",
+      "stdout": "True\nTrue\nfinally\nouter True\nTrue\nalias cleared\nbody\nelse\n"
+    },
+    {
+      "id": "single-star-reraise-and-explicit-raise",
+      "stage": "LA573",
+      "source": "hit, rest = ValueError('hit'), TypeError('rest')\ndef check(bare):\n    original = ExceptionGroup('outer', [ExceptionGroup('inner', [hit]), rest])\n    try:\n        try:\n            raise original\n        except* ValueError as match:\n            if bare:\n                raise\n            raise match\n    except ExceptionGroup as outcome:\n        if bare:\n            print(outcome.message, outcome is original, outcome.exceptions[1] is rest)\n            print(outcome.exceptions[0].exceptions[0] is hit, outcome.__traceback__ is original.__traceback__)\n        else:\n            match, remainder = outcome.exceptions\n            print(outcome.message == '', match.exceptions[0].exceptions[0] is hit, remainder.exceptions[0] is rest)\ncheck(True)\ncheck(False)\n",
+      "stdout": "outer False True\nTrue True\nTrue True True\n"
+    },
+    {
+      "id": "single-star-local-loop-control",
+      "stage": "LA573",
+      "source": "def consume():\n    try:\n        raise ValueError('one')\n    except* ValueError:\n        for item in range(3):\n            if item == 0:\n                continue\n            print(item)\n            break\n        def outside_handler():\n            return 7\n        print(outside_handler())\nconsume()\n",
+      "stdout": "1\n7\n"
     }
   ]
 }
