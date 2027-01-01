@@ -707,25 +707,47 @@ fields and the native message text. Nested groups, regular exception matching,
 and note and traceback storage use the existing owned exception machinery.
 
 Native `derive` constructs a new group using the original message and the
-selected children. `split` and `subgroup` match one exception type or a flat
-tuple, preserving leaf order and identity. An already-matching group is reused.
+selected children. `split` and `subgroup` accept an exception type, a flat tuple
+of exception types, or a callable predicate. Predicates test each group before
+its descendants in child order. A truthy result reuses the entire branch.
+Predicate calls and truth conversion run through the owned machine.
 New partitions preserve traceback, cause and context identity and copy list
 or tuple notes into independent lists. The partition walk shares the execution
 work and depth budgets. Packed npm and the installed offline console replay
 these cases, including a stop while both partitions are live and a restart.
 
-## A single starred exception handler
+## Starred exception handlers
 
-Classes-source/1 admits one typed `except*` clause with optional `else` and
-`finally`. A matching ordinary exception is wrapped for the handler. Group
-handlers receive their selected subgroup, with the original traceback and
-leaf identities. The alias is cleared on handler exit. Unhandled leaves are
-propagated in their original relative order. A bare reraise preserves the
-original group shape. A new exception or an explicit raise of the selected
-subgroup precedes the remainder in the merged result. Packed npm and the
-offline wheel replay these cases. The offline console also stops inside
-a live starred handler and restarts before replaying its clause.
+Classes-source/1 admits typed `except*` clauses with optional `else` and
+`finally`. The selectors run in source order, including after the last leaf
+matches. Each body receives a subgroup of the remaining leaves, or a transient
+wrapper around a matching ordinary exception. The alias is cleared on exit.
+A selector failure propagates with the active exception as context.
 
-Subclass construction, other child and note sequences, predicate callbacks,
-multiple starred clauses and representation after malformed args replacement
-remain under #124.
+A bare reraise with matching traceback, cause and context is projected onto
+the original tree alongside unhandled leaves. The projection retains leaf
+identity, original order and group metadata. New exceptions and explicit
+raises of selected subgroups accumulate in handler order before the projected
+group. The partition and projection walks share the execution work and depth
+budgets. Packed npm and the offline wheel replay the adopted cases.
+
+Group subclasses retain their allocated type, including subclasses of
+`BaseExceptionGroup` whose children are all ordinary exceptions. Subclasses
+that inherit `Exception` reject children outside that hierarchy. Custom
+`__new__` and `__init__` run through the owned constructor path. The native
+message and child fields stay read-only. Group representations use the stored
+message and children when args contain a list or tuple of children.
+
+Direct `split` and `subgroup` call the subclass's `derive` for each nonempty
+partial result. The result must be a `BaseExceptionGroup`. Derivation and
+note access use owned calls. Derived groups inherit the source's available
+traceback, cause and context, plus copied native list or tuple notes.
+Whole matching branches keep their identity without derivation.
+
+Starred handlers use the same owned derivation for both clause selection and
+projection onto the original tree. The active subgroup and queued exceptions
+remain live across derive callbacks. A derive failure propagates through the
+current exception context and the enclosing `finally` suite.
+
+Other child and note sequences and representation after malformed args
+replacement remain under #124.
