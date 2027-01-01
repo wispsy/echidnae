@@ -350,6 +350,36 @@
           "line": 2
         }
       ]
+    },
+    {
+      "id": "async-comprehension-for-mixed-forms",
+      "stage": "LA609",
+      "source": "class Items:\n    def __init__(self, label, items):\n        self.label = label\n        self.items = iter(items)\n\n    def __aiter__(self):\n        print('acquire', self.label)\n        return self\n\n    async def __anext__(self):\n        print('next', self.label)\n        try:\n            return next(self.items)\n        except StopIteration:\n            raise StopAsyncIteration from None\n\nasync def keep(n):\n    print('filter', n)\n    return n > 1\n\nasync def build():\n    pair = 'outer'\n    values = [(pair, n) async for (pair, n) in Items('left', [(2, 1), (3, 2)])\n              if await keep(n) for right in [10] if right + n > 10]\n    print(values, pair)\n    unique = {n for n in [2, 2] async for item in Items('set', ['a'])}\n    print(len(unique), 2 in unique)\n    mapped = {key: value async for key, value in Items('dict', [('one', 1), ('one', 2)])}\n    print(list(mapped.items()))\n    print([[child async for child in Items('nested', [n])] for n in [7]])\n\ntry: build().send(None)\nexcept StopIteration: pass\n",
+      "stdout": "acquire left\nnext left\nfilter 1\nnext left\nfilter 2\nnext left\n[(3, 2)] outer\nacquire set\nnext set\nnext set\nacquire set\nnext set\nnext set\n1 True\nacquire dict\nnext dict\nnext dict\nnext dict\n[('one', 2)]\nacquire nested\nnext nested\nnext nested\n[[7]]\n"
+    },
+    {
+      "id": "async-comprehension-for-suspended-next",
+      "stage": "LA609",
+      "source": "class Pause:\n    def __await__(self):\n        try:\n            return (yield 'waiting for next')\n        finally:\n            print('next cleanup')\n\nclass Items:\n    def __init__(self): self.count = 0\n    def __aiter__(self): return self\n    async def __anext__(self):\n        self.count += 1\n        if self.count == 1: return 10\n        if self.count == 2: return await Pause()\n        raise StopAsyncIteration\n\nasync def build():\n    try:\n        return [print('item', item) or item async for item in Items()]\n    finally:\n        print('build cleanup')\n\njob = build()\nprint(job.send(None))\ntry: job.send(20)\nexcept StopIteration as stopped: print(stopped.value)\njob = build()\nprint(job.send(None))\njob.close()\n",
+      "stdout": "item 10\nwaiting for next\nnext cleanup\nitem 20\nbuild cleanup\n[10, 20]\nitem 10\nwaiting for next\nnext cleanup\nbuild cleanup\n"
+    },
+    {
+      "id": "async-comprehension-for-protocol-errors",
+      "stage": "LA609",
+      "source": "class InvalidIterator:\n    def __aiter__(self): return 'invalid'\n\nclass InvalidNext:\n    def __aiter__(self): return self\n    def __anext__(self): return 3\n\nclass Broken:\n    def __aiter__(self): raise ValueError('acquire')\n\nasync def build():\n    for data in [[], InvalidIterator(), InvalidNext(), Broken()]:\n        try: [item async for item in data]\n        except (TypeError, ValueError) as error:\n            print(type(error).__name__, str(error))\n            if error.__cause__: print(type(error.__cause__).__name__, str(error.__cause__))\n\ntry: build().send(None)\nexcept StopIteration: pass\n",
+      "stdout": "TypeError 'async for' requires an object with __aiter__ method, got list\nTypeError 'async for' received an object from __aiter__ that does not implement __anext__: str\nTypeError 'async for' received an invalid object from __anext__: int\nTypeError 'int' object can't be awaited\nValueError acquire\n"
+    },
+    {
+      "id": "async-comprehension-for-operand-exhaustion",
+      "stage": "LA609",
+      "source": "def exhaust():\n    raise StopAsyncIteration('operand')\n\nclass Single:\n    def __aiter__(self): return self\n    async def __anext__(self): return 1\n\nasync def build():\n    try: [exhaust() async for item in Single()]\n    except StopAsyncIteration as error: print(error.args)\n\ntry: build().send(None)\nexcept StopIteration: pass\n",
+      "stdout": "('operand',)\n"
+    },
+    {
+      "id": "async-comprehension-for-outside-async",
+      "stage": "LA609",
+      "source": "for source in ('[x async for x in value]', 'def bad():\\n return [x async for x in value]'):\n    try: compile(source, 'src.py', 'exec')\n    except SyntaxError as error: print(error.msg, error.args, error.text, error.lineno, error.offset, error.end_offset)\n",
+      "stdout": "asynchronous comprehension outside of an asynchronous function ('asynchronous comprehension outside of an asynchronous function',) None 1 1 25\nasynchronous comprehension outside of an asynchronous function ('asynchronous comprehension outside of an asynchronous function',) None 2 9 33\n"
     }
   ]
 }
