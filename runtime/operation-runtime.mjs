@@ -11,7 +11,7 @@ import {NATIVE_SUBCLASS_BASES, CONTAINER_METHODS, CONTAINER_METHOD_NAMES} from "
 import {ARITHMETIC_SLOTS, ORDERING_SLOTS, CLASS_PROTOCOL_NAMES, NATIVE_PROTOCOL_KEYS, allowsClassSpecial} from "./class-policy.mjs";
 import {VALUE_LIMITS, REAL_FORMAT_PRESENTATIONS, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES, syntaxLocationSuffix} from "./values.mjs";
 import {RegistryError} from "./module-registry.mjs";
-import {ModuleValue, FrameValue, FrameLocalsValue, Environment, SOURCE_BUILTINS, environmentCell, GeneratorValue, CoroutineValue, SuspendedFunctionValue, FunctionValue, CallArguments, Cell, CodeValue, SuperValue, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_GROUP_TYPES, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, NamespaceLookupRequest, InstanceValue, BoundMethodValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
+import {ModuleValue, FrameValue, FrameLocalsValue, Environment, SOURCE_BUILTINS, environmentCell, GeneratorValue, CoroutineValue, AnextAwaitableValue, SuspendedFunctionValue, FunctionValue, CallArguments, Cell, CodeValue, SuperValue, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_GROUP_TYPES, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, NamespaceLookupRequest, InstanceValue, BoundMethodValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
 import {completion as continuation, completionRoots, callTask, constructTask, unaryTask, valueTask, itemTask, attributeTask, instanceTask, subclassTask, sliceTask, containsTask, compareTask, dictionaryTask, dictionaryBuildTask, namespaceCreateTask, hierarchyTask, arithmeticTask, numericTask, consumeTask, operationRoots} from "./operations.mjs";
 
 export class Raised { constructor(value) { this.value = value; } }
@@ -1795,6 +1795,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         exhaust(current.receiver);
         return unaryTask("iterator-stop", current.receiver, site, current.after);
       }
+      if ((current.kind === "delegate-next" || current.kind === "delegate-close") && current.defaulted && isException(value, "StopAsyncIteration"))
+        return valueTask(current.defaulted.fallback, site, continuation("delegate-return", {receiver: current.receiver}));
       if (!isException(value, "StopIteration")) continue;
       if (current.kind.startsWith("lazy-")) {
         const recovered = lazy.stopped(current, site);
@@ -2567,6 +2569,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     }
     if (completion?.kind === "attribute-result") return valueTask(completion.mode === "hasattr" ? true : value, site, completion.after);
     if (completion?.kind === "delegate-bind") return callTask(value, completion.args, [], [], site, completion.after);
+    if (completion?.kind === "anext-default")
+      return valueTask(allocate(AnextAwaitableValue, value, completion.fallback), site, completion.after);
     if (completion?.kind.startsWith("delegate-")) return delegateResult(completion.kind, value, site);
     count("deliver:" + (completion?.kind ?? "stack"));
     if (completion?.kind === "display-insert") return valueTask(completion.receiver, site, completion.after);
@@ -5644,9 +5648,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             continue;
           }
           if (callable instanceof ValueMethod && callable.receiver instanceof CoroutineValue) {
-            const sending = callable.name === "send";
-            if (keywords.length || args.length !== Number(sending)) python("TypeError", "Invalid coroutine method arguments");
-            resumeGenerator(callable.receiver, callable.name, sending ? args[0] : null, site, completion); return;
+            if (callable.name === "throw" && args.length > 1)
+              hard("UNSUPPORTED", "UnsupportedOperationError", "Multi-argument coroutine.throw requires a separate stage.");
+            if (keywords.length || args.length !== Number(callable.name !== "close"))
+              python("TypeError", "Invalid coroutine method arguments");
+            task = resumeGenerator(callable.receiver, callable.name, args[0] ?? null, site, completion);
+            continue;
           }
           if (callable instanceof ValueMethod && callable.receiver instanceof GeneratorValue) {
             if (keywords.length || args.length !== (callable.name === "close" || callable.name === "__iter__" || callable.name === "__next__" ? 0 : 1)) {
@@ -6058,10 +6065,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (!acquire) {
               if (args.length === 0) python("TypeError", "anext expected at least 1 argument, got 0");
               if (args.length > 2) python("TypeError", "anext expected at most 2 arguments, got " + args.length);
-              if (args.length === 2) hard("UNSUPPORTED", "UnsupportedOperationError", "An anext default requires the owned async iteration awaitable stage.");
             }
             count("builtin:" + callable.name);
-            const finish = acquire ? continuation("aiter-result", {after: completion}) : completion;
+            const finish = acquire ? continuation("aiter-result", {after: completion}) : args.length === 2 ?
+              continuation("anext-default", {fallback: args[1], after: completion}) : completion;
             task = unaryTask(callable.name, args[0], site, finish, depth); continue;
           }
           if (callable.name === "slice") {

@@ -8,7 +8,8 @@
     "LA557",
     "LA546",
     "LA558",
-    "LA561"
+    "LA561",
+    "LA591"
   ],
   "cases": [
     {
@@ -159,6 +160,12 @@
       "boundary": "The default overload requires an owned awaitable.",
       "source": "class Turn:\n    def __await__(self):\n        yield 'waiting'\nclass Closing:\n    async def __anext__(self):\n        try: return await Turn()\n        except GeneratorExit: raise StopAsyncIteration\n\nasync def read():\n    return await anext(Closing(), 'close fallback')\n\ncoroutine = read()\nprint(coroutine.send(None))\nprint(coroutine.close())\n",
       "stdout": "waiting\nclose fallback\n"
+    },
+    {
+      "id": "async-builtins-anext-default-nested",
+      "stage": "LA591",
+      "source": "class Inner:\n    async def __anext__(self):\n        raise StopAsyncIteration\nclass Outer:\n    def __anext__(self):\n        return anext(Inner(), 'inner')\n\nasync def read():\n    return await anext(Outer(), 'outer')\n\ntry: read().send(None)\nexcept StopIteration as done: print(done.value)\n",
+      "stdout": "inner\n"
     },
     {
       "id": "async-builtins-anext-default-custom-awaitable",

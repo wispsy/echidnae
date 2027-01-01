@@ -1114,10 +1114,16 @@
       "boundary": "Await in generator-expression bodies needs the async comprehension stage."
     },
     {
-      "path": "runtime/operation-runtime.mjs",
-      "site": "if (args.length === 2) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"An anext default requires the owned async iteration awaitable stage.\");",
+      "path": "runtime/functions.mjs",
+      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"A default-bearing anext with a custom awaitable requires owned iterator reacquisition.\");",
       "owner": "#34",
-      "boundary": "One-argument anext returns the next-method result directly. The two-argument overload requires an owned awaitable that substitutes the default on exhaustion."
+      "boundary": "The default-bearing await path drives owned native coroutines. Custom awaitables need repeated iterator acquisition."
+    },
+    {
+      "path": "runtime/operation-runtime.mjs",
+      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Multi-argument coroutine.throw requires a separate stage.\");",
+      "owner": "#34",
+      "boundary": "A single exception enters the owned coroutine unwinder. Deprecated multi-argument normalization remains separate."
     },
     {
       "path": "runtime/operation-runtime.mjs",

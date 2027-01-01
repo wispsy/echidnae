@@ -1,6 +1,6 @@
 import {ARITHMETIC_SLOTS, NATIVE_PROTOCOL_KEYS, ORDERING_SLOTS} from "./class-policy.mjs";
 import {verifyFunctions} from "./function-bytecode.mjs";
-import {GeneratorValue, CoroutineValue, SuspendedFunctionValue, FrameValue, FrameLocalsValue, Cell, Environment, environmentCell, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_GROUP_TYPES, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
+import {GeneratorValue, CoroutineValue, AnextAwaitableValue, SuspendedFunctionValue, FrameValue, FrameLocalsValue, Cell, Environment, environmentCell, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_GROUP_TYPES, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
 import {ClassRuntime, CONTAINER_METHODS, CONTAINER_METHOD_NAMES} from "./class-values.mjs";
 import {ValueRuntime, valueLayout, IteratorValue, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, GENERIC_ALIAS_ORIGINS, TEMPLATE_TYPE_NAMES, diagnosticStringRepr, syntaxLocationSuffix} from "./values.mjs";
 import {MemoryArena} from "./memory.mjs";
@@ -713,7 +713,8 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
         value instanceof ClassValue && classes.mro(value).includes(classes.builtin("GeneratorExit")))) mode = "close";
     if (mode === "close") task.closing = value instanceof ExceptionValue || value instanceof ClassValue ?
       value : allocate(ExceptionValue, "GeneratorExit", [], "");
-    const finish = continuation(mode === "close" ? "delegate-close" : "delegate-next", {receiver: frame.generator});
+    const finish = continuation(mode === "close" ? "delegate-close" : "delegate-next",
+      {receiver: frame.generator, defaulted: task.defaulted});
     if (task.iterator instanceof CoroutineValue) {
       resumeGenerator(task.iterator, mode, mode === "close" ? null : value, site, finish);
       return;
@@ -752,12 +753,20 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
   };
   const startAwait = (value, site, after = null) => {
     const frame = state.frames.at(-1);
-    frame.tasks.push({type: "delegate", iterator: null, site, after});
+    let defaulted;
+    while (value instanceof AnextAwaitableValue) {
+      charge(1);
+      defaulted = value;
+      value = value.awaitable;
+    }
+    frame.tasks.push({type: "delegate", iterator: null, site, after, defaulted});
     if (value instanceof CoroutineValue) {
       delegateResult("delegate-iter", value, site);
       return;
     }
     const plan = userProtocol(value) ? classes.special(value, "__await__") : null;
+    if (defaulted && plan)
+      hard("UNSUPPORTED", "UnsupportedOperationError", "A default-bearing anext with a custom awaitable requires owned iterator reacquisition.");
     if (!plan) {
       const type = classes.typeOf(value).name;
       if (after === "async-for-item") {

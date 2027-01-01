@@ -78,6 +78,38 @@ test('parked async for cancellation releases the iterator and pending next corou
   for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(result.closed[key], 0, key);
 });
 
+test('parked anext retains an otherwise detached cyclic fallback', async () => {
+  const source = `
+class Empty:
+    async def __anext__(self):
+        print('waiting')
+        raise StopAsyncIteration
+
+def pending():
+    fallback = []
+    fallback.append(fallback)
+    return anext(Empty(), fallback)
+
+async def read():
+    return await pending()
+
+try:
+    read().send(None)
+except StopIteration as done:
+    print(done.value[0] is done.value)
+`;
+  const modules = [{name: 'app', package: false, imports: [], source, notice: 'Async default ownership fixture'}];
+  for (const cancel of [false, true]) {
+    const result = await runExecutionRequest({
+      modules, compileOptions: {languageProfile}, parked: true, collectAtPark: true,
+      ...(cancel ? {cancelAfter: 'waiting\n'} : {}),
+    });
+    assert.equal(result.stdout, cancel ? 'waiting\n' : 'waiting\nTrue\n');
+    assert.equal(result.error?.code, cancel ? 'CANCELLED' : undefined);
+    for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(result.closed[key], 0, key);
+  }
+});
+
 for (const fixture of corpus.cases) {
   test('coroutine reference across parked execution: ' + fixture.id, async () => {
     const modules = [{name: 'app', package: false, imports: fixture.imports ?? [], source: fixture.source},

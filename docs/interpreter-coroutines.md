@@ -42,9 +42,16 @@ checks cover one positional argument to `aiter` and `anext`. The former checks
 the result of `__aiter__`. The latter returns the `__anext__` result intact, so
 an owned coroutine remains pending until the caller advances it.
 
-The default-bearing `anext` overload, chained diagnostics from invalid custom
-await hooks, async generators and comprehensions, event-loop primitives,
-coroutine reflection and host awaitables retain separate gates.
+The two-argument `anext(iterator, default)` calls `__anext__` immediately.
+Awaiting its wrapper drives an owned native coroutine and returns the same
+default object on `StopAsyncIteration`. Normal results and other exceptions
+propagate. Nested default wrappers select the innermost default that handles
+exhaustion. Single-exception coroutine `throw` and explicit `close` share the
+owned unwind path.
+
+Custom default awaitables, direct wrapper methods and reflection, chained
+diagnostics from invalid custom await hooks, async generators and
+comprehensions, and host scheduling retain separate gates.
 
 Owned async context managers are also covered in `classes-source/1`.
 The driver resolves the exit method first, awaits entry and exit, and passes
