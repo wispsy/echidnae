@@ -515,9 +515,9 @@
     },
     {
       "path": "runtime/operation-runtime.mjs",
-      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Bytearray resizing and slice mutation require a later value stage.\");",
+      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"This bytearray slice assignment requires a later iterable stage.\");",
       "owner": "#117",
-      "boundary": "Expanded binary/buffer/set/codec value APIs."
+      "boundary": "Bytearray slice assignment from general iterables retains a separate bounded conversion stage."
     },
     {
       "path": "runtime/operation-runtime.mjs",
@@ -876,12 +876,6 @@
     {
       "path": "runtime/values.mjs",
       "site": "if (value instanceof BinaryValue && value.mutable) this.fail(\"UnsupportedOperationError\", \"Bytearray deletion requires a later value stage.\", \"UNSUPPORTED\");",
-      "owner": "#117",
-      "boundary": "Expanded binary/buffer/set/codec value APIs."
-    },
-    {
-      "path": "runtime/values.mjs",
-      "site": "this.fail(\"UnsupportedOperationError\", \"Bytearray resizing and slice mutation require a later value stage.\", \"UNSUPPORTED\");",
       "owner": "#117",
       "boundary": "Expanded binary/buffer/set/codec value APIs."
     },

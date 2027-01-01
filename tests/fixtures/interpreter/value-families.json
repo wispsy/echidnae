@@ -880,10 +880,10 @@
       "stdout": ""
     },
     {
-      "id": "future-bytearray-resize",
-      "stage": "Future",
-      "source": "a=bytearray(b\"abc\"); a[1:]=b\"d\"\n",
-      "stdout": ""
+      "id": "bytearray-slice-basic-resize",
+      "stage": "V2",
+      "source": "a=bytearray(b\"abc\"); a[1:]=b\"d\"; print(a)\n",
+      "stdout": "bytearray(b'ad')\n"
     },
     {
       "id": "future-codec-policy",
@@ -1476,6 +1476,30 @@
         "core-source/1",
         "classes-source/1"
       ]
+    },
+    {
+      "id": "bytearray-slice-signed-selection-and-native-methods",
+      "stage": "V2",
+      "source": "value = bytearray(b'abcdef')\nalias = value\nvalue[3:1] = b'XY'\nvalue[1:4] = (48, 49)\nvalue[1:6:2] = [65, 66, 67]\nbytearray.__setitem__(value, slice(None, None, -2), b'1234')\nbytearray.__delitem__(value, slice(5, None, -3))\ndel value[99:100]\nprint(value, value is alias)\nvalue[:] = value\nvalue[3:3] = value\nprint(value)\ndel value[::-1]\nprint(value)\n",
+      "stdout": "bytearray(b'4AB21') True\nbytearray(b'4AB4AB2121')\nbytearray(b'')\n"
+    },
+    {
+      "id": "bytearray-slice-exports-and-errors",
+      "stage": "V3",
+      "source": "value = bytearray(b'abcdef')\nparent = memoryview(value)\nchild = parent[1::2]\nparent.release()\nvalue[::-2] = child\nprint(bytes(value), list(child))\nfor key, source in ((slice(None), b''), (slice(0, 0, 2), b''), (slice(None, None, 2), b'a')):\n    try:\n        value[key] = source\n    except (BufferError, ValueError) as error:\n        print(type(error).__name__, str(error))\ntry:\n    del value[0:0:-1]\nexcept BufferError:\n    print('exported')\ndel value[0:0]\nchild.release()\ntry:\n    value[::0] = b''\nexcept ValueError as error:\n    print(str(error))\ntry:\n    value[:] = 12\nexcept TypeError as error:\n    print(str(error))\ntry:\n    value[:] = [1, 256]\nexcept ValueError as error:\n    print(str(error))\nvalue[::2] = b''\nprint(value)\n",
+      "stdout": "b'afcdeb' [102, 100, 98]\nBufferError Existing exports of data: object cannot be re-sized\nBufferError Existing exports of data: object cannot be re-sized\nValueError attempt to assign bytes of size 1 to extended slice of size 3\nexported\nslice step cannot be zero\ncan assign only bytes, buffers, or iterables of ints in range(0, 256)\nbyte must be in range(0, 256)\nbytearray(b'fdb')\n"
+    },
+    {
+      "id": "bytearray-slice-replays-owned-bounds-after-conversion",
+      "stage": "V3",
+      "source": "events = []\nvalue = bytearray(b'abcd')\nclass Bound:\n    def __init__(self, name, offset):\n        self.name = name\n        self.offset = offset\n    def __index__(self):\n        events.append(self.name)\n        return self.offset\nclass Byte:\n    def __index__(self):\n        value.append(101)\n        events.append('byte')\n        return 90\nkey = slice(Bound('start', 1), Bound('stop', 9), Bound('step', 1))\nvalue[key] = [Byte()]\nprint(value, events)\nevents.clear()\nvalue[key] = bytearray(b'XY')\nprint(value, events)\nevents.clear()\nvalue[key] = value\nprint(value, events)\nevents.clear()\nvalue[key] = memoryview(b'123')[::-1]\nprint(value, events)\n",
+      "stdout": "bytearray(b'aZ') ['step', 'start', 'stop', 'byte', 'step', 'start', 'stop']\nbytearray(b'aXY') ['step', 'start', 'stop']\nbytearray(b'aaXY') ['step', 'start', 'stop', 'step', 'start', 'stop']\nbytearray(b'a321') ['step', 'start', 'stop', 'step', 'start', 'stop']\n"
+    },
+    {
+      "id": "bytearray-slice-installed-report",
+      "stage": "V3",
+      "source": "class Packet(bytearray):\n    pass\nclass Bound:\n    def __index__(self):\n        return 1\ndata = Packet(b'abcd')\noriginal = memoryview(data)\ndata[Bound():] = original[1:][::-1]\nprint(bytes(original), repr(data))\ntry:\n    del data[::2]\nexcept BufferError:\n    print('guarded')\noriginal.release()\ndel data[::-2]\nbytearray.__setitem__(data, slice(1, 1), (88, 89))\nprint(bytes(data), isinstance(data, Packet))\n",
+      "stdout": "b'adcb' Packet(b'adcb')\nguarded\nb'aXYc' True\n"
     }
   ]
 }

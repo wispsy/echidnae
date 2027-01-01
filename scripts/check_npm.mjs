@@ -193,7 +193,8 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
   assert.ok(randomCase, "Installed seeded random fixture is missing");
   const valueCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/value-families.json"), "utf8"));
   const bytearrayCases = ["bytearray-composed-installed-report", "bytearray-resize-installed-report",
-    "bytearray-copy-live-export-and-independent-storage", "bytearray-extend-view-and-export-guards"].map(id => {
+    "bytearray-copy-live-export-and-independent-storage", "bytearray-extend-view-and-export-guards",
+    "bytearray-slice-installed-report"].map(id => {
     const fixture = valueCorpus.cases.find(item => item.id === id);
     assert.ok(fixture, "Installed bytearray fixture is missing: " + id);
     return fixture;

@@ -2288,16 +2288,11 @@ export class ValueRuntime {
     if (found < 0) this.fail("KeyError", "Dictionary key not found.", "PYTHON", [key]);
     this.charge(value.entries.length); value.entries.splice(found, 1); value.version++; return null;
   }
-  mutateSlice(value, start, stop, step, item, remove = false) {
-    if (value instanceof BinaryValue) {
-      if (!value.mutable) this.fail("TypeError", "bytes object does not support item assignment");
-      this.fail("UnsupportedOperationError", "Bytearray resizing and slice mutation require a later value stage.", "UNSUPPORTED");
-    }
-    if (!(value instanceof ListValue)) this.fail("TypeError", "Slice mutation requires a list.");
+  sliceBounds(length, start, stop, step) {
     step = step === null ? 1n : integer(step);
     if (typeof step !== "bigint") this.fail("TypeError", "slice indices must be integers or None");
     if (step === 0n) this.fail("ValueError", "slice step cannot be zero");
-    const length = BigInt(value.items.length), positive = step > 0n;
+    const positive = step > 0n;
     const low = positive ? 0n : -1n, high = positive ? length : length - 1n;
     const normalize = (index, fallback) => {
       if (index === null) return fallback;
@@ -2306,7 +2301,57 @@ export class ValueRuntime {
       if (index < 0n) index += length;
       return index < low ? low : index > high ? high : index;
     };
-    start = normalize(start, positive ? 0n : length - 1n); stop = normalize(stop, positive ? length : -1n);
+    start = normalize(start, positive ? 0n : length - 1n);
+    stop = normalize(stop, positive ? length : -1n);
+    return {start, stop, step, positive};
+  }
+  mutateByteSlice(value, parts, replacement) {
+    const previous = value.items.length;
+    const {start, stop, step, positive} = this.sliceBounds(BigInt(previous), ...parts);
+    const distance = positive ? stop - start : start - stop;
+    const count = distance <= 0n ? 0 : Number((distance - 1n) / (positive ? step : -step) + 1n);
+    const added = replacement?.length ?? 0;
+    if (step !== 1n && added && added !== count)
+      this.fail("ValueError", "attempt to assign bytes of size " + added + " to extended slice of size " + count);
+    const length = previous - count + added;
+    if (length !== previous || step !== 1n && added === 0) this.checkBufferResize(value);
+    this.limit(length <= VALUE_LIMITS.text, "Binary length budget exceeded.");
+    if (length === previous) {
+      this.charge(added);
+      for (let position = start, index = 0; index < added; position += step, index++)
+        value.items[Number(position)] = replacement[index];
+      return null;
+    }
+    if (step === 1n) {
+      const first = Number(start);
+      this.charge(previous - first - count + added);
+      this.resize(value, 64 + length, []);
+      if (added > count) value.items.length = length;
+      value.items.copyWithin(first + added, first + count, previous);
+      for (let index = 0; index < added; index++) value.items[first + index] = replacement[index];
+      value.items.length = length;
+    } else {
+      this.charge(previous);
+      const first = positive ? start : start + step * BigInt(count - 1);
+      const stride = positive ? step : -step;
+      this.resize(value, 64 + length, []);
+      let selected = first, skipped = 0, written = 0;
+      for (let index = 0; index < previous; index++) {
+        if (skipped < count && BigInt(index) === selected) {
+          selected += stride;
+          skipped++;
+        } else value.items[written++] = value.items[index];
+      }
+      value.items.length = length;
+    }
+    return null;
+  }
+
+  mutateSlice(value, start, stop, step, item, remove = false) {
+    if (!(value instanceof ListValue)) this.fail("TypeError", "Slice mutation requires a list.");
+    const bounds = this.sliceBounds(BigInt(value.items.length), start, stop, step);
+    ({start, stop, step} = bounds);
+    const {positive} = bounds;
     const positions = [];
     for (let index = start; positive ? index < stop : index > stop; index += step) { this.charge(1); positions.push(Number(index)); }
     let replacement = [];

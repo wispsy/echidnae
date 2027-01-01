@@ -3046,6 +3046,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return cIndexTask(completion.item, site, continuation("bytearray-index",
         {receiver: completion.receiver, name: "insert", index: value, after: completion.after}), completion.depth);
     }
+    if (completion?.kind === "bytearray-slice-source")
+      return sliceTask(completion.receiver, completion.parts, site, completion.after, completion.depth, "set", value);
     if (completion?.kind === "bytearray-extend")
       return valueTask(values.extendBytes(classes.payload(completion.receiver), value.items), site, completion.after);
     if (completion?.kind === "binary-count") return valueTask(values.binaryCount(value, completion.mutable), site, completion.after);
@@ -3289,7 +3291,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (completion?.kind === "index-key") return itemTask(completion.receiver, value, site, completion.after, completion.depth, completion.operation, completion.item);
     if (completion?.kind === "slice-index") {
       const parts = [...completion.parts]; parts[[2, 0, 1][completion.position]] = value;
-      return sliceNext(completion.receiver, parts, completion.position, site, completion.after, completion.depth, completion.operation, completion.item);
+      return sliceNext(completion.receiver, parts, completion.position, site, completion.after, completion.depth, completion.operation, completion.item, completion.originalParts);
     }
     if (completion?.kind?.startsWith("import-")) return importer.resume(completion, value, site);
     if (completion?.kind === "exec-return") return valueTask(null, site, completion.after);
@@ -3453,26 +3455,46 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     }
     write(text + "\n"); return deliver(null, after, site);
   };
-  const sliceNext = (receiver, parts, position, site, after, depth, operation = "get", item = null) => {
+  const sliceNext = (receiver, parts, position, site, after, depth, operation = "get", item = null, originalParts = parts) => {
     if (operation !== "get" && values.isView(receiver)) {
       values.liveView(receiver);
       if (receiver.readonly) python("TypeError", "cannot modify read-only memory");
       hard("UNSUPPORTED", "UnsupportedOperationError", "Buffer slice mutation requires a later value stage.");
     }
-    if (operation !== "get" && values.isBinary(receiver)) {
-      if (!receiver.mutable) python("TypeError", "bytes object does not support item assignment");
-      hard("UNSUPPORTED", "UnsupportedOperationError", "Bytearray resizing and slice mutation require a later value stage.");
-    }
+    const byteMutation = operation !== "get" && values.isBinary(receiver);
+    if (byteMutation && !receiver.mutable)
+      python("TypeError", "bytes object does not support item " + (operation === "delete" ? "deletion" : "assignment"));
     state.temporaries.push(receiver, ...parts, ...(operation === "set" ? [item] : []));
+    if (byteMutation && operation === "set") state.temporaries.push(...originalParts);
     if (!values.isSequence(receiver)) python("TypeError", "Slicing requires an adopted sequence");
-    if (operation !== "get" && !values.isList(receiver)) python("TypeError", "Slice mutation requires a list");
+    if (operation !== "get" && !byteMutation && !values.isList(receiver)) python("TypeError", "Slice mutation requires a list");
     for (; position < 3; position++) {
       charge(1);
       const index = [2, 0, 1][position], value = parts[index];
       if (userProtocol(value)) return unaryTask("index", value, site,
-        continuation("slice-index", {receiver, parts, position, after, depth, operation, item}), depth);
+        continuation("slice-index", {receiver, parts, position, after, depth, operation, item,
+          originalParts: byteMutation && operation === "set" ? originalParts : []}), depth);
       if (value !== null && typeof value !== "bigint" && typeof value !== "boolean") python("TypeError", "slice indices must be integers or None");
       if (index === 2 && (value === 0n || value === false)) python("ValueError", "slice step cannot be zero");
+    }
+    if (byteMutation) {
+      if (operation === "delete") return valueTask(values.mutateByteSlice(receiver, parts, null), site, after);
+      const source = classes.payload(item);
+      if (values.isBinary(source) && source.mutable && source !== receiver)
+        return valueTask(values.mutateByteSlice(receiver, parts, source.items), site, after);
+      // CPython unpacks the original key again after converting a non-bytearray source or a self-assignment.
+      const key = originalParts;
+      if (values.isBinary(source) || values.isView(source)) {
+        const copy = values.binaryValue(values.isView(source) ? values.viewItems(source) : source.items, true);
+        return sliceTask(receiver, key, site, after, depth, "set", copy);
+      }
+      if (values.isString(source) || ["bigint", "boolean"].includes(typeof source) || values.isFloat(source) ||
+          userProtocol(item) && classes.hasSlot(classes.checkingType(item), "__index__"))
+        python("TypeError", "can assign only bytes, buffers, or iterables of ints in range(0, 256)");
+      if (item === source && (values.isList(source) || values.isSequenceType(source, "tuple")))
+        return consumeTask("bytearray", source, site,
+          continuation("bytearray-slice-source", {receiver, parts: key, depth, after}), depth);
+      hard("UNSUPPORTED", "UnsupportedOperationError", "This bytearray slice assignment requires a later iterable stage.");
     }
     return valueTask(operation === "get" ? values.slice(receiver, ...parts) :
       values.mutateSlice(receiver, ...parts, item, operation === "delete"), site, after, depth);
