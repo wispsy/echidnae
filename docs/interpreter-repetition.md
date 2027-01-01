@@ -37,8 +37,11 @@ Work/instruction/recursion/allocation failures, cancellation and idempotent clos
 release all logical owners without invoking new callbacks or finalizers. The
 eight existing composed resource observations retain their accounting.
 
-Direct native repetition descriptors, builtin instance subclasses, memoryview
-repetition and bytearray in-place resizing keep their separate boundaries.
+Bytearray in-place repetition supports primitive counts and the owned
+index protocol, including its native descriptor. Length changes use the
+logical export guard and the binary length quota. Other direct native
+repetition descriptors, additional builtin subclasses, and memoryview
+repetition retain their separate boundaries.
 Broader namespace/metaclass/dynamic-source protocols remain under #123; native
 coroutine/await and host adapters remain under #34. No dependency, host grant,
 release, publication or deployment is included.
