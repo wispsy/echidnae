@@ -22,6 +22,7 @@ function fieldOwner(type, key) {
   if (type === 'property') return 'O71';
   if (type === 'super') return 'O77';
   if (type === 'generator') return 'O74';
+  if (['coroutine', 'async_generator'].includes(type)) return '#34';
   if (key === '__dict__') return type === 'module' ? 'O67' : 'O69';
   if (key === '__class__') return 'O69';
   if (['__base__', '__bases__', '__mro__'].includes(key)) return 'O88';
