@@ -123,8 +123,13 @@ argument shape and keeps list subscriptions uncached. The cache retains up
 to 128 entries per class under the normal arena limits. A sole TypeVarTuple
 class accepts concrete and explicit empty packs, including a nested empty
 tuple argument, and retries a missing lookup before caching an unpacked
-tuple default. Both installed artifacts replay the selected shapes.
-Mixed parameters and async declarations retain their separate scope.
+tuple default. A required leading TypeVar can precede a TypeVarTuple,
+which can either take a lazy unpacked tuple default or be followed by one
+required TypeVar. Subscriptions preserve the argument order and raw cache
+keys for empty and populated packs. Fresh npm and offline wheel checks
+replay argument order, alias construction and lazy default retry.
+Broader mixes and unpacked alias
+arguments remain under [#125](https://github.com/wispsy/echidnae/issues/125).
 
 Ordinary generic classes use a declaration scope for their bases, body and
 methods in classes-source. Their original bases retain the admitted aliases

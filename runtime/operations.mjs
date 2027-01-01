@@ -180,7 +180,8 @@ export function completion(kind, fields = {}) {
     case "frame-update-boundary": record = {kind, receiver: fields.receiver, inplace: fields.inplace, context: fields.context, after}; break;
     case "type-var-result": record = {kind, receiver: fields.receiver, field: fields.field, after}; break;
     case "variadic-class-default": record = {kind, receiver: fields.receiver, key: fields.key,
-      parameter: fields.parameter, depth: fields.depth, after}; depthCheck(record.depth); break;
+      parameter: fields.parameter, prefix: fields.prefix, suffix: fields.suffix,
+      depth: fields.depth, after}; depthCheck(record.depth); break;
     case "type-specialization-default": record = {kind, receiver: fields.receiver, args: operands(fields.args), variadic: fields.variadic, depth: fields.depth, after}; depthCheck(record.depth); break;
     case "frame-write":
     case "function-capture":
