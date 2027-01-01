@@ -719,9 +719,9 @@
     },
     {
       "path": "runtime/source-parser.mjs",
-      "site": "if (asynchronous && (!this.classes || form === \"generator\")) this.unsupported(\"Async comprehension requires an eager display in classes-source/1.\", this.previous);",
+      "site": "if (asynchronous && !this.classes) this.unsupported(\"Async comprehensions require classes-source/1.\", this.previous);",
       "owner": "#34",
-      "boundary": "Async generator expressions and core-profile async comprehension syntax remain separate."
+      "boundary": "The core profile excludes async comprehension syntax."
     },
     {
       "path": "runtime/source-tokens.mjs",
@@ -1097,9 +1097,9 @@
     },
     {
       "path": "runtime/source-compiler.mjs",
-      "site": "if (!fn.coroutine) this.fail(\"Await in an implicit generator needs the async comprehension stage.\", value, \"UNSUPPORTED\");",
+      "site": "if (!fn.coroutine) this.fail(\"Await requires a coroutine source scope.\", value, \"UNSUPPORTED\");",
       "owner": "#34",
-      "boundary": "Await in generator-expression bodies needs the async comprehension stage."
+      "boundary": "Await opcode emission is limited to the owned async source scope."
     },
     {
       "path": "runtime/operation-runtime.mjs",

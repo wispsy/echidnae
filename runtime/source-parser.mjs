@@ -1663,7 +1663,7 @@ class Parser {
     const clauses = [];
     while (this.atComprehensionClause()) {
       const asynchronous = !!this.eat("async");
-      if (asynchronous && (!this.classes || form === "generator")) this.unsupported("Async comprehension requires an eager display in classes-source/1.", this.previous);
+      if (asynchronous && !this.classes) this.unsupported("Async comprehensions require classes-source/1.", this.previous);
       this.expect("for");
       const target = this.withoutOperandFields(() => this.expressionList(false, true));
       if (!this.at("in")) {

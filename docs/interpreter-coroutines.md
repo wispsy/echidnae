@@ -54,7 +54,14 @@ displays also accept `async for` clauses mixed with ordinary clauses. The first
 iterator is acquired before entering the comprehension's iteration bindings.
 Async clauses share the async-for protocol, including awaiting next results,
 unpacking the target and ending on `StopAsyncIteration` from the next operation.
-Async generator expressions are a separate stage.
+Generator expressions with `async for` clauses produce owned async generators.
+The first iterator is acquired immediately and the body executes on the first
+next operation. Await inside the body of a generator expression in an async
+function also produces an async generator. When the only await is in the
+first iterable, the expression produces a synchronous generator after that
+iterable resolves. A nested eager async comprehension can make the enclosing
+generator expression async. Explicit await in a generator expression parsed
+outside an async function remains a source boundary.
 
 An `async def` body containing `yield` creates an async generator. Its call
 binds arguments without entering the body. `__aiter__()` returns the generator,
