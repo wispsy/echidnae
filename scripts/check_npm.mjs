@@ -115,7 +115,9 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
   const tracebackMessages = tracebackCorpus.cases.filter(item => item.stage === "LA552");
   assert.ok(tracebackMessages.length, "Installed native traceback chain fixtures are missing");
   const coroutineCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/coroutines.json"), "utf8"));
-  const asyncIteration = coroutineCorpus.cases.filter(item => item.id.startsWith("async-for-"));
+  const asyncIteration = coroutineCorpus.cases.filter(item =>
+    coroutineCorpus.implemented_stages.includes(item.stage) &&
+    (item.id.startsWith("async-for-") || item.id.startsWith("async-builtins-")));
   assert.ok(asyncIteration.length, "Installed async iteration fixtures are missing");
   const syntaxCases = [
     "fstring-diagnostic-installed-report",

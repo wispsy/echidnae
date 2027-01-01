@@ -368,6 +368,7 @@ export function completion(kind, fields = {}) {
       depthCheck(record.depth); comparisonCheck(record.operation, record.position); break;
     case "for-iter": case "for-next": case "for-exhausted":
     case "async-for-iter": case "async-for-await": case "async-for-item": record = {kind}; break;
+    case "aiter-result": record = {kind, after}; break;
     case "index-key": record = {kind, receiver: fields.receiver, key: fields.key, operation: itemOperation(fields.operation ?? "get"), item: fields.item ?? null, after, depth: fields.depth}; depthCheck(record.depth); break;
     case "slice-index":
       record = {kind, receiver: fields.receiver, parts: operands(fields.parts), position: fields.position, operation: itemOperation(fields.operation ?? "get"), item: fields.item ?? null, after, depth: fields.depth};
@@ -522,7 +523,7 @@ function visit(record) {
     case "class-base-missing": case "class-base-lookup": case "class-base-result": return [record.callable, ...record.bases, record.originalBases, ...record.resolved, ...(record.hasMeta ? [record.explicit] : []), ...record.keywordValues];
     case "class-module": return [record.callable, ...record.bases, ...(record.originalBases ? [record.originalBases] : []), record.metaclass, ...record.keywordValues];
     case "handler-type": return [...record.names, ...completionRoots(record.after)];
-    case "store-body": return completionRoots(record.after);
+    case "store-body": case "aiter-result": return completionRoots(record.after);
     case "resume-control": return [record.value, ...completionRoots(record.after)];
     case "module-entry": case "module-hook": return [record.receiver, record.key, ...completionRoots(record.after)];
     case "module-mutate": return [record.receiver, record.key, ...completionRoots(record.after)];
