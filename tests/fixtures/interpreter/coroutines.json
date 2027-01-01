@@ -6,7 +6,8 @@
   "implemented_stages": [
     "LA555",
     "LA557",
-    "LA546"
+    "LA546",
+    "LA558"
   ],
   "cases": [
     {
@@ -97,8 +98,8 @@
     {
       "id": "async-for-protocol-errors",
       "stage": "LA558",
-      "source": "class BadIterator:\n    def __aiter__(self):\n        return 7\n\nclass BadNext:\n    def __aiter__(self):\n        return self\n\n    def __anext__(self):\n        return 7\n\nclass Early:\n    def __aiter__(self):\n        raise StopAsyncIteration('acquiring')\n\nclass One:\n    def __aiter__(self):\n        return self\n\n    async def __anext__(self):\n        return 1\n\nasync def loop(value):\n    async for item in value:\n        raise StopAsyncIteration('body')\n    else:\n        print('else')\n\nfor value in (object(), BadIterator(), BadNext(), Early(), One()):\n    try:\n        loop(value).send(None)\n    except (TypeError, StopAsyncIteration) as error:\n        print(type(error).__name__, str(error))\n",
-      "stdout": "TypeError 'async for' requires an object with __aiter__ method, got object\nTypeError 'async for' received an object from __aiter__ that does not implement __anext__: int\nTypeError 'async for' received an invalid object from __anext__: int\nStopAsyncIteration acquiring\nStopAsyncIteration body\n"
+      "source": "class BadIterator:\n    def __aiter__(self):\n        return 7\n\nclass BadNext:\n    def __aiter__(self):\n        return self\n\n    def __anext__(self):\n        return 7\n\nclass Early:\n    def __aiter__(self):\n        raise StopAsyncIteration('acquiring')\n\nclass One:\n    def __aiter__(self):\n        return self\n\n    async def __anext__(self):\n        return 1\n\nasync def loop(value):\n    async for item in value:\n        raise StopAsyncIteration('body')\n    else:\n        print('else')\n\nfor value in (object(), BadIterator(), BadNext(), Early(), One()):\n    try:\n        loop(value).send(None)\n    except (TypeError, StopAsyncIteration) as error:\n        print(type(error).__name__, str(error))\n        if type(value) is BadNext:\n            print(type(error.__cause__).__name__, str(error.__cause__))\n            print(error.__context__ is error.__cause__, error.__suppress_context__)\n",
+      "stdout": "TypeError 'async for' requires an object with __aiter__ method, got object\nTypeError 'async for' received an object from __aiter__ that does not implement __anext__: int\nTypeError 'async for' received an invalid object from __anext__: int\nTypeError 'int' object can't be awaited\nTrue True\nStopAsyncIteration acquiring\nStopAsyncIteration body\n"
     },
     {
       "id": "async-for-suspended-next-close",

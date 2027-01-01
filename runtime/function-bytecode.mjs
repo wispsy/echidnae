@@ -242,7 +242,8 @@ export function verifyFunctions(program) {
         else if (["jump", "jump-if-false"].includes(op)) { length = 2; if (!integer(arg, block.instructions.length - 1)) fail("Jump outside current block."); }
         else if (op === "if") { length = 3; blockRef(arg, "statement"); blockRef(extra, "statement"); }
         else if (op === "while") { length = 4; blockRef(arg, "expression"); blockRef(extra, "statement"); blockRef(instruction[3], "statement"); }
-        else if (op === "for" || modern && op === "for-iterator") {
+        else if (op === "for" || modern && op === "for-iterator" || classes && op === "async-for") {
+          if (op === "async-for" && !fn.coroutine) fail("Async for requires coroutine bytecode.");
           length = 5; if (!writable(arg)) fail("For target requires a writable binding.");
           blockRef(extra, "expression"); blockRef(instruction[3], "statement"); blockRef(instruction[4], "statement");
         } else if (classes && ["with", "async-with"].includes(op)) {
@@ -270,7 +271,7 @@ export function verifyFunctions(program) {
         } else if (!(BINARY.has(op) || UNARY.has(op) || (classes && op === "build-slice") || ["display", "pop", "dup", "swap", "setitem", "slice", "end", "return", "raise", "reraise", "break", "continue"].includes(op))) fail("Unknown function opcode.");
         if (op === "display" && (!modern || program.mode !== "single" || functionIndex !== 0)) fail("Display requires interactive source code.");
         if (instruction.length !== length || (kind === "class" && op === "return") ||
-            (block.kind === "expression" && ["return", "break", "continue", "if", "while", "for", "for-iterator", "try", "with", "async-with"].includes(op))) fail("Invalid operands or expression control flow.");
+            (block.kind === "expression" && ["return", "break", "continue", "if", "while", "for", "for-iterator", "async-for", "try", "with", "async-with"].includes(op))) fail("Invalid operands or expression control flow.");
         return Object.freeze(instruction.map((value, index) => op === "try" && index === 2 ?
           Object.freeze(value.map(handler => Object.freeze([Array.isArray(handler[0]) ? Object.freeze([...handler[0]]) : handler[0], handler[1], handler[2], sourceSpan(handler[3])]))) :
           Array.isArray(value) ? Object.freeze([...value]) : value));
@@ -327,7 +328,7 @@ export function verifyFunctions(program) {
         if (!loop && ["break", "continue"].includes(op)) fail("Loop control requires a containing loop body.");
         if (op === "if") { control(a, loop); control(b, loop); }
         if (op === "while") { control(a, loop); control(b, true); control(c, loop); }
-        if (["for", "for-iterator"].includes(op)) { control(b, loop); control(c, true); control(d, loop); }
+        if (["for", "for-iterator", "async-for"].includes(op)) { control(b, loop); control(c, true); control(d, loop); }
         if (op === "with" || op === "async-with") control(b, loop);
         if (op === "try") {
           control(a, loop); for (const handler of b) { if (!Array.isArray(handler[0])) control(handler[0], loop); control(handler[2], loop); }

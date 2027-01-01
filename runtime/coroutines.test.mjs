@@ -19,6 +19,13 @@ test('verified coroutine metadata cannot mark a class, module, or generator', ()
   assert.equal(verifyFunctions(program).code.functions[1].coroutine, true);
 });
 
+test('async for bytecode requires a coroutine owner', () => {
+  const source = 'async def consume(items):\n    async for item in items:\n        pass\n';
+  const program = structuredClone(compileSource(source, {languageProfile}).program);
+  delete program.functions[1].coroutine;
+  assert.throws(() => verifyFunctions(program), {message: 'Async for requires coroutine bytecode.'});
+});
+
 test('coroutine allocation and execution use the owning arena and work budget', async () => {
   const source = `
 async def leaf(value):
@@ -58,6 +65,19 @@ job.send(None)
 });
 
 const corpus = JSON.parse(readFileSync(new URL('../tests/fixtures/interpreter/coroutines.json', import.meta.url)));
+test('parked async for cancellation releases the iterator and pending next coroutine', async () => {
+  const fixture = corpus.cases.find(item => item.id === 'async-for-suspended-next-close');
+  const source = fixture.source.replace("return (yield 'paused')", "print('waiting for next')\n            return (yield 'paused')");
+  const result = await runExecutionRequest({
+    modules: [{name: 'app', package: false, imports: [], source, notice: 'Async iteration cancellation fixture'}],
+    compileOptions: {languageProfile}, parked: true, cancelAfter: 'waiting for next\n',
+  });
+  assert.equal(result.stdout, 'waiting for next\n');
+  assert.equal(result.error?.code, 'CANCELLED');
+  assert.ok(result.boundaries > 1);
+  for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(result.closed[key], 0, key);
+});
+
 for (const fixture of corpus.cases) {
   test('coroutine reference across parked execution: ' + fixture.id, async () => {
     const modules = [{name: 'app', package: false, imports: fixture.imports ?? [], source: fixture.source},

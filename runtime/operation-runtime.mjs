@@ -30,7 +30,7 @@ const NATIVE_ARITIES = Object.freeze({
 // Fixed phases of the existing machine. Python callbacks enter its ordinary
 // frames; destinations use its block stack and single unwinder.
 export function operationRuntime({state, memory, values, classes, moduleContext, maxDepth,
-  allocate, mutate, python, nameError, addTrace, registryException, hard, charge, enter, bind, block, store, onOutput, setCell, load, loadName, builtinLookup, reflectFrame, generatorFrame, visibleFrame, classNamespace, classFallback, classModule, beginClass, enterClass, classQualification, classFirstline, classEnd, handlerType, raiseException, settle, resumeGenerator, yieldGenerator, delegateResult, injectGenerator, withResult, exceptionTraceback}) {
+  allocate, mutate, python, nameError, addTrace, registryException, hard, charge, enter, bind, block, store, onOutput, setCell, load, loadName, builtinLookup, reflectFrame, generatorFrame, visibleFrame, classNamespace, classFallback, classModule, beginClass, enterClass, classQualification, classFirstline, classEnd, handlerType, raiseException, settle, resumeGenerator, yieldGenerator, delegateResult, injectGenerator, withResult, awaitForItem, exceptionTraceback}) {
   const compiler = dynamicCompiler({state, memory, values, classes, allocate, charge, python, hard});
   const textFormat = textFormatting({state, values, classes, charge, python});
   const sorting = stableSorting({state, values, allocate, mutate, charge, python});
@@ -2693,14 +2693,23 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         continuation("sentinel-equal", {receiver: iterator, value, after: completion.after, depth: 0}));
     }
     if (completion?.kind === "next-default") return valueTask(value, site, completion.after);
-    if (["for-iter", "for-next", "for-exhausted"].includes(completion?.kind)) {
+    if (completion?.kind === "async-for-await") { awaitForItem(value, site); return null; }
+    if (["for-iter", "for-next", "for-exhausted", "async-for-iter", "async-for-item"].includes(completion?.kind)) {
       const frame = state.frames.at(-1), task = frame.tasks.at(-1);
       if (completion.kind === "for-iter") {
         task.iterator = value; task.phase = "body";
         return unaryTask("next", value, task.site, continuation("for-next"));
       }
+      if (completion.kind === "async-for-iter") {
+        const type = classes.typeOf(value);
+        if (!classes.hasSlot(type, "__anext__"))
+          python("TypeError", "'async for' received an object from __aiter__ that does not implement __anext__: " + type.name);
+        task.iterator = value; task.phase = "async-next";
+        return unaryTask("async-next", value, task.site, continuation("async-for-await"));
+      }
       if (completion.kind === "for-exhausted") { frame.tasks.pop(); block(frame, task.otherwise); }
       else {
+        if (completion.kind === "async-for-item") task.phase = "body";
         const writing = store(frame, task.target, value, true, continuation("store-body", {body: task.body}));
         if (writing) return writing;
         block(frame, task.body);
@@ -3403,6 +3412,20 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           if (!entry.found) python("TypeError", "'" + type.name + "' object does not support the " + (asynchronous ? "asynchronous " : "") + "context manager protocol (missed " + name + " method)");
           const plan = classes.bindAttribute(entry.value, task.value, type);
           task = plan.kind === "value" ? valueTask(plan.value, site, completion) : callTask(plan.callable, plan.args, [], [], site, completion);
+          continue;
+        }
+        if (task.kind === "unary" && ["async-iter", "async-next"].includes(task.operation)) {
+          state.temporaries = operationRoots(task);
+          const receiver = task.value, name = task.operation === "async-iter" ? "__aiter__" : "__anext__";
+          const plan = userProtocol(receiver) ? classes.special(receiver, name) : null;
+          if (!plan) {
+            const type = classes.typeOf(receiver).name;
+            if (name === "__aiter__") python("TypeError", "'async for' requires an object with __aiter__ method, got " + type);
+            python("TypeError", "'async for' requires an iterator with __anext__ method, got " + type);
+          }
+          task = plan.kind === "value" ? callTask(plan.value, [], [], [], site, completion, depth) :
+            callTask(plan.callable, plan.args, [], [], site,
+              continuation("invoke", {args: [], keywords: [], keywordValues: [], after: completion, depth}), depth);
           continue;
         }
         if (task.kind === "unary" && task.operation === "delegate-raise") { injectGenerator(task.value); return; }

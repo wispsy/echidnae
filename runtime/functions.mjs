@@ -629,7 +629,8 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
   const {dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, matchSequence, matchMappingShape, matchMapping, matchClass, resolveClassBases, prepareClass, importStatement} = operationRuntime({state, memory, values, classes,
     moduleContext, maxDepth, allocate, mutate, python, nameError, addTrace, registryException, hard, charge, enter, bind, block, store, onOutput,
     setCell, load, loadName, builtinLookup, reflectFrame, generatorFrame, visibleFrame, classNamespace, classFallback, classModule, beginClass, enterClass, classQualification, classFirstline, classEnd, handlerType, raiseException, settle: signal => settle(signal), resumeGenerator: (...args) => resumeGenerator(...args), yieldGenerator: value => yieldGenerator(value),
-    delegateResult: (...args) => delegateResult(...args), injectGenerator: value => injectGenerator(value), withResult, exceptionTraceback});
+    delegateResult: (...args) => delegateResult(...args), injectGenerator: value => injectGenerator(value), withResult,
+    awaitForItem: (value, site) => startAwait(value, site, "async-for-item"), exceptionTraceback});
   const leaveGenerator = (frame, status) => {
     const generator = frame.generator, completion = frame.completion;
     state.temporaries.push(generator, ...completionRoots(completion));
@@ -730,6 +731,19 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     const plan = userProtocol(value) ? classes.special(value, "__await__") : null;
     if (!plan) {
       const type = classes.typeOf(value).name;
+      if (after === "async-for-item") {
+        const cause = allocate(ExceptionValue, "TypeError", null, "'" + type + "' object can't be awaited");
+        state.temporaries.push(cause);
+        const error = exception("TypeError", "'async for' received an invalid object from __anext__: " + type);
+        state.temporaries.push(error);
+        mutate(cause, () => { cause.context = error.context; return () => { cause.context = null; }; });
+        mutate(error, () => {
+          const previous = error.context;
+          error.cause = error.context = cause; error.suppressContext = true;
+          return () => { delete error.cause; error.context = previous; delete error.suppressContext; };
+        });
+        throw new Raised(error);
+      }
       if (after) {
         const method = after === "with-entered" ? "__aenter__" : "__aexit__";
         python("TypeError", "'async with' received an object from " + method + " that does not implement __await__: " + type);
@@ -861,6 +875,9 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
         }
         if (task.type === "delegate") { frame.tasks.pop(); continue; }
         if (task.type === "while" || task.type === "for") {
+          if (task.phase === "async-next" && signal.kind === "raise" && isException(signal.value, "StopAsyncIteration")) {
+            frame.tasks.pop(); block(frame, task.otherwise); return;
+          }
           if (signal.kind === "break") { frame.tasks.pop(); signal = {kind: "normal"}; continue; }
           if (!["normal", "continue"].includes(signal.kind)) { frame.tasks.pop(); continue; }
           if (task.type === "while") {
@@ -869,6 +886,16 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
               dispatch(unaryTask("truth", signal.value, task.site, continuation("condition", {control: "while"}))); return;
             }
             task.phase = "test"; block(frame, task.test); return;
+          }
+          if (task.asynchronous) {
+            if (task.phase === "iterable") {
+              task.phase = "async-acquire";
+              dispatch(unaryTask("async-iter", signal.value, task.site, continuation("async-for-iter")));
+            } else {
+              task.phase = "async-next";
+              dispatch(unaryTask("async-next", task.iterator, task.site, continuation("async-for-await")));
+            }
+            return;
           }
           if (task.phase === "iterable" && task.acquired) {
             task.owned = true; task.phase = "body"; task.iterator = signal.value;
@@ -1414,7 +1441,11 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       } else if (op === "if") dispatch(unaryTask("truth", stack.pop(), summary(frame, cursor),
         continuation("condition", {control: "if", body: arg, otherwise: extra})));
       else if (op === "while") { frame.tasks.push({type: "while", phase: "test", test: arg, body: extra, otherwise: fourth, site: summary(frame, cursor)}); block(frame, arg); }
-      else if (["for", "for-iterator"].includes(op)) { frame.tasks.push({type: "for", acquired: op === "for-iterator", phase: "iterable", target: arg, body: fourth, otherwise: fifth, iterator: null, site: summary(frame, cursor)}); block(frame, extra); }
+      else if (["for", "for-iterator", "async-for"].includes(op)) {
+        frame.tasks.push({type: "for", acquired: op === "for-iterator", asynchronous: op === "async-for",
+          phase: "iterable", target: arg, body: fourth, otherwise: fifth, iterator: null, site: summary(frame, cursor)});
+        block(frame, extra);
+      }
       else if (op === "with" || op === "async-with") {
         const receiver = stack.pop(), site = state.current, asynchronous = op === "async-with";
         frame.tasks.push({type: "with", phase: "acquire", receiver, target: arg, body: extra, site, exit: null, pending: null,

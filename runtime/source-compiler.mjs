@@ -1099,12 +1099,13 @@ class Compiler {
         }
         else if (value.kind === "While") emit(value, "while", makeBlock([value.test], true), makeBlock(value.body), makeBlock(value.otherwise));
         else if (value.kind === "For") {
-          if (value.target.kind === "Name") emit(value, value.acquired ? "for-iterator" : "for", value.target.name, makeBlock([value.iterable], true), makeBlock(value.body), makeBlock(value.otherwise));
+          const op = value.asynchronous ? "async-for" : value.acquired ? "for-iterator" : "for";
+          if (value.target.kind === "Name") emit(value, op, value.target.name, makeBlock([value.iterable], true), makeBlock(value.body), makeBlock(value.otherwise));
           else {
             const item = this.temporary(scope, value.target), span = value.target.span;
             const assignItem = {kind: "Assign", span, targets: [value.target], value: {kind: "Name", span, name: item}};
             const clearItem = {kind: "Delete", span, targets: [{kind: "Name", span, name: item}]};
-            emit(value, value.acquired ? "for-iterator" : "for", item, makeBlock([value.iterable], true), makeBlock([assignItem, clearItem, ...value.body]), makeBlock(value.otherwise));
+            emit(value, op, item, makeBlock([value.iterable], true), makeBlock([assignItem, clearItem, ...value.body]), makeBlock(value.otherwise));
           }
         }
         else if (value.kind === "With") {
@@ -1182,7 +1183,7 @@ class Compiler {
           if (["load", "store", "delete"].includes(op)) remember(arg);
           else if (op === "if") { visitBlock(arg); visitBlock(extra); }
           else if (op === "while") { visitBlock(arg); visitBlock(extra); visitBlock(other); }
-          else if (["for", "for-iterator"].includes(op)) {
+          else if (["for", "for-iterator", "async-for"].includes(op)) {
             visitBlock(extra); remember(arg); visitBlock(other); visitBlock(final);
           } else if (op === "with") {
             if (arg !== null) remember(arg);
@@ -1232,7 +1233,7 @@ class Compiler {
           if (["load", "store", "delete"].includes(op)) remember(arg);
           else if (op === "if") { visitBlock(owner, arg); visitBlock(owner, extra); }
           else if (op === "while") { visitBlock(owner, arg); visitBlock(owner, extra); visitBlock(owner, other); }
-          else if (["for", "for-iterator"].includes(op)) {
+          else if (["for", "for-iterator", "async-for"].includes(op)) {
             visitBlock(owner, extra); remember(arg); visitBlock(owner, other); visitBlock(owner, final);
           } else if (op === "with") {
             if (arg !== null) remember(arg);
