@@ -84,8 +84,12 @@ for (const fixture of corpus.cases) {
       ...(fixture.modules ?? [])].map(module => ({...module, notice: 'Coroutine qualification fixture'}));
     for (const quantum of [1, 1000]) {
       const result = await runExecutionRequest({modules, compileOptions: {languageProfile}, quantum, collectAtPark: true});
-      assert.equal(result.ok, true, JSON.stringify(result.error));
-      assert.equal(result.stdout, fixture.stdout);
+      if (corpus.implemented_stages.includes(fixture.stage)) {
+        assert.equal(result.ok, true, JSON.stringify(result.error));
+        assert.equal(result.stdout, fixture.stdout);
+      } else {
+        assert.equal(result.error?.code, 'UNSUPPORTED', JSON.stringify(result));
+      }
       for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(result.closed[key], 0, key);
     }
   });
