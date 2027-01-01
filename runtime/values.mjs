@@ -1558,7 +1558,7 @@ export class ValueRuntime {
   }
   popSet(value) {
     const storage = value.storage, position = storage.entries.length - 1;
-    if (position < 0) this.fail("KeyError", "pop from an empty set");
+    if (position < 0) return undefined;
     const {key} = storage.entries[position];
     const leave = this.memory?.enter(() => [storage, key]);
     try {

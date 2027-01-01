@@ -3703,7 +3703,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   const namedSetPop = (receiver, args, keywords, site, after) => {
     if (keywords.length) python("TypeError", "set.pop() takes no keyword arguments");
     if (args.length) python("TypeError", "set.pop() takes no arguments (" + args.length + " given)");
-    return valueTask(values.popSet(receiver), site, after);
+    const key = values.popSet(receiver);
+    if (key === undefined) {
+      const message = "pop from an empty set";
+      python("KeyError", message, [values.string(Array.from(message, char => char.codePointAt(0)))]);
+    }
+    return valueTask(key, site, after);
   };
   const namedSetScan = (name, original, args, keywords, site, after, depth) => {
     const receiver = classes.payload(original), label = values.typeName(receiver) + "." + name + "() ";
