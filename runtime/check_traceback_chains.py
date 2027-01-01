@@ -2,6 +2,7 @@
 
 import argparse
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
@@ -50,6 +51,21 @@ def qualify(target, channel=None):
         case = cases[observation['id']]
         expected = {key: case[key] for key in ('predecessor', 'notes')}
         oracle = reference_diagnostic(case['source'])
+        if os.name == 'nt' and case['id'] == 'traceback-chain-compiled-syntax':
+            # The source profile deliberately uses POSIX basename semantics
+            # (LA-27). CPython on Windows uses its native separator instead.
+            # Verify that divergence exactly, then replay with a native path
+            # for the basename comparison; the engine still gets the original.
+            native_message = 'invalid syntax (/workspace/generated/report.py, line 1)'
+            native_predecessor = {**case['predecessor'], 'message': native_message}
+            native_chain = [{**case['chain'][0], 'message': native_message}]
+            assert oracle == {'predecessor': native_predecessor, 'notes': case['notes'],
+                              'chain': native_chain}, (case['id'], oracle)
+            report['windows_posix_filename_reference'] = oracle
+            native_source = case['source'].replace(
+                "'/workspace/generated/report.py'", repr(r'\workspace\generated\report.py'))
+            assert native_source != case['source']
+            oracle = reference_diagnostic(native_source)
         assert {key: oracle[key] for key in expected} == expected, case['id']
         if 'chain' in case:
             assert oracle['chain'] == case['chain'], case['id']
