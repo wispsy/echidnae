@@ -95,7 +95,8 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                             prefixes = ('bytearray-append-pop-', 'bytearray-clear-reverse-',
                                         'bytearray-index-callback-', 'bytearray-composed-installed-',
                                         'bytearray-repr-', 'bytearray-display-', 'bytearray-resize-',
-                                        'bytearray-insert-remove-', 'bytearray-copy-', 'bytearray-extend-')
+                                        'bytearray-insert-remove-', 'bytearray-copy-', 'bytearray-extend-',
+                                        'bytearray-slice-')
                         selected_cases = [case for case in corpus['cases'] if case['stage'] in corpus['implemented_stages']
                                           and (exception_groups or coroutine_origins or traceback_construction or case['id'].startswith(prefixes))]
                         assert selected_cases, f'Missing {feature} fixtures.'
@@ -187,6 +188,13 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                 f"        print('{marker}')\n        while True: pass\n        return 3",
                             )
                             stop_restart(resize, busy, marker, '', 'bytearray-resize-offline-stop-restart')
+                            sliced = next(case for case in selected_cases if case['id'] == 'bytearray-slice-installed-report')
+                            marker = 'slice bound with a live export'
+                            busy = sliced['source'].replace(
+                                '        return 1',
+                                f"        print('{marker}')\n        while True: pass\n        return 1",
+                            )
+                            stop_restart(sliced, busy, marker, '', 'bytearray-slice-offline-stop-restart')
                         if exception_groups:
                             predicate = next(case for case in selected_cases
                                              if case['id'] == 'native-group-predicate-later-callback')
