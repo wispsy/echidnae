@@ -916,13 +916,9 @@
       "stdout": ""
     },
     {
-      "id": "future-view-context",
-      "stage": "Future",
+      "id": "view-context-basic",
+      "stage": "V3",
       "source": "with memoryview(b\"a\") as a: print(a[0])\n",
-      "profiles": [
-        "core-source/1",
-        "classes-source/1"
-      ],
       "stdout": "97\n"
     },
     {
@@ -1796,6 +1792,34 @@
       "stage": "V3",
       "source": "data = bytearray(b'ab')\nviews = []\nclass Count:\n    def __init__(self, export):\n        self.export = export\n    def __index__(self):\n        data.append(89)\n        if self.export:\n            views.append(memoryview(data))\n        return 2\ntry:\n    data *= Count(True)\nexcept BufferError:\n    print('guarded', bytes(views[0]))\nviews[0].release()\nalias = data\ndata *= Count(False)\ndata += memoryview(b'ABC')[1:]\nprint(bytes(data), data is alias)\n",
       "stdout": "guarded b'abY'\nb'abYYabYYBC' True\n"
+    },
+    {
+      "id": "bytearray-extend-released-and-empty-strided-views",
+      "stage": "V3",
+      "source": "data = bytearray(b'ab')\nreleased = memoryview(b'xy')\nreleased.release()\nfor source in (released, memoryview(b'xy')[0:0:2], memoryview(b'xy')[0:0:-1]):\n    try:\n        data.extend(source)\n    except TypeError as error:\n        print(str(error))\nprint(data.extend(memoryview(b'xy')[:0]), data.extend(memoryview(b'xy')[::2]), data)\n",
+      "stdout": "can't set bytearray slice from memoryview\ncan't set bytearray slice from memoryview\ncan't set bytearray slice from memoryview\nNone None bytearray(b'abx')\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "view-context-exception-and-child-lifetime",
+      "stage": "V3",
+      "source": "data = bytearray(b'abcd')\nowner = memoryview(data)\ntry:\n    with owner as active:\n        child = active[::2]\n        active[1] = 88\n        raise ValueError('owned body')\nexcept ValueError as error:\n    print(str(error), bytes(child))\ntry:\n    owner.tolist()\nexcept ValueError as error:\n    print(str(error))\ntry:\n    data.append(33)\nexcept BufferError:\n    print('child holds export')\nchild.release()\ndata.append(33)\nprint(data)\n",
+      "stdout": "owned body b'ac'\noperation forbidden on released memoryview object\nchild holds export\nbytearray(b'aXcd!')\n"
+    },
+    {
+      "id": "view-context-native-methods",
+      "stage": "V3",
+      "source": "view = memoryview(b'ab')\nprint(memoryview.__enter__(view) is view, view.__enter__() is view)\ntry:\n    view.__enter__(1)\nexcept TypeError as error:\n    print(str(error))\nprint(memoryview.__exit__(view, None, None, None), view.__exit__())\ntry:\n    view.__enter__()\nexcept ValueError as error:\n    print(str(error))\n",
+      "stdout": "True True\nmemoryview.__enter__() takes no arguments (1 given)\nNone None\noperation forbidden on released memoryview object\n"
+    },
+    {
+      "id": "view-context-installed-report",
+      "stage": "V3",
+      "source": "data = bytearray(b'ab')\nwith memoryview(data) as view:\n    child = view[:1]\n    view[0] = 88\nprint(bytes(child))\nchild.release()\ndata.extend(b'!')\nprint(bytes(data))\n",
+      "stdout": "b'X'\nb'Xb!'\n"
     }
   ]
 }
