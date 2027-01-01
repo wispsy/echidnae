@@ -117,6 +117,11 @@
       "stdout": "",
       "error_type": "TypeError",
       "error_message": "__index__ returned non-int (type str)"
+    },
+    {
+      "id": "installed-random-seeded-report",
+      "source": "from random import Random\ndraw = Random(42)\nitems = ['first', 'second', 'third']\ndef report():\n    print(draw.random(), draw.randrange(0, 17, 3), draw.choice(items))\n    print(draw.getrandbits(37), draw.choice('x\ud83d\ude00y'))\nreport()\ndraw.seed(42)\nreport()\n",
+      "stdout": "0.6394267984578837 0 third\n31246013015 x\n0.6394267984578837 0 third\n31246013015 x\n"
     }
   ]
 }
