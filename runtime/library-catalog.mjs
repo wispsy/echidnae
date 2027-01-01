@@ -93,7 +93,7 @@ export const LIBRARY_CATALOG = {
     ]
   },
   "json-basic/1": {
-    "fingerprint": "3d17df514165bf32497e151983b9348849e59eb3d0c45951dedc4bdae5d7ae4a",
+    "fingerprint": "78a4eeaf422b2c5db14ddf7eb52ea53e6ed6f3b03c3e2c046cbca995f16129de",
     "id": "json-basic/1",
     "language_profile": "classes-source/1",
     "modules": [
@@ -108,8 +108,8 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/json-basic.py",
-          "sha256": "607f3317460e56b7fda1d9cc2a459c689c642fdefbf754050c409ee34303a84d",
-          "size_bytes": 3380
+          "sha256": "bd5d30f00b52109812b039371126452d859488dd77daba3beb84169ffa046c5b",
+          "size_bytes": 10897
         }
       }
     ]
@@ -206,6 +206,28 @@ export const LIBRARY_CATALOG = {
           "path": "library/collections/abc.py",
           "sha256": "f41b718915bc41253a11099608b6fabbcd9876545fe0061ecfec616fbddd6309",
           "size_bytes": 1786
+        }
+      }
+    ]
+  },
+  "random-seeded/1": {
+    "fingerprint": "bc1e0f872581258e36bfd0b41ed67bcf7465764612eae7624ade08fc973d67d7",
+    "id": "random-seeded/1",
+    "language_profile": "classes-source/1",
+    "modules": [
+      {
+        "imports": [],
+        "name": "random",
+        "notice": {
+          "path": "licenses/MT19937.txt",
+          "sha256": "0bc7ead3ade2059ccf7108ebfcc4c4ab252aabeec3579c7d083ffca3c910aa7c",
+          "size_bytes": 1486
+        },
+        "package": false,
+        "source": {
+          "path": "library/random-seeded.py",
+          "sha256": "1b80bfdb7c7aa201e3aedd1f157ddb65ae36eed9a77a0b60e2227482be6b165e",
+          "size_bytes": 1674
         }
       }
     ]
