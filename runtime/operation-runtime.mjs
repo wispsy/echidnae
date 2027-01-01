@@ -11,7 +11,7 @@ import {NATIVE_SUBCLASS_BASES, CONTAINER_METHODS, CONTAINER_METHOD_NAMES} from "
 import {ARITHMETIC_SLOTS, ORDERING_SLOTS, CLASS_PROTOCOL_NAMES, NATIVE_PROTOCOL_KEYS, allowsClassSpecial} from "./class-policy.mjs";
 import {VALUE_LIMITS, REAL_FORMAT_PRESENTATIONS, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES, syntaxLocationSuffix} from "./values.mjs";
 import {RegistryError} from "./module-registry.mjs";
-import {ModuleValue, FrameValue, FrameLocalsValue, Environment, SOURCE_BUILTINS, environmentCell, GeneratorValue, CoroutineValue, AnextAwaitableValue, AsyncGeneratorValue, AsyncGeneratorAwaitableValue, SuspendedFunctionValue, FunctionValue, CallArguments, Cell, CodeValue, SuperValue, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_GROUP_TYPES, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, NamespaceLookupRequest, InstanceValue, BoundMethodValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
+import {ModuleValue, FrameValue, FrameLocalsValue, Environment, SOURCE_BUILTINS, environmentCell, GeneratorValue, CoroutineValue, CoroutineIteratorValue, AnextAwaitableValue, AsyncGeneratorValue, AsyncGeneratorAwaitableValue, SuspendedFunctionValue, FunctionValue, CallArguments, Cell, CodeValue, SuperValue, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_GROUP_TYPES, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, NamespaceLookupRequest, InstanceValue, BoundMethodValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
 import {completion as continuation, completionRoots, callTask, constructTask, unaryTask, valueTask, itemTask, attributeTask, instanceTask, subclassTask, sliceTask, containsTask, compareTask, dictionaryTask, dictionaryBuildTask, namespaceCreateTask, hierarchyTask, arithmeticTask, numericTask, consumeTask, operationRoots} from "./operations.mjs";
 
 export class Raised { constructor(value) { this.value = value; } }
@@ -4304,6 +4304,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           if (["iter", "iter-indexed", "next", "iterator-stop"].includes(operation)) {
             if (operation === "iterator-stop") python("StopIteration", "");
+            if (value instanceof CoroutineIteratorValue) {
+              task = operation === "iter" ? deliver(value, completion, site) : resumeGenerator(value.coroutine, "send", null, site, completion);
+              continue;
+            }
             if (value instanceof CoroutineValue) python("TypeError", operation === "next" ?
               "'coroutine' object is not an iterator" : "'coroutine' object is not iterable");
             if (value instanceof GeneratorValue) {
@@ -5826,11 +5830,28 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             continue;
           }
           if (callable instanceof ValueMethod && callable.receiver instanceof CoroutineValue) {
+            if (callable.name === "__await__") {
+              if (keywords.length || args.length) python("TypeError", "expected 0 arguments, got " + (args.length + keywords.length));
+              task = deliver(allocate(CoroutineIteratorValue, callable.receiver), completion, site);
+              continue;
+            }
             if (callable.name === "throw" && args.length > 1)
               hard("UNSUPPORTED", "UnsupportedOperationError", "Multi-argument coroutine.throw requires a separate stage.");
             if (keywords.length || args.length !== Number(callable.name !== "close"))
               python("TypeError", "Invalid coroutine method arguments");
             task = resumeGenerator(callable.receiver, callable.name, args[0] ?? null, site, completion);
+            continue;
+          }
+          if (callable instanceof ValueMethod && callable.receiver instanceof CoroutineIteratorValue) {
+            const {name, receiver} = callable;
+            if (keywords.length) python("TypeError", "coroutine_wrapper." + name + "() takes no keyword arguments");
+            if (name === "throw" && args.length > 1) hard("UNSUPPORTED", "UnsupportedOperationError", "Multi-argument coroutine await iterator throw requires a separate stage.");
+            if (name === "throw" && !args.length) python("TypeError", "throw expected at least 1 argument, got 0");
+            if (name === "send" && args.length !== 1) python("TypeError", "coroutine_wrapper.send() takes exactly one argument (" + args.length + " given)");
+            if (name === "close" && args.length) python("TypeError", "coroutine_wrapper.close() takes no arguments (" + args.length + " given)");
+            if (["__iter__", "__next__"].includes(name) && args.length) python("TypeError", "expected 0 arguments, got " + args.length);
+            task = name === "__iter__" ? deliver(receiver, completion, site) :
+              resumeGenerator(receiver.coroutine, name === "__next__" ? "send" : name, args[0] ?? null, site, completion);
             continue;
           }
           if (callable instanceof ValueMethod && callable.receiver instanceof GeneratorValue) {
