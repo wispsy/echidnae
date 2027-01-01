@@ -374,7 +374,7 @@ export function completion(kind, fields = {}) {
       depthCheck(record.depth); comparisonCheck(record.operation, record.position); break;
     case "for-iter": case "for-next": case "for-exhausted":
     case "async-for-iter": case "async-for-await": case "async-for-item": record = {kind}; break;
-    case "aiter-result": record = {kind, after}; break;
+    case "aiter-result": record = {kind, forLoop: fields.forLoop === true, after}; break;
     case "index-key": record = {kind, receiver: fields.receiver, key: fields.key, operation: itemOperation(fields.operation ?? "get"), item: fields.item ?? null, after, depth: fields.depth}; depthCheck(record.depth); break;
     case "slice-index":
       record = {kind, receiver: fields.receiver, parts: operands(fields.parts), position: fields.position, operation: itemOperation(fields.operation ?? "get"), item: fields.item ?? null, after, depth: fields.depth};

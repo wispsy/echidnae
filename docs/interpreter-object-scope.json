@@ -725,9 +725,9 @@
     },
     {
       "path": "runtime/source-parser.mjs",
-      "site": "if (this.at(\"async\")) this.unsupported(\"Async comprehensions require a separate stage.\");",
+      "site": "if (asynchronous && (!this.classes || form === \"generator\")) this.unsupported(\"Async comprehension requires an eager display in classes-source/1.\", this.previous);",
       "owner": "#34",
-      "boundary": "Async syntax/protocols; mixed context forms also retain #121."
+      "boundary": "Async generator expressions and core-profile async comprehension syntax remain separate."
     },
     {
       "path": "runtime/source-tokens.mjs",
