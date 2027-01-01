@@ -747,11 +747,24 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     });
     handle(new Raised(value));
   };
+  const invalidThrowOperand = (value, completion) => {
+    if (completion?.kind === "async-generator-step") {
+      completion.receiver.status = "closed";
+      completion.receiver.generator.runningAsync = false;
+    }
+    python("TypeError", "exceptions must be classes or instances deriving from BaseException, not " + classes.typeOf(value).name);
+  };
   const injectDelegateThrow = value => {
-    if (!(value instanceof ClassValue) && !nativeExceptionGroupClass(value)) { injectGenerator(value); return; }
-    // Local normalization may reenter the generator, as in a direct throw.
+    if (value instanceof ExceptionValue) { injectGenerator(value); return; }
+    // Missing delegate.throw requires local normalization. Leave the
+    // suspension intact if the operand cannot become an exception.
     const frame = state.frames.at(-1), receiver = frame.generator, site = frame.callsite;
+    state.temporaries.push(value);
     const after = leaveGenerator(frame, "suspended");
+    if (!exceptionClass(value)) {
+      state.current = {...site, instruction: frame.returnInstruction};
+      invalidThrowOperand(value, after);
+    }
     dispatch(callTask(value, [], [], [], site, continuation("generator-throw-normalize", {receiver, type: value, after})));
   };
   const definitionSite = callable => {
@@ -844,17 +857,19 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
   };
   const resumeGenerator = (generator, mode, value, site, completion, directThrow = false) => {
     const classThrow = mode === "throw" && (value instanceof ClassValue || nativeExceptionGroupClass(value)) && exceptionClass(value);
-    const delegatedClassThrow = classThrow && generator.status === "suspended" && generator.frame.tasks.at(-1).type === "delegate";
-    if (classThrow && !delegatedClassThrow) {
+    const delegatedThrow = mode === "throw" && !directThrow && generator.status === "suspended" &&
+      generator.frame.tasks.at(-1).type === "delegate";
+    if (classThrow && !delegatedThrow) {
       return callTask(value, [], [], [], site, continuation("generator-throw-normalize", {
         receiver: generator, type: value, after: completion,
       }));
     }
     const coroutine = generator instanceof CoroutineValue, kind = coroutine ? "coroutine" : generator instanceof AsyncGeneratorValue ? "async generator" : "generator";
     if (generator.status === "running") python("ValueError", kind + " already executing");
-    if (mode === "throw" && !delegatedClassThrow) {
-      if (value instanceof BuiltinValue && Object.hasOwn(EXCEPTIONS, value.name)) value = allocate(ExceptionValue, value.name, [], "");
-      if (!(value instanceof ExceptionValue)) python("TypeError", "exceptions must derive from BaseException");
+    if (mode === "throw") {
+      if (value instanceof BuiltinValue && Object.hasOwn(EXCEPTIONS, value.name) && !nativeExceptionGroupClass(value))
+        value = allocate(ExceptionValue, value.name, [], "");
+      if (!delegatedThrow && !(value instanceof ExceptionValue)) invalidThrowOperand(value, completion);
     }
     const fresh = generator.status === "created";
     if (fresh && mode === "send" && value !== null) python("TypeError", "can't send non-None value to a just-started " + kind);

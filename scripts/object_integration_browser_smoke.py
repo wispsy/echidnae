@@ -337,6 +337,15 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                             preceding, _, _ = async_descriptor['stdout'].partition('caught via descriptor\n')
                             stop_restart(async_descriptor, busy, marker, preceding,
                                          'native-coroutine-descriptor-offline-stop-restart')
+                            malformed_throw = next(case for case in selected_cases
+                                                   if case['id'] == 'async-generator-step-malformed-throw-custom-delegate')
+                            marker = 'malformed throw delegate active'
+                            busy = malformed_throw['source'].replace(
+                                "        print('async delegate operand', value is token, gen.ag_running)",
+                                f"        print('{marker}')\n        while True: pass",
+                            )
+                            stop_restart(malformed_throw, busy, marker, 'pending\n',
+                                         'malformed-async-throw-offline-stop-restart')
                         return {'schema_version': 1, 'suite': f'interpreter-{checkpoint}-offline/1',
                                 'installed_distribution_required': require_installed, 'package_origin': str(package),
                                 'corpus_sha256': hashlib.sha256(corpus_path.read_bytes()).hexdigest(),
