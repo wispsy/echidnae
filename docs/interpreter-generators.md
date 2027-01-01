@@ -79,8 +79,9 @@ exception class, so the delegating generator does not instantiate it first.
 If the method is absent, the delegating generator normalizes locally while
 it is suspended. Its constructor can advance the generator before injection.
 A thrown GeneratorExit subclass closes the delegate before local
-normalization. The adopted cases include exhaustion, nested generators and
-descriptor lookup failure.
+normalization. The installed npm and offline console cases include exhaustion,
+nested generators, descriptor lookup failure and original constructor frames.
+The offline console also stops during fallback normalization and restarts.
 
 Renormalization after an unrelated constructor result and deprecated
 multi-argument throws remain under #120. Coroutine delegation has its own
