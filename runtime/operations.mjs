@@ -386,7 +386,8 @@ export function completion(kind, fields = {}) {
       break;
     case "raise-value": record = {kind, cause: fields.cause, explicit: fields.explicit}; break;
     case "raise-cause": record = {kind, receiver: fields.receiver}; break;
-    case "generator-throw-normalize": record = {kind, receiver: fields.receiver, type: fields.type, after}; break;
+    case "generator-throw-normalize":
+      record = {kind, receiver: fields.receiver, type: fields.type, legacy: fields.legacy === true, traceback: fields.traceback ?? null, after}; break;
     case "generator-throw-resume": record = {kind, receiver: fields.receiver, after}; break;
     case "exception-args": record = {kind, receiver: fields.receiver, after}; break;
     case "exception-repr":
@@ -691,7 +692,7 @@ function visit(record) {
     case "slice-index": return [record.receiver, ...record.parts, ...(record.operation === "set" ? [record.item] : []), ...completionRoots(record.after)];
     case "raise-value": return [record.cause];
     case "raise-cause": return [record.receiver];
-    case "generator-throw-normalize": return [record.receiver, record.type, ...completionRoots(record.after)];
+    case "generator-throw-normalize": return [record.receiver, record.type, ...(record.traceback ? [record.traceback] : []), ...completionRoots(record.after)];
     case "generator-throw-resume": return [record.receiver, ...completionRoots(record.after)];
     case "exception-args": case "exception-repr": return [record.receiver, ...completionRoots(record.after)];
     case "star-partition-result": case "star-merge-result": return [];

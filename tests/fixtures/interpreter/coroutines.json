@@ -31,7 +31,8 @@
     "LA640",
     "LA641",
     "LA646",
-    "LA647"
+    "LA647",
+    "LA649"
   ],
   "cases": [
     {
@@ -702,6 +703,24 @@
       "stage": "LA647",
       "source": "async def source():\n    yield 7\n\ngen = source()\nbad = gen.athrow([])\ntry: next(bad)\nexcept TypeError as error: print(str(error), gen.ag_running, gen.ag_suspended)\ntry: next(bad)\nexcept RuntimeError as error: print(str(error))\ntry: next(anext(gen))\nexcept StopIteration as done: print(done.value)\npending = gen.asend(None)\ntry: pending.throw([])\nexcept TypeError as error: print(str(error), gen.ag_running, gen.ag_suspended)\ntry: next(gen.aclose())\nexcept StopIteration: pass\ntry: gen.aclose().throw([])\nexcept TypeError as error: print(str(error), gen.ag_frame is None)\n",
       "stdout": "exceptions must be classes or instances deriving from BaseException, not list False False\ncannot reuse already awaited aclose()/athrow()\n7\nexceptions must be classes or instances deriving from BaseException, not list False True\nexceptions must be classes or instances deriving from BaseException, not list True\n"
+    },
+    {
+      "id": "async-coroutine-legacy-local-throw-normalization",
+      "stage": "LA649",
+      "source": "class Chosen(Exception):\n    def __init__(self, *parts):\n        print('constructor', parts)\n        super().__init__(*parts)\n\ndef source():\n    try: yield 'started'\n    except Chosen as error: yield error\n\nfor first, value in ((Chosen, None), (Chosen, (7, 8)), (Chosen, [9])):\n    gen = source()\n    print(next(gen))\n    result = gen.throw(first, value)\n    print(result.args)\n    gen.close()\n\noriginal = Chosen('kept')\ngen = source()\nnext(gen)\nprint(gen.throw(Chosen, original, None) is original)\ngen.close()\n\nasync def work():\n    print('unexpected coroutine entry')\n\njob = work()\ntry: job.__await__().throw(Chosen, ('fresh',))\nexcept Chosen as error: print(error.args, job.cr_frame is None)\n",
+      "stdout": "started\nconstructor ()\n()\nstarted\nconstructor (7, 8)\n(7, 8)\nstarted\nconstructor ([9],)\n([9],)\nconstructor ('kept',)\nTrue\nconstructor ('fresh',)\n('fresh',) True\n"
+    },
+    {
+      "id": "async-coroutine-legacy-local-throw-traceback",
+      "stage": "LA649",
+      "source": "def original():\n    raise LookupError('origin')\n\ntry: original()\nexcept LookupError as error:\n    tail = error.__traceback__\n\ndef source():\n    try: yield 'start'\n    except ValueError as error: yield error\n\ninstance = ValueError('retained')\ngen = source()\nnext(gen)\nerror = gen.throw(instance, None, tail)\nprint(error is instance, error.__traceback__.tb_frame.f_code.co_name,\n      error.__traceback__.tb_next is tail)\ngen.close()\ngen = source()\nnext(gen)\npreserved = instance.__traceback__\nerror = gen.throw(ValueError, instance, None)\nprint(error is instance, error.__traceback__.tb_next is preserved)\ngen.close()\n",
+      "stdout": "True source True\nTrue True\n"
+    },
+    {
+      "id": "async-coroutine-legacy-local-throw-errors",
+      "stage": "LA649",
+      "source": "class Broken(Exception):\n    def __init__(self, value): raise KeyError(value)\n\ndef source():\n    try: yield 'started'\n    except KeyError as error: print('caught', error.args)\n\ngen = source()\nnext(gen)\nfor args in ((ValueError, None, 42), (ValueError(), 42, 42),\n             (ValueError(), 42, None), (int, None), (ValueError, None, None, 1)):\n    try: gen.throw(*args)\n    except TypeError as error: print(str(error), gen.gi_suspended)\ntry: gen.throw(Broken, 'constructor failure')\nexcept StopIteration: print(gen.gi_frame is None)\n",
+      "stdout": "throw() third argument must be a traceback object True\nthrow() third argument must be a traceback object True\ninstance exception may not have a separate value True\nexceptions must be classes or instances deriving from BaseException, not type True\nthrow expected at most 3 arguments, got 4 True\ncaught ('constructor failure',)\nTrue\n"
     }
   ]
 }

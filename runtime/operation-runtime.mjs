@@ -960,6 +960,31 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       };
     });
   };
+  const legacyThrowReady = (receiver, error, traceback, site, after) => {
+    state.temporaries.push(error);
+    if (traceback !== null) setTraceback(error, traceback);
+    return valueTask(error, site, continuation("generator-throw-resume", {receiver, after}));
+  };
+  const legacyThrow = (receiver, args, site, after, depth) => {
+    if (args.length > 3) python("TypeError", "throw expected at most 3 arguments, got " + args.length);
+    if (receiver.status === "suspended" && receiver.frame.tasks.at(-1)?.type === "delegate")
+      hard("UNSUPPORTED", "UnsupportedOperationError", "Legacy throw delegation requires a separate stage.");
+    const [type, value, traceback = null] = args;
+    if (traceback !== null && !(traceback instanceof TracebackValue))
+      python("TypeError", "throw() third argument must be a traceback object");
+    if (type instanceof ExceptionValue) {
+      if (value !== null) python("TypeError", "instance exception may not have a separate value");
+      return legacyThrowReady(receiver, type, traceback, site, after);
+    }
+    if (!classes.isType(type) || !classes.subclass(type, classes.builtin("BaseException")))
+      python("TypeError", "exceptions must be classes or instances deriving from BaseException, not " + classes.typeOf(type).name);
+    if (value instanceof ExceptionValue && classes.subclass(classes.typeOf(value), type))
+      return legacyThrowReady(receiver, value, traceback, site, after);
+    const operand = classes.payload(value);
+    const positional = value === null ? [] : values.isTuple(operand) ? operand.items : [value];
+    return callTask(type, positional, [], [], site,
+      continuation("generator-throw-normalize", {receiver, type, legacy: true, traceback, after}), depth);
+  };
   const textCount = value => {
     if (value < -(1n << 63n) || value >= 1n << 63n) python("OverflowError", "Python int too large to convert to C ssize_t");
     return value;
@@ -2340,6 +2365,17 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (completion?.kind === "raise-value") return raiseException(value, completion.cause, completion.explicit, site, true);
     if (completion?.kind === "raise-cause") return raiseException(completion.receiver, value, true, site, true, true);
     if (completion?.kind === "generator-throw-normalize") {
+      if (completion.legacy) {
+        let error = value;
+        if (!(error instanceof ExceptionValue)) {
+          const type = completion.type;
+          const qualified = type.module && type.module !== "builtins" ? type.module + "." + type.qualname : type.name;
+          error = makeException("TypeError", [values.string(Array.from(
+            "calling <class '" + qualified + "'> should have returned an instance of BaseException, not " + classes.typeOf(value).name,
+            char => char.codePointAt(0)))]);
+        }
+        return legacyThrowReady(completion.receiver, error, completion.traceback, site, completion.after);
+      }
       if (!(value instanceof ExceptionValue)) python("TypeError", "Exception constructor did not return a BaseException instance");
       if (!value.type?.mro.includes(completion.type)) hard("UNSUPPORTED", "UnsupportedOperationError", "Generator throw renormalization of an unrelated exception remains under #120");
       return valueTask(value, site, continuation("generator-throw-resume", completion));
@@ -5895,8 +5931,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               task = deliver(allocate(CoroutineIteratorValue, receiver), completion, site);
               continue;
             }
-            if (name === "throw" && args.length > 1)
-              hard("UNSUPPORTED", "UnsupportedOperationError", "Multi-argument coroutine.throw requires a separate stage.");
+            if (name === "throw" && args.length > 1) {
+              task = legacyThrow(receiver, args, site, completion, depth); continue;
+            }
             if (name === "throw" && !args.length) python("TypeError", "throw expected at least 1 argument, got 0");
             if (name === "send" && args.length !== 1)
               python("TypeError", "coroutine.send() takes exactly one argument (" + args.length + " given)");
@@ -5908,7 +5945,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           if (callable instanceof ValueMethod && callable.receiver instanceof CoroutineIteratorValue) {
             const {name, receiver} = callable;
             if (keywords.length) python("TypeError", "coroutine_wrapper." + name + "() takes no keyword arguments");
-            if (name === "throw" && args.length > 1) hard("UNSUPPORTED", "UnsupportedOperationError", "Multi-argument coroutine await iterator throw requires a separate stage.");
+            if (name === "throw" && args.length > 1) {
+              task = legacyThrow(receiver.coroutine, args, site, completion, depth); continue;
+            }
             if (name === "throw" && !args.length) python("TypeError", "throw expected at least 1 argument, got 0");
             if (name === "send" && args.length !== 1) python("TypeError", "coroutine_wrapper.send() takes exactly one argument (" + args.length + " given)");
             if (name === "close" && args.length) python("TypeError", "coroutine_wrapper.close() takes no arguments (" + args.length + " given)");
@@ -5918,10 +5957,13 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             continue;
           }
           if (callable instanceof ValueMethod && callable.receiver instanceof GeneratorValue) {
-            if (keywords.length || args.length !== (callable.name === "close" || callable.name === "__iter__" || callable.name === "__next__" ? 0 : 1)) {
-              if (callable.name === "throw" && args.length > 1) hard("UNSUPPORTED", "UnsupportedOperationError", "Multi-argument generator.throw requires a separate stage.");
-              python("TypeError", "Invalid generator method arguments");
+            if (callable.name === "throw") {
+              if (keywords.length) python("TypeError", "generator.throw() takes no keyword arguments");
+              if (!args.length) python("TypeError", "throw expected at least 1 argument, got 0");
+              if (args.length > 1) { task = legacyThrow(callable.receiver, args, site, completion, depth); continue; }
             }
+            if (keywords.length || args.length !== (callable.name === "close" || callable.name === "__iter__" || callable.name === "__next__" ? 0 : 1))
+              python("TypeError", "Invalid generator method arguments");
             if (callable.name === "__iter__") { task = deliver(callable.receiver, completion, site); continue; }
             task = resumeGenerator(callable.receiver, callable.name === "__next__" ? "send" : callable.name, args[0] ?? null, site, completion);
             continue;

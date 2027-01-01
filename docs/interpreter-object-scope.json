@@ -575,9 +575,9 @@
     },
     {
       "path": "runtime/operation-runtime.mjs",
-      "site": "if (callable.name === \"throw\" && args.length > 1) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Multi-argument generator.throw requires a separate stage.\");",
+      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Legacy throw delegation requires a separate stage.\");",
       "owner": "#120",
-      "boundary": "Further generator execution signatures."
+      "boundary": "Local legacy throw normalizes arguments and owned tracebacks. Forwarding through a suspended delegate remains separately scoped."
     },
     {
       "path": "runtime/operation-runtime.mjs",
@@ -1115,12 +1115,6 @@
     },
     {
       "path": "runtime/operation-runtime.mjs",
-      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Multi-argument coroutine.throw requires a separate stage.\");",
-      "owner": "#34",
-      "boundary": "A single exception enters the owned coroutine unwinder. Deprecated multi-argument normalization remains separate."
-    },
-    {
-      "path": "runtime/operation-runtime.mjs",
       "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Exception group construction currently requires an exact list or tuple of exceptions.\");",
       "owner": "#124",
       "boundary": "Native group constructors support exact list and tuple children. Sequence subtypes and callback-bearing sequence construction remain under the group API contract."
@@ -1148,12 +1142,6 @@
       "site": "if (name === \"throw\" && args.length > 1) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Multi-argument async generator awaitable throw requires a separate stage.\");",
       "owner": "#34",
       "boundary": "Async generator awaitable throw accepts a single exception."
-    },
-    {
-      "path": "runtime/operation-runtime.mjs",
-      "site": "if (name === \"throw\" && args.length > 1) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Multi-argument coroutine await iterator throw requires a separate stage.\");",
-      "owner": "#34",
-      "boundary": "Coroutine await iterator throw accepts a single exception."
     }
   ],
   "native_tables": {
