@@ -11,7 +11,7 @@ import {NATIVE_SUBCLASS_BASES, CONTAINER_METHODS, CONTAINER_METHOD_NAMES} from "
 import {ARITHMETIC_SLOTS, ORDERING_SLOTS, CLASS_PROTOCOL_NAMES, NATIVE_PROTOCOL_KEYS, allowsClassSpecial} from "./class-policy.mjs";
 import {VALUE_LIMITS, REAL_FORMAT_PRESENTATIONS, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES, syntaxLocationSuffix} from "./values.mjs";
 import {RegistryError} from "./module-registry.mjs";
-import {ModuleValue, FrameValue, FrameLocalsValue, Environment, SOURCE_BUILTINS, environmentCell, GeneratorValue, CoroutineValue, SuspendedFunctionValue, FunctionValue, CallArguments, Cell, CodeValue, SuperValue, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_GROUP_TYPES, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, NamespaceLookupRequest, InstanceValue, BoundMethodValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
+import {ModuleValue, FrameValue, FrameLocalsValue, Environment, SOURCE_BUILTINS, environmentCell, GeneratorValue, CoroutineValue, AnextAwaitableValue, SuspendedFunctionValue, FunctionValue, CallArguments, Cell, CodeValue, SuperValue, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_GROUP_TYPES, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, NamespaceLookupRequest, InstanceValue, BoundMethodValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
 import {completion as continuation, completionRoots, callTask, constructTask, unaryTask, valueTask, itemTask, attributeTask, instanceTask, subclassTask, sliceTask, containsTask, compareTask, dictionaryTask, dictionaryBuildTask, namespaceCreateTask, hierarchyTask, arithmeticTask, numericTask, consumeTask, operationRoots} from "./operations.mjs";
 
 export class Raised { constructor(value) { this.value = value; } }
@@ -30,7 +30,7 @@ const NATIVE_ARITIES = Object.freeze({
 // Fixed phases of the existing machine. Python callbacks enter its ordinary
 // frames; destinations use its block stack and single unwinder.
 export function operationRuntime({state, memory, values, classes, moduleContext, maxDepth,
-  allocate, mutate, python, nameError, addTrace, registryException, hard, charge, enter, bind, block, store, onOutput, setCell, load, loadName, builtinLookup, reflectFrame, generatorFrame, visibleFrame, classNamespace, classFallback, classModule, beginClass, enterClass, classQualification, classFirstline, classEnd, handlerType, raiseException, settle, resumeGenerator, yieldGenerator, delegateResult, injectDelegateThrow, withResult, awaitForItem, exceptionTraceback}) {
+  allocate, mutate, python, nameError, addTrace, registryException, hard, charge, enter, bind, block, store, onOutput, setCell, load, loadName, builtinLookup, reflectFrame, generatorFrame, visibleFrame, classNamespace, classFallback, classModule, beginClass, enterClass, classQualification, classFirstline, classEnd, handlerType, raiseException, settle, resumeGenerator, yieldGenerator, delegateResult, injectDelegateThrow, withResult, awaitForItem, raiseInvalidAsyncForAwait, starPartitioned, starMerged, exceptionTraceback}) {
   const compiler = dynamicCompiler({state, memory, values, classes, allocate, charge, python, hard});
   const textFormat = textFormatting({state, values, classes, charge, python});
   const sorting = stableSorting({state, values, allocate, mutate, charge, python});
@@ -44,6 +44,41 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (!classes.hasSlot(type, "__anext__"))
       python("TypeError", forLoop ? "'async for' received an object from __aiter__ that does not implement __anext__: " + type.name :
         "aiter() returned not an async iterator of type '" + type.name + "'");
+  };
+  const innermostAnext = wrapper => {
+    charge(1);
+    while (wrapper.awaitable instanceof AnextAwaitableValue) {
+      charge(1);
+      wrapper = wrapper.awaitable;
+    }
+    return wrapper;
+  };
+  const awaitIteratorError = value => {
+    if (value instanceof CoroutineValue) return "__await__() returned a coroutine";
+    if (!values.isIterator(value) && !(value instanceof LazyIteratorValue || value instanceof AnextAwaitableValue) &&
+        !(userProtocol(value) && classes.hasSlot(classes.checkingType(value), "__next__")))
+      return "__await__() returned non-iterator of type '" + classes.typeOf(value).name + "'";
+    return null;
+  };
+  const asyncForAwaitFailure = (awaitable, cause, synthetic, site) =>
+    unaryTask("async-for-await-failure", cause, site, continuation("async-for-await-failure", {awaitable, synthetic}));
+  const anextAwaitStep = (awaitable, mode, argument, site, after) => {
+    const plan = userProtocol(awaitable) ? classes.special(awaitable, "__await__") : null;
+    if (!plan) python("TypeError", "'" + classes.typeOf(awaitable).name + "' object can't be awaited");
+    const finish = continuation("anext-await-iterator", {mode, argument, after});
+    return plan.kind === "value" ? callTask(plan.value, [], [], [], site, finish) :
+      callTask(plan.callable, plan.args, [], [], site,
+        continuation("invoke", {args: [], keywords: [], keywordValues: [], depth: 0, after: finish}));
+  };
+  const driveAnext = (wrapper, mode, argument, site, after) => {
+    const receiver = innermostAnext(wrapper);
+    const finish = continuation("anext-direct", {fallback: receiver.fallback, after});
+    const awaitable = receiver.awaitable;
+    if (awaitable instanceof CoroutineValue) {
+      const method = allocate(ValueMethod, awaitable, mode);
+      return callTask(method, mode === "close" ? [] : [argument], [], [], site, finish);
+    }
+    return anextAwaitStep(awaitable, mode, argument, site, finish);
   };
   const sourceDisplay = () => state.frames.at(-1)?.pool.code.version >= 4;
   const containerDisplay = value => sourceDisplay() &&
@@ -401,10 +436,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     });
     return group;
   };
-  const groupNotes = source => {
-    const attributes = source.attributes;
-    const notes = attributes instanceof Map ? attributes.get("__notes__") : attributes?.entries.find(entry =>
-      entry.key instanceof StringValue && values.text(entry.key) === "__notes__")?.value;
+  const copyGroupNotes = notes => {
     if (notes === undefined || notes === null) return null;
     if (values.isList(notes) || values.isTuple(notes)) return values.list(notes.items);
     if (notes instanceof StringValue || values.isBinary(notes) || values.isRange(notes) ||
@@ -412,64 +444,60 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       hard("UNSUPPORTED", "UnsupportedOperationError", "Exception group partitioning requires native list or tuple note sequences.");
     return null;
   };
+  const copyGroupMetadata = (source, result) => {
+    const trace = exceptionTraceback(source);
+    if (trace !== null) setTraceback(result, trace);
+    mutate(result, () => {
+      const before = [result.cause, result.context, result.suppressContext];
+      result.cause = source.cause ?? null;
+      result.context = source.context;
+      result.suppressContext = true;
+      return () => { [result.cause, result.context, result.suppressContext] = before; };
+    });
+  };
   const deriveGroup = (source, children) => {
-    if (source.type)
-      hard("UNSUPPORTED", "UnsupportedOperationError", "Exception group subclass partitions require owned derivation.");
     state.temporaries.push(children);
     const derived = makeExceptionGroup("BaseExceptionGroup", [source.nativeFields.get("message"), children], []);
-    const trace = exceptionTraceback(source);
-    mutate(derived, () => {
-      derived.tracebackView = trace;
-      derived.cause = source.cause ?? null;
-      derived.context = source.context;
-      derived.suppressContext = true;
-      return () => { delete derived.tracebackView; delete derived.cause; derived.context = null; delete derived.suppressContext; };
-    });
-    const notes = groupNotes(source);
+    copyGroupMetadata(source, derived);
+    const attributes = source.attributes;
+    const originalNotes = attributes instanceof Map ? attributes.get("__notes__") : attributes?.entries.find(entry =>
+      entry.key instanceof StringValue && values.text(entry.key) === "__notes__")?.value;
+    const notes = copyGroupNotes(originalNotes);
     if (notes !== null) {
       state.temporaries.push(notes);
       values.set(classes.functionDictionary(derived), values.namespaceName("__notes__"), notes);
     }
     return derived;
   };
+  const deriveGroupTask = (source, children, site, after, depth) => source.type ?
+    attributeTask(source, "derive", site, continuation("group-derive-method", {source, children, depth, after}), depth) :
+    valueTask(deriveGroup(source, children), site, after);
   const groupMatches = (source, types) => {
     const actual = classes.typeOf(source);
     return types.some(expected => classes.subclass(actual, expected));
   };
-  const partitionGroup = (source, matches, includeRest, depth) => {
-    charge(1);
-    if (matches(source)) return [source, null];
-    if (!EXCEPTION_GROUP_TYPES.includes(source.name)) return [null, includeRest ? source : null];
-    if (depth >= maxDepth) hard("BUDGET", "ExecutionLimitError", "Exception group partition depth exceeded.");
-    const matched = [], remainder = [];
-    for (const child of source.nativeFields.get("exceptions").items) {
-      const [selected, remaining] = partitionGroup(child, matches, includeRest, depth + 1);
-      if (selected !== null) matched.push(selected);
-      if (remaining !== null) remainder.push(remaining);
-    }
-    const derive = items => items.length ? deriveGroup(source, values.list(items)) : null;
-    return [derive(matched), derive(remainder)];
-  };
   const testGroupCandidate = (record, candidate, frames, site) => {
     charge(1);
-    return callTask(record.predicate, [candidate], [], [], site,
-      continuation("group-predicate-result", {...record, candidate, frames}), record.depth);
-  };
-  const resumeGroupPredicate = (record, matches, site) => {
-    const {candidate, split, depth, after} = record;
-    const frames = record.frames.slice();
-    if (!matches && EXCEPTION_GROUP_TYPES.includes(candidate.name)) {
-      if (depth + frames.length >= maxDepth)
-        hard("BUDGET", "ExecutionLimitError", "Exception group partition depth exceeded.");
-      const matched = values.list([]);
-      state.temporaries.push(matched);
-      const remainder = split ? values.list([]) : null;
-      state.temporaries.push(remainder);
-      frames.push({group: candidate, index: 1, matched, remainder});
-      return testGroupCandidate(record, candidate.nativeFields.get("exceptions").items[0], frames, site);
+    const fields = {...record, candidate, frames};
+    if (record.predicate === null) {
+      const {identities = null} = record;
+      const matches = identities === null ? groupMatches(candidate, record.types) : identities.has(candidate);
+      return valueTask(matches, site, continuation("group-candidate-truth", fields));
     }
-    let selected = matches ? candidate : null;
-    let remaining = split && !matches ? candidate : null;
+    return callTask(record.predicate, [candidate], [], [], site,
+      continuation("group-candidate-result", fields), record.depth);
+  };
+  const finishGroupSelected = (record, selected, site) => {
+    const frame = record.frames.at(-1);
+    const parent = {...record, frames: record.frames.slice(0, -1)};
+    if (frame.remainder?.items.length) {
+      const after = continuation("group-partition-remainder", {...parent, selected});
+      return deriveGroupTask(frame.group, frame.remainder, site, after, record.depth);
+    }
+    return finishGroupBranch(parent, selected, null, site);
+  };
+  const finishGroupBranch = (record, selected, remaining, site) => {
+    const frames = record.frames.slice();
     while (frames.length) {
       const frame = frames.at(-1);
       if (selected !== null) values.append(frame.matched, selected);
@@ -479,11 +507,29 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         frames[frames.length - 1] = {...frame, index: frame.index + 1};
         return testGroupCandidate(record, children[frame.index], frames, site);
       }
-      selected = frame.matched.items.length ? deriveGroup(frame.group, frame.matched) : null;
-      remaining = frame.remainder?.items.length ? deriveGroup(frame.group, frame.remainder) : null;
+      if (frame.matched.items.length) {
+        const after = continuation("group-partition-matched", {...record, frames});
+        return deriveGroupTask(frame.group, frame.matched, site, after, record.depth);
+      }
+      if (frame.remainder?.items.length)
+        return finishGroupSelected({...record, frames}, null, site);
       frames.pop();
     }
-    return valueTask(split ? values.tuple([selected, remaining]) : selected, site, after);
+    return valueTask(record.split ? values.tuple([selected, remaining]) : selected, site, record.after);
+  };
+  const resumeGroupCandidate = (record, matches, site) => {
+    const {candidate, split, depth, frames} = record;
+    if (!matches && EXCEPTION_GROUP_TYPES.includes(candidate.name)) {
+      if (depth + frames.length >= maxDepth)
+        hard("BUDGET", "ExecutionLimitError", "Exception group partition depth exceeded.");
+      const matched = values.list([]);
+      state.temporaries.push(matched);
+      const remainder = split ? values.list([]) : null;
+      state.temporaries.push(remainder);
+      const walk = [...frames, {group: candidate, index: 1, matched, remainder}];
+      return testGroupCandidate(record, candidate.nativeFields.get("exceptions").items[0], walk, site);
+    }
+    return finishGroupBranch(record, matches ? candidate : null, split && !matches ? candidate : null, site);
   };
   const groupMethod = (receiver, method, args, keywords, site, after, depth) => {
     if (keywords.length) python("TypeError", "BaseExceptionGroup." + method + "() takes no keyword arguments");
@@ -496,11 +542,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const split = method === "split";
     if (types.some(type => !classes.isType(type) || !classes.subclass(type, base))) {
       if (!tuple && !classes.isType(argument) && classes.callable(argument))
-        return testGroupCandidate({predicate: argument, split, depth, after}, receiver, [], site);
+        return testGroupCandidate({predicate: argument, types: [], split, depth, after}, receiver, [], site);
       python("TypeError", "expected an exception type, a tuple of exception types, or a callable (other than a class)");
     }
-    const parts = partitionGroup(receiver, item => groupMatches(item, types), split, depth);
-    return valueTask(split ? values.tuple(parts) : parts[0], site, after);
+    return testGroupCandidate({predicate: null, types, split, depth, after}, receiver, [], site);
   };
   const wrapStar = children => {
     state.temporaries.push(children);
@@ -508,10 +553,14 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     state.temporaries.push(label);
     return makeExceptionGroup("BaseExceptionGroup", [label, children], []);
   };
-  const splitStar = (source, types) => {
-    if (source === null) return [null, null];
-    if (EXCEPTION_GROUP_TYPES.includes(source.name)) return partitionGroup(source, item => groupMatches(item, types), true, 0);
-    return groupMatches(source, types) ? [wrapStar(values.tuple([source])), null] : [null, source];
+  const splitStar = (source, types, site, after) => {
+    if (source !== null && EXCEPTION_GROUP_TYPES.includes(source.name))
+      return testGroupCandidate({predicate: null, types, split: true, depth: 0, after}, source, [], site);
+    if (source !== null && groupMatches(source, types)) {
+      const wrapped = wrapStar(values.tuple([source]));
+      return valueTask(values.tuple([wrapped, null]), site, after);
+    }
+    return valueTask(values.tuple([null, source]), site, after);
   };
   const collectGroupLeaves = (value, leaves, depth) => {
     charge(1);
@@ -522,27 +571,27 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (depth >= maxDepth) hard("BUDGET", "ExecutionLimitError", "Exception group partition depth exceeded.");
     for (const child of value.nativeFields.get("exceptions").items) collectGroupLeaves(child, leaves, depth + 1);
   };
-  const mergeStar = (original, raised, remainder) => {
-    if (!EXCEPTION_GROUP_TYPES.includes(original.name)) return raised[0] ?? remainder;
+  const finishStarMerge = (errors, site, after) =>
+    valueTask(errors.length > 1 ? wrapStar(values.list(errors)) : errors[0] ?? null, site, after);
+  const mergeStar = (original, raised, remainder, site, after) => {
+    if (!EXCEPTION_GROUP_TYPES.includes(original.name)) return valueTask(raised[0] ?? remainder, site, after);
     const trace = exceptionTraceback(original);
     const surviving = new Set();
-    const output = [];
+    const errors = [];
     if (remainder !== null) collectGroupLeaves(remainder, surviving, 0);
     for (const error of raised) {
       if ((error.cause ?? null) === (original.cause ?? null) && error.context === original.context &&
           exceptionTraceback(error) === trace) {
         collectGroupLeaves(error, surviving, 0);
       } else {
-        output.push(error);
+        errors.push(error);
       }
     }
-    // Reproject surviving identities through the original tree to restore shape and order.
-    if (surviving.size) {
-      const [projection] = partitionGroup(original, item => surviving.has(item), false, 0);
-      if (projection !== null) output.push(projection);
-    }
-    if (output.length <= 1) return output[0] ?? null;
-    return wrapStar(values.list(output));
+    if (!surviving.size) return finishStarMerge(errors, site, after);
+    // Select surviving identities from the original tree to restore shape and order.
+    const merged = continuation("star-merge-projection", {errors, after});
+    return testGroupCandidate({predicate: null, types: [], identities: surviving, split: false, depth: 0, after: merged},
+      original, [], site);
   };
   const initializeException = (receiver, args, keywords, keywordValues, owner) => {
     if (keywords.length && EXCEPTION_GROUP_TYPES.includes(receiver.name))
@@ -1754,10 +1803,17 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (current.kind === "attribute-fallback" && value.name === "AttributeError")
         return attributeTask(current.receiver, current.name, site, current.after, current.depth, "fallback", current.key, current.hook);
       if (current.kind === "attribute-result" && value.name === "AttributeError") return valueTask(current.mode === "hasattr" ? false : current.default, site, current.after);
+      if (current.kind === "group-derive-notes" && isException(value, "AttributeError"))
+        return valueTask(current.derived, site, current.after);
       if (current.kind === "exception-note-get" && value.name === "AttributeError") {
         const result = values.list([]); state.temporaries.push(result);
         return attributeTask(current.receiver, "__notes__", site, continuation("exception-note-store", {...current, result}), current.depth, "set", null, null, result);
       }
+      if (current.kind === "delegate-await" && current.asyncForValue !== undefined)
+        return asyncForAwaitFailure(current.asyncForValue, value, false, site);
+      if (current.kind === "anext-await-iterator") return null;
+      if (current.kind === "anext-direct" && isException(value, "StopAsyncIteration"))
+        return unaryTask("anext-default-exhausted", current.fallback, site, current.after);
       if (current.kind === "delegate-bind" && value.name === "AttributeError") return unaryTask("delegate-raise", current.receiver, site);
       if (current.kind.startsWith("call-map-")) {
         if (current.mode === "dict-update") continue;
@@ -1779,6 +1835,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         exhaust(current.receiver);
         return unaryTask("iterator-stop", current.receiver, site, current.after);
       }
+      if ((current.kind === "delegate-next" || current.kind === "delegate-close") && current.defaulted && isException(value, "StopAsyncIteration"))
+        return valueTask(current.defaulted.fallback, site, continuation("delegate-return", {receiver: current.receiver}));
       if (!isException(value, "StopIteration")) continue;
       if (current.kind.startsWith("lazy-")) {
         const recovered = lazy.stopped(current, site);
@@ -2221,9 +2279,34 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       resumeGenerator(completion.receiver, "throw", value, site, completion.after, true);
       return null;
     }
-    if (completion?.kind === "group-predicate-result")
-      return unaryTask("truth", value, site, continuation("group-predicate-truth", completion), completion.depth);
-    if (completion?.kind === "group-predicate-truth") return resumeGroupPredicate(completion, value, site);
+    if (completion?.kind === "star-partition-result") return starPartitioned(value.items);
+    if (completion?.kind === "star-merge-result") return starMerged(value);
+    if (completion?.kind === "star-merge-projection") {
+      const errors = value === null ? completion.errors : [...completion.errors, value];
+      return finishStarMerge(errors, site, completion.after);
+    }
+    if (completion?.kind === "group-candidate-result")
+      return unaryTask("truth", value, site, continuation("group-candidate-truth", completion), completion.depth);
+    if (completion?.kind === "group-candidate-truth") return resumeGroupCandidate(completion, value, site);
+    if (completion?.kind === "group-partition-matched") return finishGroupSelected(completion, value, site);
+    if (completion?.kind === "group-partition-remainder")
+      return finishGroupBranch(completion, completion.selected, value, site);
+    if (completion?.kind === "group-derive-method")
+      return callTask(value, [completion.children], [], [], site, continuation("group-derive-result", completion), completion.depth);
+    if (completion?.kind === "group-derive-result") {
+      if (!(value instanceof ExceptionValue) || !EXCEPTION_GROUP_TYPES.includes(value.name))
+        python("TypeError", "derive must return an instance of BaseExceptionGroup");
+      copyGroupMetadata(completion.source, value);
+      const next = continuation("group-derive-notes", {...completion, derived: value});
+      return attributeTask(completion.source, "__notes__", site, next, completion.depth);
+    }
+    if (completion?.kind === "group-derive-notes") {
+      const notes = copyGroupNotes(value);
+      if (notes === null) return valueTask(completion.derived, site, completion.after);
+      const next = continuation("group-derive-note-stored", completion);
+      return attributeTask(completion.derived, "__notes__", site, next, completion.depth, "set", null, null, notes);
+    }
+    if (completion?.kind === "group-derive-note-stored") return valueTask(completion.derived, site, completion.after);
     if (completion?.kind === "exception-note-get" || completion?.kind === "exception-note-store") {
       const result = completion.kind === "exception-note-store" ? completion.result : classes.payload(value);
       if (!values.isList(result)) python("TypeError", "Cannot add note: __notes__ is not a list");
@@ -2526,6 +2609,31 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     }
     if (completion?.kind === "attribute-result") return valueTask(completion.mode === "hasattr" ? true : value, site, completion.after);
     if (completion?.kind === "delegate-bind") return callTask(value, completion.args, [], [], site, completion.after);
+    if (completion?.kind === "anext-default")
+      return valueTask(allocate(AnextAwaitableValue, value, completion.fallback), site, completion.after);
+    if (completion?.kind === "anext-direct") return valueTask(value, site, completion.after);
+    if (completion?.kind === "anext-await-iterator") {
+      if (value instanceof GeneratorValue)
+        hard("UNSUPPORTED", "UnsupportedOperationError", "Generator await iterators require a separate anext abandonment stage.");
+      const error = awaitIteratorError(value);
+      if (error !== null) python("TypeError", error);
+      const {mode, argument, after} = completion;
+      if (value instanceof AnextAwaitableValue) return driveAnext(value, mode, argument, site, after);
+      if (mode === "send" && argument === null) return unaryTask("next", value, site, after);
+      if (!userProtocol(value))
+        python("AttributeError", "'" + classes.typeOf(value).name + "' object has no attribute '" + mode + "'");
+      const args = mode === "close" ? [] : [argument];
+      return attributeTask(value, mode, site, continuation("invoke", {args, keywords: [], keywordValues: [], depth: 0, after}));
+    }
+    if (completion?.kind === "delegate-await") {
+      const error = awaitIteratorError(value);
+      if (error !== null) {
+        if (completion.asyncForValue === undefined) python("TypeError", error);
+        const cause = allocate(ExceptionValue, "TypeError", null, error);
+        return asyncForAwaitFailure(completion.asyncForValue, cause, true, site);
+      }
+      return valueTask(value, site, continuation("delegate-iter", {receiver: completion.receiver}));
+    }
     if (completion?.kind.startsWith("delegate-")) return delegateResult(completion.kind, value, site);
     count("deliver:" + (completion?.kind ?? "stack"));
     if (completion?.kind === "display-insert") return valueTask(completion.receiver, site, completion.after);
@@ -3641,6 +3749,22 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             callTask(plan.callable, plan.args, [], [], site,
               continuation("invoke", {args: [], keywords: [], keywordValues: [], after: completion, depth}), depth);
           continue;
+        }
+        if (task.kind === "unary" && task.value instanceof AnextAwaitableValue && ["iter", "next"].includes(task.operation)) {
+          state.temporaries = operationRoots(task);
+          task = task.operation === "iter" ? valueTask(task.value, site, completion) :
+            driveAnext(task.value, "send", null, site, completion);
+          continue;
+        }
+        if (task.kind === "unary" && task.operation === "anext-default-exhausted") {
+          state.temporaries = operationRoots(task);
+          const fallback = task.value;
+          const scalar = fallback === null || typeof fallback === "boolean" || typeof fallback === "bigint" || fallback instanceof StringValue;
+          python("StopIteration", scalar ? display(fallback) : "", [fallback]);
+        }
+        if (task.kind === "unary" && task.operation === "async-for-await-failure") {
+          state.temporaries = operationRoots(task);
+          raiseInvalidAsyncForAwait(completion.awaitable, task.value, completion.synthetic);
         }
         if (task.kind === "unary" && task.operation === "delegate-raise") { injectDelegateThrow(task.value); return; }
         if (task.kind === "unary" && task.operation === "attribute-error") throw new Raised(task.value);
@@ -5602,10 +5726,29 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
                 plan.kind === "bind-call" ? continuation("invoke", {args: plan.invokeArgs, keywords: [], keywordValues: [], after: target, depth}) : target, depth);
             continue;
           }
+          if (callable instanceof ValueMethod && callable.receiver instanceof AnextAwaitableValue) {
+            const {name, receiver} = callable;
+            if (keywords.length) python("TypeError", "anext_awaitable." + name + "() takes no keyword arguments");
+            if (name === "throw" && args.length > 1)
+              hard("UNSUPPORTED", "UnsupportedOperationError", "Multi-argument anext_awaitable.throw requires a separate stage.");
+            if (name === "send" && args.length !== 1)
+              python("TypeError", "anext_awaitable.send() takes exactly one argument (" + args.length + " given)");
+            if (name === "throw" && !args.length) python("TypeError", "throw expected at least 1 argument, got 0");
+            if (name === "close" && args.length)
+              python("TypeError", "anext_awaitable.close() takes no arguments (" + args.length + " given)");
+            if (["__iter__", "__await__", "__next__"].includes(name) && args.length)
+              python("TypeError", "expected 0 arguments, got " + args.length);
+            task = name === "__iter__" || name === "__await__" ? valueTask(receiver, site, completion) :
+              driveAnext(receiver, name === "__next__" ? "send" : name, args[0] ?? null, site, completion);
+            continue;
+          }
           if (callable instanceof ValueMethod && callable.receiver instanceof CoroutineValue) {
-            const sending = callable.name === "send";
-            if (keywords.length || args.length !== Number(sending)) python("TypeError", "Invalid coroutine method arguments");
-            resumeGenerator(callable.receiver, callable.name, sending ? args[0] : null, site, completion); return;
+            if (callable.name === "throw" && args.length > 1)
+              hard("UNSUPPORTED", "UnsupportedOperationError", "Multi-argument coroutine.throw requires a separate stage.");
+            if (keywords.length || args.length !== Number(callable.name !== "close"))
+              python("TypeError", "Invalid coroutine method arguments");
+            task = resumeGenerator(callable.receiver, callable.name, args[0] ?? null, site, completion);
+            continue;
           }
           if (callable instanceof ValueMethod && callable.receiver instanceof GeneratorValue) {
             if (keywords.length || args.length !== (callable.name === "close" || callable.name === "__iter__" || callable.name === "__next__" ? 0 : 1)) {
@@ -5691,7 +5834,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             count("builtin:" + callable.name);
             if (args.length > 1 || keywords.length) python("TypeError", callable.name + "() accepts at most one positional argument");
             const source = args[0];
-            if (args.length && (source instanceof FrameLocalsValue || source instanceof GeneratorValue || userProtocol(source) || source instanceof ProtocolIteratorValue || protocolProxyOwner(source))) {
+            if (args.length && (source instanceof FrameLocalsValue || source instanceof GeneratorValue || source instanceof AnextAwaitableValue ||
+                userProtocol(source) || source instanceof ProtocolIteratorValue || protocolProxyOwner(source))) {
               task = consumeTask(callable.name, source, site, completion, depth); continue;
             }
             if (callable.name === "tuple" && values.isSequenceType(source, "tuple")) { task = valueTask(source, site, completion); continue; }
@@ -6017,10 +6161,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (!acquire) {
               if (args.length === 0) python("TypeError", "anext expected at least 1 argument, got 0");
               if (args.length > 2) python("TypeError", "anext expected at most 2 arguments, got " + args.length);
-              if (args.length === 2) hard("UNSUPPORTED", "UnsupportedOperationError", "An anext default requires the owned async iteration awaitable stage.");
             }
             count("builtin:" + callable.name);
-            const finish = acquire ? continuation("aiter-result", {after: completion}) : completion;
+            const finish = acquire ? continuation("aiter-result", {after: completion}) : args.length === 2 ?
+              continuation("anext-default", {fallback: args[1], after: completion}) : completion;
             task = unaryTask(callable.name, args[0], site, finish, depth); continue;
           }
           if (callable.name === "slice") {
@@ -6109,5 +6253,5 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   };
   const call = (callable, args, keywords, keywordValues, site, completion = null) =>
     dispatch(callTask(callable, args, keywords, keywordValues, site, completion));
-  return Object.freeze({dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, matchSequence, matchMappingShape, matchMapping, matchClass, resolveClassBases, prepareClass, splitStar, mergeStar, importStatement: importer.statement});
+  return Object.freeze({dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, matchSequence, matchMappingShape, matchMapping, matchClass, resolveClassBases, prepareClass, splitStar, mergeStar, anextAwaitStep, innermostAnext, importStatement: importer.statement});
 }

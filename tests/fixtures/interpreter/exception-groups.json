@@ -9,7 +9,9 @@
     "LA573",
     "LA576",
     "LA579",
-    "LA582"
+    "LA582",
+    "LA585",
+    "LA588"
   ],
   "cases": [
     {
@@ -278,6 +280,38 @@
       "boundary": "Native group traversal requires owned subclass derivation.",
       "source": "target = ExceptionGroup('target', [NameError('prior')])\ntarget.add_note('existing')\ntarget.__cause__ = ValueError('clear cause')\ntarget.__context__ = TypeError('clear context')\nprior = None\ntry: raise target\nexcept ExceptionGroup as current:\n    prior = current.__traceback__\n\nclass Reuse(ExceptionGroup):\n    def derive(self, children):\n        return target\nresult = Reuse('source', [ValueError()]).subgroup(ValueError)\nprint(result is target, result.__traceback__ is prior)\nprint(result.__cause__ is None, result.__context__ is None, result.__notes__)\n",
       "stdout": "True True\nTrue True ['existing']\n"
+    },
+    {
+      "id": "star-subclass-projection-order",
+      "stage": "LA588",
+      "owner": "#124",
+      "boundary": "Starred handler partitioning or projection requires owned subclass derivation.",
+      "source": "class Group(ExceptionGroup):\n    def derive(self, children):\n        print('derive', self.message, len(children))\n        return Group(self.message, children)\n\nfirst, second, third = ValueError('first'), TypeError('second'), KeyError('third')\noriginal = Group('outer', [Group('inner', [first, second]), third])\noriginal.add_note('original note')\ntry:\n    try: raise original\n    except* ValueError as selected:\n        print('first', selected.exceptions[0].exceptions[0] is first)\n        raise\n    except* TypeError as selected:\n        print('second', selected.exceptions[0].exceptions[0] is second)\n    finally:\n        print('finally')\nexcept Group as result:\n    print(result.exceptions[0].exceptions[0] is first, result.exceptions[1] is third)\n    print(result.__traceback__ is original.__traceback__, result.__notes__)\n",
+      "stdout": "derive inner 1\nderive inner 1\nderive outer 1\nderive outer 2\nfirst True\nderive inner 1\nderive outer 1\nderive outer 1\nsecond True\nderive inner 1\nderive outer 2\nfinally\nTrue True\nTrue ['original note']\n"
+    },
+    {
+      "id": "star-subclass-selection-derive-failure",
+      "stage": "LA588",
+      "owner": "#124",
+      "boundary": "Starred handler partitioning or projection requires owned subclass derivation.",
+      "source": "class Broken(ExceptionGroup):\n    def derive(self, children):\n        print('derive', len(children))\n        raise LookupError('selection')\n\ndef later():\n    print('unexpected selector')\n    return TypeError\n\noriginal = Broken('original', [ValueError(), TypeError()])\ntry:\n    try: raise original\n    except* ValueError: print('unexpected handler')\n    except* later(): print('unexpected handler')\n    finally: print('finally')\nexcept LookupError as error:\n    print(error.args[0], error.__context__ is original)\n",
+      "stdout": "derive 1\nfinally\nselection True\n"
+    },
+    {
+      "id": "star-subclass-projection-derive-failure",
+      "stage": "LA588",
+      "owner": "#124",
+      "boundary": "Starred handler partitioning or projection requires owned subclass derivation.",
+      "source": "failure = LookupError('projection')\nclass Broken(ExceptionGroup):\n    def derive(self, children):\n        if len(children) > 1:\n            raise failure\n        return Broken(self.message, children)\n\nvalue, rest = ValueError('value'), TypeError('rest')\nretained = None\ntry:\n    try: raise Broken('original', [value, rest])\n    except* ValueError as matched:\n        retained = matched\n        raise\n    except* NameError: pass\n    finally: print('finally')\nexcept LookupError as error:\n    print(error is failure, error.__context__ is retained)\n    print(error.__context__.exceptions[0] is value)\n",
+      "stdout": "finally\nTrue True\nTrue\n"
+    },
+    {
+      "id": "star-subclass-keeps-new-errors-separate",
+      "stage": "LA588",
+      "owner": "#124",
+      "boundary": "Starred handler partitioning or projection requires owned subclass derivation.",
+      "source": "class Group(BaseExceptionGroup):\n    def derive(self, children):\n        return Group(self.message, children)\n\nleaf, other = ValueError('leaf'), KeyboardInterrupt('other')\nreplacement = RuntimeError('new')\noriginal = Group('original', [leaf, other])\ntry:\n    try: raise original\n    except* ValueError as selected:\n        print(type(selected) is Group)\n        raise replacement\n    except* KeyboardInterrupt:\n        raise\nexcept BaseExceptionGroup as combined:\n    new, surviving = combined.exceptions\n    print(type(combined) is BaseExceptionGroup, new is replacement)\n    print(type(surviving) is Group, surviving.exceptions[0] is other)\n    print(new.__context__.exceptions[0] is leaf)\n",
+      "stdout": "True\nTrue True\nTrue True\nTrue\n"
     }
   ]
 }
