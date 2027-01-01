@@ -244,6 +244,14 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                 f"            print('{marker}')\n            while True: pass",
                             )
                             stop_restart(async_generator, busy, marker, '', 'async-generator-offline-stop-restart')
+                            generator_expr = next(case for case in selected_cases
+                                                  if case['id'] == 'async-generator-expression-suspended-item')
+                            marker = 'async generator expression await active'
+                            busy = generator_expr['source'].replace(
+                                "            return (yield 'need item')",
+                                f"            print('{marker}')\n            while True: pass",
+                            )
+                            stop_restart(generator_expr, busy, marker, '', 'async-genexpr-offline-stop-restart')
                         return {'schema_version': 1, 'suite': f'interpreter-{checkpoint}-offline/1',
                                 'installed_distribution_required': require_installed, 'package_origin': str(package),
                                 'corpus_sha256': hashlib.sha256(corpus_path.read_bytes()).hexdigest(),
