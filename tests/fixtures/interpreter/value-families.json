@@ -1652,6 +1652,16 @@
       "stage": "V1",
       "source": "target = {1, 2}\ndef source():\n    yield 3\n    target.clear()\n    yield 4\nresult = target.union(source(), {5: 0})\nprint(sorted(target), sorted(result))\nfrozen = frozenset([6])\nresult = frozen.union(result, [7])\nprint(isinstance(result, frozenset), sorted(result), sorted(frozen))\n",
       "stdout": "[] [1, 2, 3, 4, 5]\nTrue [1, 2, 3, 4, 5, 6, 7] [6]\n"
+    },
+    {
+      "id": "set-isdisjoint-basic",
+      "stage": "V1",
+      "source": "s = {1, 2}\nprint(s.isdisjoint([3]), s.isdisjoint(range(2)), frozenset().isdisjoint(s), s.isdisjoint(s))\n",
+      "stdout": "True False True False\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
     }
   ]
 }
