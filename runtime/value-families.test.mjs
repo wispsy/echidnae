@@ -138,7 +138,8 @@ test('binary growth limits are checked before repetition and count allocation', 
   assert.throws(() => values.binaryCount(-(10n ** 100n)), {name: 'OverflowError'});
   for (const [source, options, limits, code] of [
     ['bytes(range(256))\n', {maxWork: 500}, undefined, 'BUDGET'],
-    ['bytes(65536)\n', {}, {maxBytes: 12000}, 'OOM']
+    ['bytes(65536)\n', {}, {maxBytes: 12000}, 'OOM'],
+    ['a=bytearray(b"xy"); a*=40000\n', {}, undefined, 'BUDGET']
   ]) {
     const result = await run(source, options, limits); assert.equal(result.error.code, code); closed(result);
   }
