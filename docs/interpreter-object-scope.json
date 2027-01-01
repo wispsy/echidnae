@@ -713,9 +713,15 @@
     },
     {
       "path": "runtime/source-parser.mjs",
-      "site": "if (this.at(\"*\")) this.unsupported(\"Exception groups are not adopted.\");",
+      "site": "if (star && !this.classes) this.unsupported(\"Exception group handlers require classes-source/1.\", clause);",
       "owner": "#124",
-      "boundary": "Exception payload, clause, chaining and group semantics."
+      "boundary": "Single starred exception clauses belong to classes-source/1."
+    },
+    {
+      "path": "runtime/source-parser.mjs",
+      "site": "if (star && handlers.length) this.unsupported(\"Multiple except* clauses require the grouped clause stage.\", clause);",
+      "owner": "#124",
+      "boundary": "Multiple starred clauses need ordered remainder processing and merge of all clause outcomes."
     },
     {
       "path": "runtime/source-parser.mjs",

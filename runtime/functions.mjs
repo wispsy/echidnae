@@ -627,7 +627,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     settle({kind: "normal", value: null});
     return null;
   };
-  const {dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, matchSequence, matchMappingShape, matchMapping, matchClass, resolveClassBases, prepareClass, importStatement} = operationRuntime({state, memory, values, classes,
+  const {dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, matchSequence, matchMappingShape, matchMapping, matchClass, resolveClassBases, prepareClass, splitStar, mergeStar, importStatement} = operationRuntime({state, memory, values, classes,
     moduleContext, maxDepth, allocate, mutate, python, nameError, addTrace, registryException, hard, charge, enter, bind, block, store, onOutput,
     setCell, load, loadName, builtinLookup, reflectFrame, generatorFrame, visibleFrame, classNamespace, classFallback, classModule, beginClass, enterClass, classQualification, classFirstline, classEnd, handlerType, raiseException, settle: signal => settle(signal), resumeGenerator: (...args) => resumeGenerator(...args), yieldGenerator: value => yieldGenerator(value),
     delegateResult: (...args) => delegateResult(...args), injectDelegateThrow: value => injectDelegateThrow(value), withResult,
@@ -951,7 +951,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
           continue;
         }
         if (task.type === "try") {
-          const [, body, handlers, otherwise, final] = task.instruction;
+          const [attempt, body, handlers, otherwise, final] = task.instruction;
           void body;
           if (task.phase === "body" && signal.kind === "raise") {
             task.phase = "matching"; task.caught = signal.value; frame.activeException = signal.value; frame.ownsException = true;
@@ -979,11 +979,27 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
             state.temporaries.push(signal.value);
             const types = values.isSequenceType(value, "tuple") ? value.items : [signal.value];
             validateHandlers(types);
-            if (types.some(type => exceptionMatches(task.caught, type))) {
-              const writing = handlerBody(); if (writing) dispatch(writing); return;
+            if (attempt === "try-star") {
+              const groupType = classes.builtin("BaseExceptionGroup");
+              if (types.some(type => classes.subclass(type, groupType)))
+                python("TypeError", "catching ExceptionGroup with except* is not allowed. Use except instead.");
+              const original = task.caught, [matched, remainder] = splitStar(original, types);
+              if (matched !== null) {
+                task.starData = {original, remainder, traceback: exceptionTraceback(matched),
+                  cause: matched.cause ?? null, context: matched.context};
+                task.caught = matched; frame.activeException = matched;
+                const writing = handlerBody(); if (writing) dispatch(writing); return;
+              }
+              task.phase = "unmatched";
+              state.temporaries.push(remainder);
+              signal = {kind: "raise", value: remainder};
+            } else {
+              if (types.some(type => exceptionMatches(task.caught, type))) {
+                const writing = handlerBody(); if (writing) dispatch(writing); return;
+              }
+              task.phase = "matching"; task.handlerIndex++;
+              const matching = handlerNext(0, [], state.current); if (matching) dispatch(matching); return;
             }
-            task.phase = "matching"; task.handlerIndex++;
-            const matching = handlerNext(0, [], state.current); if (matching) dispatch(matching); return;
           } else if (task.phase === "body" && signal.kind === "normal" && otherwise !== null) {
             task.phase = "else"; block(frame, otherwise); return;
           }
@@ -992,6 +1008,15 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
               const alias = task.alias; task.alias = null;
               const writing = store(frame, alias, null, false, continuation("resume-control", {signal: signal.kind, value: signal.value}));
               if (writing) { dispatch(writing); return; }
+            }
+            if (task.starData) {
+              const {original, remainder, traceback, cause, context} = task.starData;
+              const raised = signal.kind === "raise" ? signal.value : null;
+              const reraised = raised === task.caught && (raised.cause ?? null) === cause &&
+                raised.context === context && exceptionTraceback(raised) === traceback;
+              const propagated = mergeStar(original, raised, remainder, reraised);
+              state.temporaries.push(propagated);
+              signal = propagated === null ? {kind: "normal", value: null} : {kind: "raise", value: propagated};
             }
             frame.activeException = task.previous; frame.ownsException = task.previousOwned;
           }
@@ -1464,7 +1489,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
           ...(asynchronous ? {asynchronous} : {})});
         dispatch(unaryTask(asynchronous ? "async-with-exit" : "with-exit", receiver, site, continuation("with-exit-bound")));
       }
-      else if (op === "try") {
+      else if (op === "try" || op === "try-star") {
         frame.tasks.push({type: "try", phase: "body", instruction: cursor.block.instructions[cursor.pc - 1], previous: frame.activeException, previousOwned: frame.ownsException === true,
           caught: null, pending: null, alias: null, site: state.current.location}); block(frame, arg);
       } else if (["end", "return", "break", "continue"].includes(op)) {
