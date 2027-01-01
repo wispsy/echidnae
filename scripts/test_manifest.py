@@ -265,6 +265,8 @@ def checks(costs_path=None):
         '--math-real', '--report', 'build/math-real-console-browser-report.json', seconds=30)
     add('json-basic-console-browser', 'browser-integration', 'python', 'scripts/library_profiles_browser_smoke.py',
         '--json-basic', '--report', 'build/json-basic-console-browser-report.json', seconds=30)
+    add('random-seeded-console-browser', 'browser-integration', 'python', 'scripts/library_profiles_browser_smoke.py',
+        '--random-seeded', '--report', 'build/random-seeded-console-browser-report.json', seconds=30)
     add('templatelib-console-browser', 'browser-integration', 'python', 'scripts/library_profiles_browser_smoke.py',
         '--templatelib', '--report', 'build/templatelib-console-browser-report.json', seconds=30)
     add('annotations-console-browser', 'browser-integration', 'python', 'scripts/library_profiles_browser_smoke.py',
