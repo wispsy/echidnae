@@ -38,6 +38,7 @@
   "library/string/__init__.py",
   "library/string/templatelib.py",
   "library/math.py",
+  "library/sys.py",
   "library/typing.py",
   "library/types.py",
   "library/urllib/__init__.py",

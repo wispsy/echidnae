@@ -2715,7 +2715,9 @@ const vmLayouts = new Map([
     children: value.value === null ? [] : value.owner === undefined ? [value.value] : [value.value, value.owner]} : value.value?.namespace ? {bytes: 80, children: [value.value]} : value.value instanceof RangeValue ? {bytes: 80, children: [value.value, value.index]} : {bytes: 64, children: [value.value]}],
   [AnextAwaitableValue.prototype, value => ({bytes: 48, children: [value.awaitable, value.fallback]})],
   [CoroutineIteratorValue.prototype, value => ({bytes: 40, children: [value.coroutine]})],
-  [AsyncGeneratorAwaitableValue.prototype, value => ({bytes: 64, children: [value.generator, value.initialValue]})],
+  [AsyncGeneratorAwaitableValue.prototype, value => ({
+    bytes: 64 + (value.throwArgs === null ? 0 : 8 + 8 * value.throwArgs.length),
+    children: [value.generator, value.initialValue, ...(value.throwArgs ?? [])]})],
   [SuspendedFunctionValue.prototype, value => ({bytes: 152 + 8 * ([value.reflector, value.identityName, value.identityQualname, value.origin].filter(item => item != null).length) + 48 * (value.frame?.tasks.length ?? 0) + 32 * (value.frame?.locals.size ?? value.bindings.size) + 8 * (value.frame?.tasks.reduce((sum, task) => sum + (task.stack?.length ?? 0), 0) ?? 0), children: generatorRoots(value)})],
   [FrameValue.prototype, value => {
     const overlays = value.raw.inlineFrames ?? [];
@@ -2752,7 +2754,7 @@ const vmLayouts = new Map([
   [PropertyValue.prototype, value => ({bytes: 80 + (value.propertyName === undefined ? 0 : 8) + (value.documentation == null ? 0 : 8),
     children: [value.fget, value.fset, value.fdel, ...(value.propertyName === undefined ? [] : [value.propertyName]), ...(value.documentation == null ? [] : [value.documentation])]})],
   [MethodWrapperValue.prototype, value => ({bytes: 64 + (value.attributes === null ? 0 : 8), children: [value.callable, ...(value.attributes === null ? [] : [value.attributes])]})],
-  [TracebackValue.prototype, value => ({bytes: 112 + 2 * (value.site.function.length + (value.site.location?.filename.length || 0)),
+  [TracebackValue.prototype, value => ({bytes: 112 + (value.site.lasti === undefined ? 0 : 16) + 2 * (value.site.function.length + (value.site.location?.filename.length || 0)),
     children: [value.site.frame, value.next]})],
   [ExceptionValue.prototype, value => {
       const entries = value.attributes instanceof Map ? [...value.attributes] : null;
