@@ -1434,6 +1434,12 @@
       "stage": "V2",
       "source": "class Position:\n    def __init__(self, value):\n        self.value = value\n    def __index__(self):\n        print('position', len(data))\n        return self.value\nclass Item:\n    def __index__(self):\n        print('item', len(data))\n        data.append(100)\n        return 99\ndata = bytearray(b'ab')\ntry:\n    data.insert(Position(2**100), Item())\nexcept OverflowError as error:\n    print(str(error))\ndata.insert(Position(-1), Item())\nprint(data)\nprint(data.remove(Item()), data)\n",
       "stdout": "position 2\nPython int too large to convert to C ssize_t\nposition 2\nitem 2\nbytearray(b'abcd')\nitem 4\nNone bytearray(b'abdd')\n"
+    },
+    {
+      "id": "bytearray-resize-installed-report",
+      "stage": "V3",
+      "source": "class Packet(bytearray):\n    pass\ndata = Packet(b'abc')\nview = memoryview(data)\nprint(data.resize(3), bytes(data), repr(data))\ntry:\n    data.insert(-3, 120)\nexcept BufferError as error:\n    print(str(error))\nview.release()\ndata.resize(5)\ndata.insert(-1, 121)\ndata.remove(98)\nprint(data, list(data))\n",
+      "stdout": "None b'abc' Packet(b'abc')\nExisting exports of data: object cannot be re-sized\nPacket(b'ac\\x00y\\x00') [97, 99, 0, 121, 0]\n"
     }
   ]
 }

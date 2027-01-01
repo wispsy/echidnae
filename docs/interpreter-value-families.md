@@ -116,10 +116,10 @@ Decoder snapshots preserve exact bytes content after mutable-input changes.
 The one-byte CPython bytes-cache identity difference is explicitly recorded
 under #117, outside successful differential counts.
 
-The installed npm and offline wheel checks exercise all four selected
-bytearray methods with live child views. The offline console also stops
-inside an index conversion that holds an export, then restarts and
-replays the resize guard.
+The installed npm and offline wheel checks exercise the selected
+bytearray mutation methods with live child views. The offline console
+stops during pop and resize index conversion while an export is live,
+then restarts and replays the resize guard.
 
 Native bytearray display uses the actual subclass name and the bytearray
 quote-escaping rules. Bound and unbound native `__repr__` and `__str__`
