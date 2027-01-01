@@ -2746,7 +2746,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       const {mode, argument, after, legacyArgs} = completion;
       if (value instanceof AnextAwaitableValue) return driveAnext(value, mode, argument, site, after, legacyArgs);
       if (mode === "send" && argument === null) return unaryTask("next", value, site, after);
-      if (!userProtocol(value))
+      if (!(userProtocol(value) || value instanceof CoroutineIteratorValue || value instanceof AsyncGeneratorAwaitableValue))
         python("AttributeError", "'" + classes.typeOf(value).name + "' object has no attribute '" + mode + "'");
       const args = mode === "close" ? [] : legacyArgs ?? [argument];
       return attributeTask(value, mode, site, continuation("invoke", {args, keywords: [], keywordValues: [], depth: 0, after}));
@@ -5911,17 +5911,15 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           if (callable instanceof ValueMethod && callable.receiver instanceof AnextAwaitableValue) {
             const {name, receiver} = callable;
             if (keywords.length) python("TypeError", "anext_awaitable." + name + "() takes no keyword arguments");
-            if (name === "throw" && args.length > 1)
-              hard("UNSUPPORTED", "UnsupportedOperationError", "Multi-argument anext_awaitable.throw requires a separate stage.");
             if (name === "send" && args.length !== 1)
               python("TypeError", "anext_awaitable.send() takes exactly one argument (" + args.length + " given)");
-            if (name === "throw" && !args.length) python("TypeError", "throw expected at least 1 argument, got 0");
             if (name === "close" && args.length)
               python("TypeError", "anext_awaitable.close() takes no arguments (" + args.length + " given)");
             if (["__iter__", "__await__", "__next__"].includes(name) && args.length)
               python("TypeError", "expected 0 arguments, got " + args.length);
+            const throwArgs = name === "throw" && args.length !== 1 ? args : null;
             task = name === "__iter__" || name === "__await__" ? valueTask(receiver, site, completion) :
-              driveAnext(receiver, name === "__next__" ? "send" : name, args[0] ?? null, site, completion);
+              driveAnext(receiver, name === "__next__" ? "send" : name, args[0] ?? null, site, completion, throwArgs);
             continue;
           }
           if (callable instanceof ValueMethod && callable.receiver instanceof AsyncGeneratorValue) {
