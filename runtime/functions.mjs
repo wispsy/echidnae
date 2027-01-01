@@ -629,7 +629,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
   const {dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, matchSequence, matchMappingShape, matchMapping, matchClass, resolveClassBases, prepareClass, importStatement} = operationRuntime({state, memory, values, classes,
     moduleContext, maxDepth, allocate, mutate, python, nameError, addTrace, registryException, hard, charge, enter, bind, block, store, onOutput,
     setCell, load, loadName, builtinLookup, reflectFrame, generatorFrame, visibleFrame, classNamespace, classFallback, classModule, beginClass, enterClass, classQualification, classFirstline, classEnd, handlerType, raiseException, settle: signal => settle(signal), resumeGenerator: (...args) => resumeGenerator(...args), yieldGenerator: value => yieldGenerator(value),
-    delegateResult: (...args) => delegateResult(...args), injectGenerator: value => injectGenerator(value), withResult,
+    delegateResult: (...args) => delegateResult(...args), injectDelegateThrow: value => injectDelegateThrow(value), withResult,
     awaitForItem: (value, site) => startAwait(value, site, "async-for-item"), exceptionTraceback});
   const leaveGenerator = (frame, status) => {
     const generator = frame.generator, completion = frame.completion;
@@ -667,6 +667,13 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     });
     handle(new Raised(value));
   };
+  const injectDelegateThrow = value => {
+    if (!(value instanceof ClassValue)) { injectGenerator(value); return; }
+    // Local normalization may reenter the generator, as in a direct throw.
+    const frame = state.frames.at(-1), receiver = frame.generator, site = frame.callsite;
+    const after = leaveGenerator(frame, "suspended");
+    dispatch(callTask(value, [], [], [], site, continuation("generator-throw-normalize", {receiver, type: value, after})));
+  };
   const definitionSite = callable => {
     for (const fn of callable.pool.code.functions) for (const block of fn.blocks) {
       for (let index = 0; index < block.instructions.length; index++) {
@@ -681,8 +688,10 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
   };
   const delegateAdvance = (mode, value) => {
     const frame = state.frames.at(-1), task = frame.tasks.at(-1), site = task.site;
-    if (mode === "throw" && isException(value, "GeneratorExit")) mode = "close";
-    if (mode === "close") task.closing = value instanceof ExceptionValue ? value : allocate(ExceptionValue, "GeneratorExit", [], "");
+    if (mode === "throw" && (isException(value, "GeneratorExit") ||
+        value instanceof ClassValue && classes.mro(value).includes(classes.builtin("GeneratorExit")))) mode = "close";
+    if (mode === "close") task.closing = value instanceof ExceptionValue || value instanceof ClassValue ?
+      value : allocate(ExceptionValue, "GeneratorExit", [], "");
     const finish = continuation(mode === "close" ? "delegate-close" : "delegate-next", {receiver: frame.generator});
     if (task.iterator instanceof CoroutineValue) {
       resumeGenerator(task.iterator, mode, mode === "close" ? null : value, site, finish);
@@ -693,8 +702,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     try { plan = delegateMethod(task.iterator, mode); }
     catch (error) {
       if (!(error instanceof Raised) || error.value.name !== "AttributeError" || mode === "send") throw error;
-      if (mode === "close") { injectGenerator(task.closing); return; }
-      injectGenerator(value); return;
+      injectDelegateThrow(mode === "close" ? task.closing : value); return;
     }
     const args = mode === "close" ? [] : [value];
     if (plan.kind === "value") call(plan.value, args, [], [], site, finish);
@@ -713,7 +721,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     }
     if (kind === "delegate-iter" || kind === "delegate-await") { task.iterator = value; delegateAdvance("send", null); }
     else if (kind === "delegate-next") yieldGenerator(value);
-    else if (kind === "delegate-close") injectGenerator(task.closing);
+    else if (kind === "delegate-close") injectDelegateThrow(task.closing);
     else {
       frame.tasks.pop();
       if (task.after) dispatch(deliver(value, continuation(task.after), site));
@@ -756,15 +764,18 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       continuation("invoke", {args: [], keywords: [], keywordValues: [], after: finish, depth: 0}));
   };
   const resumeGenerator = (generator, mode, value, site, completion, directThrow = false) => {
-    if (mode === "throw" && value instanceof ClassValue && exceptionClass(value)) {
-      if (generator.status === "suspended" && generator.frame.tasks.at(-1).type === "delegate") hard("UNSUPPORTED", "UnsupportedOperationError", "Delegated generator throw of a user exception class remains under #120");
+    const userClassThrow = mode === "throw" && value instanceof ClassValue && exceptionClass(value);
+    const delegatedClassThrow = userClassThrow && generator.status === "suspended" && generator.frame.tasks.at(-1).type === "delegate";
+    if (delegatedClassThrow && generator instanceof CoroutineValue)
+      hard("UNSUPPORTED", "UnsupportedOperationError", "Delegated coroutine throw of a user exception class remains under #34");
+    if (userClassThrow && !delegatedClassThrow) {
       return callTask(value, [], [], [], site, continuation("generator-throw-normalize", {
         receiver: generator, type: value, after: completion,
       }));
     }
     const coroutine = generator instanceof CoroutineValue, kind = coroutine ? "coroutine" : "generator";
     if (generator.status === "running") python("ValueError", kind + " already executing");
-    if (mode === "throw") {
+    if (mode === "throw" && !delegatedClassThrow) {
       if (value instanceof BuiltinValue && Object.hasOwn(EXCEPTIONS, value.name)) value = allocate(ExceptionValue, value.name, [], "");
       if (!(value instanceof ExceptionValue)) python("TypeError", "exceptions must derive from BaseException");
     }
