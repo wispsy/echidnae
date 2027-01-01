@@ -274,6 +274,15 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                 f"        print('{marker}')\n        while True: pass",
                             )
                             stop_restart(step_throw, busy, marker, 'pending\n', 'async-generator-step-throw-offline-stop-restart')
+                            reflected = next(case for case in selected_cases
+                                             if case['id'] == 'async-generator-reflection-frame-lifecycle')
+                            marker = 'reflected async generator active'
+                            busy = reflected['source'].replace(
+                                '    value = await Pause()',
+                                f"    print('{marker}')\n    while True: pass",
+                            )
+                            preceding = 'fresh sample sample sample True True True 4\nrunning True False True True\n'
+                            stop_restart(reflected, busy, marker, preceding, 'async-generator-reflection-offline-stop-restart')
                         return {'schema_version': 1, 'suite': f'interpreter-{checkpoint}-offline/1',
                                 'installed_distribution_required': require_installed, 'package_origin': str(package),
                                 'corpus_sha256': hashlib.sha256(corpus_path.read_bytes()).hexdigest(),
