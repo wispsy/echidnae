@@ -20,7 +20,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 
 def smoke(require_installed=False, containers=False, exceptions=False, syntax_errors=False, tracebacks=False,
-          traceback_descriptors=False, traceback_chains=False, *, async_iteration=False):
+          traceback_descriptors=False, traceback_chains=False, *, async_iteration=False, delegated_throw=False):
     package = Path(echidnae.python.__file__).resolve()
     if require_installed:
         assert not package.is_relative_to(ROOT), 'This check requires an isolated installed distribution.'
@@ -30,6 +30,8 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
         feature = 'traceback-chains'
     if async_iteration:
         feature = 'coroutines'
+    if delegated_throw:
+        feature = 'generators'
     corpus_path = ROOT / f'tests/fixtures/interpreter/{feature}.json'
     corpus = json.loads(corpus_path.read_bytes())
     example = (ROOT / ('examples/interpreter_generated_syntax.py' if syntax_errors else 'examples/interpreter_native_exceptions.py' if exceptions else 'examples/interpreter_containers.py' if containers else 'examples/interpreter_object_integration.py')).read_text(encoding='utf-8')
@@ -69,35 +71,48 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                     context.set_offline(True)
                     page.reload()
                     ready()
-                    if async_iteration:
-                        iterations = [case for case in corpus['cases'] if case['stage'] in corpus['implemented_stages']
-                                      and case['id'].startswith(('async-for-', 'async-builtins-'))]
-                        assert iterations, 'Missing async iteration fixtures.'
-                        for case in iterations:
-                            run(case['source'], case['stdout'])
+                    if async_iteration or delegated_throw:
+                        prefixes = ('delegated-user-class-',) if delegated_throw else ('async-for-', 'async-builtins-')
+                        selected_cases = [case for case in corpus['cases'] if case['stage'] in corpus['implemented_stages']
+                                          and case['id'].startswith(prefixes)]
+                        assert selected_cases, f'Missing {feature} fixtures.'
+                        for case in selected_cases:
+                            run(case['source'], case['stdout'], case.get('error_type'))
+                            if 'error_frames' in case:
+                                expected = [f"{frame['function']} at sources/app.py:{frame['line']}"
+                                            for frame in case['error_frames']]
+                                assert page.locator('#diagnostic').inner_text().splitlines() == expected, case['id']
                             records.append({'id': case['id'], 'status': 'pass'})
-                        suspended = next(case for case in iterations if case['id'] == 'async-for-suspended-next-close')
-                        busy = suspended['source'].replace("return (yield 'paused')", "print('next active')\n            while True: pass")
+                        if delegated_throw:
+                            suspended = next(case for case in selected_cases if case['id'] == 'delegated-user-class-reentrant-normalization')
+                            marker, preceding = 'constructor active', '1\n'
+                            busy = suspended['source'].replace("print('resumed', next(active))", f"print('{marker}')\n        while True: pass")
+                            checkpoint = 'delegated-generator-throw'
+                        else:
+                            suspended = next(case for case in selected_cases if case['id'] == 'async-for-suspended-next-close')
+                            marker, preceding = 'next active', ''
+                            busy = suspended['source'].replace("return (yield 'paused')", f"print('{marker}')\n            while True: pass")
+                            checkpoint = 'async-iteration'
                         assert busy != suspended['source']
                         page.fill('#input', busy)
-                        page.evaluate('''() => {
+                        page.evaluate('''marker => {
                             const result = document.querySelector('#result');
                             const observer = new MutationObserver(() => {
-                                if (!result.textContent.includes('next active')) return;
+                                if (!result.textContent.includes(marker)) return;
                                 observer.disconnect();
                                 document.querySelector('#stop').click();
                             });
                             observer.observe(result, {childList: true, characterData: true, subtree: true});
-                        }''')
+                        }''', marker)
                         page.click('#run')
                         page.wait_for_function("()=>document.querySelector('#status').textContent==='Stopped'")
-                        assert page.locator('#result').inner_text() == 'next active\n'
+                        assert page.locator('#result').inner_text() == preceding + marker + '\n'
                         page.click('#restart')
                         ready()
                         run(suspended['source'], suspended['stdout'])
                         assert not errors, errors
-                        records.append({'id': 'async-iteration-offline-stop-restart', 'status': 'pass'})
-                        return {'schema_version': 1, 'suite': 'interpreter-async-iteration-offline/1',
+                        records.append({'id': checkpoint + '-offline-stop-restart', 'status': 'pass'})
+                        return {'schema_version': 1, 'suite': f'interpreter-{checkpoint}-offline/1',
                                 'installed_distribution_required': require_installed, 'package_origin': str(package),
                                 'corpus_sha256': hashlib.sha256(corpus_path.read_bytes()).hexdigest(),
                                 'engine_fingerprint': selected['engine']['fingerprint'], 'cases': records,
@@ -663,10 +678,12 @@ if __name__ == '__main__':
     selection.add_argument('--traceback-descriptors', action='store_true', help='Accept selected native traceback descriptors.')
     selection.add_argument('--tracebacks', action='store_true', help='Accept selected ordinary traceback metadata and note export.')
     selection.add_argument('--async-iteration', action='store_true', help='Accept owned async iteration and stop/restart offline.')
+    selection.add_argument('--delegated-throw', action='store_true', help='Accept delegated generator throws and stop/restart offline.')
     parser.add_argument('--report', type=Path)
     args = parser.parse_args()
     report = smoke(args.require_installed, args.containers, args.exceptions, args.syntax_errors, args.tracebacks,
-                   args.traceback_descriptors, args.traceback_chains, async_iteration=args.async_iteration)
+                   args.traceback_descriptors, args.traceback_chains, async_iteration=args.async_iteration,
+                   delegated_throw=args.delegated_throw)
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
