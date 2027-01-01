@@ -832,8 +832,8 @@ export class ValueRuntime {
     return items;
   }
   viewMethod(name) {
-    if (["release", "tobytes", "tolist", "toreadonly"].includes(name)) return true;
-    if (["cast", "hex", "count", "index", "__enter__", "__exit__"].includes(name))
+    if (["release", "tobytes", "tolist", "toreadonly", "__enter__", "__exit__"].includes(name)) return true;
+    if (["cast", "hex", "count", "index"].includes(name))
       this.fail("UnsupportedOperationError", "This buffer-view API requires a later value stage.", "UNSUPPORTED");
     return false;
   }

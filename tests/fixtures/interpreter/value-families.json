@@ -916,13 +916,9 @@
       "stdout": ""
     },
     {
-      "id": "future-view-context",
-      "stage": "Future",
+      "id": "view-context-basic",
+      "stage": "V3",
       "source": "with memoryview(b\"a\") as a: print(a[0])\n",
-      "profiles": [
-        "core-source/1",
-        "classes-source/1"
-      ],
       "stdout": "97\n"
     },
     {
