@@ -187,6 +187,35 @@ except StopIteration as done:
   }
 });
 
+test('async-for await-hook failure preserves its cause and releases on parked cancellation', async () => {
+  const fixture = corpus.cases.find(item => item.id === 'async-for-await-hook-cause-unhandled');
+  const modules = [{name: 'app', package: false, imports: [], source: fixture.source, notice: 'Async iterator diagnostic fixture'}];
+  for (const cancel of [false, true]) {
+    const result = await runExecutionRequest({
+      modules, compileOptions: {languageProfile}, parked: true, collectAtPark: true,
+      ...(cancel ? {cancelAfter: 'await hook\n'} : {}),
+    });
+    assert.equal(result.stdout, 'await hook\n');
+    if (cancel) assert.equal(result.error?.code, 'CANCELLED');
+    else {
+      assert.equal(result.error?.type, 'TypeError');
+      assert.deepEqual(result.error.predecessor, {kind: 'cause', type: 'ValueError', message: 'hook acquisition'});
+    }
+    for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(result.closed[key], 0, key);
+  }
+});
+
+test('delegated coroutine class normalization retains a detached coroutine across cancellation', async () => {
+  const fixture = corpus.cases.find(item => item.id === 'async-builtins-coroutine-throw-native');
+  const modules = [{name: 'app', package: false, imports: [], source: fixture.source, notice: 'Coroutine class throw lifetime fixture'}];
+  const result = await runExecutionRequest({
+    modules, compileOptions: {languageProfile}, parked: true, collectAtPark: true, cancelAfter: 'paused\nnormalize\n',
+  });
+  assert.equal(result.stdout, 'paused\nnormalize\n');
+  assert.equal(result.error?.code, 'CANCELLED');
+  for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(result.closed[key], 0, key);
+});
+
 for (const fixture of corpus.cases) {
   test('coroutine reference across parked execution: ' + fixture.id, async () => {
     const modules = [{name: 'app', package: false, imports: fixture.imports ?? [], source: fixture.source},
@@ -194,7 +223,7 @@ for (const fixture of corpus.cases) {
     for (const quantum of [1, 1000]) {
       const result = await runExecutionRequest({modules, compileOptions: {languageProfile}, quantum, collectAtPark: true});
       if (corpus.implemented_stages.includes(fixture.stage)) {
-        assert.equal(result.ok, true, JSON.stringify(result.error));
+        assert.equal(result.error?.type, fixture.error_type, JSON.stringify(result.error));
         assert.equal(result.stdout, fixture.stdout);
       } else {
         assert.equal(result.error?.code, 'UNSUPPORTED', JSON.stringify(result));
