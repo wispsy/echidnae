@@ -473,15 +473,8 @@
     {
       "id": "async-generator-athrow-instance-and-await",
       "stage": "LA622",
-      "source": "class Pause:\n    def __await__(self):\n        try:\n            return (yield 'handler waiting')\n        finally:\n            print('await cleanup')\n\nasync def source():\n    try:\n        yield 'ready'\n    except ValueError as error:\n        yield (error, await Pause())\n    finally:\n        print('source cleanup')\n\ngen = source()\ntry: next(anext(gen))\nexcept StopIteration as ready: print(ready.value)\nerror = ValueError('injected')\nstep = gen.athrow(error)\nprint(type(step).__name__, step.__await__() is step)\nprint(next(step))\ntry: next(gen.athrow(ValueError))\nexcept RuntimeError as active: print(str(active))\ntry: step.send(7)\nexcept StopIteration as result: print(result.value[0] is error, result.value[1])\ntry: next(step)\nexcept RuntimeError as reused: print(str(reused))\ntry: next(gen.aclose())\nexcept StopIteration: print('closed')\n",
-      "stdout": "ready\nasync_generator_athrow True\nhandler waiting\nathrow(): asynchronous generator is already running\nawait cleanup\nTrue 7\nsource cleanup\n",
-      "error_type": "StopAsyncIteration",
-      "error_frames": [
-        {
-          "function": "<module>",
-          "line": 27
-        }
-      ]
+      "source": "class Pause:\n    def __await__(self):\n        try:\n            return (yield 'handler waiting')\n        finally:\n            print('await cleanup')\n\nasync def source():\n    try:\n        yield 'ready'\n    except ValueError as error:\n        yield (error, await Pause())\n    finally:\n        print('source cleanup')\n\ngen = source()\ntry: next(anext(gen))\nexcept StopIteration as ready: print(ready.value)\nerror = ValueError('injected')\nstep = gen.athrow(error)\nprint(type(step).__name__, step.__await__() is step)\nprint(next(step))\ntry: next(gen.athrow(ValueError))\nexcept RuntimeError as active: print(str(active))\ntry: step.send(7)\nexcept StopIteration as result: print(result.value[0] is error, result.value[1])\ntry: next(step)\nexcept StopAsyncIteration: print('exhausted step')\ntry: next(step)\nexcept StopIteration as finished: print('finished step', finished.args)\ntry: next(step)\nexcept RuntimeError as reused: print(str(reused))\ntry: next(gen.aclose())\nexcept StopIteration: print('closed')\n",
+      "stdout": "ready\nasync_generator_athrow True\nhandler waiting\nathrow(): asynchronous generator is already running\nawait cleanup\nTrue 7\nsource cleanup\nexhausted step\nfinished step ()\ncannot reuse already awaited aclose()/athrow()\nclosed\n"
     },
     {
       "id": "async-generator-athrow-class-constructor",
