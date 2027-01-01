@@ -1,6 +1,6 @@
 import {isVerifiedFunctionCode} from "./function-bytecode.mjs";
 import {NATIVE_NAMESPACES, NATIVE_DOC_COPIES, NATIVE_CALLABLE_DOCS, NATIVE_CALLABLE_SIGNATURES} from "./native-namespaces.mjs";
-import {ClassValue, HierarchyTransaction, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupRequest, InstanceValue, BoundMethodValue, SuperValue, FunctionValue, BuiltinValue, ExceptionValue, EXCEPTIONS, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, PropertyValue, MethodWrapperValue, PropertyAccessorValue, GeneratorValue, CoroutineValue, AnextAwaitableValue, AsyncGeneratorValue, AsyncGeneratorAwaitableValue, SuspendedFunctionValue, inlineComprehension, FrameValue, FrameLocalsValue, ModuleValue, CodeValue, Cell, NotImplementedValue, EllipsisValue, ProtocolIteratorValue, LazyIteratorValue, AppendValue, ValueMethod, TracebackValue} from "./function-objects.mjs";
+import {ClassValue, HierarchyTransaction, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupRequest, InstanceValue, BoundMethodValue, SuperValue, FunctionValue, BuiltinValue, ExceptionValue, EXCEPTIONS, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, PropertyValue, MethodWrapperValue, PropertyAccessorValue, GeneratorValue, CoroutineValue, CoroutineIteratorValue, AnextAwaitableValue, AsyncGeneratorValue, AsyncGeneratorAwaitableValue, SuspendedFunctionValue, inlineComprehension, FrameValue, FrameLocalsValue, ModuleValue, CodeValue, Cell, NotImplementedValue, EllipsisValue, ProtocolIteratorValue, LazyIteratorValue, AppendValue, ValueMethod, TracebackValue} from "./function-objects.mjs";
 import {allowsClassSpecial, isSpecialName, METACLASS_PROTOCOLS, NATIVE_PROTOCOL_KEYS} from "./class-policy.mjs";
 import {ValueRuntime, valueLayout, IteratorValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES} from "./values.mjs";
 import {isPythonIdentifier} from "./source-identifiers.mjs";
@@ -26,6 +26,7 @@ const NATIVE_TYPES = new Set(["list_reverseiterator", "reversed", "map", "filter
   "mappingproxy", "super", "property", "staticmethod", "classmethod", "NoneType", "NotImplementedType", "NoDefaultType", "ellipsis", "function", "method", "method-wrapper", "method_descriptor", "wrapper_descriptor", "builtin_function_or_method", "generator", "coroutine", "anext_awaitable", "module", "code", "frame", "FrameLocalsProxy", "cell", "traceback",
   "list_iterator", "tuple_iterator", "str_iterator", "str_ascii_iterator", "dict_keyiterator", "range_iterator", "longrange_iterator", "set_iterator", "bytes_iterator", "bytearray_iterator", "memory_iterator", "iterator", "callable_iterator",
   "async_generator", "async_generator_asend", "async_generator_athrow",
+  "coroutine_wrapper",
   ...Object.keys(TYPE_EXPRESSION_MODULES), ...TEMPLATE_TYPE_NAMES, ...Object.keys(EXCEPTIONS)]);
 for (const name of Object.keys(NATIVE_NAMESPACES)) if (name !== "object") NATIVE_TYPES.add(name);
 const NAMESPACE_DESCRIPTOR_KINDS = new Set(["method_descriptor", "wrapper_descriptor", "classmethod_descriptor", "getset_descriptor", "member_descriptor"]);
@@ -992,6 +993,8 @@ export class ClassRuntime {
     }
     if (receiver instanceof AsyncGeneratorAwaitableValue && ["__await__", "__iter__", "__next__", "send", "throw", "close"].includes(name))
       return value(this.make(ValueMethod, receiver, name));
+    if (receiver instanceof CoroutineIteratorValue && ["__iter__", "__next__", "send", "throw", "close"].includes(name))
+      return value(this.make(ValueMethod, receiver, name));
     if (receiver instanceof AnextAwaitableValue && ["__await__", "__iter__", "__next__", "send", "throw", "close"].includes(name))
       return value(this.make(ValueMethod, receiver, name));
     if (receiver instanceof CoroutineValue) {
@@ -1001,7 +1004,7 @@ export class ClassRuntime {
       if (name === "cr_suspended") return value(receiver.status === "suspended");
       if (name === "cr_await") return value(this.suspendedAwait(receiver));
       if (name === "cr_origin") return value(null);
-      if (["send", "throw", "close"].includes(name)) return value(this.make(ValueMethod, receiver, name));
+      if (["__await__", "send", "throw", "close"].includes(name)) return value(this.make(ValueMethod, receiver, name));
       this.fail("AttributeError", "'coroutine' object has no attribute '" + name + "'");
     }
     if (receiver instanceof GeneratorValue) {

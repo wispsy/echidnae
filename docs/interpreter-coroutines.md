@@ -30,6 +30,12 @@ sends resume an owned await iterator. A completed coroutine cannot resume.
 with `--target node` or `--target browser`, each with `--parked` for forced
 collection at execution boundaries.
 
+Each native coroutine `__await__()` call creates a distinct iterator over the
+same coroutine. It supports `next`, `send`, single-exception `throw`, and
+`close`, and can be returned by a custom `__await__` or driven with `yield from`.
+The wrapper implements the iterator protocol. The underlying coroutine owns
+completion and reuse across all its wrappers.
+
 Owned async iterators can drive an `async for` loop through type-level
 `__aiter__` and `__anext__` lookup. The driver awaits each next result and
 ends the loop normally when that operation raises `StopAsyncIteration`.
