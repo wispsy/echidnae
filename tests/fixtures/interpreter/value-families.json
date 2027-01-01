@@ -1592,6 +1592,34 @@
       "stage": "V3",
       "source": "source = bytearray(b'abcd')\ntarget = bytearray(b'WXYZ')\nview = memoryview(target)\nclass Start:\n    def __index__(self):\n        source[0] = 90\n        return 0\nview[Start():] = source\nprint(bytes(view))\nview[::-1] = view\nprint(bytes(target))\nview.release()\nsource.append(33)\nprint(bytes(source))\n",
       "stdout": "b'Zbcd'\nb'dcbZ'\nb'Zbcd!'\n"
+    },
+    {
+      "id": "set-update-variadic-native-and-partial-failure",
+      "stage": "V1",
+      "source": "target = {1}\nalias = target\nprint(target.update(), target.update(target, frozenset([2]), {3: 0}, range(4, 6)), sorted(alias))\ntry:\n    target.update([6], iter((7, [])), [8])\nexcept TypeError as error:\n    print(str(error), sorted(target))\ntry:\n    target.update(None)\nexcept TypeError as error:\n    print(str(error))\ntry:\n    target.update(source=[8])\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "None None [1, 2, 3, 4, 5]\ncannot use 'list' as a set element (unhashable type: 'list') [1, 2, 3, 4, 5, 6, 7]\n'NoneType' object is not iterable\nset.update() takes no keyword arguments\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "set-update-cached-hashes-and-native-subclasses",
+      "stage": "V1",
+      "source": "events = []\nclass Key:\n    def __hash__(self):\n        events.append('hash')\n        return 45\nclass NativeSet(set):\n    def __iter__(self):\n        events.append('set override')\n        yield 90\nclass NativeDict(dict):\n    def __iter__(self):\n        events.append('dict override')\n        yield 91\nkey = Key()\nsource = NativeSet([key])\nmapping = {key: None}\nevents.clear()\ntarget = set()\nset.update(target, source, mapping, target, NativeDict({77: 0}))\nprint(events, len(target), 91 in target, 90 in target, 77 in target)\nprint(key in target, events)\n",
+      "stdout": "['dict override'] 2 True False False\nTrue ['dict override', 'hash']\n"
+    },
+    {
+      "id": "set-update-owns-hash-errors-and-comparison-separately",
+      "stage": "V1",
+      "source": "class HashError:\n    def __hash__(self):\n        raise TypeError('hash body')\nclass HashDerived(TypeError):\n    pass\nclass InheritedHashError:\n    def __hash__(self):\n        raise HashDerived('derived body')\nclass Colliding:\n    def __hash__(self):\n        return 0\n    def __eq__(self, other):\n        raise TypeError('comparison body')\nfor target, value in ((set(), HashError()), (set(), InheritedHashError()), ({Colliding()}, 0)):\n    try:\n        target.update([value])\n    except TypeError as error:\n        print(type(error).__name__, str(error), error.__context__, len(target))\nclass Missing:\n    pass\nclass Disabled:\n    __iter__ = None\nclass BadIterator:\n    def __iter__(self):\n        return []\nfor source in (Missing(), Disabled(), BadIterator()):\n    try:\n        set().update(source)\n    except TypeError as error:\n        print(str(error))\n",
+      "stdout": "TypeError cannot use 'HashError' as a set element (hash body) None 0\nHashDerived derived body None 0\nTypeError comparison body None 1\n'Missing' object is not iterable\n'Disabled' object is not iterable\niter() returned non-iterator of type 'list'\n"
+    },
+    {
+      "id": "set-update-installed-report",
+      "stage": "V1",
+      "source": "target = {1}\ndef source():\n    yield 5\n    yield 7\n    raise ValueError('later')\ntry:\n    target.update((2, 3), source(), [9])\nexcept ValueError as error:\n    print(str(error), sorted(target))\ntarget.update({11: None}, target)\nprint(sorted(target))\n",
+      "stdout": "later [1, 2, 3, 5, 7]\n[1, 2, 3, 5, 7, 11]\n"
     }
   ]
 }

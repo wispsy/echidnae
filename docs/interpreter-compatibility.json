@@ -5440,7 +5440,7 @@
     {
       "id": "set",
       "status": "partial",
-      "scope": "Zero/one positional iterable construction, set displays, membership/equality/iteration, finite methods and primitive algebra; owned iterator/hash/equality callbacks in classes-source/1.",
+      "scope": "Zero/one positional iterable construction, set displays, membership/equality/iteration, variadic update and other finite methods, and primitive algebra; owned iterator/hash/equality callbacks in classes-source/1.",
       "gaps": "Broader methods, set-algebra callbacks, recursive user-key frozen hashing and comprehensions remain deferred.",
       "reference_version": "3.14.7",
       "targets": [
@@ -5455,7 +5455,8 @@
       ],
       "evidence": [
         "tests/fixtures/interpreter/value-families.json:set-display",
-        "tests/fixtures/interpreter/value-families.json:set-owned-callbacks"
+        "tests/fixtures/interpreter/value-families.json:set-owned-callbacks",
+        "tests/fixtures/interpreter/value-families.json:set-update-installed-report"
       ]
     },
     {
