@@ -1876,6 +1876,28 @@
       "stage": "V1",
       "source": "data = {1, 2}\ndef operand():\n    data.add(4)\n    yield 2\n    yield 2\n    yield 3\nresult = data.symmetric_difference(operand())\nprint(sorted(result), sorted(data))\nprint(data.symmetric_difference_update(operand()), sorted(data))\ndef broken():\n    yield 1\n    raise ValueError('staging failed')\ntry:\n    data.symmetric_difference_update(broken())\nexcept ValueError as error:\n    print(str(error), sorted(data))\nprint(sorted(frozenset(data).symmetric_difference({3: 42, 5: 9})))\n",
       "stdout": "[1, 3, 4] [1, 2, 4]\nNone [1, 3, 4]\nstaging failed [1, 3, 4]\n[1, 4, 5]\n"
+    },
+    {
+      "id": "set-pop-native-mutation-and-error-arguments",
+      "stage": "V1",
+      "source": "data = {7, 8, 9}\nalias = data\nactive = iter(data)\nfirst = data.pop()\nprint(first in [7, 8, 9], first in alias, len(alias))\ntry:\n    next(active)\nexcept RuntimeError as error:\n    print(str(error))\nfor argument in ([1], [1, 2]):\n    try:\n        alias.pop(*argument)\n    except TypeError as error:\n        print(str(error), len(alias))\ntry:\n    alias.pop(value=1)\nexcept TypeError as error:\n    print(str(error), len(alias))\nsecond, third = alias.pop(), alias.pop()\nprint(sorted([first, second, third]), len(data))\ntry:\n    alias.pop()\nexcept KeyError as error:\n    print(error.args[0])\nalias.add(None)\nprint(alias.pop() is None, len(data))\n",
+      "stdout": "True False 2\nSet changed size during iteration\nset.pop() takes no arguments (1 given) 2\nset.pop() takes no arguments (2 given) 2\nset.pop() takes no keyword arguments 2\n[7, 8, 9] 0\npop from an empty set\nTrue 0\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "set-pop-owned-identity-and-descriptor",
+      "stage": "V1",
+      "source": "calls = []\nclass Key:\n    def __hash__(self):\n        calls.append('hash')\n        return 5\n    def __eq__(self, other):\n        raise AssertionError('do not compare on pop')\nclass Family(set):\n    def pop(self):\n        return 'override'\nkey = Key()\nchild = Family([key])\nprint(child.pop(), len(child))\nprint(set.pop(child) is key, len(child), calls)\nfor receiver in (frozenset(), []):\n    try:\n        set.pop(receiver)\n    except TypeError as error:\n        print(str(error))\ntry:\n    set.pop(child)\nexcept KeyError as error:\n    print(str(error), error.args)\n",
+      "stdout": "override 1\nTrue 0 ['hash']\ndescriptor 'pop' for 'set' objects doesn't apply to a 'frozenset' object\ndescriptor 'pop' for 'set' objects doesn't apply to a 'list' object\n'pop from an empty set' ('pop from an empty set',)\n"
+    },
+    {
+      "id": "set-pop-installed-report",
+      "stage": "V1",
+      "source": "values = {'a', 'b', 'c'}\nalias = values\nresult = []\nwhile alias:\n    result.append(alias.pop())\nprint(sorted(result), len(values))\ntry:\n    values.pop()\nexcept KeyError as error:\n    print(error.args[0])\nvalues.add('fresh')\nactive = iter(values)\nprint(values.pop(), len(alias))\ntry:\n    next(active)\nexcept RuntimeError as error:\n    print(str(error))\n",
+      "stdout": "['a', 'b', 'c'] 0\npop from an empty set\nfresh 0\nSet changed size during iteration\n"
     }
   ]
 }
