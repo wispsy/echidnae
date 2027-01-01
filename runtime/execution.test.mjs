@@ -35,6 +35,35 @@ for (const fixture of corpus.cases) test('execution contract: ' + fixture.id, as
   } finally { clean(session); registry.close(); }
 });
 
+test('native predecessor representation is bounded without calling a key owned by source', async () => {
+  const {registry} = await compile({source: `
+class Key:
+    def __repr__(self):
+        print('called')
+        return 'key'
+try:
+    try:
+        raise KeyError(Key())
+    except KeyError:
+        raise KeyError('x' * 1400 + "'")
+except KeyError:
+    raise ValueError('outer')
+`});
+  const session = new ModuleSession(registry);
+  let stdout = '';
+  try {
+    assert.throws(() => session.run({}, text => { stdout += text; }), error => {
+      assert.equal(error.name, 'ValueError');
+      assert.equal(error.predecessor.message, '"' + 'x'.repeat(1023));
+      assert.equal(error.chain.length, 2);
+      assert.equal(error.chain[0].message, error.predecessor.message);
+      assert.equal(error.chain[1].message, '');
+      return true;
+    });
+    assert.equal(stdout, '');
+  } finally { clean(session); registry.close(); }
+});
+
 test('hard failures during nested binding and imported finally release all transient owners', async () => {
   const fixture = {source: 'class Flag:\n @property\n def __bool__(self):\n  import helper\n  return helper.yes\nprint([7][0]+(1 if Flag() else 2))\n', imports: ['helper'], modules: [
     {name: 'helper', source: 'print("entered")\nvalues=[]\nwhile True: values.append([1,2,3])\n', imports: [], package: false}]};

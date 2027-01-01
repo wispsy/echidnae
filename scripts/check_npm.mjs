@@ -111,6 +111,9 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
     return item;
   });
   const syntaxCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/syntax-errors.json"), "utf8"));
+  const tracebackCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/traceback-chains.json"), "utf8"));
+  const tracebackMessages = tracebackCorpus.cases.filter(item => item.stage === "LA552");
+  assert.ok(tracebackMessages.length, "Installed native traceback chain fixtures are missing");
   const syntaxCases = [
     "fstring-diagnostic-installed-report",
     "fstring-diagnostic-grammar-installed-report",
@@ -277,6 +280,20 @@ for (const {id, source, stdout, profiles = ['classes-source/1']} of ${JSON.strin
     assert.equal(observation.stdout, stdout, label);
     for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(observation.closed[key], 0, label + ': ' + key);
   }
+}
+for (const fixture of ${JSON.stringify(tracebackMessages)}) {
+  const result = await runSourceRequest({
+    modules: [{name: 'app', package: false, imports: [], notice: 'Installed traceback fixture', source: fixture.source}],
+    compileOptions: {languageProfile: 'classes-source/1'}
+  });
+  assert.equal(result.ok, false, fixture.id);
+  assert.equal(result.error.type, fixture.error_type, fixture.id);
+  assert.equal(result.stdout, fixture.stdout, fixture.id);
+  assert.deepEqual(result.error.predecessor, fixture.predecessor, fixture.id);
+  const frames = trace => trace.map(frame => ({function: frame.function, line: frame.location.span[0]}));
+  assert.deepEqual(frames(result.error.traceback), fixture.error_frames, fixture.id);
+  assert.deepEqual(result.error.chain.map(prior => ({...prior, frames: frames(prior.frames)})), fixture.chain, fixture.id);
+  for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(result.closed[key], 0, fixture.id + ': ' + key);
 }
 const abcProfile = 'pattern-abcs/1';
 const libraryAsset = path => readFileSync(new URL('lib/' + path, import.meta.resolve('@echidnae/python')), 'utf8');

@@ -2,7 +2,7 @@ import {ARITHMETIC_SLOTS, NATIVE_PROTOCOL_KEYS, ORDERING_SLOTS} from "./class-po
 import {verifyFunctions} from "./function-bytecode.mjs";
 import {GeneratorValue, CoroutineValue, SuspendedFunctionValue, FrameValue, FrameLocalsValue, Cell, Environment, environmentCell, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
 import {ClassRuntime, CONTAINER_METHODS, CONTAINER_METHOD_NAMES} from "./class-values.mjs";
-import {ValueRuntime, valueLayout, IteratorValue, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, GENERIC_ALIAS_ORIGINS, TEMPLATE_TYPE_NAMES} from "./values.mjs";
+import {ValueRuntime, valueLayout, IteratorValue, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, GENERIC_ALIAS_ORIGINS, TEMPLATE_TYPE_NAMES, diagnosticStringRepr, syntaxLocationSuffix} from "./values.mjs";
 import {MemoryArena} from "./memory.mjs";
 import {ExecutionError} from "./vm.mjs";
 import {isModuleContext} from "./module-context.mjs";
@@ -805,6 +805,24 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     return notes.items.slice(0, limit).map(note => values.text(classes.payload(note)));
   };
   const diagnosticSummary = value => ({type: value.type?.name ?? value.name, message: value.message});
+  const diagnosticPredecessorMessage = value => {
+    // The unwinder copies bounded text without entering another Python frame
+    // or spending work from the activation that just failed.
+    const limit = 1024;
+    if (verified.code.version < 4 || value.type) return value.message;
+    const argument = value.args[0];
+    if (value.name === "KeyError" && value.args.length === 1 && argument instanceof StringValue)
+      return diagnosticStringRepr(argument, limit);
+    const message = value.nativeFields?.get("msg");
+    if (!(message instanceof StringValue) || value.nativeFieldBoundaries?.has("msg")) return value.message;
+    const text = String.fromCodePoint(...message.points.slice(0, limit));
+    if (matchesException(value.name, "ImportError")) return text.slice(0, limit);
+    if (!matchesException(value.name, "SyntaxError") || value.legacySyntaxMessage) return value.message;
+    const raw = classes.payload(value.nativeFields.get("filename"));
+    const start = raw instanceof StringValue ? raw.points.lastIndexOf(47) + 1 : 0;
+    const filename = raw instanceof StringValue ? String.fromCodePoint(...raw.points.slice(start, start + limit)) : null;
+    return (text + syntaxLocationSuffix(filename, value.nativeFields.get("lineno"))).slice(0, limit);
+  };
   const diagnostic = value => {
     const error = new ExecutionError("PYTHON", value.type?.name ?? value.name, value.message, state.current?.instruction ?? null, null);
     // Copy only detached data. The seen set is local to this diagnostic.
@@ -821,7 +839,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       const preceding = current.cause || (!current.suppressContext && current.context);
       if (!preceding || seen.has(preceding)) break;
       seen.add(preceding);
-      const summary = diagnosticSummary(preceding);
+      const summary = {type: preceding.type?.name ?? preceding.name, message: diagnosticPredecessorMessage(preceding)};
       if (!chain.length) error.predecessor = {kind, ...summary};
       chain.push({kind, type: summary.type.slice(0, 64), message: summary.message.slice(0, 1024),
         frames: diagnosticFrames(preceding, 8),
