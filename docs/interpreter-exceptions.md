@@ -675,14 +675,16 @@ Replacing a chain link changes the frame order exported by the installed
 console and preserves stored notes. CPython instruction offsets remain a
 separate qualification.
 
-The offline console shows a bounded summary of one visible predecessor.
-An explicit cause has priority. An unsuppressed context supplies the
-summary when no cause is present. A suppressed context or direct self-link
-adds no preceding summary. The selected final traceback still shows the
-retained source frames and stored text notes after link replacement.
+The offline console includes up to four visible predecessor summaries.
+Each carries up to eight source frames and four text notes. An explicit
+cause takes priority over an unsuppressed context. The runtime walks the
+chain by identity, stops before a repeated link and displays predecessors
+oldest first, followed by the final error's retained frames and notes.
 
-The console can include four visible predecessor summaries. Each carries
-up to eight source frames and four text notes. The runtime walks visible
-causes and contexts by identity and stops before repeating a link. The
-console shows predecessors oldest first, followed by retained frames and
-notes from the final error.
+Selected native predecessor messages use the current exception fields.
+A string key in a native KeyError is quoted and escaped, including after
+an args assignment. ImportError and ModuleNotFoundError use a native string
+msg field. Generated SyntaxError diagnostics include the filename basename
+and line when available. Export is bounded to 1,024 code units per message.
+Custom formatting callbacks and other native message families remain under
+[#124](https://github.com/wispsy/echidnae/issues/124).
