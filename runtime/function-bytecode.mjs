@@ -12,6 +12,7 @@ const BINARY = new Set(["add", "subtract", "multiply", "floor-divide", "modulo",
   "inplace-add", "inplace-subtract", "inplace-multiply", "inplace-floor-divide", "inplace-modulo", "inplace-divide",
   "equal", "not-equal", "less", "less-equal", "greater", "greater-equal", "is", "contains", "getitem", "append", "dict-delete"]);
 const UNARY = new Set(["truth", "not", "len", "negative", "positive", "invert", "iter", "next"]);
+const FOR_LOOPS = new Set(["for", "for-iterator", "async-for", "async-for-iterator"]);
 const NUMERIC = new Set(["power", "matmul", "bit-and", "bit-or", "bit-xor", "left-shift", "right-shift", "invert"]);
 const CONSTRUCT = new Set(["build-list", "build-tuple", "build-dict", "build-set"]);
 const fail = message => { throw new BytecodeError(message); };
@@ -192,7 +193,10 @@ export function verifyFunctions(program) {
           const attributes = names(extra, validName);
           if (!integer(arg, 128 - attributes.length)) fail("Invalid class pattern operand count.");
         }
-        else if (classes && ["match-mapping-keys", "match-mapping-rest"].includes(op)) {}
+        else if (classes && ["match-mapping-keys", "match-mapping-rest", "async-iter"].includes(op)) {}
+        else if (classes && op === "async-yield") {
+          if (!fn.coroutine) fail("Async yield requires async function bytecode.");
+        }
         else if (modern && ["yield", "yield-from", "await", "list-push", "list-extend", "list-to-tuple", "dict-merge", "dict-insert", "set-insert", "set-extend"].includes(op)) {
           if (op === "await" && !fn.coroutine) fail("Await requires coroutine bytecode.");
           if (["yield", "yield-from"].includes(op)) {
@@ -242,8 +246,8 @@ export function verifyFunctions(program) {
         else if (["jump", "jump-if-false"].includes(op)) { length = 2; if (!integer(arg, block.instructions.length - 1)) fail("Jump outside current block."); }
         else if (op === "if") { length = 3; blockRef(arg, "statement"); blockRef(extra, "statement"); }
         else if (op === "while") { length = 4; blockRef(arg, "expression"); blockRef(extra, "statement"); blockRef(instruction[3], "statement"); }
-        else if (op === "for" || modern && op === "for-iterator" || classes && op === "async-for") {
-          if (op === "async-for" && !fn.coroutine) fail("Async for requires coroutine bytecode.");
+        else if (FOR_LOOPS.has(op) && (op === "for" || (op === "for-iterator" ? modern : classes))) {
+          if (op.startsWith("async-") && !fn.coroutine) fail("Async for requires coroutine bytecode.");
           length = 5; if (!writable(arg)) fail("For target requires a writable binding.");
           blockRef(extra, "expression"); blockRef(instruction[3], "statement"); blockRef(instruction[4], "statement");
         } else if (classes && ["with", "async-with"].includes(op)) {
@@ -273,7 +277,7 @@ export function verifyFunctions(program) {
         } else if (!(BINARY.has(op) || UNARY.has(op) || (classes && op === "build-slice") || ["display", "pop", "dup", "swap", "setitem", "slice", "end", "return", "raise", "reraise", "break", "continue"].includes(op))) fail("Unknown function opcode.");
         if (op === "display" && (!modern || program.mode !== "single" || functionIndex !== 0)) fail("Display requires interactive source code.");
         if (instruction.length !== length || (kind === "class" && op === "return") ||
-            (block.kind === "expression" && ["return", "break", "continue", "if", "while", "for", "for-iterator", "async-for", "try", "try-star", "with", "async-with"].includes(op))) fail("Invalid operands or expression control flow.");
+            (block.kind === "expression" && (FOR_LOOPS.has(op) || ["return", "break", "continue", "if", "while", "try", "try-star", "with", "async-with"].includes(op)))) fail("Invalid operands or expression control flow.");
         return Object.freeze(instruction.map((value, index) => op === "try" && index === 2 ?
           Object.freeze(value.map(handler => Object.freeze([Array.isArray(handler[0]) ? Object.freeze([...handler[0]]) : handler[0], handler[1], handler[2], sourceSpan(handler[3])]))) :
           Array.isArray(value) ? Object.freeze([...value]) : value));
@@ -286,7 +290,7 @@ export function verifyFunctions(program) {
           ["build-string", "build-template"].includes(op) ? arg : op === "build-interpolation" ? 4 :
           ["make-generic-type-alias", "annotation-forward-alias"].includes(op) ? 2 :
           op === "make-type-var" ? Number(!!(extra & 3)) + Number(!!(extra & 4)) :
-          UNARY.has(op) || ["unpack-type-default", "unpack-type-parameter", "make-generic-base", "make-type-alias", "capture-annotation-namespace", "install-annotations", "check-annotation-format", "format-value", "convert-value", "match-sequence", "match-mapping-shape", "yield", "yield-from", "await", "attribute-get", "attribute-delete", "module-get", "import-from", "store", "display", "pop", "dup", "if", "with", "async-with", "jump-if-false", "return", "raise"].includes(op) ? 1 : 0;
+          UNARY.has(op) || ["async-iter", "async-yield", "unpack-type-default", "unpack-type-parameter", "make-generic-base", "make-type-alias", "capture-annotation-namespace", "install-annotations", "check-annotation-format", "format-value", "convert-value", "match-sequence", "match-mapping-shape", "yield", "yield-from", "await", "attribute-get", "attribute-delete", "module-get", "import-from", "store", "display", "pop", "dup", "if", "with", "async-with", "jump-if-false", "return", "raise"].includes(op) ? 1 : 0;
         if (before < needs) fail("Reachable function stack underflow.");
         if (["end", "return", "raise", "raise-from", "reraise", "break", "continue"].includes(op)) {
           if (before !== (op === "end" ? Number(block.kind === "expression") : needs)) fail("Block completion requires an exact stack height.");
@@ -331,7 +335,7 @@ export function verifyFunctions(program) {
         if (starred && op === "return") fail("Return is not permitted in an except-star handler.");
         if (op === "if") { control(a, loop, starred); control(b, loop, starred); }
         if (op === "while") { control(a, loop, starred); control(b, true, starred); control(c, loop, starred); }
-        if (["for", "for-iterator", "async-for"].includes(op)) { control(b, loop, starred); control(c, true, starred); control(d, loop, starred); }
+        if (FOR_LOOPS.has(op)) { control(b, loop, starred); control(c, true, starred); control(d, loop, starred); }
         if (op === "with" || op === "async-with") control(b, loop, starred);
         if (op === "try" || op === "try-star") {
           control(a, loop, starred);
@@ -345,7 +349,8 @@ export function verifyFunctions(program) {
     };
     control(fn.body, false);
     if (reached.size !== blocks.length) fail("Function contains an unreferenced block.");
-    return Object.freeze({name: fn.name, qualname: fn.qualname, params: Object.freeze(params), locals, free, body: fn.body, blocks: Object.freeze(blocks), ...(classes ? {kind} : {}), ...(fn.coroutine ? {coroutine: true} : {}), ...Object.fromEntries(scopeFields.map(key => [key, key === "globals" ? globals : nonlocals])), ...(namespace ? {namespace} : {}), ...(namespaceCells ? {namespaceCells} : {}), ...(docFields.length ? {doc: fn.doc} : {}), ...(annotationStrings ? {annotationStrings} : {}), ...(staticAttributes ? {staticAttributes} : {}), ...(Object.hasOwn(fn, "firstLine") ? {firstLine: fn.firstLine} : {})});
+    const asyncGenerator = fn.coroutine && blocks.some(block => block.instructions.some(([op]) => op === "async-yield"));
+    return Object.freeze({name: fn.name, qualname: fn.qualname, params: Object.freeze(params), locals, free, body: fn.body, blocks: Object.freeze(blocks), ...(classes ? {kind} : {}), ...(fn.coroutine ? {coroutine: true} : {}), ...(asyncGenerator ? {asyncGenerator: true} : {}), ...Object.fromEntries(scopeFields.map(key => [key, key === "globals" ? globals : nonlocals])), ...(namespace ? {namespace} : {}), ...(namespaceCells ? {namespaceCells} : {}), ...(docFields.length ? {doc: fn.doc} : {}), ...(annotationStrings ? {annotationStrings} : {}), ...(staticAttributes ? {staticAttributes} : {}), ...(Object.hasOwn(fn, "firstLine") ? {firstLine: fn.firstLine} : {})});
   });
   for (const fn of functions) if (fn.namespace) {
     const group = new Set([fn]);
