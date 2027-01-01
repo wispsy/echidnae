@@ -916,13 +916,9 @@
       "stdout": ""
     },
     {
-      "id": "future-view-context",
-      "stage": "Future",
+      "id": "view-context-basic",
+      "stage": "V3",
       "source": "with memoryview(b\"a\") as a: print(a[0])\n",
-      "profiles": [
-        "core-source/1",
-        "classes-source/1"
-      ],
       "stdout": "97\n"
     },
     {
@@ -1071,8 +1067,8 @@
       "stdout": "iter\nlen\n1\n"
     },
     {
-      "id": "future-bytearray-inplace",
-      "stage": "Future",
+      "id": "bytearray-inplace-concat-basic",
+      "stage": "V2",
       "source": "a=bytearray(b\"a\"); b=a; a+=b\"b\"; print(b==b\"ab\")\n",
       "profiles": [
         "core-source/1",
@@ -1684,6 +1680,146 @@
       "stage": "V1",
       "source": "target = {1, 2}\ndef source(hit):\n    yield 9\n    if hit:\n        yield 2\n        raise AssertionError('iterator consumed past a match')\n    yield 7\nprint(target.isdisjoint(source(True)), sorted(target))\nprint(frozenset([3]).isdisjoint(source(False)))\n",
       "stdout": "False [1, 2]\nTrue\n"
+    },
+    {
+      "id": "set-issuperset-basic",
+      "stage": "V1",
+      "source": "s = {1, 2}\nprint(s.issuperset([1, 1]), s.issuperset(range(2)), frozenset(s).issuperset({2}), s.issuperset(s))\n",
+      "stdout": "True False True True\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "set-issubset-basic",
+      "stage": "V1",
+      "source": "s = {1, 2}\nprint(s.issubset([2, 2, 1, 3]), s.issubset([1, 1]), frozenset().issubset(s), s.issubset(s))\n",
+      "stdout": "True False True True\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "set-containment-native-and-cardinality",
+      "stage": "V1",
+      "source": "left = set(range(40))\nright = frozenset(range(80))\nprint(left.issubset(right), right.issuperset(left), right.issubset(left), left.issuperset(right))\nprint(left.issubset(list(range(50))), right.issuperset(iter(range(40))))\nprint(left.issubset(range(1,41)), left.issuperset(range(41)))\nfor other in (None, [[]], [[1]]):\n    try:\n        print(set().issubset(other))\n    except TypeError as error:\n        print(str(error))\n    try:\n        print(set().issuperset(other))\n    except TypeError as error:\n        print(str(error))\n",
+      "stdout": "True True False False\nTrue True\nFalse False\n'NoneType' object is not iterable\n'NoneType' object is not iterable\nunhashable type: 'list'\ncannot use 'list' as a set element (unhashable type: 'list')\nunhashable type: 'list'\ncannot use 'list' as a set element (unhashable type: 'list')\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "set-containment-exact-and-native-subclass-hashes",
+      "stage": "V1",
+      "source": "events = []\nclass Key:\n    def __hash__(self):\n        events.append('hash')\n        return 11\nclass Child(set):\n    def __iter__(self):\n        events.append('unexpected iteration')\n        return iter([88])\nclass Frozen(frozenset):\n    def __iter__(self):\n        events.append('unexpected iteration')\n        return iter([99])\nkey = Key()\nsmall = Child([key])\nlarge = Frozen([1, key])\nevents.clear()\nprint(set.issubset(small, large), large.issuperset(small), small.issuperset(large), events)\nprint(small.issubset(small), large.issuperset(large), events)\n",
+      "stdout": "True True False []\nTrue True []\n"
+    },
+    {
+      "id": "set-containment-short-circuit-and-empty-receiver",
+      "stage": "V1",
+      "source": "events = []\ndef visible(values):\n    events.append('start')\n    for item in values:\n        events.append(item)\n        yield item\n    events.append('end')\nprint({1, 2}.issubset(visible([9, 1, 1, 2, 10])), events)\nevents.clear()\nprint({1, 2}.issuperset(visible([1, 3, 4])), events)\nevents.clear()\nprint(set().issubset(visible([1, 2])), events)\nevents.clear()\nprint(set().issuperset(visible([1, 2])), events)\nevents.clear()\nprint({1, 2}.issubset(visible([1, 1, 1])), events)\n",
+      "stdout": "True ['start', 9, 1, 1, 2]\nFalse ['start', 1, 3]\nTrue ['start', 1, 2, 'end']\nFalse ['start', 1]\nFalse ['start', 1, 1, 1, 'end']\n"
+    },
+    {
+      "id": "set-containment-installed-report",
+      "stage": "V1",
+      "source": "def source(items):\n    for item in items:\n        yield item\n    raise AssertionError('iterator consumed after answer')\nprint(frozenset([1, 2]).issubset(source([0, 1, 1, 2])))\nprint({1, 2}.issuperset(source([1, 2, 9])))\nprint({1, 2}.issubset([2, 2]))\n",
+      "stdout": "True\nFalse\nFalse\n"
+    },
+    {
+      "id": "set-intersection-basic",
+      "stage": "V1",
+      "source": "s = {1, 2, 3}\nprint(sorted(s.intersection([2, 3, 4], {3, 4, 5})), sorted(s), sorted(frozenset(s).intersection(range(2))))\n",
+      "stdout": "[3] [1, 2, 3] [1]\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "set-intersection-update-basic",
+      "stage": "V1",
+      "source": "s = {1, 2, 3}\na = s\nprint(s.intersection_update((2, 3), {3, 4}), a is s, sorted(a))\n",
+      "stdout": "None True [3]\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "set-intersection-native-and-staged-failure",
+      "stage": "V1",
+      "source": "s = set(range(45))\nf = frozenset(range(35, 75))\nprint(len(s.intersection(f)), len(f.intersection(s)), f.intersection() is f)\ndata = {1, 2}\nalias = data\nbefore = iter(data)\ndata.intersection_update([1, 2], data)\nprint(sorted(before), sorted(alias))\ntry:\n    data.intersection_update([1], [2, []])\nexcept TypeError as error:\n    print(str(error), sorted(data))\nbefore = iter(data)\ndata.intersection_update([2])\nprint(data is alias, sorted(alias))\ntry:\n    next(before)\nexcept RuntimeError as error:\n    print(str(error))\ndata.update([3, 4])\nprint(sorted(data))\n",
+      "stdout": "10 10 False\n[1, 2] [1, 2]\nunhashable type: 'list' [1, 2]\nTrue [2]\nSet changed size during iteration\n[2, 3, 4]\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "set-intersection-equal-key-representatives",
+      "stage": "V1",
+      "source": "events = []\nclass Key:\n    def __init__(self, name):\n        self.name = name\n    def __hash__(self):\n        events.append('hash')\n        return 50\n    def __eq__(self, other):\n        if isinstance(other, Key):\n            events.append(self.name + other.name)\n            return True\n        return False\nclass Child(set):\n    def __iter__(self):\n        raise AssertionError('native input should supply stored keys')\nfirst = Key('a')\nsecond = Key('b')\nleft = {first}\nright = Child([second])\nevents.clear()\nprint(next(iter(left.intersection(right))) is second, events)\nevents.clear()\nprint(next(iter(left.intersection([second]))) is second, events)\nevents.clear()\nprint(next(iter(left.intersection(right.union([3])))) is first, events)\nevents.clear()\nset.intersection_update(left, [second])\nprint(next(iter(left)) is second, events)\n",
+      "stdout": "True ['ab']\nTrue ['hash', 'ab']\nTrue ['ba']\nTrue ['hash', 'ab']\n"
+    },
+    {
+      "id": "set-intersection-installed-report",
+      "stage": "V1",
+      "source": "target = {1, 2}\ndef source():\n    target.add(3)\n    yield 3\n    yield 2\nresult = target.intersection(source())\nprint(sorted(target), sorted(result))\nfrozen = frozenset([2, 3])\nresult = frozen.intersection(source(), (3, 4))\nprint(type(result).__name__, sorted(result))\nprint(target.intersection_update(source(), [3]), sorted(target))\n",
+      "stdout": "[1, 2, 3] [2, 3]\nfrozenset [3]\nNone [3]\n"
+    },
+    {
+      "id": "bytearray-inplace-alias-and-export-guards",
+      "stage": "V3",
+      "source": "data = bytearray(b'ab')\nalias = data\nview = memoryview(data)\ndata += b''\ndata *= True\nprint(data is alias, bytes(view))\ntry:\n    data += b'c'\nexcept BufferError as error:\n    print(str(error))\ntry:\n    data *= False\nexcept BufferError as error:\n    print(str(error))\ntry:\n    data *= 2**100\nexcept OverflowError as error:\n    print(str(error))\nview.release()\ntry:\n    data += data\nexcept BufferError as error:\n    print(str(error))\ndata += bytearray(data)\ndata += memoryview(b'0123')[1:3]\ndata *= 2\nprint(alias)\ndata *= -4\nview = memoryview(data)\ndata *= 10\nprint(data is alias, bytes(view))\nview.release()\n",
+      "stdout": "True b'ab'\nExisting exports of data: object cannot be re-sized\nExisting exports of data: object cannot be re-sized\ncannot fit 'int' into an index-sized integer\nExisting exports of data: object cannot be re-sized\nbytearray(b'abab12abab12')\nTrue b''\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "bytearray-inplace-descriptors-and-reflected-dispatch",
+      "stage": "V3",
+      "source": "class Packet(bytearray):\n    pass\nclass Reflected:\n    def __radd__(self, other):\n        return 41\n    def __rmul__(self, other):\n        return 42\n    def __index__(self):\n        return 2\npacket = Packet(b'ab')\nprint(bytearray.__iadd__(packet, b'c') is packet, bytearray.__imul__(packet, Reflected()) is packet, packet)\nvalue = bytearray(b'ab')\nvalue += Reflected()\nprint(value)\nvalue = bytearray(b'ab')\nvalue *= Reflected()\nprint(value)\nfor operand in (None, [], memoryview(b'ab')[::-1]):\n    try:\n        bytearray.__iadd__(packet, operand)\n    except TypeError as error:\n        print(str(error))\nreleased = memoryview(b'ab')\nreleased.release()\ntry:\n    bytearray.__iadd__(packet, released)\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "True True Packet(b'abcabc')\n41\n42\ncan't concat NoneType to Packet\ncan't concat list to Packet\ncan't concat memoryview to Packet\ncan't concat memoryview to Packet\n"
+    },
+    {
+      "id": "bytearray-inplace-installed-report",
+      "stage": "V3",
+      "source": "data = bytearray(b'ab')\nviews = []\nclass Count:\n    def __init__(self, export):\n        self.export = export\n    def __index__(self):\n        data.append(89)\n        if self.export:\n            views.append(memoryview(data))\n        return 2\ntry:\n    data *= Count(True)\nexcept BufferError:\n    print('guarded', bytes(views[0]))\nviews[0].release()\nalias = data\ndata *= Count(False)\ndata += memoryview(b'ABC')[1:]\nprint(bytes(data), data is alias)\n",
+      "stdout": "guarded b'abY'\nb'abYYabYYBC' True\n"
+    },
+    {
+      "id": "bytearray-extend-released-and-empty-strided-views",
+      "stage": "V3",
+      "source": "data = bytearray(b'ab')\nreleased = memoryview(b'xy')\nreleased.release()\nfor source in (released, memoryview(b'xy')[0:0:2], memoryview(b'xy')[0:0:-1]):\n    try:\n        data.extend(source)\n    except TypeError as error:\n        print(str(error))\nprint(data.extend(memoryview(b'xy')[:0]), data.extend(memoryview(b'xy')[::2]), data)\n",
+      "stdout": "can't set bytearray slice from memoryview\ncan't set bytearray slice from memoryview\ncan't set bytearray slice from memoryview\nNone None bytearray(b'abx')\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "view-context-exception-and-child-lifetime",
+      "stage": "V3",
+      "source": "data = bytearray(b'abcd')\nowner = memoryview(data)\ntry:\n    with owner as active:\n        child = active[::2]\n        active[1] = 88\n        raise ValueError('owned body')\nexcept ValueError as error:\n    print(str(error), bytes(child))\ntry:\n    owner.tolist()\nexcept ValueError as error:\n    print(str(error))\ntry:\n    data.append(33)\nexcept BufferError:\n    print('child holds export')\nchild.release()\ndata.append(33)\nprint(data)\n",
+      "stdout": "owned body b'ac'\noperation forbidden on released memoryview object\nchild holds export\nbytearray(b'aXcd!')\n"
+    },
+    {
+      "id": "view-context-native-methods",
+      "stage": "V3",
+      "source": "view = memoryview(b'ab')\nprint(memoryview.__enter__(view) is view, view.__enter__() is view)\ntry:\n    view.__enter__(1)\nexcept TypeError as error:\n    print(str(error))\nprint(memoryview.__exit__(view, None, None, None), view.__exit__())\ntry:\n    view.__enter__()\nexcept ValueError as error:\n    print(str(error))\n",
+      "stdout": "True True\nmemoryview.__enter__() takes no arguments (1 given)\nNone None\noperation forbidden on released memoryview object\n"
+    },
+    {
+      "id": "view-context-installed-report",
+      "stage": "V3",
+      "source": "data = bytearray(b'ab')\nwith memoryview(data) as view:\n    child = view[:1]\n    view[0] = 88\nprint(bytes(child))\nchild.release()\ndata.extend(b'!')\nprint(bytes(data))\n",
+      "stdout": "b'X'\nb'Xb!'\n"
     }
   ]
 }
