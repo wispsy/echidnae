@@ -171,6 +171,99 @@ run()
 `, 'entered\nsecond\nnew first\nrest\n');
 });
 
+test('a parked predicate retains detached group partitions during a reentrant split', async () => {
+  await lifetime(`
+def make():
+    early = ExceptionGroup('early', [ValueError('kept'), TypeError('remain')])
+    return ExceptionGroup('root', [early, NameError('late')])
+
+class Truth:
+    def __bool__(self):
+        print('entered')
+        group = ExceptionGroup('nested call', [KeyError('nested')])
+        return group.subgroup(lambda error: isinstance(error, KeyError)) is not None
+
+def select(error):
+    if isinstance(error, NameError):
+        return Truth()
+    return isinstance(error, ValueError)
+
+matched, rest = make().split(select)
+print(matched.exceptions[0].exceptions[0].args[0], matched.exceptions[1].args[0])
+print(rest.exceptions[0].exceptions[0].args[0])
+`, 'entered\nkept late\nremain\n');
+});
+
+test('native predicate traversal shares the partition depth bound', async () => {
+  const source = `
+group = ExceptionGroup('leaf', [ValueError()])
+for index in range(20):
+    group = ExceptionGroup('nested', [group])
+group.subgroup(lambda error: False)
+`;
+  const result = await runSourceRequest({modules: [unit(source)], compileOptions: {languageProfile: corpus.profile},
+    options: {maxDepth: 10}});
+  assert.equal(result.error?.code, 'BUDGET');
+  assert.equal(result.error.message, 'Exception group partition depth exceeded.');
+  closed(result.closed);
+});
+
+test('a detached group subclass retains its native children while its initializer is parked', async () => {
+  await lifetime(`
+class Group(ExceptionGroup):
+    def __init__(self, message, children):
+        children.clear()
+        print('entered')
+        print(self.exceptions[0].args[0])
+
+def build():
+    return Group('group', [ValueError('leaf')])
+
+print(type(build()) is Group)
+`, 'entered\nleaf\nTrue\n');
+});
+
+test('a parked subclass derive retains the first result while deriving the remainder', async () => {
+  await lifetime(`
+class Group(ExceptionGroup):
+    def derive(self, children):
+        if isinstance(children[0], TypeError):
+            print('entered')
+        return Group(self.message, children)
+
+def split_detached():
+    return Group('outer', [ValueError('selected'), TypeError('rest')]).split(ValueError)
+
+selected, remaining = split_detached()
+print(selected.exceptions[0].args[0], remaining.exceptions[0].args[0])
+`, 'entered\nselected rest\n');
+});
+
+test('parked starred projection retains queued errors and detached surviving leaves', async () => {
+  await lifetime(`
+class Group(ExceptionGroup):
+    def derive(self, children):
+        if len(children) == 2 and isinstance(children[0], ValueError):
+            print('entered')
+        return Group(self.message, children)
+
+def detached():
+    return Group('outer', [ValueError('reraised'), TypeError('replaced'), KeyError('remaining')])
+
+try:
+    try:
+        raise detached()
+    except* ValueError:
+        raise
+    except* TypeError:
+        raise RuntimeError('new')
+except ExceptionGroup as combined:
+    new, projection = combined.exceptions
+    print(new.args[0], new.__context__.exceptions[0].args[0])
+    print(type(projection) is Group, projection.exceptions[0].args[0], projection.exceptions[1].args[0])
+`, 'entered\nnew replaced\nTrue reraised remaining\n');
+});
+
 test('except-star syntax rejects mixed clauses and control transfers leaving its handler', () => {
   const control = "'break', 'continue' and 'return' cannot appear in an except* block";
   const invalid = [
