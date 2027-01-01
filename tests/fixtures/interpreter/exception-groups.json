@@ -4,7 +4,8 @@
   "profile": "classes-source/1",
   "reference_version": "3.14.7",
   "implemented_stages": [
-    "LA567"
+    "LA567",
+    "LA570"
   ],
   "cases": [
     {
@@ -17,10 +18,10 @@
     },
     {
       "id": "recursive-split-metadata",
-      "stage": "GroupAPI",
+      "stage": "LA570",
       "owner": "#124",
       "boundary": "Split retains nested shape, leaf identity and copied group metadata.",
-      "source": "leaf = ValueError(\"leaf\")\nother = TypeError(\"other\")\ncause = LookupError(\"cause\")\noriginal = ExceptionGroup(\"outer\", [ExceptionGroup(\"inner\", [leaf, other]), KeyError(\"key\")])\noriginal.add_note(\"note\")\ntry: raise original from cause\nexcept ExceptionGroup as group:\n    match, rest = group.split(ValueError)\n    print(match.message, match.exceptions[0].message, match.exceptions[0].exceptions[0] is leaf)\n    print(rest.message, rest.exceptions[0].exceptions[0] is other, type(rest.exceptions[1]).__name__)\n    print(match.__traceback__ is group.__traceback__, match.__cause__ is cause, match.__notes__)\n    print(group.subgroup(OSError) is None)\n",
+      "source": "leaf = ValueError(\"leaf\")\nother = TypeError(\"other\")\ncause = LookupError(\"cause\")\noriginal = ExceptionGroup(\"outer\", [ExceptionGroup(\"inner\", [leaf, other]), KeyError(\"key\")])\noriginal.add_note(\"note\")\ntry: raise original from cause\nexcept ExceptionGroup as group:\n    match, rest = group.split(ValueError)\n    print(match.message, match.exceptions[0].message, match.exceptions[0].exceptions[0] is leaf)\n    print(rest.message, rest.exceptions[0].exceptions[0] is other, type(rest.exceptions[1]).__name__)\n    print(match.__traceback__ is group.__traceback__, match.__cause__ is cause, match.__notes__)\n    print(group.subgroup(AssertionError) is None)\n",
       "stdout": "outer inner True\nouter True KeyError\nTrue True ['note']\nTrue\n"
     },
     {
@@ -105,6 +106,32 @@
       "stage": "LA567",
       "source": "leaf = TypeError('leaf')\nchildren = (leaf,)\ngroup = ExceptionGroup('selected', children)\nfor name in ('message', 'exceptions'):\n    try:\n        setattr(group, name, None)\n    except AttributeError as error:\n        print(str(error))\ngroup.args = ('decoupled',)\nprint(group.args, group.message, group.exceptions is children, str(group))\ngroup.add_note('keep note')\ntry:\n    raise group\nexcept Exception as error:\n    print(error is group, error.__notes__, error.__traceback__ is not None)\n\nmixed = BaseExceptionGroup('mixed', [GeneratorExit()])\ntry:\n    raise mixed\nexcept Exception:\n    print('wrong')\nexcept BaseExceptionGroup as error:\n    print(error is mixed, isinstance(error.exceptions[0], GeneratorExit))\n",
       "stdout": "readonly attribute\nreadonly attribute\n('decoupled',) selected True selected (1 sub-exception)\nTrue ['keep note'] True\nTrue True\n"
+    },
+    {
+      "id": "native-group-partition-shape",
+      "stage": "LA570",
+      "source": "class Leaf(ValueError):\n    pass\n\nhit = Leaf('hit')\nother = TypeError('other')\nhalt = KeyboardInterrupt()\ninner = ExceptionGroup('inner', [hit, other])\ngroup = BaseExceptionGroup('outer', [inner, halt])\nmatch, rest = group.split((ValueError, TypeError))\nprint(type(match) is ExceptionGroup, match.exceptions[0] is not inner)\nprint(match.exceptions[0].exceptions == (hit, other), rest.exceptions[0] is halt)\nprint(type(rest) is BaseExceptionGroup, type(match.args[1]) is list)\nprint(group.split(BaseExceptionGroup)[0] is group, group.subgroup(BaseException) is group)\nempty, all_rest = group.split(())\nprint(empty is None, all_rest is not group, all_rest.exceptions[0] is not inner)\nprint(group.subgroup(NameError) is None, group.subgroup(Leaf).exceptions[0].exceptions[0] is hit)\n",
+      "stdout": "True True\nTrue True\nTrue True\nTrue True\nTrue True True\nTrue True\n"
+    },
+    {
+      "id": "native-group-partition-metadata",
+      "stage": "LA570",
+      "source": "leaf = ValueError('keep')\ngroup = BaseExceptionGroup('outer', [leaf, KeyboardInterrupt()])\ncause = LookupError('cause')\ncontext = TypeError('context')\ntry:\n    raise group\nexcept BaseExceptionGroup:\n    group.__cause__ = cause\n    group.__context__ = context\n    group.__suppress_context__ = False\n    group.__notes__ = ('first', 'second')\n    match, rest = group.split(ValueError)\n    print(match.__cause__ is cause, rest.__context__ is context)\n    print(match.__traceback__ is group.__traceback__, rest.__traceback__ is group.__traceback__)\n    print(match.__suppress_context__, rest.__suppress_context__, group.__suppress_context__)\n    match.__notes__.append('third')\n    print(match.__notes__, rest.__notes__, group.__notes__)\n\nchildren = (leaf,)\nderived = group.derive(children)\nprint(type(derived) is ExceptionGroup, derived.message is group.message, derived.exceptions is children)\nprint(derived.__cause__ is None, derived.__context__ is None, derived.__traceback__ is None, hasattr(derived, '__notes__'))\n",
+      "stdout": "True True\nTrue True\nTrue True False\n['first', 'second', 'third'] ['first', 'second'] ('first', 'second')\nTrue True True\nTrue True True False\n"
+    },
+    {
+      "id": "native-group-partition-errors",
+      "stage": "LA570",
+      "source": "group = ExceptionGroup('outer', [ValueError()])\nfor action in (\n    lambda: group.split(), lambda: group.subgroup(ValueError, TypeError),\n    lambda: group.split(condition=ValueError), lambda: group.derive(children=[ValueError()]),\n    lambda: group.split((ValueError, (TypeError,))), lambda: group.subgroup(int),\n    lambda: group.derive([]),\n):\n    try:\n        action()\n    except Exception as error:\n        print(type(error).__name__, str(error))\n",
+      "stdout": "TypeError BaseExceptionGroup.split() takes exactly one argument (0 given)\nTypeError BaseExceptionGroup.subgroup() takes exactly one argument (2 given)\nTypeError BaseExceptionGroup.split() takes no keyword arguments\nTypeError BaseExceptionGroup.derive() takes no keyword arguments\nTypeError expected an exception type, a tuple of exception types, or a callable (other than a class)\nTypeError expected an exception type, a tuple of exception types, or a callable (other than a class)\nValueError second argument (exceptions) must be a non-empty sequence\n"
+    },
+    {
+      "id": "native-group-predicate-boundary",
+      "stage": "GroupPredicate",
+      "source": "group = ExceptionGroup('outer', [ValueError()])\ndef matcher(error):\n    return isinstance(error, ValueError)\nprint(group.subgroup(matcher).message)\n",
+      "stdout": "outer\n",
+      "owner": "#124",
+      "boundary": "Owned predicate callbacks require a separate subgroup stage."
     }
   ]
 }
