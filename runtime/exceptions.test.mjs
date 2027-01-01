@@ -239,6 +239,31 @@ print(selected.exceptions[0].args[0], remaining.exceptions[0].args[0])
 `, 'entered\nselected rest\n');
 });
 
+test('parked starred projection retains queued errors and detached surviving leaves', async () => {
+  await lifetime(`
+class Group(ExceptionGroup):
+    def derive(self, children):
+        if len(children) == 2 and isinstance(children[0], ValueError):
+            print('entered')
+        return Group(self.message, children)
+
+def detached():
+    return Group('outer', [ValueError('reraised'), TypeError('replaced'), KeyError('remaining')])
+
+try:
+    try:
+        raise detached()
+    except* ValueError:
+        raise
+    except* TypeError:
+        raise RuntimeError('new')
+except ExceptionGroup as combined:
+    new, projection = combined.exceptions
+    print(new.args[0], new.__context__.exceptions[0].args[0])
+    print(type(projection) is Group, projection.exceptions[0].args[0], projection.exceptions[1].args[0])
+`, 'entered\nnew replaced\nTrue reraised remaining\n');
+});
+
 test('except-star syntax rejects mixed clauses and control transfers leaving its handler', () => {
   const control = "'break', 'continue' and 'return' cannot appear in an except* block";
   const invalid = [
