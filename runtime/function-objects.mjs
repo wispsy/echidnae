@@ -67,13 +67,18 @@ export class AsyncGeneratorValue extends SuspendedFunctionValue {
   runningAsync = false;
 }
 export class AsyncGeneratorAwaitableValue {
-  constructor(generator, operation, initialValue = null) {
+  constructor(generator, operation, initialValue = null, throwArgs = null) {
     this.generator = generator;
     this.operation = operation;
     this.initialValue = initialValue;
+    this.throwArgs = throwArgs;
     this.status = "created";
     this.awaited = false;
   }
+}
+export function exhaustAsyncGeneratorStep(step) {
+  step.status = "closed";
+  step.generator.runningAsync = false;
 }
 export class AnextAwaitableValue {
   constructor(awaitable, fallback) {

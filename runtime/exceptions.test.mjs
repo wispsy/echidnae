@@ -1129,3 +1129,28 @@ test('traceback exports stored notes without invoking custom getters', async () 
     closed(result.closed);
   }
 });
+
+test('constructed traceback owns both input frames through parked index conversion', async () => {
+  await lifetime(`
+def source(marker):
+    raise LookupError('source')
+
+def inputs():
+    try: source([7])
+    except LookupError as error:
+        tail = error.__traceback__.tb_next
+        return type(tail), tail, tail.tb_frame
+
+class Index:
+    def __index__(self):
+        print('entered')
+        return 24
+
+def construct(owner, tail, frame):
+    return owner(tail, frame, Index(), 52)
+
+node = construct(*inputs())
+print(node.tb_lasti, node.tb_lineno, node.tb_frame is node.tb_next.tb_frame)
+print(node.tb_frame.f_locals['marker'])
+`, 'entered\n24 52 True\n[7]\n');
+});
