@@ -114,6 +114,9 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
   const tracebackCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/traceback-chains.json"), "utf8"));
   const tracebackMessages = tracebackCorpus.cases.filter(item => item.stage === "LA552");
   assert.ok(tracebackMessages.length, "Installed native traceback chain fixtures are missing");
+  const coroutineCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/coroutines.json"), "utf8"));
+  const asyncIteration = coroutineCorpus.cases.filter(item => item.id.startsWith("async-for-"));
+  assert.ok(asyncIteration.length, "Installed async iteration fixtures are missing");
   const syntaxCases = [
     "fstring-diagnostic-installed-report",
     "fstring-diagnostic-grammar-installed-report",
@@ -269,7 +272,7 @@ for (const languageProfile of ['core-source/1', 'classes-source/1']) {
   assert.equal(nativeViews.stdout, ${JSON.stringify(nativeViewCase.stdout)});
   for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(nativeViews.closed[key], 0, key);
 }
-for (const {id, source, stdout, profiles = ['classes-source/1']} of ${JSON.stringify([frameCase, ...patternCases, ...formattingCases, ...syntaxCases])}) {
+for (const {id, source, stdout, profiles = ['classes-source/1']} of ${JSON.stringify([frameCase, ...patternCases, ...formattingCases, ...syntaxCases, ...asyncIteration])}) {
   for (const languageProfile of profiles) {
     const observation = await runSourceRequest({
       modules: [{name:'app', package:false, imports:[], notice:'Installed source fixture', source}],

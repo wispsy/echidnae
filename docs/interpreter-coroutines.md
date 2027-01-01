@@ -35,10 +35,12 @@ Owned async iterators can drive an `async for` loop through type-level
 ends the loop normally when that operation raises `StopAsyncIteration`.
 The reference cases cover target unpacking, break, continue, loop else,
 protocol errors for missing hooks and non-awaitable results, and a suspended
-next operation resumed or closed by its caller. Chained diagnostics from
-invalid custom await hooks, async generators and comprehensions, the async iteration builtins,
-event-loop primitives, coroutine reflection and host awaitables retain
-separate gates.
+next operation resumed or closed by its caller. Fresh npm replays these
+cases. The installed offline console also stops during an active next
+operation, restarts and runs the same iteration again. Chained diagnostics
+from invalid custom await hooks, async generators and comprehensions, async
+iteration builtins, event-loop primitives, coroutine reflection and host
+awaitables retain separate gates.
 
 Owned async context managers are also covered in `classes-source/1`.
 The driver resolves the exit method first, awaits entry and exit, and passes
