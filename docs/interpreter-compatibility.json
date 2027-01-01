@@ -4615,7 +4615,7 @@
     {
       "id": "frozenset",
       "status": "partial",
-      "scope": "Zero/one positional iterable construction, set displays, membership/equality/iteration, variadic union, other finite methods and primitive algebra; owned iterator/hash/equality callbacks in classes-source/1.",
+      "scope": "Zero/one positional iterable construction, set displays, membership/equality/iteration, variadic union, disjointness checks, other finite methods and primitive algebra; owned iterator/hash/equality callbacks in classes-source/1.",
       "gaps": "Broader methods, set-algebra callbacks, recursive user-key frozen hashing and comprehensions remain deferred.",
       "reference_version": "3.14.7",
       "targets": [
@@ -4629,6 +4629,7 @@
         "builtin-frozenset"
       ],
       "evidence": [
+        "tests/fixtures/interpreter/value-families.json:set-isdisjoint-installed-report",
         "tests/fixtures/interpreter/value-families.json:set-union-installed-report",
         "tests/fixtures/interpreter/value-families.json:set-display",
         "tests/fixtures/interpreter/value-families.json:set-owned-callbacks"
@@ -5441,7 +5442,7 @@
     {
       "id": "set",
       "status": "partial",
-      "scope": "Zero/one positional iterable construction, set displays, membership/equality/iteration, variadic update and union and other finite methods, and primitive algebra; owned iterator/hash/equality callbacks in classes-source/1.",
+      "scope": "Zero/one positional iterable construction, set displays, membership/equality/iteration, variadic update and union, disjointness checks, and other finite methods, and primitive algebra; owned iterator/hash/equality callbacks in classes-source/1.",
       "gaps": "Broader methods, set-algebra callbacks, recursive user-key frozen hashing and comprehensions remain deferred.",
       "reference_version": "3.14.7",
       "targets": [
@@ -5455,6 +5456,7 @@
         "builtin-set"
       ],
       "evidence": [
+        "tests/fixtures/interpreter/value-families.json:set-isdisjoint-installed-report",
         "tests/fixtures/interpreter/value-families.json:set-union-installed-report",
         "tests/fixtures/interpreter/value-families.json:set-display",
         "tests/fixtures/interpreter/value-families.json:set-owned-callbacks",

@@ -344,8 +344,16 @@ export function completion(kind, fields = {}) {
       if (!Number.isSafeInteger(record.position) || record.position < 1 || record.position > record.parts.length)
         throw new TypeError("Invalid set update position.");
       break;
-    case "set-update-hash": record = {kind, receiver: fields.receiver, key: fields.key, depth: fields.depth, after}; depthCheck(record.depth); break;
-    case "set-update-invalid-key": case "set-union-result": record = {kind, receiver: fields.receiver, after}; break;
+    case "set-key-hash":
+      record = {kind, receiver: fields.receiver, key: fields.key, depth: fields.depth, operation: fields.operation === "contains" ? "contains" : "set", after};
+      depthCheck(record.depth); break;
+    case "set-disjoint-iter":
+      record = {kind, receiver: fields.receiver, source: fields.source, depth: fields.depth, after}; depthCheck(record.depth); break;
+    case "set-disjoint-next": case "set-disjoint-probed":
+      record = {kind, receiver: fields.receiver, storage: fields.storage ?? null, iterator: fields.iterator ?? null,
+        position: fields.position ?? 0, size: fields.size ?? 0, depth: fields.depth, after};
+      depthCheck(record.depth); break;
+    case "set-invalid-key": case "set-union-result": record = {kind, receiver: fields.receiver, after}; break;
     case "consume-iter": case "consume-hinted": case "consume-next": case "consume-truth": case "consume-stored": case "consume-byte":
       record = {kind, name: consumerName(fields.name), receiver: fields.receiver, result: fields.result ?? null, hinted: fields.hinted === true, depth: fields.depth, after};
       depthCheck(record.depth); break;
@@ -704,8 +712,11 @@ function visit(record) {
     case "call-star-iter": case "call-star-hinted": case "call-star-next": return [record.receiver, ...(record.source === null ? [] : [record.source]), record.iterator, ...completionRoots(record.after)];
     case "hint-length": case "hint-bound": case "hint-call": case "hint-value": case "hint-indexed": return [record.receiver, ...completionRoots(record.after)];
     case "set-update-source": return [...record.parts, ...completionRoots(record.after)];
-    case "set-update-hash": return [record.receiver, record.key, ...completionRoots(record.after)];
-    case "set-update-invalid-key": case "set-union-result": return [record.receiver, ...completionRoots(record.after)];
+    case "set-key-hash": return [record.receiver, record.key, ...completionRoots(record.after)];
+    case "set-disjoint-iter": return [record.receiver, record.source, ...completionRoots(record.after)];
+    case "set-disjoint-next": case "set-disjoint-probed":
+      return [record.receiver, record.storage, record.iterator, ...completionRoots(record.after)];
+    case "set-invalid-key": case "set-union-result": return [record.receiver, ...completionRoots(record.after)];
     case "consume-iter": case "consume-hinted": case "consume-next": case "consume-truth": case "consume-stored": case "consume-byte": return [record.receiver, record.result, ...completionRoots(record.after)];
     case "contains-result": case "search-iter": case "search-next": case "search-equal": case "search-truth": return [record.receiver, record.key, ...completionRoots(record.after)];
     case "view-compare-size": return [record.receiver, record.other, ...completionRoots(record.after)];

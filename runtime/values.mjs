@@ -1512,9 +1512,9 @@ export class ValueRuntime {
   }
   setLookupKey(value) { return value instanceof SetValue && !value.frozen ? this.newSet(true, value.storage) : value; }
   setMethod(value, name) {
-    if (["copy", "union"].includes(name) || !value.frozen && ["add", "discard", "remove", "clear", "update"].includes(name)) return;
+    if (["copy", "union", "isdisjoint"].includes(name) || !value.frozen && ["add", "discard", "remove", "clear", "update"].includes(name)) return;
     if (["intersection", "difference", "symmetric_difference", "intersection_update", "difference_update",
-        "symmetric_difference_update", "issubset", "issuperset", "isdisjoint", "pop"].includes(name))
+        "symmetric_difference_update", "issubset", "issuperset", "pop"].includes(name))
       this.fail("UnsupportedOperationError", "This set method requires a later value stage.", "UNSUPPORTED");
     this.fail("AttributeError", "Set value has no attribute '" + name + "'");
   }

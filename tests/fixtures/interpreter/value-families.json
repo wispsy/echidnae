@@ -1652,6 +1652,38 @@
       "stage": "V1",
       "source": "target = {1, 2}\ndef source():\n    yield 3\n    target.clear()\n    yield 4\nresult = target.union(source(), {5: 0})\nprint(sorted(target), sorted(result))\nfrozen = frozenset([6])\nresult = frozen.union(result, [7])\nprint(isinstance(result, frozenset), sorted(result), sorted(frozen))\n",
       "stdout": "[] [1, 2, 3, 4, 5]\nTrue [1, 2, 3, 4, 5, 6, 7] [6]\n"
+    },
+    {
+      "id": "set-isdisjoint-basic",
+      "stage": "V1",
+      "source": "s = {1, 2}\nprint(s.isdisjoint([3]), s.isdisjoint(range(2)), frozenset().isdisjoint(s), s.isdisjoint(s))\n",
+      "stdout": "True False True False\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "set-isdisjoint-finite-native-and-argument-errors",
+      "stage": "V1",
+      "source": "s = set(range(40))\nprint(s.isdisjoint(set(range(40, 80))), s.isdisjoint(frozenset(range(30, 70))), s.isdisjoint({39: None}))\nfor other in (None, [[]], [{7}]):\n    try:\n        s.isdisjoint(other)\n    except TypeError as error:\n        print(str(error))\ntry:\n    s.isdisjoint()\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "True False False\n'NoneType' object is not iterable\ncannot use 'list' as a set element (unhashable type: 'list')\ncannot use 'set' as a set element (unhashable type: 'set')\nset.isdisjoint() takes exactly one argument (0 given)\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "set-isdisjoint-native-size-order-and-subclass-dispatch",
+      "stage": "V1",
+      "source": "events = []\nclass Key:\n    def __init__(self, name):\n        self.name = name\n    def __hash__(self):\n        events.append('hash')\n        return 17\n    def __eq__(self, other):\n        if isinstance(other, Key):\n            events.append(self.name + other.name)\n        return self is other\nclass Child(set):\n    def __iter__(self):\n        events.append('iter')\n        return iter([100])\na = Key('a')\nb = Key('b')\nleft = {a}\nright = frozenset([b])\nbigger = {a, 2}\nchild = Child([a])\nevents.clear()\nprint(left.isdisjoint(right), events)\nevents.clear()\nprint(right.isdisjoint(bigger), events)\nevents.clear()\nprint(left.isdisjoint(child), child.isdisjoint(child), events)\n",
+      "stdout": "True ['ab']\nTrue ['ab']\nTrue False ['iter']\n"
+    },
+    {
+      "id": "set-isdisjoint-installed-report",
+      "stage": "V1",
+      "source": "target = {1, 2}\ndef source(hit):\n    yield 9\n    if hit:\n        yield 2\n        raise AssertionError('iterator consumed past a match')\n    yield 7\nprint(target.isdisjoint(source(True)), sorted(target))\nprint(frozenset([3]).isdisjoint(source(False)))\n",
+      "stdout": "False [1, 2]\nTrue\n"
     }
   ]
 }
