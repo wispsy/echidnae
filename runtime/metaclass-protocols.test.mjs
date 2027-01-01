@@ -76,7 +76,9 @@ test('metaclass slot inventory is frozen and preserves named protocol boundaries
   assert.equal(METACLASS_PROTOCOLS.includes('__format__'), true);
   for (const slot of ['__class_getitem__','__anext__','__aiter__']) {
     assert.equal(METACLASS_PROTOCOLS.includes(slot), false);
-    assert.throws(() => compileSource('class M(type):\n '+slot+'=None\n', profile), {code: 'UNSUPPORTED'});
+    const result = await runSourceRequest({modules: [unit('class M(type):\n '+slot+'=None\n')], compileOptions: profile});
+    assert.equal(result.error?.code, 'UNSUPPORTED', slot);
+    if (result.closed) closed(result.closed);
   }
 });
 
