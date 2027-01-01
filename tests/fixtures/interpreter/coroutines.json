@@ -208,7 +208,7 @@
       "id": "async-builtins-anext-default-generator-finalization",
       "stage": "AsyncNextGenerator",
       "owner": "#34",
-      "boundary": "Abandonment can run a generator iterator\u2019s finalizer on each wrapper operation.",
+      "boundary": "Abandonment can run a generator iterator’s finalizer on each wrapper operation.",
       "source": "class Awaitable:\n    def __await__(self):\n        try: yield 'first'\n        finally: print('iterator finalized')\nclass Stream:\n    def __anext__(self):\n        return Awaitable()\n\nasync def read():\n    return await anext(Stream(), 'fallback')\n\ncoroutine = read()\nprint(coroutine.send(None))\nprint(coroutine.close())\n",
       "stdout": "iterator finalized\nfirst\nNone\n"
     },
@@ -304,6 +304,51 @@
       "boundary": "Delegated coroutine throw of a user exception class requires the owned normalization path.",
       "source": "class Error(ValueError):\n    def __init__(self):\n        print('normalize')\n        self.args = ('constructed',)\nclass Awaitable:\n    def __await__(self): return iter([42])\nasync def outer():\n    try: await Awaitable()\n    except Error as error: return error.args[0]\nc = outer()\nprint(c.send(None))\ntry: c.throw(Error)\nexcept StopIteration as finished: print(finished.value)\n",
       "stdout": "42\nnormalize\nconstructed\n"
+    },
+    {
+      "id": "async-comprehension-await-order",
+      "stage": "LA606",
+      "source": "async def observe(label, value):\n    print(label, value)\n    return value\n\nasync def build():\n    number = 'outer'\n    result = [\n        (last := await observe('item', number + other))\n        for number in await observe('first', [1, 2])\n        if await observe('filter', number == 2)\n        for other in await observe('second', [10, 20])\n    ]\n    print(result, number, last)\n    print({await observe('set', item) for item in [4, 4]})\n    print({await observe('key', item): await observe('value', item + 1) for item in [7]})\n    print([(lambda value=await observe('default', item): value)() for item in [8]])\n    print([list(locals()) for item in [9] if await observe('locals', True)])\n\njob = build()\ntry: job.send(None)\nexcept StopIteration: pass\n",
+      "stdout": "first [1, 2]\nfilter False\nfilter True\nsecond [10, 20]\nitem 12\nitem 22\n[12, 22] outer 22\nset 4\nset 4\n{4}\nkey 7\nvalue 8\n{7: 8}\ndefault 8\n[8]\nlocals True\n[['number', 'last', 'result', 'item']]\n"
+    },
+    {
+      "id": "async-comprehension-nested-await",
+      "stage": "LA606",
+      "source": "async def identity(value):\n    return value\n\nasync def nested():\n    outer = 'saved'\n    print([[await identity(outer + inner) for inner in (10, 20)] for outer in (1, 2)])\n    print(outer)\n    return [item for item in await identity([7])]\n\ntry: nested().send(None)\nexcept StopIteration as stopped:\n    print(stopped.value)\n",
+      "stdout": "[[11, 21], [12, 22]]\nsaved\n[7]\n"
+    },
+    {
+      "id": "async-comprehension-await-suspended-close",
+      "stage": "LA606",
+      "source": "class Pause:\n    def __await__(self):\n        try:\n            return (yield 'pause')\n        finally:\n            print('pause cleanup')\n\nasync def observe(item):\n    print('item', item)\n    if item == 2: return await Pause()\n    return item\n\nasync def build():\n    try:\n        return [await observe(item) for item in [1, 2]]\n    finally:\n        print('build cleanup')\n\njob = build()\nprint(job.send(None))\ntry:\n    job.send(30)\nexcept StopIteration as stopped:\n    print(stopped.value)\njob = build()\nprint(job.send(None))\njob.close()\n",
+      "stdout": "item 1\nitem 2\npause\npause cleanup\nbuild cleanup\n[1, 30]\nitem 1\nitem 2\npause\npause cleanup\nbuild cleanup\n"
+    },
+    {
+      "id": "async-comprehension-await-stop-iteration",
+      "stage": "LA606",
+      "source": "def stop():\n    raise StopIteration('element')\n\nasync def identity(value):\n    return value\n\nasync def build():\n    try:\n        return [await identity(stop()) for item in [1]]\n    except StopIteration as error:\n        print('caught', error.value, error.__traceback__.tb_frame.f_code.co_name,\n              error.__traceback__.tb_next.tb_frame.f_code.co_name,\n              error.__traceback__.tb_next.tb_next is None)\n\ntry: build().send(None)\nexcept StopIteration: pass\n",
+      "stdout": "caught element build stop True\n"
+    },
+    {
+      "id": "async-comprehension-await-traceback",
+      "stage": "LA606",
+      "source": "async def bad(value):\n    raise LookupError(value)\n\nasync def build():\n    return [await bad(item) for item in [4]]\n\nbuild().send(None)\n",
+      "stdout": "",
+      "error_type": "LookupError",
+      "error_frames": [
+        {
+          "function": "<module>",
+          "line": 7
+        },
+        {
+          "function": "build",
+          "line": 5
+        },
+        {
+          "function": "bad",
+          "line": 2
+        }
+      ]
     }
   ]
 }
