@@ -731,5 +731,23 @@ raises of selected subgroups accumulate in handler order before the projected
 group. The partition and projection walks share the execution work and depth
 budgets. Packed npm and the offline wheel replay the adopted cases.
 
-Subclass construction and derivation, other child and note sequences, and
-representation after malformed args replacement remain under #124.
+Group subclasses retain their allocated type, including subclasses of
+`BaseExceptionGroup` whose children are all ordinary exceptions. Subclasses
+that inherit `Exception` reject children outside that hierarchy. Custom
+`__new__` and `__init__` run through the owned constructor path. The native
+message and child fields stay read-only. Group representations use the stored
+message and children when args contain a list or tuple of children.
+
+Direct `split` and `subgroup` call the subclass's `derive` for each nonempty
+partial result. The result must be a `BaseExceptionGroup`. Derivation and
+note access use owned calls. Derived groups inherit the source's available
+traceback, cause and context, plus copied native list or tuple notes.
+Whole matching branches keep their identity without derivation.
+
+Starred handlers use the same owned derivation for both clause selection and
+projection onto the original tree. The active subgroup and queued exceptions
+remain live across derive callbacks. A derive failure propagates through the
+current exception context and the enclosing `finally` suite.
+
+Other child and note sequences and representation after malformed args
+replacement remain under #124.
