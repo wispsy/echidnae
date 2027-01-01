@@ -13,7 +13,7 @@ V1/V2/V3 are implemented; Future cases retain explicit refusals.
 | --- | --- |
 | V1 | `set()` / `frozenset()` with zero or one positional iterable, set displays including starred expansion, length/truth/iteration/membership/equality, primitive subset ordering and `\| & ^ -` algebra. `add`, `discard`, `remove`, `clear`, `copy`; frozen sets are immutable and hashable when their element hashes belong to the adopted primitive families. |
 | V2 | ASCII bytes literals including raw/adjacent literals and byte escapes; `bytes` / `bytearray` from no argument, a nonnegative integer, an adopted iterable of byte integers, another binary value, or text plus an explicit encoding. Integer iteration/indexing, slicing, membership, equality/order, concatenation/repetition, bytearray scalar assignment, append, pop, clear and reverse; `decode`, text `encode` and binary repr/str. |
-| V3 | One-dimensional unsigned-byte `memoryview` over owned bytes/bytearray or another live view. Integer indexing/iteration, strided slicing, scalar writes through mutable aliases, equality, readonly hashing, `release`, `tobytes`, `tolist`, `toreadonly` and finite metadata (`obj`, `readonly`, `format`, `itemsize`, `ndim`, `nbytes`, `shape`, `strides`, `suboffsets`, contiguity flags). |
+| V3 | One-dimensional unsigned-byte `memoryview` over owned bytes/bytearray or another live view. Integer indexing/iteration, strided slicing, scalar and fixed-width slice writes through mutable aliases, equality, readonly hashing, `release`, `tobytes`, `tolist`, `toreadonly` and finite metadata (`obj`, `readonly`, `format`, `itemsize`, `ndim`, `nbytes`, `shape`, `strides`, `suboffsets`, contiguity flags). |
 | Future | Set comprehensions, broader set methods, set-algebra callbacks, recursive frozen-set hashing containing user objects, non-strict codec policies, additional codecs, buffer casts/formats/dimensions, context-manager views and native buffers remain separate slices. |
 
 Construction, set membership and selected set mutations use the existing owned
@@ -48,6 +48,10 @@ Views retain their underlying owned buffer and a bounded logical selection. Slic
 alias that buffer and survive release of a parent view. Release is idempotent;
 subsequent data operations on that view raise ValueError. Equality retains self identity and returns false against other values; a previously cached readonly hash remains available.
 Readonly views over mutable bytearrays remain unhashable, matching the owner.
+In classes-source/1, a writable view slice takes a bytes, bytearray, or live
+view source of the same logical shape. Source acquisition precedes bound
+conversion. A transient export retains the source across callbacks, and
+overlapping aliases copy through a staged byte snapshot before writing.
 
 `bytearray.append(item, /)` and `pop(index=-1, /)` support owned index
 conversion in classes-source/1. A length change requires every live
@@ -120,7 +124,7 @@ or device-compatibility claim.
 
 Build the composed example with `python -m examples.interpreter_values`, adding
 `--core` for primitive keys. Remaining set methods/algebra callbacks, user bytes
-length hints, memoryview slice mutation/casts/formats, non-strict
+length hints, memoryview casts/formats, non-strict
 codecs and native buffers remain unfinished. INT-VALUES-01 stays open for these
 continuing APIs; generators, object/exception protocols, formatting and libraries
 retain their own established tasks.

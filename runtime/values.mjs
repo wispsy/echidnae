@@ -222,6 +222,7 @@ export class ValueRuntime {
     this.nanIds = new WeakMap(); this.nextNan = 1;
     this.identityIds = new WeakMap(); this.nextIdentity = 1n;
     this.integerIdentityIds = new Map();
+    this.borrowedViews = new WeakSet();
   }
   make(bytes, children, create) { return this.memory ? this.memory.allocate(bytes, children, create) : create(); }
   resize(value, bytes, children) { this.memory?.resize(value, bytes, children); }
@@ -816,6 +817,14 @@ export class ValueRuntime {
       const view = new MemoryViewValue(owner, offset, stride, length, readonly); if (sourceObject) view.sourceObject = sourceObject; return view;
     });
   }
+  borrowView(value) {
+    if (!(value instanceof MemoryViewValue)) return this.view(value);
+    this.liveView(value);
+    // The transient export roots the source view across owned slice-bound callbacks.
+    const borrow = this.viewValue(value.owner, value.offset, value.stride, value.length, value.readonly, value);
+    this.borrowedViews.add(value);
+    return borrow;
+  }
   viewItems(value) {
     this.liveView(value); const items = [];
     for (let index = 0; index < value.length; index++) { this.charge(1); items.push(value.owner.items[Number(value.offset + value.stride * BigInt(index))]); }
@@ -842,6 +851,11 @@ export class ValueRuntime {
   }
   releaseView(value) {
     if (value.released) return null;
+    if (this.borrowedViews.has(value)) {
+      const exports = this.memory?.liveValues(MemoryViewValue).filter(view => !view.released && view.sourceObject === value).length ?? 0;
+      if (exports) this.fail("BufferError", "memoryview has " + exports + " exported buffer" + (exports === 1 ? "" : "s"));
+      this.borrowedViews.delete(value);
+    }
     this.charge(1); this.resize(value, 112, []); value.owner = null; if (value.sourceObject) value.sourceObject = null; value.released = true; return null;
   }
   binaryValue(items, mutable = false) {
@@ -2318,6 +2332,24 @@ export class ValueRuntime {
     start = normalize(start, positive ? 0n : length - 1n);
     stop = normalize(stop, positive ? length : -1n);
     return {start, stop, step, positive};
+  }
+  mutateViewSlice(value, parts, source) {
+    this.liveView(value);
+    const {start, stop, step, positive} = this.sliceBounds(BigInt(value.length), ...parts);
+    const distance = positive ? stop - start : start - stop;
+    const count = distance <= 0n ? 0 : Number((distance - 1n) / (positive ? step : -step) + 1n);
+    if (count !== source.length)
+      this.fail("ValueError", "memoryview assignment: lvalue and rvalue have different structures");
+    const replacement = this.viewItems(source);
+    this.charge(count);
+    this.releaseView(source);
+    let position = value.offset + start * value.stride;
+    const stride = step * value.stride;
+    for (const item of replacement) {
+      value.owner.items[Number(position)] = item;
+      position += stride;
+    }
+    return null;
   }
   mutateByteSlice(value, parts, replacement) {
     const previous = value.items.length;

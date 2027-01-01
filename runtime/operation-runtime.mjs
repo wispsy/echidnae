@@ -21,6 +21,7 @@ const NATIVE_COMPARISONS = Object.freeze({__eq__: "equal", __ne__: "not-equal",
   ...Object.fromEntries(Object.entries(ORDERING_SLOTS).map(([op, slots]) => [slots[0], op]))});
 const MATCH_SELF_TYPES = new Set(["bool", "bytearray", "bytes", "dict", "float", "frozenset", "int", "list", "set", "str", "tuple"]);
 const EXACT_INDEX_COMPLETIONS = new Set(["coroutine-origin-depth", "traceback-constructor", "random-index", "bytearray-index", "bytearray-insert-index", "bytearray-delete-index"]);
+const SLICE_INDEX_ERROR = "slice indices must be integers or None or have an __index__ method";
 const exactIndexError = completion => completion?.kind === "text-affix-bound" ||
   EXACT_INDEX_COMPLETIONS.has(completion?.kind) || completion?.kind === "consume-byte" &&
   ["bytearray-extend", "bytearray-slice-source"].includes(completion.after?.kind);
@@ -43,6 +44,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   const evaluator = dynamicEvaluator({state, values, classes, allocate, enter, bind, loadName, classModule, compiler, python});
   const importer = dynamicImporter({state, moduleContext, values, classes, builtinLookup, python, hard});
   const userProtocol = value => classes.protocolObject(value);
+  const viewSliceBound = record => record?.kind === "slice-index" &&
+    record.operation === "set" && values.isView(record.receiver);
   const mathSlotCall = (callable, site, after, depth) => {
     if (!classes.callable(callable))
       python("TypeError", "'" + classes.typeOf(callable).name + "' object is not callable");
@@ -2098,7 +2101,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       } else if (completion.kind === "subclass-result") value = completion.receiver;
       else if (completion.kind === "item-result") value = null;
       else if (completion.kind === "index-result") {
-        const exact = exactIndexError(completion.after);
+        const exact = exactIndexError(completion.after) || viewSliceBound(completion.after);
         const type = exact ? classes.typeOf(value).name : null;
         value = classes.payload(value);
         if (typeof value !== "bigint" && typeof value !== "boolean")
@@ -3469,11 +3472,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     write(text + "\n"); return deliver(null, after, site);
   };
   const sliceNext = (receiver, parts, position, site, after, depth, operation = "get", item = null, originalParts = parts) => {
-    if (operation !== "get" && values.isView(receiver)) {
-      values.liveView(receiver);
-      if (receiver.readonly) python("TypeError", "cannot modify read-only memory");
-      hard("UNSUPPORTED", "UnsupportedOperationError", "Buffer slice mutation requires a later value stage.");
-    }
+    const viewMutation = operation === "set" && values.isView(receiver);
     const byteMutation = operation !== "get" && values.isBinary(receiver);
     if (byteMutation && !receiver.mutable)
       python("TypeError", operation === "delete" ? "'bytes' object doesn't support item deletion" :
@@ -3481,16 +3480,18 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     state.temporaries.push(receiver, ...parts, ...(operation === "set" ? [item] : []));
     if (byteMutation && operation === "set") state.temporaries.push(...originalParts);
     if (!values.isSequence(receiver)) python("TypeError", "Slicing requires an adopted sequence");
-    if (operation !== "get" && !byteMutation && !values.isList(receiver)) python("TypeError", "Slice mutation requires a list");
+    if (operation !== "get" && !byteMutation && !viewMutation && !values.isList(receiver)) python("TypeError", "Slice mutation requires a list");
     for (; position < 3; position++) {
       charge(1);
       const index = [2, 0, 1][position], value = parts[index];
       if (userProtocol(value)) return unaryTask("index", value, site,
         continuation("slice-index", {receiver, parts, position, after, depth, operation, item,
           originalParts: byteMutation && operation === "set" ? originalParts : []}), depth);
-      if (value !== null && typeof value !== "bigint" && typeof value !== "boolean") python("TypeError", "slice indices must be integers or None");
+      if (value !== null && typeof value !== "bigint" && typeof value !== "boolean")
+        python("TypeError", viewMutation ? SLICE_INDEX_ERROR : "slice indices must be integers or None");
       if (index === 2 && (value === 0n || value === false)) python("ValueError", "slice step cannot be zero");
     }
+    if (viewMutation) return valueTask(values.mutateViewSlice(receiver, parts, item), site, after);
     if (byteMutation) {
       if (operation === "delete") return valueTask(values.mutateByteSlice(receiver, parts, null), site, after);
       const source = classes.payload(item);
@@ -4440,12 +4441,19 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           if (values.isView(receiver)) {
             values.liveView(receiver);
-            if (operation === "delete" || operation === "set" && receiver.readonly) python("TypeError", "cannot modify this memoryview");
+            if (operation !== "get" && receiver.readonly) python("TypeError", "cannot modify read-only memory");
+            if (operation === "delete") python("TypeError", "cannot delete memory");
           }
           if (task.kind === "slice") {
             if (userProtocol(receiver)) {
               const key = values.sliceKey(...task.parts); state.temporaries.push(key);
               task = itemTask(receiver, key, site, completion, depth, operation, item);
+            } else if (operation === "set" && values.isView(receiver)) {
+              const source = classes.payload(item);
+              if (!values.isBinary(source) && !values.isView(source))
+                python("TypeError", "a bytes-like object is required, not '" + classes.typeOf(item).name + "'");
+              const borrow = values.borrowView(source);
+              task = sliceNext(receiver, task.parts, 0, site, completion, depth, operation, borrow);
             } else task = sliceNext(receiver, task.parts, 0, site, completion, depth, operation, item);
             continue;
           }
@@ -4611,8 +4619,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             continue;
           }
           if (operation === "index") {
-            const indexError = completion?.kind === "text-affix-bound" ?
-              "slice indices must be integers or None or have an __index__ method" :
+            const indexError = completion?.kind === "text-affix-bound" || viewSliceBound(completion) ? SLICE_INDEX_ERROR :
               exactIndexError(completion) ?
                 "'" + classes.typeOf(value).name + "' object cannot be interpreted as an integer" : null;
             if (!userProtocol(value)) {
