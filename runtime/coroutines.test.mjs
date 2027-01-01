@@ -31,9 +31,9 @@ test('async for bytecode requires a coroutine owner', () => {
   }
 });
 
-test('async generator expressions remain a separate source boundary', () => {
+test('async generator expressions retain a core-profile source boundary', () => {
   for (const source of ['(item async for item in items)', '([item async for item in items] for items in batches)']) {
-    assert.throws(() => compileSource(source, {languageProfile}), {code: 'UNSUPPORTED'});
+    assert.throws(() => compileSource(source, {languageProfile: 'core-source/1'}), {code: 'UNSUPPORTED'});
   }
 });
 

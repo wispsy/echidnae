@@ -451,10 +451,10 @@ class Compiler {
       if (node.form !== "generator") body = [make("Assign", {targets: [name(result)], value: make(node.form === "dict" ? "Dict" : node.form === "set" ? "Set" : "List", node.form === "dict" ? {entries: []} : {items: []})}),
         ...body, make("Return", {value: name(result)})];
       const callable = make("Lambda", {walrusTargets: [...walrusTargets], comprehensionTargets: [...comprehensionTargets], name: {list: "<listcomp>", dict: "<dictcomp>", set: "<setcomp>", generator: "<genexpr>"}[node.form],
-        ...(coroutine && node.form !== "generator" ? {coroutine: true} : {}),
+        ...(coroutine ? {coroutine: true} : {}),
         params: {posonly: [{name: parameter, value: null, span: node.span}], positional: [], kwonly: [], vararg: [], kwarg: []}, body});
       const call = make("ComprehensionCall", {callable, iterable: node.clauses[0].iterable, asynchronous: node.clauses[0].asynchronous});
-      return callable.coroutine ? make("Await", {value: call, displaySpan: node.displaySpan}) : call;
+      return coroutine && node.form !== "generator" ? make("Await", {value: call, displaySpan: node.displaySpan}) : call;
     };
     return lower(root);
   }
@@ -753,10 +753,10 @@ class Compiler {
           emit(value, scope.asyncGenerator ? "async-yield" : value.delegate ? "yield-from" : "yield");
         }
         else if (value.kind === "Await") {
-          if (!fn.coroutine && value.displaySpan && fn.name !== "<genexpr>")
+          if (!fn.coroutine && value.displaySpan)
             this.bindingError("Async comprehension outside async function.", value,
               "asynchronous comprehension outside of an asynchronous function", {span: value.displaySpan});
-          if (!fn.coroutine) this.fail("Await in an implicit generator needs the async comprehension stage.", value, "UNSUPPORTED");
+          if (!fn.coroutine) this.fail("Await requires a coroutine source scope.", value, "UNSUPPORTED");
           expr(value.value); emit(value, "await");
         }
         else if (value.kind === "NamedExpression") { expr(value.value); emit(value, "dup"); emit(value, "store", value.name); }
