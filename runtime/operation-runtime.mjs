@@ -20,7 +20,7 @@ export class Raised { constructor(value) { this.value = value; } }
 const NATIVE_COMPARISONS = Object.freeze({__eq__: "equal", __ne__: "not-equal",
   ...Object.fromEntries(Object.entries(ORDERING_SLOTS).map(([op, slots]) => [slots[0], op]))});
 const MATCH_SELF_TYPES = new Set(["bool", "bytearray", "bytes", "dict", "float", "frozenset", "int", "list", "set", "str", "tuple"]);
-const EXACT_INDEX_COMPLETIONS = new Set(["coroutine-origin-depth", "traceback-constructor", "random-index", "bytearray-index", "bytearray-insert-index", "bytearray-delete-index"]);
+const EXACT_INDEX_COMPLETIONS = new Set(["coroutine-origin-depth", "traceback-constructor", "random-index", "bytearray-index", "bytearray-insert-index", "bytearray-delete-index", "bytearray-repeat-count"]);
 const SLICE_INDEX_ERROR = "slice indices must be integers or None or have an __index__ method";
 const exactIndexError = completion => completion?.kind === "text-affix-bound" ||
   EXACT_INDEX_COMPLETIONS.has(completion?.kind) || completion?.kind === "consume-byte" &&
@@ -343,6 +343,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return valueTask(typeof value === "boolean" ? values.int(BigInt(value)) : value, site, after);
     return unaryTask("index", operand, site, after, depth);
   };
+  const bytearrayRepeatTask = (receiver, operand, site, after, depth) =>
+    cIndexTask(operand, site, continuation("bytearray-repeat-count", {
+      receiver, keyType: classes.typeOf(operand).name, after,
+    }), depth);
   const tracebackConstructor = (args, keywords, keywordValues, site, after, depth) => {
     const names = ["tb_next", "tb_frame", "tb_lasti", "tb_lineno"], count = args.length + keywords.length;
     if (count > names.length) python("TypeError", "traceback() takes at most 4 arguments (" + count + " given)");
@@ -3109,6 +3113,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return cIndexTask(completion.item, site, continuation("bytearray-index",
         {receiver: completion.receiver, name: "insert", index: value, after: completion.after}), completion.depth);
     }
+    if (completion?.kind === "bytearray-repeat-count") {
+      values.repeatBytesInPlace(classes.payload(completion.receiver), value, completion.keyType);
+      return valueTask(completion.receiver, site, completion.after);
+    }
     if (completion?.kind === "bytearray-delete-index")
       return valueTask(values.deleteByte(completion.receiver, value, completion.keyType), site, completion.after);
     if (completion?.kind === "bytearray-slice-source")
@@ -3521,6 +3529,16 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       text += part;
     }
     write(text + "\n"); return deliver(null, after, site);
+  };
+  const viewContext = (name, receiver, args, keywords, site, after) => {
+    if (name === "__exit__") {
+      if (keywords.length) python("TypeError", "__exit__() takes no keyword arguments");
+      return valueTask(values.releaseView(receiver), site, after);
+    }
+    if (keywords.length) python("TypeError", "memoryview.__enter__() takes no keyword arguments");
+    if (args.length) python("TypeError", "memoryview.__enter__() takes no arguments (" + args.length + " given)");
+    values.liveView(receiver);
+    return valueTask(receiver, site, after);
   };
   const sliceNext = (receiver, parts, position, site, after, depth, operation = "get", item = null, originalParts = parts) => {
     const viewMutation = operation === "set" && values.isView(receiver);
@@ -4162,9 +4180,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         if (task.kind === "unary" && ["with-exit", "with-enter", "async-with-exit", "async-with-enter"].includes(task.operation)) {
           state.temporaries = operationRoots(task);
           const asynchronous = task.operation.startsWith("async-");
-          if (!asynchronous && values.isView(task.value)) hard("UNSUPPORTED", "UnsupportedOperationError", "Native memoryview context methods remain under #117.");
           const type = classes.typeOf(task.value), method = task.operation.endsWith("exit") ? "exit" : "enter";
           const name = "__" + (asynchronous ? "a" : "") + method + "__";
+          if (!asynchronous && values.isView(task.value)) {
+            task = valueTask(allocate(ValueMethod, task.value, name), site, completion); continue;
+          }
           const entry = classes.lookup(type, name);
           if (!entry.found) python("TypeError", "'" + type.name + "' object does not support the " + (asynchronous ? "asynchronous " : "") + "context manager protocol (missed " + name + " method)");
           const plan = classes.bindAttribute(entry.value, task.value, type);
@@ -4319,10 +4339,18 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               python("TypeError", "unsupported operands for ternary power");
             task = valueTask(values.numericCall("pow", args.map(value => classes.payload(value))), site, completion); continue;
           }
+          if (task.nativeInplace && operation === "add" && values.isBinary(left) && left.mutable) {
+            const source = classes.payload(right);
+            task = valueTask(values.concatBytesInPlace(left, source, "bytearray", classes.typeOf(right).name), site, completion);
+            continue;
+          }
           if (task.nativeInplace && operation === "add" && values.isList(left) && userProtocol(right)) {
             const iterator = classes.lookup(classes.checkingType(right), "__iter__");
             if (iterator.found ? iterator.value !== null : classes.lookup(classes.checkingType(right), "__getitem__").found)
               hard("UNSUPPORTED", "UnsupportedOperationError", "List += with a user iterable requires its own sequence stage.");
+          }
+          if (task.nativeInplace && operation === "multiply" && values.isBinary(left) && left.mutable) {
+            task = bytearrayRepeatTask(left, right, site, completion, depth); continue;
           }
           if (operation === "multiply") {
             const repeatable = value => values.isString(value) || values.isBinary(value) || values.isList(value) || values.isSequenceType(value, "tuple");
@@ -5153,6 +5181,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           if (nativeOwner === "set" && ["update", "union"].includes(nativeName) || nativeOwner === "frozenset" && nativeName === "union") {
             task = namedSetMerge(nativeName, classes.payload(args[0]), args.slice(1), keywords, site, completion, depth); continue;
           }
+          if (nativeOwner === "memoryview" && ["__enter__", "__exit__"].includes(nativeName)) {
+            task = viewContext(nativeName, args[0], args.slice(1), keywords, site, completion); continue;
+          }
           if (nativeOwner === "math" && ["sqrt", "isfinite", "floor", "ceil"].includes(nativeName)) {
             const label = callable.name + "() ";
             if (keywords.length) python("TypeError", label + "takes no keyword arguments");
@@ -5291,8 +5322,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
                 const extension = classes.payload(rest[0]);
                 if (values.isBinary(extension)) task = valueTask(values.extendBytes(receiver, extension.items), site, completion);
                 else if (values.isView(extension)) {
-                  values.liveView(extension);
-                  if (extension.length > 1 && extension.stride !== 1n)
+                  if (!values.supportsContiguousExport(extension))
                     python("TypeError", "can't set bytearray slice from memoryview");
                   task = valueTask(values.extendBytes(receiver, extension.owner.items, Number(extension.offset), extension.length), site, completion);
                 } else if (values.isString(rest[0])) {
@@ -5719,6 +5749,13 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             }
             if (["__iadd__", "__imul__", "__isub__", "__iand__", "__ior__", "__ixor__"].includes(nativeName)) {
               if (keywords.length || rest.length !== 1) python("TypeError", nativeName + " takes one argument");
+              if (nativeOwner === "bytearray" && nativeName === "__imul__") {
+                task = bytearrayRepeatTask(original, rest[0], site, finish, depth); continue;
+              }
+              if (nativeOwner === "bytearray" && nativeName === "__iadd__") {
+                values.concatBytesInPlace(receiver, operands[0], classes.typeOf(original).name, classes.typeOf(rest[0]).name);
+                task = valueTask(original, site, finish); continue;
+              }
               if (nativeOwner === "dict" && nativeName === "__ior__" && rest[0] instanceof FrameLocalsValue) {
                 task = populateDictionary(original, rest, [], [], site, continuation("init", {instance: original, after: completion}), depth);
                 continue;
@@ -6451,6 +6488,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             continue;
           }
           if (callable instanceof ValueMethod && values.isView(callable.receiver)) {
+            if (["__enter__", "__exit__"].includes(callable.name)) {
+              task = viewContext(callable.name, callable.receiver, args, keywords, site, completion); continue;
+            }
             if (args.length || keywords.length) {
               if (callable.name === "tobytes" && args.length <= 1 && keywords.every(name => name === "order"))
                 hard("UNSUPPORTED", "UnsupportedOperationError", "Buffer byte-order options require a later value stage.");
