@@ -47,7 +47,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   const viewSliceBound = record => record?.kind === "slice-index" &&
     record.operation === "set" && values.isView(record.receiver);
   const setSourceAcquisition = record => ["set-scan-iter", "set-match-iter"].includes(record?.kind) ||
-    record?.kind === "consume-iter" && record.after?.kind === "set-update-source";
+    record?.kind === "consume-iter" && record.after?.kind === "set-update-source" ||
+    record?.kind === "view-set-iter" && record.after?.kind === "set-difference-source";
   const mathSlotCall = (callable, site, after, depth) => {
     if (!classes.callable(callable))
       python("TypeError", "'" + classes.typeOf(callable).name + "' object is not callable");
@@ -1933,8 +1934,15 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         if (current.after?.kind === "bytearray-slice-source")
           return unaryTask("bytearray-slice-invalid", current.receiver, site, current.after.after);
       }
-      if (current.kind === "set-key-hash" && value.name === "TypeError" && !value.type)
+      if (current.kind === "set-key-hash" && value.name === "TypeError" && !value.type) {
+        if (current.operation === "discard") {
+          state.temporaries.push(value, current.key);
+          return exceptionString(value, site, continuation("set-discard-invalid-key", {
+            receiver: current.key, after: current.after,
+          }), current.depth);
+        }
         return valueTask(value, site, continuation("set-invalid-key", {receiver: current.key, after: current.after}));
+      }
       if (current.kind === "text-join-iter" && isException(value, "TypeError"))
         return valueTask(null, site, continuation("text-join-invalid", {after: current.after}));
       if (current.kind === "match-class" && isException(value, "AttributeError")) {
@@ -3057,14 +3065,19 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return dictionaryTask(completion.receiver, completion.key, site,
         continuation("set-match-probed", {...completion, hash: value}), completion.depth, "contains", null, value);
     if (completion?.kind === "set-match-probed")
-      return value ? dictionaryTask(completion.matches, completion.key, site,
+      return value !== completion.exclude ? dictionaryTask(completion.matches, completion.key, site,
         continuation("set-match-stored", {...completion, key: null, hash: null}), completion.depth, "set", null, completion.hash) :
         setMatchNext(completion, site);
     if (completion?.kind === "set-match-stored")
-      return completion.matches.entries.length === completion.receiver.entries.length ?
+      return !completion.exclude && completion.matches.entries.length === completion.receiver.entries.length ?
         setMatchFinish(completion, site) : setMatchNext(completion, site);
     if (completion?.kind === "set-intersection-source")
       return intersectSetSources(value, completion.parts, completion.position, site, completion.after, completion.depth);
+    if (completion?.kind === "set-difference-source")
+      return subtractSetSources(value, completion.parts, completion.position, site, completion.after,
+        completion.depth, completion.returnResult);
+    if (completion?.kind === "set-difference-filtered")
+      return updateViewSet(completion.receiver, value, "discard", false, site, completion.after, completion.depth);
     if (completion?.kind === "set-intersection-commit")
       return valueTask(values.replaceSetContents(completion.receiver, value), site, completion.after);
     if (completion?.kind === "set-scan-iter") return setScanNext({...completion, iterator: value}, site);
@@ -3075,8 +3088,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       }), completion.depth);
     if (completion?.kind === "set-scan-probed")
       return value !== completion.expected ? valueTask(false, site, completion.after) : setScanNext(completion, site);
-    if (completion?.kind === "set-invalid-key")
-      python("TypeError", "cannot use '" + classes.typeOf(completion.receiver).name + "' as a set element (" + value.message + ")");
+    if (["set-invalid-key", "set-discard-invalid-key"].includes(completion?.kind)) {
+      const message = completion.kind === "set-discard-invalid-key" ? values.text(value) : value.message;
+      python("TypeError", "cannot use '" + classes.typeOf(completion.receiver).name + "' as a set element (" + message + ")");
+    }
     if (completion?.kind === "consume-next") {
       const {name, receiver, result, after, depth} = completion;
       state.temporaries.push(value);
@@ -3253,8 +3268,14 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (completion?.kind === "view-items-xor-truth") return viewItemsXorMatch(completion, value, site);
     if (completion?.kind === "view-items-xor-stored") return viewItemsXorNext(completion, site);
     if (completion?.kind === "view-set-iter") return viewSetNext({...completion, iterator: value}, site);
-    if (completion?.kind === "view-set-next")
-      return dictionaryTask(completion.result.storage, value, site, continuation("view-set-stored", completion), completion.depth, completion.operation);
+    if (completion?.kind === "view-set-next") {
+      const after = continuation("view-set-stored", completion);
+      if (completion.operation === "discard" && completion.after?.kind === "set-difference-source")
+        return unaryTask("hash", value, site, continuation("set-key-hash", {
+          receiver: completion.result.storage, key: value, operation: "discard", after, depth: completion.depth,
+        }), completion.depth);
+      return dictionaryTask(completion.result.storage, value, site, after, completion.depth, completion.operation);
+    }
     if (completion?.kind === "view-set-stored") return viewSetNext(completion, site);
     if (completion?.kind === "view-intersection-iter") return viewIntersectionNext({...completion, iterator: value}, site);
     if (completion?.kind === "view-intersection-next") {
@@ -3715,6 +3736,46 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const [storage, target] = left.entries.length < right.entries.length ? [left, right] : [right, left];
     return setMatchNext({receiver: target, storage, position: 0, size: storage.entries.length, matches: values.dict([]),
       frozen: receiver.frozen, depth, after: next}, site);
+  };
+  const namedSetDifference = (name, receiver, sources, keywords, site, after, depth) => {
+    if (keywords.length) python("TypeError", values.typeName(receiver) + "." + name + "() takes no keyword arguments");
+    if (name === "difference_update") return subtractSetSources(receiver, sources, 0, site, after, depth);
+    if (!sources.length) {
+      const copy = values.copySet(receiver, false);
+      return valueTask(receiver.frozen ? values.newSet(true, copy.storage) : copy, site, after);
+    }
+
+    const source = sources[0], payload = classes.payload(source);
+    const left = receiver.storage, right = values.isSet(payload) ? payload.storage : values.isDict(source) ? source : null;
+    if (right !== null && Math.floor(left.entries.length / 4) <= right.entries.length) {
+      const next = continuation("set-difference-source", {parts: sources, position: 1,
+        after, depth, returnResult: true});
+      const fast = values.combineExactViews(left, right, false, "subtract");
+      if (fast !== null) return valueTask(receiver.frozen ? values.newSet(true, fast.storage) : fast, site, next);
+      return setMatchNext({receiver: right, storage: left, position: 0, size: left.entries.length, matches: values.dict([]),
+        frozen: receiver.frozen, exclude: true, depth, after: next}, site);
+    }
+    const copy = values.copySet(receiver, false);
+    const result = receiver.frozen ? values.newSet(true, copy.storage) : copy;
+    return subtractSetSources(result, sources, 0, site, after, depth, true);
+  };
+  const subtractSetSources = (receiver, parts, position, site, after, depth, returnResult = false) => {
+    state.temporaries.push(receiver, ...parts);
+    for (; position < parts.length; position++) {
+      charge(1);
+      const source = parts[position], payload = classes.payload(source);
+      if (receiver === payload) {
+        values.clearSet(receiver);
+        continue;
+      }
+      const next = continuation("set-difference-source", {parts, position: position + 1, after, depth, returnResult});
+      // For a much larger native operand, CPython finds the common keys before mutating the receiver.
+      if (values.isSet(payload) && Math.floor(payload.storage.entries.length / 8) > receiver.storage.entries.length)
+        return intersectSetSources(receiver, [source], 0, site,
+          continuation("set-difference-filtered", {receiver, after: next, depth}), depth);
+      return updateViewSet(receiver, source, "discard", false, site, next, depth);
+    }
+    return valueTask(returnResult ? receiver : null, site, after);
   };
   const setMatchFinish = (record, site) => {
     const {receiver, matches, frozen, after} = record;
@@ -5178,6 +5239,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               nativeOwner === "set" && nativeName === "intersection_update") {
             task = namedSetIntersection(nativeName, classes.payload(args[0]), args.slice(1), keywords, site, completion, depth); continue;
           }
+          if (["set", "frozenset"].includes(nativeOwner) && nativeName === "difference" ||
+              nativeOwner === "set" && nativeName === "difference_update") {
+            task = namedSetDifference(nativeName, classes.payload(args[0]), args.slice(1), keywords, site, completion, depth); continue;
+          }
           if (nativeOwner === "set" && ["update", "union"].includes(nativeName) || nativeOwner === "frozenset" && nativeName === "union") {
             task = namedSetMerge(nativeName, classes.payload(args[0]), args.slice(1), keywords, site, completion, depth); continue;
           }
@@ -6548,6 +6613,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             }
             if (["intersection", "intersection_update"].includes(name)) {
               task = namedSetIntersection(name, receiver, args, keywords, site, completion, depth); continue;
+            }
+            if (["difference", "difference_update"].includes(name)) {
+              task = namedSetDifference(name, receiver, args, keywords, site, completion, depth); continue;
             }
             if (["update", "union"].includes(name)) {
               task = namedSetMerge(name, receiver, args, keywords, site, completion, depth); continue;
