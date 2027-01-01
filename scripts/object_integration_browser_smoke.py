@@ -266,6 +266,14 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                 f"        print('{marker}')\n        while True: pass",
                             )
                             stop_restart(athrow, busy, marker, 'ready\nstep created\n', 'async-generator-athrow-offline-stop-restart')
+                            step_throw = next(case for case in selected_cases
+                                              if case['id'] == 'async-generator-step-throw-delegates')
+                            marker = 'async iterator throw active'
+                            busy = step_throw['source'].replace(
+                                "        print('delegate class', error is Chosen)",
+                                f"        print('{marker}')\n        while True: pass",
+                            )
+                            stop_restart(step_throw, busy, marker, 'pending\n', 'async-generator-step-throw-offline-stop-restart')
                         return {'schema_version': 1, 'suite': f'interpreter-{checkpoint}-offline/1',
                                 'installed_distribution_required': require_installed, 'package_origin': str(package),
                                 'corpus_sha256': hashlib.sha256(corpus_path.read_bytes()).hexdigest(),

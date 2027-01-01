@@ -66,6 +66,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   const driveAsyncGenerator = (step, mode, value, site, after) => {
     const generator = step.generator, directClose = mode === "close", fresh = step.status === "created";
     const sendStep = step.operation === "send";
+    const directThrow = mode === "throw";
     if (step.status === "closed") {
       if (directClose) return valueTask(null, site, after);
       python("RuntimeError", "cannot reuse already awaited " + (sendStep ? "__anext__()/asend()" : "aclose()/athrow()"));
@@ -75,24 +76,25 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       python("RuntimeError", (sendStep ? "anext" : "a" + step.operation) + "(): asynchronous generator is already running");
     }
     if (generator.status === "running") python("ValueError", "async generator already executing");
-    if (generator.status === "closed") {
+    if (generator.status === "closed" && !directThrow) {
       step.status = "closed";
       if (directClose) return valueTask(null, site, after);
       python(sendStep ? "StopAsyncIteration" : "StopIteration", "", []);
     }
-    if (fresh && sendStep && !directClose && value === null) value = step.initialValue;
-    if (value !== null && fresh && !sendStep) python("RuntimeError", "can't send non-None value to a just-started coroutine");
-    if (value !== null && sendStep && generator.status === "created") {
+    if (fresh && sendStep && mode === "send" && value === null) value = step.initialValue;
+    if (value !== null && fresh && !sendStep && mode === "send") python("RuntimeError", "can't send non-None value to a just-started coroutine");
+    if (value !== null && sendStep && generator.status === "created" && mode === "send") {
       step.status = "closed";
       python("TypeError", "can't send non-None value to a just-started async generator");
     }
-    let drive = directClose ? "close" : "send", argument = value;
-    if (fresh && !directClose && step.operation === "close") {
+    let drive = mode, argument = value;
+    if (fresh && mode === "send" && step.operation === "close") {
       drive = generator.status === "created" ? "close" : "throw";
       if (drive === "throw") argument = allocate(ExceptionValue, "GeneratorExit", [], "");
-    } else if (fresh && !directClose && step.operation === "throw") {
-      drive = "throw"; argument = step.initialValue;
+    } else if (directThrow || fresh && mode === "send" && step.operation === "throw") {
+      drive = "throw"; argument = directThrow ? value : step.initialValue;
       if (!(argument instanceof ExceptionValue) && !(classes.isType(argument) && classes.subclass(argument, classes.builtin("BaseException")))) {
+        if (directThrow && step.status === "running") hard("UNSUPPORTED", "UnsupportedOperationError", "Throw into a pending async generator awaitable requires an exception.");
         step.status = "closed";
         python("TypeError", "exceptions must be classes or instances deriving from BaseException, not " + classes.typeOf(argument).name);
       }
@@ -5816,8 +5818,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           if (callable instanceof ValueMethod && callable.receiver instanceof AsyncGeneratorAwaitableValue) {
             const {name, receiver} = callable;
-            if (name === "throw") hard("UNSUPPORTED", "UnsupportedOperationError", "Throw into an async generator awaitable requires a separate stage.");
-            if (keywords.length || args.length !== Number(name === "send")) python("TypeError", "Invalid async generator awaitable method arguments");
+            if (name === "throw" && args.length > 1) hard("UNSUPPORTED", "UnsupportedOperationError", "Multi-argument async generator awaitable throw requires a separate stage.");
+            if (name === "throw" && !args.length) python("TypeError", "throw expected at least 1 argument, got 0");
+            if (keywords.length || args.length !== Number(name === "send" || name === "throw")) python("TypeError", "Invalid async generator awaitable method arguments");
             task = name === "__iter__" || name === "__await__" ? valueTask(receiver, site, completion) :
               driveAsyncGenerator(receiver, name === "__next__" ? "send" : name, args[0] ?? null, site, completion);
             continue;

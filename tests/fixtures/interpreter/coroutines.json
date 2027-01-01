@@ -21,7 +21,8 @@
     "LA615",
     "LA618",
     "LA619",
-    "LA622"
+    "LA622",
+    "LA625"
   ],
   "cases": [
     {
@@ -494,6 +495,30 @@
       "stage": "LA622",
       "source": "async def source():\n    try:\n        yield 'ready'\n    except KeyError as error:\n        yield error\n    finally:\n        print('cleanup')\n\nasync def consume():\n    gen = source()\n    print(await anext(gen))\n    error = KeyError('item')\n    print(await gen.athrow(error) is error)\n    await gen.aclose()\n\ntry: consume().send(None)\nexcept StopIteration: pass\n",
       "stdout": "ready\nTrue\ncleanup\n"
+    },
+    {
+      "id": "async-generator-step-throw-delegates",
+      "stage": "LA625",
+      "source": "class Chosen(ValueError):\n    def __init__(self):\n        print('unexpected normalize')\n\nclass AwaitIterator:\n    def __await__(self): return self\n    def __next__(self): return 'pending'\n    def throw(self, error):\n        print('delegate class', error is Chosen)\n        raise StopIteration(9)\n\nasync def source():\n    try: yield await AwaitIterator()\n    finally: print('cleanup')\n\ngen = source()\nstep = anext(gen)\nprint(next(step))\ntry: step.throw(Chosen)\nexcept StopIteration as finished: print(finished.value)\ntry: next(step)\nexcept RuntimeError as exhausted: print(str(exhausted))\ntry: next(gen.aclose())\nexcept StopIteration: print('closed')\n",
+      "stdout": "pending\ndelegate class True\n9\ncannot reuse already awaited __anext__()/asend()\ncleanup\nclosed\n"
+    },
+    {
+      "id": "async-generator-step-throw-from-coroutine",
+      "stage": "LA625",
+      "source": "class Chosen(ValueError):\n    def __init__(self):\n        print('normalize')\n        self.value = 11\n\nclass AwaitIterator:\n    def __await__(self): return self\n    def __next__(self): return 'pending'\n\nasync def source():\n    try:\n        yield await AwaitIterator()\n    except Chosen as error:\n        yield error.value\n    finally:\n        print('generator cleanup')\n\nasync def consume():\n    gen = source()\n    try:\n        return await anext(gen)\n    finally:\n        print('consumer cleanup')\n        await gen.aclose()\n\nresult = consume()\nprint(result.send(None))\ntry: result.throw(Chosen)\nexcept StopIteration as finished: print(finished.value)\n",
+      "stdout": "pending\nnormalize\nconsumer cleanup\ngenerator cleanup\n11\n"
+    },
+    {
+      "id": "async-generator-step-throw-fresh",
+      "stage": "LA625",
+      "source": "async def source():\n    print('unexpected body')\n    yield 1\n\nfor flavor in ['next', 'send', 'close', 'throw']:\n    gen = source()\n    step = gen.__anext__() if flavor == 'next' else gen.asend(None) if flavor == 'send' else gen.aclose() if flavor == 'close' else gen.athrow(KeyError)\n    error = ValueError(flavor)\n    try: step.throw(error)\n    except ValueError as raised: print(raised is error)\n    try: next(anext(gen))\n    except StopAsyncIteration: print('generator exhausted')\n    try: next(step)\n    except RuntimeError as reused: print(str(reused))\n",
+      "stdout": "True\ngenerator exhausted\ncannot reuse already awaited __anext__()/asend()\nTrue\ngenerator exhausted\ncannot reuse already awaited __anext__()/asend()\nTrue\ngenerator exhausted\ncannot reuse already awaited aclose()/athrow()\nTrue\ngenerator exhausted\ncannot reuse already awaited aclose()/athrow()\n"
+    },
+    {
+      "id": "async-generator-step-throw-suspended-close",
+      "stage": "LA625",
+      "source": "class Pause:\n    def __await__(self):\n        try: yield 'closing'\n        except ValueError as error: print('cleanup handled', str(error))\n\nasync def source():\n    try: yield 1\n    finally: await Pause()\n\ngen = source()\ntry: next(anext(gen))\nexcept StopIteration as ready: print(ready.value)\nstep = gen.aclose()\nprint(next(step))\ntry: step.throw(ValueError('during close'))\nexcept StopIteration as closed: print('closed', closed.args)\ntry: next(anext(gen))\nexcept StopAsyncIteration: print('exhausted')\n",
+      "stdout": "1\nclosing\ncleanup handled during close\nclosed ()\nexhausted\n"
     }
   ]
 }

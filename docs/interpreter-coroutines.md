@@ -78,8 +78,10 @@ generator, including before the step first runs. The single-exception
 constructors run as owned calls, and constructor failures enter the
 generator's exception handler. If that handler first suspends on await, later
 sends to the athrow awaitable follow the reference continuation and exhaustion
-behavior. Legacy athrow arities, throw into the step awaitable, async generator
-reflection and abandonment finalization have separate acceptance.
+behavior. Single-exception `throw(error)` on a step can forward through its
+pending await or inject from an enclosing coroutine. Legacy throw arities,
+malformed pending throw operands, async generator reflection and abandonment
+finalization have separate acceptance.
 
 The two-argument `anext(iterator, default)` calls `__anext__` immediately.
 Awaiting its wrapper drives an owned native coroutine and returns the same
