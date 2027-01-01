@@ -11,7 +11,7 @@ import {NATIVE_SUBCLASS_BASES, CONTAINER_METHODS, CONTAINER_METHOD_NAMES, ASYNC_
 import {ARITHMETIC_SLOTS, ORDERING_SLOTS, CLASS_PROTOCOL_NAMES, NATIVE_PROTOCOL_KEYS, allowsClassSpecial} from "./class-policy.mjs";
 import {VALUE_LIMITS, REAL_FORMAT_PRESENTATIONS, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES, syntaxLocationSuffix} from "./values.mjs";
 import {RegistryError} from "./module-registry.mjs";
-import {ModuleValue, FrameValue, FrameLocalsValue, Environment, SOURCE_BUILTINS, environmentCell, GeneratorValue, CoroutineValue, CoroutineIteratorValue, AnextAwaitableValue, AsyncGeneratorValue, AsyncGeneratorAwaitableValue, SuspendedFunctionValue, FunctionValue, CallArguments, Cell, CodeValue, SuperValue, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_GROUP_TYPES, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, NamespaceLookupRequest, InstanceValue, BoundMethodValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
+import {ModuleValue, FrameValue, FrameLocalsValue, Environment, SOURCE_BUILTINS, environmentCell, GeneratorValue, CoroutineValue, CoroutineIteratorValue, AnextAwaitableValue, AsyncGeneratorValue, AsyncGeneratorAwaitableValue, SuspendedFunctionValue, inlineComprehension, FunctionValue, CallArguments, Cell, CodeValue, SuperValue, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_GROUP_TYPES, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, NamespaceLookupRequest, InstanceValue, BoundMethodValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
 import {completion as continuation, completionRoots, callTask, constructTask, unaryTask, valueTask, itemTask, attributeTask, instanceTask, subclassTask, sliceTask, containsTask, compareTask, dictionaryTask, dictionaryBuildTask, namespaceCreateTask, hierarchyTask, arithmeticTask, numericTask, consumeTask, operationRoots} from "./operations.mjs";
 
 export class Raised { constructor(value) { this.value = value; } }
@@ -1698,6 +1698,35 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (fn.blocks.some(block => block.instructions.some(([op]) => ["yield", "yield-from"].includes(op)))) return GeneratorValue;
     return null;
   };
+  const makeSuspended = (type, callable, bindings, site) => {
+    const depth = moduleContext?.coroutineOriginDepth ?? 0;
+    if (type !== CoroutineValue || depth === 0 || inlineComprehension(callable.pool.code.functions[callable.index]))
+      return allocate(type, callable, bindings);
+    const entries = [];
+    let frame = state.frames.at(-1), location = site?.location;
+    while (frame && entries.length < depth) {
+      charge(1);
+      location ??= frame.currentSite;
+      // Eager comprehensions use their enclosing source frame's name and
+      // the original instruction's line.
+      frame = visibleFrame(frame);
+      if (location) {
+        const filename = values.string(Array.from(location.filename, char => char.codePointAt(0)));
+        state.temporaries.push(filename);
+        const line = values.int(BigInt(location.span[0]));
+        const name = values.string(Array.from(frame.fn.name, char => char.codePointAt(0)));
+        state.temporaries.push(name);
+        const entry = values.tuple([filename, line, name]);
+        state.temporaries.push(entry);
+        entries.push(entry);
+      }
+      frame = frame.parent;
+      location = null;
+    }
+    const origin = values.tuple(entries);
+    state.temporaries.push(origin);
+    return allocate(CoroutineValue, callable, bindings, origin);
+  };
   const functionEnter = (record, site) => {
     const bindings = new Map(record.keys.map((key, i) => [key, record.items[i]]));
     const fn = record.receiver.pool.code.functions[record.receiver.index], missing = fn.params.kwonly.filter(name => !bindings.has(name));
@@ -1706,7 +1735,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       python("TypeError", fn.qualname + "() missing " + missing.length + " required keyword-only argument" + (missing.length === 1 ? "" : "s") + ": " + names);
     }
     const suspended = suspendedType(fn);
-    if (suspended) return valueTask(allocate(suspended, record.receiver, bindings), site, record.after);
+    if (suspended) return valueTask(makeSuspended(suspended, record.receiver, bindings, site), site, record.after);
     enter(record.receiver, bindings, site, record.after); return null;
   };
   const functionDefaultsNext = (record, site) => {
@@ -1943,7 +1972,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       } else if (completion.kind === "subclass-result") value = completion.receiver;
       else if (completion.kind === "item-result") value = null;
       else if (completion.kind === "index-result") {
-        const type = completion.after?.kind === "text-affix-bound" ? classes.typeOf(value).name : null;
+        const type = ["text-affix-bound", "coroutine-origin-depth"].includes(completion.after?.kind) ? classes.typeOf(value).name : null;
         value = classes.payload(value);
         if (typeof value !== "bigint" && typeof value !== "boolean")
           python("TypeError", type === null ? "__index__ returned a non-integer value" : "__index__ returned non-int (type " + type + ")");
@@ -3079,6 +3108,13 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         block(frame, task.body);
       }
       return null;
+    }
+    if (completion?.kind === "coroutine-origin-depth") {
+      if (value < -2147483648n || value > 2147483647n)
+        python("OverflowError", "Python int too large to convert to C int");
+      if (value < 0n) python("ValueError", "depth must be >= 0");
+      moduleContext.coroutineOriginDepth = Number(value);
+      return valueTask(null, site, completion.after);
     }
     if (completion?.kind === "index-key") return itemTask(completion.receiver, value, site, completion.after, completion.depth, completion.operation, completion.item);
     if (completion?.kind === "slice-index") {
@@ -4358,16 +4394,18 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             continue;
           }
           if (operation === "index") {
-            const sliceError = completion?.kind === "text-affix-bound" ?
-              "slice indices must be integers or None or have an __index__ method" : null;
+            const indexError = completion?.kind === "text-affix-bound" ?
+              "slice indices must be integers or None or have an __index__ method" :
+              completion?.kind === "coroutine-origin-depth" ?
+                "'" + classes.typeOf(value).name + "' object cannot be interpreted as an integer" : null;
             if (!userProtocol(value)) {
-              if (typeof value !== "bigint" && typeof value !== "boolean") python("TypeError", sliceError ?? "An integer index is required");
+              if (typeof value !== "bigint" && typeof value !== "boolean") python("TypeError", indexError ?? "An integer index is required");
               task = deliver(typeof value === "boolean" ? values.int(BigInt(value)) : value, completion, site); continue;
             }
             charge(1);
             if (++depth > maxDepth) python("RecursionError", "maximum implicit index dispatch depth exceeded");
             const plan = classes.special(value, "__index__");
-            if (!plan) python("TypeError", sliceError ?? "Instance has no integer-index type slot");
+            if (!plan) python("TypeError", indexError ?? "Instance has no integer-index type slot");
             const finish = continuation("index-result", {receiver: value, after: completion});
             if (plan.kind === "value") task = callTask(plan.value, [], [], [], site, finish, depth);
             else task = callTask(plan.callable, plan.args, [], [], site,
@@ -4535,7 +4573,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           const suspended = suspendedType(callable.pool.code.functions[callable.index]);
           if (suspended) {
-            task = deliver(allocate(suspended, callable, bindings), completion, site); continue;
+            task = deliver(makeSuspended(suspended, callable, bindings, site), completion, site); continue;
           }
           enter(callable, bindings, site, completion); return;
         }
@@ -5600,6 +5638,25 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             const receiver = args[0];
             task = callTask(receiver.annotator, [], [], [], site,
               continuation("function-annotation-result", {receiver, after: completion}), depth);
+            continue;
+          }
+          if (callable.name === "get_coroutine_origin_tracking_depth") {
+            if (keywords.length) python("TypeError", "sys.get_coroutine_origin_tracking_depth() takes no keyword arguments");
+            if (args.length) python("TypeError", "sys.get_coroutine_origin_tracking_depth() takes no arguments (" + args.length + " given)");
+            task = valueTask(values.int(BigInt(moduleContext.coroutineOriginDepth)), site, completion); continue;
+          }
+          if (callable.name === "set_coroutine_origin_tracking_depth") {
+            const count = args.length + keywords.length;
+            const label = "set_coroutine_origin_tracking_depth() ";
+            if (keywords.length > 1) python("TypeError", label + "takes at most 1 keyword argument (" + keywords.length + " given)");
+            if (count > 1) python("TypeError", label + "takes at most 1 argument (" + count + " given)");
+            if (!args.length && keywords[0] !== "depth")
+              python("TypeError", label + "missing required argument 'depth' (pos 1)");
+            const item = args.length ? args[0] : keywordValues[0], payload = classes.payload(item);
+            const after = continuation("coroutine-origin-depth", {after: completion});
+            if (typeof payload === "bigint" || typeof payload === "boolean")
+              task = deliver(typeof payload === "boolean" ? values.int(BigInt(payload)) : payload, after, site);
+            else task = unaryTask("index", item, site, after, depth);
             continue;
           }
           if (callable.name === "_annotationlib_globals") {

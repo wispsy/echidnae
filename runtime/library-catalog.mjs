@@ -48,6 +48,28 @@ export const LIBRARY_CATALOG = {
     "id": "core-only/1",
     "modules": []
   },
+  "coroutine-origin/1": {
+    "fingerprint": "db8c754a8c718591400fa61ffcbf9cb87951faba4d6d000451dd8c639635ce95",
+    "id": "coroutine-origin/1",
+    "language_profile": "classes-source/1",
+    "modules": [
+      {
+        "imports": [],
+        "name": "sys",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/sys.py",
+          "sha256": "411112573334a2fe10ff14750bfd2e9b09cd6069416c4beb5870c9cc1c909a6e",
+          "size_bytes": 226
+        }
+      }
+    ]
+  },
   "dataclass-records/1": {
     "fingerprint": "eaf7fc9d9df1faf3821957c1b2492e692e3cb537cb9d0803d4ca9a56555bc0ff",
     "id": "dataclass-records/1",

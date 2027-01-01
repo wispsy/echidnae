@@ -21,7 +21,7 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def smoke(require_installed=False, containers=False, exceptions=False, syntax_errors=False, tracebacks=False,
           traceback_descriptors=False, traceback_chains=False, *, async_iteration=False, delegated_throw=False,
-          exception_groups=False):
+          exception_groups=False, coroutine_origins=False):
     package = Path(echidnae.python.__file__).resolve()
     if require_installed:
         assert not package.is_relative_to(ROOT), 'This check requires an isolated installed distribution.'
@@ -31,6 +31,8 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
         feature = 'traceback-chains'
     if async_iteration:
         feature = 'coroutines'
+    if coroutine_origins:
+        feature = 'coroutine-origins'
     if delegated_throw:
         feature = 'generators'
     if exception_groups:
@@ -38,11 +40,15 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
     corpus_path = ROOT / f'tests/fixtures/interpreter/{feature}.json'
     corpus = json.loads(corpus_path.read_bytes())
     example = (ROOT / ('examples/interpreter_generated_syntax.py' if syntax_errors else 'examples/interpreter_native_exceptions.py' if exceptions else 'examples/interpreter_containers.py' if containers else 'examples/interpreter_object_integration.py')).read_text(encoding='utf-8')
+    library = {} if containers or exceptions or syntax_errors else {'library_profile': 'operator/1'}
+    if coroutine_origins:
+        example = corpus['cases'][0]['source']
+        library = {'library_profile': corpus['library_profile']}
     records = []
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
         selected = build_interpreter(EXAMPLE.write_source(root / 'source', source=example),
-                                     read_interpreter(ROOT / 'runtime', **({} if containers or exceptions or syntax_errors else {'library_profile': 'operator/1'})),
+                                     read_interpreter(ROOT / 'runtime', **library),
                                      root / 'site/console', language_profile='classes-source/1')
         reduced = build_interpreter(EXAMPLE.write_source(root / 'reduced-source', source='print(42)\n'),
                                     read_interpreter(ROOT / 'runtime'), root / 'reduced')
@@ -74,12 +80,12 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                     context.set_offline(True)
                     page.reload()
                     ready()
-                    if async_iteration or delegated_throw or exception_groups:
+                    if async_iteration or delegated_throw or exception_groups or coroutine_origins:
                         prefixes = ('delegated-user-class-',) if delegated_throw else (
                             'async-for-', 'async-builtins-', 'async-comprehension-', 'async-generator-', 'async-coroutine-',
                         )
                         selected_cases = [case for case in corpus['cases'] if case['stage'] in corpus['implemented_stages']
-                                          and (exception_groups or case['id'].startswith(prefixes))]
+                                          and (exception_groups or coroutine_origins or case['id'].startswith(prefixes))]
                         assert selected_cases, f'Missing {feature} fixtures.'
                         for case in selected_cases:
                             run(case['source'], case['stdout'], case.get('error_type'))
@@ -97,6 +103,16 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                 f"    except* KeyError:\n        print('{marker}')\n        while True: pass",
                             )
                             checkpoint = 'exception-groups'
+                        elif coroutine_origins:
+                            suspended = next(case for case in selected_cases
+                                             if case['id'] == 'coroutine-origin-inline-await-and-depth-bound')
+                            marker = 'coroutine origin retained'
+                            busy = suspended['source'].replace(
+                                'sys.set_coroutine_origin_tracking_depth(1)',
+                                f"print('{marker}')\nwhile True: pass",
+                            )
+                            preceding = ''.join(suspended['stdout'].splitlines(keepends=True)[:2])
+                            checkpoint = 'coroutine-origins'
                         elif delegated_throw:
                             suspended = next(case for case in selected_cases if case['id'] == 'delegated-user-class-reentrant-normalization')
                             marker, preceding = 'constructor active', '1\n'
@@ -172,6 +188,9 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                             preceding = ('derive inner 1\nderive inner 1\nderive outer 1\nderive outer 2\nfirst True\n'
                                          'derive inner 1\nderive outer 1\nderive outer 1\nsecond True\nderive inner 1\n')
                             stop_restart(projection, busy, marker, preceding, 'star-subclass-offline-stop-restart')
+                        if coroutine_origins:
+                            run('import sys\nprint(sys.get_coroutine_origin_tracking_depth())', '0\n')
+                            records.append({'id': 'coroutine-origin-restart-depth', 'status': 'pass'})
                         if async_iteration:
                             defaulted = next(case for case in selected_cases
                                              if case['id'] == 'async-builtins-anext-default-suspended')
@@ -884,13 +903,15 @@ if __name__ == '__main__':
     selection.add_argument('--traceback-descriptors', action='store_true', help='Accept selected native traceback descriptors.')
     selection.add_argument('--tracebacks', action='store_true', help='Accept selected ordinary traceback metadata and note export.')
     selection.add_argument('--async-iteration', action='store_true', help='Accept owned async iteration and stop/restart offline.')
+    selection.add_argument('--coroutine-origins', action='store_true', help='Accept coroutine origin tracking and session restart offline.')
     selection.add_argument('--delegated-throw', action='store_true', help='Accept delegated generator throws and stop/restart offline.')
     selection.add_argument('--exception-groups', action='store_true', help='Accept native exception groups and stop/restart offline.')
     parser.add_argument('--report', type=Path)
     args = parser.parse_args()
     report = smoke(args.require_installed, args.containers, args.exceptions, args.syntax_errors, args.tracebacks,
                    args.traceback_descriptors, args.traceback_chains, async_iteration=args.async_iteration,
-                   delegated_throw=args.delegated_throw, exception_groups=args.exception_groups)
+                   delegated_throw=args.delegated_throw, exception_groups=args.exception_groups,
+                   coroutine_origins=args.coroutine_origins)
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')

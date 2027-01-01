@@ -1015,7 +1015,7 @@ export class ClassRuntime {
       if (name === "cr_running") return value(receiver.status === "running");
       if (name === "cr_suspended") return value(receiver.status === "suspended");
       if (name === "cr_await") return value(this.suspendedAwait(receiver));
-      if (name === "cr_origin") return value(null);
+      if (name === "cr_origin") return value(receiver.origin);
       if (ASYNC_FUNCTION_METHODS.coroutine.includes(name))
         return this.bindNamespaceDescriptor(this.nativeProtocolEntry(this.builtin("coroutine"), name).value, receiver);
       this.fail("AttributeError", "'coroutine' object has no attribute '" + name + "'");
