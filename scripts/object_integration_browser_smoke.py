@@ -355,6 +355,15 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                             )
                             stop_restart(legacy_throw, busy, marker, 'pending\n',
                                          'legacy-delegated-throw-offline-stop-restart')
+                            anext_throw = next(case for case in selected_cases
+                                               if case['id'] == 'async-builtins-anext-legacy-custom-throw-arity')
+                            marker = 'legacy anext throw active'
+                            busy = anext_throw['source'].replace(
+                                "        print('delegate', self.count, len(args), all(arg is token for arg in args))",
+                                f"        print('{marker}')\n        while True: pass",
+                            )
+                            stop_restart(anext_throw, busy, marker, 'acquire 1\n',
+                                         'legacy-anext-throw-offline-stop-restart')
                         return {'schema_version': 1, 'suite': f'interpreter-{checkpoint}-offline/1',
                                 'installed_distribution_required': require_installed, 'package_origin': str(package),
                                 'corpus_sha256': hashlib.sha256(corpus_path.read_bytes()).hexdigest(),
