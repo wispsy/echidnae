@@ -39,8 +39,8 @@ test('class imports share object identity while inherited methods retain their d
 
 test('later class stages refuse before source effects',async()=>{
   for(const source of [
-    'class A:\n def __aiter__(self,x): return 7\n',
-    'class A:\n async def __aiter__(self): return self\n',
+    'class A:\n def __del__(self): pass\n',
+    'class A:\n def __buffer__(self,flags): return self\n',
     'async def f(): yield 1\n'
   ]){
     const result=await run("print('never')\n"+source);

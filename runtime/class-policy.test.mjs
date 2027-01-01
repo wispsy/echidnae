@@ -15,7 +15,7 @@ test('shared policy is immutable and keeps metadata distinct from ordinary slot 
   assert.equal(allowsClassSpecial('__init__', 'implicit'), false);
   for (const context of ['define', 'attribute', 'mutate']) assert.equal(allowsClassSpecial('__post_init__', context), true);
   assert.equal(allowsClassSpecial('__post_init__', 'implicit'), false);
-  for (const name of ['__instancecheck__', '__subclasscheck__', '__dir__', '__length_hint__', '__format__'])
+  for (const name of ['__instancecheck__', '__subclasscheck__', '__dir__', '__length_hint__', '__format__', '__aiter__', '__anext__'])
     for (const context of ['define', 'attribute', 'mutate', 'implicit']) assert.equal(allowsClassSpecial(name, context), true);
   assert.equal(allowsClassSpecial('__module__', 'define'), true);
   assert.equal(allowsClassSpecial('__module__', 'attribute'), true);
@@ -30,7 +30,7 @@ test('shared policy is immutable and keeps metadata distinct from ordinary slot 
 
 test('source and direct class records reject unadopted protocols through the same policy', () => {
   const runtime = new ClassRuntime(), root = runtime.root();
-  for (const name of ['__aiter__', '__anext__']) {
+  for (const name of ['__del__', '__buffer__']) {
     assert.equal(allowsClassSpecial(name, 'define'), false);
     assert.throws(() => compileSource('print("never")\nclass A:\n '+name+'=None\n', profile), {code: 'UNSUPPORTED'});
     assert.throws(() => runtime.create('A', 'A', 'app', [], new Map([[name, null]]), root), {code: 'UNSUPPORTED'});
