@@ -1114,6 +1114,12 @@
       "boundary": "Await in generator-expression bodies needs the async comprehension stage."
     },
     {
+      "path": "runtime/class-values.mjs",
+      "site": "this.fail(\"UnsupportedOperationError\", \"Direct anext awaitable methods require the owned wrapper protocol.\", \"UNSUPPORTED\");",
+      "owner": "#34",
+      "boundary": "Awaiting the default wrapper is qualified. Direct iteration and bound methods require the wrapper protocol stage."
+    },
+    {
       "path": "runtime/operation-runtime.mjs",
       "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Generator and nested wrapper iterators need a separate anext ownership stage.\");",
       "owner": "#34",
