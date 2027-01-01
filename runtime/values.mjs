@@ -797,6 +797,7 @@ export class ValueRuntime {
   }
   isBinary(value) { return value instanceof BinaryValue; }
   isView(value) { return value instanceof MemoryViewValue; }
+  supportsContiguousExport(value) { return !value.released && (value.length === 1 || value.stride === 1n); }
   liveView(value) { if (value.released) this.fail("ValueError", "operation forbidden on released memoryview object"); }
   checkBufferResize(owner) {
     if (this.memory?.liveValues(MemoryViewValue).some(view => !view.released && view.owner === owner)) this.fail("BufferError", "Existing exports of data: object cannot be re-sized");
@@ -962,7 +963,7 @@ export class ValueRuntime {
     if (source === value && source.items.length)
       this.fail("BufferError", "Existing exports of data: object cannot be re-sized");
     if (source instanceof BinaryValue) this.extendBytes(value, source.items);
-    else if (source instanceof MemoryViewValue && !source.released && (source.length === 1 || source.stride === 1n))
+    else if (source instanceof MemoryViewValue && this.supportsContiguousExport(source))
       this.extendBytes(value, source.owner.items, Number(source.offset), source.length);
     else this.fail("TypeError", "can't concat " + (sourceType ?? this.typeName(source)) + " to " + valueType);
     return value;

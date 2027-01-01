@@ -5307,8 +5307,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
                 const extension = classes.payload(rest[0]);
                 if (values.isBinary(extension)) task = valueTask(values.extendBytes(receiver, extension.items), site, completion);
                 else if (values.isView(extension)) {
-                  values.liveView(extension);
-                  if (extension.length > 1 && extension.stride !== 1n)
+                  if (!values.supportsContiguousExport(extension))
                     python("TypeError", "can't set bytearray slice from memoryview");
                   task = valueTask(values.extendBytes(receiver, extension.owner.items, Number(extension.offset), extension.length), site, completion);
                 } else if (values.isString(rest[0])) {
