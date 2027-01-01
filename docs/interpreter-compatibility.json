@@ -1651,8 +1651,8 @@
     {
       "id": "async-language",
       "status": "partial",
-      "scope": "Classes-source/1 creates owned coroutines with deferred bodies, ordinary argument binding and closures, explicit send and close, and result and exception transport. Native coroutine delegation and a selected owned __await__ iterator preserve suspension, result values, errors and explicit close. Selected async context managers await both hooks and preserve exception suppression. Bounded async for drives owned iterators with type-level hooks, suspension and StopAsyncIteration. The aiter and one-argument anext builtins call the owned iterator protocol. Eager comprehensions inside async functions can await in elements, filters and iterables, and mix synchronous and asynchronous iteration clauses. Native async generators support owned next and asend awaitables, single-exception athrow and awaitable throw, exhaustion, and explicit close with awaited cleanup. Async generator expressions acquire their first iterator eagerly and drive selected explicit and implicit async bodies.",
-      "gaps": "Explicit await in generator expressions outside async functions, legacy athrow and awaitable throw arities, malformed pending throw operands, async generator and coroutine reflection, abandonment finalization, generator-based default await iterators, loop scheduling and awaited host capabilities have separate gates.",
+      "scope": "Classes-source/1 creates owned coroutines with deferred bodies, ordinary argument binding and closures, explicit send and close, and result and exception transport. Native coroutine delegation and a selected owned __await__ iterator preserve suspension, result values, errors and explicit close. Selected async context managers await both hooks and preserve exception suppression. Bounded async for drives owned iterators with type-level hooks, suspension and StopAsyncIteration. The aiter and one-argument anext builtins call the owned iterator protocol. Eager comprehensions inside async functions can await in elements, filters and iterables, and mix synchronous and asynchronous iteration clauses. Native async generators support owned next and asend awaitables, single-exception athrow and awaitable throw, exhaustion, and explicit close with awaited cleanup. Async generator expressions acquire their first iterator eagerly and drive selected explicit and implicit async bodies. Async generator instances expose owned frame, code, await and state fields and writable names. Coroutine instances expose code, await and state fields, default origin and writable names. Native coroutine __await__ returns an owned iterator sharing the coroutine lifecycle.",
+      "gaps": "Explicit await in generator expressions outside async functions, legacy athrow and awaitable throw arities, malformed pending throw operands, async generator and coroutine type descriptors, coroutine frame and tracked origin reflection, abandonment finalization, generator-based default await iterators, loop scheduling and awaited host capabilities have separate gates.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -1692,7 +1692,16 @@
         "tests/fixtures/interpreter/coroutines.json:async-generator-athrow-instance-and-await",
         "tests/fixtures/interpreter/coroutines.json:async-generator-athrow-class-constructor",
         "tests/fixtures/interpreter/coroutines.json:async-generator-step-throw-delegates",
-        "tests/fixtures/interpreter/coroutines.json:async-generator-step-throw-from-coroutine"
+        "tests/fixtures/interpreter/coroutines.json:async-generator-step-throw-from-coroutine",
+        "tests/fixtures/interpreter/coroutines.json:async-generator-reflection-frame-lifecycle",
+        "tests/fixtures/interpreter/coroutines.json:async-generator-reflection-native-await-identity",
+        "tests/fixtures/interpreter/coroutines.json:async-generator-reflection-name-mutation",
+        "tests/fixtures/interpreter/coroutines.json:async-coroutine-reflection-lifecycle",
+        "tests/fixtures/interpreter/coroutines.json:async-coroutine-reflection-nested-comprehension",
+        "tests/fixtures/interpreter/coroutines.json:async-coroutine-reflection-default-wrapper",
+        "tests/fixtures/interpreter/coroutines.json:async-coroutine-wrapper-direct",
+        "tests/fixtures/interpreter/coroutines.json:async-coroutine-wrapper-custom-await",
+        "tests/fixtures/interpreter/coroutines.json:async-coroutine-wrapper-yield-from-and-for"
       ]
     },
     {
