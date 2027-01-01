@@ -1366,11 +1366,12 @@ export class ValueRuntime {
     }
     return null;
   }
-  checkConstructionHint(value) {
+  checkConstructionHint(value, bytearray = false) {
     const range = value instanceof IteratorValue && value.value instanceof RangeValue ? value.value : value;
     if (!(range instanceof RangeValue)) return;
     const length = value instanceof IteratorValue ? value.exhausted ? 0n : range.length - value.index : range.length;
-    if (length > 9223372036854775807n) this.fail("OverflowError", "Python int too large to convert to length hint");
+    if (length > 9223372036854775807n)
+      this.fail("OverflowError", "Python int too large to convert to " + (bytearray ? "C ssize_t" : "length hint"));
   }
   emptyConstructionHint(value) {
     if (value instanceof IteratorValue) {

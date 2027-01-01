@@ -1272,6 +1272,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     state.temporaries = operationRoots(task); return task;
   };
   const hintCount = (value, site, after) => {
+    // Bytearray extension consumes incrementally and does not reserve space for an advisory hint.
+    if (after?.kind === "consume-hinted" && after.name === "bytearray") return valueTask(null, site, after);
     if (value > BigInt(VALUE_LIMITS.items)) hard("BUDGET", "ExecutionLimitError", "Iterable length hint exceeds the sequence budget.");
     if (after?.kind === "consume-hinted" && after.result.sortMutated === false)
       return valueTask(value === 0n, site, after);
@@ -1296,7 +1298,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (protocolProxyOwner(receiver))
       return unaryTask("len", receiver, site, continuation("hint-length", record), depth);
     if (!userProtocol(receiver)) {
-      values.checkConstructionHint(receiver);
+      values.checkConstructionHint(receiver, after?.kind === "consume-hinted" && after.name === "bytearray");
       return valueTask(watchSort ? values.emptyConstructionHint(receiver) : null, site, after);
     }
     return classes.hasSlot(classes.checkingType(receiver), "__len__") ?
@@ -1908,6 +1910,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         return valueTask(null, site, continuation("dict-update-pairs", current));
       if (current.kind === "dict-update-pair-iter" && isException(value, "TypeError"))
         return valueTask(null, site, continuation("dict-update-pair-invalid", current));
+      if (current.kind === "consume-iter" && current.after?.kind === "bytearray-extend" && isException(value, "TypeError"))
+        return unaryTask("bytearray-extend-invalid", current.receiver, site, current.after.after);
       if (current.kind === "text-join-iter" && isException(value, "TypeError"))
         return valueTask(null, site, continuation("text-join-invalid", {after: current.after}));
       if (current.kind === "match-class" && isException(value, "AttributeError")) {
@@ -3011,7 +3015,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       consumeNext(completion.name, value, completion.result, site, completion.after, completion.depth);
     if (completion?.kind === "consume-hinted") {
       // A positive or default hint can allocate during a sort even if the iterator yields nothing.
-      if (value !== true) values.markListGrowth(completion.result);
+      if (completion.name === "list" && value !== true) values.markListGrowth(completion.result);
       return consumeNext(completion.name, completion.receiver, completion.result, site, completion.after, completion.depth);
     }
     if (completion?.kind === "consume-next") {
@@ -4187,7 +4191,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             ["set", "frozenset"].includes(name) ? values.newSet(name === "frozenset") : null);
           state.temporaries.push(result);
           task = unaryTask("iter", receiver, site, continuation("consume-iter", {name, receiver, result,
-            hinted: name === "list", after: completion, depth}), depth);
+            hinted: name === "list" || completion?.kind === "bytearray-extend", after: completion, depth}), depth);
           continue;
         }
         if (task.kind === "numeric") {
@@ -4504,6 +4508,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               continue;
             }
           }
+          if (operation === "bytearray-extend-invalid")
+            python("TypeError", "can't extend bytearray with " + classes.checkingType(value).name);
           if (operation === "vars-missing") python("TypeError", "vars() argument must have a __dict__ attribute");
           if (operation === "property-name-missing") python("AttributeError", "'property' object has no attribute '__name__'");
           if (["hash", "hash-unhashable"].includes(operation)) {
@@ -4590,7 +4596,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           if (operation === "index") {
             const indexError = completion?.kind === "text-affix-bound" ?
               "slice indices must be integers or None or have an __index__ method" :
-              EXACT_INDEX_COMPLETIONS.has(completion?.kind) ?
+              (EXACT_INDEX_COMPLETIONS.has(completion?.kind) ||
+               completion?.kind === "consume-byte" && completion.after?.kind === "bytearray-extend") ?
                 "'" + classes.typeOf(value).name + "' object cannot be interpreted as an integer" : null;
             if (!userProtocol(value)) {
               if (typeof value !== "bigint" && typeof value !== "boolean") python("TypeError", indexError ?? "An integer index is required");
@@ -5093,12 +5100,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
                   if (extension.length > 1 && extension.stride !== 1n)
                     python("TypeError", "can't set bytearray slice from memoryview");
                   task = valueTask(values.extendBytes(receiver, extension.owner.items, Number(extension.offset), extension.length), site, completion);
-                } else if (extension === rest[0] && (values.isList(extension) || values.isSequenceType(extension, "tuple"))) {
-                  task = consumeTask("bytearray", extension, site,
-                    continuation("bytearray-extend", {receiver: original, after: completion}), depth);
-                } else if (values.isString(extension))
+                } else if (values.isString(rest[0])) {
                   python("TypeError", "expected iterable of integers; got: 'str'");
-                else hard("UNSUPPORTED", "UnsupportedOperationError", "This bytearray extension requires a later iterable stage.");
+                } else {
+                  task = consumeTask("bytearray", rest[0], site,
+                    continuation("bytearray-extend", {receiver: original, after: completion}), depth);
+                }
                 continue;
               }
               if (nativeName === "pop" && rest.length > 1)
