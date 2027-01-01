@@ -106,6 +106,18 @@
       "stage": "LA558",
       "source": "class Turn:\n    def __await__(self):\n        try:\n            return (yield 'paused')\n        finally:\n            print('await cleanup')\n\nclass Stream:\n    def __aiter__(self):\n        return self\n\n    async def __anext__(self):\n        try:\n            return await Turn()\n        finally:\n            print('next cleanup')\n\nasync def read():\n    try:\n        async for item in Stream():\n            return item\n    finally:\n        print('loop cleanup')\n\npending = read()\nprint(pending.send(None))\ntry:\n    pending.send('received')\nexcept StopIteration as done:\n    print(done.value)\npending = read()\nprint(pending.send(None))\nprint(pending.close())\n",
       "stdout": "paused\nawait cleanup\nnext cleanup\nloop cleanup\nreceived\npaused\nawait cleanup\nnext cleanup\nloop cleanup\nNone\n"
+    },
+    {
+      "id": "async-builtins-owned-results",
+      "stage": "LA561",
+      "source": "events = []\n\nclass Stream:\n    def __aiter__(self):\n        events.append('iter')\n        return self\n\n    async def __anext__(self):\n        events.append('next')\n        return token\n\ntoken = []\nstream = Stream()\nstream.__aiter__ = None\nstream.__anext__ = None\nprint(aiter(stream) is stream, events)\npending = anext(stream)\nprint(type(pending).__name__, events)\ntry:\n    pending.send(None)\nexcept StopIteration as result:\n    print(result.value is token, events)\n\nclass Raw:\n    def __anext__(self):\n        return token\n\nprint(anext(Raw()) is token)\n",
+      "stdout": "True ['iter']\ncoroutine ['iter']\nTrue ['iter', 'next']\nTrue\n"
+    },
+    {
+      "id": "async-builtins-argument-errors",
+      "stage": "LA561",
+      "source": "class Bad:\n    def __aiter__(self):\n        return 7\n\nfor call in (\n    lambda: aiter(), lambda: aiter(1, 2), lambda: aiter(obj=1),\n    lambda: aiter(1), lambda: aiter(Bad()),\n    lambda: anext(), lambda: anext(1, 2, 3), lambda: anext(iterator=1),\n    lambda: anext(1),\n):\n    try:\n        call()\n    except TypeError as error:\n        print(str(error))\n",
+      "stdout": "aiter() takes exactly one argument (0 given)\naiter() takes exactly one argument (2 given)\naiter() takes no keyword arguments\n'int' object is not an async iterable\naiter() returned not an async iterator of type 'int'\nanext expected at least 1 argument, got 0\nanext expected at most 2 arguments, got 3\nanext() takes no keyword arguments\n'int' object is not an async iterator\n"
     }
   ]
 }
