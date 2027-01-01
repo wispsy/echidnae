@@ -87,11 +87,13 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                 assert page.locator('#diagnostic').inner_text().splitlines() == expected, case['id']
                             records.append({'id': case['id'], 'status': 'pass'})
                         if exception_groups:
-                            suspended = next(case for case in selected_cases if case['id'] == 'single-star-group-remainder-and-finally')
-                            marker, preceding = 'group handler active', ''
-                            busy = ("try:\n    raise ExceptionGroup('group', [ValueError('leaf'), TypeError('rest')])\n"
-                                    "except* ValueError as selected:\n"
-                                    f"    print('{marker}')\n    while True: pass\n")
+                            suspended = next(case for case in selected_cases
+                                             if case['id'] == 'multiple-star-reraised-shape-and-new-order')
+                            marker, preceding = 'later group handler active', ''
+                            busy = suspended['source'].replace(
+                                '    except* KeyError:\n        raise',
+                                f"    except* KeyError:\n        print('{marker}')\n        while True: pass",
+                            )
                             checkpoint = 'exception-groups'
                         elif delegated_throw:
                             suspended = next(case for case in selected_cases if case['id'] == 'delegated-user-class-reentrant-normalization')
