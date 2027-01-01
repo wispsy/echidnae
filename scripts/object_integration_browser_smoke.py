@@ -226,6 +226,14 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                 f"            print('{marker}')\n            while True: pass",
                             )
                             stop_restart(comprehension, busy, marker, 'item 1\nitem 2\n', 'await-comprehension-offline-stop-restart')
+                            async_clause = next(case for case in selected_cases
+                                                if case['id'] == 'async-comprehension-for-suspended-next')
+                            marker = 'comprehension next active'
+                            busy = async_clause['source'].replace(
+                                "            return (yield 'waiting for next')",
+                                f"            print('{marker}')\n            while True: pass",
+                            )
+                            stop_restart(async_clause, busy, marker, 'item 10\n', 'async-clause-offline-stop-restart')
                         return {'schema_version': 1, 'suite': f'interpreter-{checkpoint}-offline/1',
                                 'installed_distribution_required': require_installed, 'package_origin': str(package),
                                 'corpus_sha256': hashlib.sha256(corpus_path.read_bytes()).hexdigest(),

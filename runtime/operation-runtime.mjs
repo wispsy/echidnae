@@ -3011,7 +3011,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     }
     if (completion?.kind === "next-default") return valueTask(value, site, completion.after);
     if (completion?.kind === "aiter-result") {
-      requireAsyncIterator(value, false);
+      requireAsyncIterator(value, completion.forLoop);
       return valueTask(value, site, completion.after);
     }
     if (completion?.kind === "async-for-await") { awaitForItem(value, site); return null; }

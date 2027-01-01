@@ -49,8 +49,12 @@ their elements, filters and iterables. The first iterable is evaluated in the
 enclosing scope. Subsequent clauses and nested comprehensions preserve their
 own iteration bindings and suspend on the same owned execution path. The
 reference cases cover evaluation order, retained results, closing a suspended
-await and the source coroutine's traceback and exception handlers. Async `for`
-clauses and async generator expressions are separate stages.
+await and the source coroutine's traceback and exception handlers. Eager
+displays also accept `async for` clauses mixed with ordinary clauses. The first
+iterator is acquired before entering the comprehension's iteration bindings.
+Async clauses share the async-for protocol, including awaiting next results,
+unpacking the target and ending on `StopAsyncIteration` from the next operation.
+Async generator expressions and generators are separate stages.
 
 The two-argument `anext(iterator, default)` calls `__anext__` immediately.
 Awaiting its wrapper drives an owned native coroutine and returns the same

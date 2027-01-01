@@ -938,10 +938,11 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
             task.phase = "test"; block(frame, task.test); return;
           }
           if (task.asynchronous) {
-            if (task.phase === "iterable") {
+            if (task.phase === "iterable" && !task.acquired) {
               task.phase = "async-acquire";
               dispatch(unaryTask("async-iter", signal.value, task.site, continuation("async-for-iter")));
             } else {
+              if (task.phase === "iterable") task.iterator = signal.value;
               task.phase = "async-next";
               dispatch(unaryTask("async-next", task.iterator, task.site, continuation("async-for-await")));
             }
@@ -1512,8 +1513,8 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       } else if (op === "if") dispatch(unaryTask("truth", stack.pop(), summary(frame, cursor),
         continuation("condition", {control: "if", body: arg, otherwise: extra})));
       else if (op === "while") { frame.tasks.push({type: "while", phase: "test", test: arg, body: extra, otherwise: fourth, site: summary(frame, cursor)}); block(frame, arg); }
-      else if (["for", "for-iterator", "async-for"].includes(op)) {
-        frame.tasks.push({type: "for", acquired: op === "for-iterator", asynchronous: op === "async-for",
+      else if (["for", "for-iterator", "async-for", "async-for-iterator"].includes(op)) {
+        frame.tasks.push({type: "for", acquired: op.endsWith("-iterator"), asynchronous: op.startsWith("async-"),
           phase: "iterable", target: arg, body: fourth, otherwise: fifth, iterator: null, site: summary(frame, cursor)});
         block(frame, extra);
       }
@@ -1649,6 +1650,8 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
           frame.pool.code.version === 5 && values.dictionaryNeedsProtocol(stack.at(-2), stack.at(-1)))) {
         const key = stack.pop(); dispatch(itemTask(stack.pop(), key, summary(frame, cursor)));
       }
+      else if (op === "async-iter")
+        dispatch(unaryTask(op, stack.pop(), summary(frame, cursor), continuation("aiter-result", {forLoop: true})));
       else if (["truth", "not", "len", "negative", "positive", "invert", "iter", "next"].includes(op))
         dispatch(unaryTask(op, stack.pop(), summary(frame, cursor)));
       else if (op === "contains" && (frame.pool.code.version === 5 || stack.at(-1) instanceof GeneratorValue || stack.at(-1) instanceof DictionaryViewValue || stack.at(-1) instanceof ProtocolIteratorValue) &&

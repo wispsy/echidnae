@@ -20,10 +20,21 @@ test('verified coroutine metadata cannot mark a class, module, or generator', ()
 });
 
 test('async for bytecode requires a coroutine owner', () => {
-  const source = 'async def consume(items):\n    async for item in items:\n        pass\n';
-  const program = structuredClone(compileSource(source, {languageProfile}).program);
-  delete program.functions[1].coroutine;
-  assert.throws(() => verifyFunctions(program), {message: 'Async for requires coroutine bytecode.'});
+  for (const [body, owner] of [
+    ['async for item in items:\n        pass', 'consume'],
+    ['return [item async for item in items]', '<listcomp>'],
+  ]) {
+    const source = 'async def consume(items):\n    ' + body + '\n';
+    const program = structuredClone(compileSource(source, {languageProfile}).program);
+    delete program.functions.find(fn => fn.name === owner).coroutine;
+    assert.throws(() => verifyFunctions(program), {message: 'Async for requires coroutine bytecode.'});
+  }
+});
+
+test('async generator expressions remain a separate source boundary', () => {
+  for (const source of ['(item async for item in items)', '([item async for item in items] for items in batches)']) {
+    assert.throws(() => compileSource(source, {languageProfile}), {code: 'UNSUPPORTED'});
+  }
 });
 
 test('coroutine allocation and execution use the owning arena and work budget', async () => {
