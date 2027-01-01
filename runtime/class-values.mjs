@@ -12,6 +12,11 @@ export const CONTAINER_METHODS = Object.freeze({
   dict: Object.freeze(["get", "setdefault", "pop", "keys", "values", "items", "copy", "clear", "popitem", "update"]),
   str: Object.freeze(["strip", "lstrip", "rstrip", "find", "replace", "split", "join", "format", "format_map", "startswith", "endswith"]),
 });
+export const ASYNC_FUNCTION_METHODS = Object.freeze({
+  __proto__: null,
+  coroutine: Object.freeze(["__await__", "send", "throw", "close"]),
+  async_generator: Object.freeze(["__aiter__", "__anext__", "asend", "athrow", "aclose"]),
+});
 export const CONTAINER_METHOD_NAMES = new Set(Object.values(CONTAINER_METHODS).flat());
 export const CLASS_LIMITS = Object.freeze({bases: 16, mro: 64, attributes: 128, name: 256});
 const ABC_NATIVE_TYPES = Object.freeze({
@@ -969,7 +974,9 @@ export class ClassRuntime {
       return {kind: "call", callable: this.builtin("native-method-qualname"), args: [receiver]};
     if (receiver instanceof BoundMethodValue && !receiver.pythonMethod && receiver.callable instanceof BuiltinValue && (NATIVE_CHECK_METHODS.has(receiver.callable.name) || ["type.mro", "type.__dir__"].includes(receiver.callable.name)) && ["__name__", "__qualname__"].includes(name))
       return value(this.values.string(Array.from((name === "__qualname__" ? (receiver.receiver.qualname ?? receiver.receiver.name) + "." : "") + receiver.callable.name.slice("type.".length), char => char.codePointAt(0))));
-    if (receiver instanceof BoundMethodValue && !receiver.pythonMethod && receiver.callable instanceof BuiltinValue && NATIVE_PROPERTY_METHODS.has(receiver.callable.name)) {
+    if (receiver instanceof BoundMethodValue && !receiver.pythonMethod && receiver.callable instanceof BuiltinValue &&
+        (NATIVE_PROPERTY_METHODS.has(receiver.callable.name) ||
+         ASYNC_FUNCTION_METHODS[receiver.callable.nativeOwner?.name]?.includes(receiver.callable.nativeKey))) {
       if (name === "__class__") return value(this.typeOf(receiver));
       if (["__name__", "__qualname__"].includes(name)) return this.read(receiver.callable, name);
     }
@@ -984,7 +991,10 @@ export class ClassRuntime {
     }
     if (receiver instanceof FunctionValue && name === "__class__") return value(this.builtin("function"));
     if (receiver instanceof AsyncGeneratorValue) {
-      if (["__aiter__", "__anext__", "asend", "athrow", "aclose"].includes(name)) return value(this.make(ValueMethod, receiver, name));
+      if (name === "__class__") return value(this.builtin("async_generator"));
+      if (name === "__doc__") return value(null);
+      if (ASYNC_FUNCTION_METHODS.async_generator.includes(name))
+        return this.bindNamespaceDescriptor(this.nativeProtocolEntry(this.builtin("async_generator"), name).value, receiver);
       if (name === "ag_code") return value(this.codeObject(receiver.pool, receiver.index));
       if (name === "ag_frame") return {kind: "call", callable: this.builtin("generator-frame"), args: [receiver]};
       if (name === "ag_running") return value(receiver.runningAsync);
@@ -999,12 +1009,15 @@ export class ClassRuntime {
       return value(this.make(ValueMethod, receiver, name));
     if (receiver instanceof CoroutineValue) {
       if (name === "__class__") return value(this.builtin("coroutine"));
+      if (name === "__doc__") return value(null);
       if (name === "cr_code") return value(this.codeObject(receiver.pool, receiver.index));
+      if (name === "cr_frame") return {kind: "call", callable: this.builtin("generator-frame"), args: [receiver]};
       if (name === "cr_running") return value(receiver.status === "running");
       if (name === "cr_suspended") return value(receiver.status === "suspended");
       if (name === "cr_await") return value(this.suspendedAwait(receiver));
-      if (name === "cr_origin") return value(null);
-      if (["__await__", "send", "throw", "close"].includes(name)) return value(this.make(ValueMethod, receiver, name));
+      if (name === "cr_origin") return value(receiver.origin);
+      if (ASYNC_FUNCTION_METHODS.coroutine.includes(name))
+        return this.bindNamespaceDescriptor(this.nativeProtocolEntry(this.builtin("coroutine"), name).value, receiver);
       this.fail("AttributeError", "'coroutine' object has no attribute '" + name + "'");
     }
     if (receiver instanceof GeneratorValue) {
@@ -1296,7 +1309,7 @@ export class ClassRuntime {
     }
     if (receiver instanceof CoroutineValue) {
       if (name === "cr_origin") this.fail("AttributeError", "readonly attribute");
-      if (["cr_suspended", "cr_running", "cr_await", "cr_code"].includes(name))
+      if (["cr_suspended", "cr_running", "cr_await", "cr_code", "cr_frame"].includes(name))
         this.fail("AttributeError", "attribute '" + name + "' of 'coroutine' objects is not writable");
     }
     if (receiver instanceof GeneratorValue)
@@ -1417,8 +1430,9 @@ export class ClassRuntime {
     if (["str", "bytes", "bytearray"].includes(owner) && ["__mod__", "__rmod__"].includes(key)) return "#127";
     if (["__repr__", "__str__", "__format__"].includes(key)) return "#127";
     if (["__reduce__", "__reduce_ex__", "__getstate__", "__sizeof__"].includes(key)) return "#126";
-    if (Object.hasOwn(EXCEPTIONS, owner)) return "#124";
+    if (Object.hasOwn(EXCEPTIONS, owner) || owner === "traceback" && key === "__new__") return "#124";
     if (["reversed", "list_reverseiterator", "map", "filter", "enumerate", "zip"].includes(owner)) return "#116";
+    if (["coroutine", "async_generator"].includes(owner)) return "#34";
     if (owner === "generator" || owner.endsWith("iterator")) return key.startsWith("__") ? "O90" : "#120";
     if (["int", "bool", "float", "complex"].includes(owner)) return key === "__new__" ? "O85" : key.startsWith("__") ? "O90" : "#184";
     if (["str", "list", "tuple", "dict", "range", "slice"].includes(owner)) return key === "__new__" || key === "__init__" ? ["list", "dict"].includes(owner) ? "O86" : "O85" : key.startsWith("__") ? "O90" : "#116";
@@ -1572,10 +1586,13 @@ export class ClassRuntime {
       this.fail("AttributeError", name === "tb_lineno" ?
         "attribute 'tb_lineno' of 'traceback' objects is not writable" : "readonly attribute");
     }
-    if (name === "tb_lineno") return {kind: "value", value: this.values.int(BigInt(receiver.site.location?.span[0] ?? 0))};
+    const {location, lasti, line} = receiver.site;
+    if (name === "tb_lasti" && lasti !== undefined) return {kind: "value", value: this.values.int(BigInt(lasti))};
+    if (name === "tb_lineno" && line !== -1)
+      return {kind: "value", value: this.values.int(BigInt(line ?? location?.span[0] ?? 0))};
     if (name === "tb_next") return {kind: "value", value: receiver.next};
     if (name === "tb_frame" && receiver.site.frame !== null) return {kind: "value", value: receiver.site.frame};
-    if (["tb_frame", "tb_lasti"].includes(name)) this.fail("UnsupportedOperationError", "Traceback frames without source and CPython instruction offsets remain under #124.", "UNSUPPORTED");
+    if (["tb_frame", "tb_lasti", "tb_lineno"].includes(name)) this.fail("UnsupportedOperationError", "Traceback frames without source and CPython instruction offsets remain under #124.", "UNSUPPORTED");
     this.fail("AttributeError", "'traceback' object has no attribute '" + name + "'");
   }
   namespaceGetset(descriptor, receiver, operation = "get", item = null) {
@@ -1703,7 +1720,7 @@ export class ClassRuntime {
       if (name === "__module__") { this.namespaceDictionary(receiver); const entry = this.ownNamespaceEntry(receiver, name); if (!entry.found) this.fail("AttributeError", "Class has no module"); return {kind: "value", value: entry.value}; }
       return {kind: "value", value: name === "__bases__" ? this.values.tuple(receiver.bases) : name === "__mro__" ? receiver.mroPending ? null : this.values.tuple(receiver.mro) : name === "__base__" ? this.primaryBase(receiver) : receiver[name === "__name__" ? "identityName" : "identityQualname"] ?? this.values.string(Array.from(receiver[name === "__name__" ? "name" : "qualname"], char => char.codePointAt(0)))};
     }
-    if (receiver instanceof FrameValue || receiver instanceof GeneratorValue || receiver instanceof Cell || receiver instanceof CodeValue || receiver instanceof FunctionValue || receiver instanceof PropertyValue || receiver instanceof SuperValue || receiver instanceof BoundMethodValue || receiver instanceof MethodWrapperValue)
+    if (receiver instanceof FrameValue || receiver instanceof SuspendedFunctionValue || receiver instanceof Cell || receiver instanceof CodeValue || receiver instanceof FunctionValue || receiver instanceof PropertyValue || receiver instanceof SuperValue || receiver instanceof BoundMethodValue || receiver instanceof MethodWrapperValue)
       return operation === "get" ? this.read(receiver, name, true) : this.write(receiver, name, item, operation === "delete");
     if (owner instanceof ClassValue && owner.root && name === "__class__") {
       if (operation !== "get") return {kind: "value", value: this.reassignClass(receiver, item, operation === "delete")};
@@ -1835,7 +1852,7 @@ export class ClassRuntime {
   hasFixedDirectory(receiver) {
     if (this.isInstance(receiver)) return false;
     return receiver instanceof ModuleValue || receiver instanceof Cell || receiver instanceof CodeValue || receiver instanceof FrameValue || receiver instanceof FrameLocalsValue || receiver instanceof ExceptionValue || receiver instanceof DictionaryViewValue ||
-      receiver instanceof MethodWrapperValue || receiver instanceof SuperValue || receiver instanceof ClassNamespaceValue || receiver instanceof PropertyValue || receiver instanceof GeneratorValue ||
+      receiver instanceof MethodWrapperValue || receiver instanceof SuperValue || receiver instanceof ClassNamespaceValue || receiver instanceof PropertyValue || receiver instanceof SuspendedFunctionValue ||
       receiver instanceof IteratorValue || receiver instanceof LazyIteratorValue || receiver instanceof ProtocolIteratorValue && ["indexed", "callable", "reverse"].includes(receiver.kind) ||
       this.values.isRange(receiver) || this.values.isSlice(receiver) || this.containerDirectoryNames(receiver) !== null || this.numericDirectoryNames(receiver) !== null || this.nativeCallableDirectoryKind(receiver) !== null;
   }

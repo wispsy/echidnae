@@ -80,6 +80,37 @@ test("the selected operator source is ordinary verified Python with explicit gra
   await assert.rejects(run("import operator\noperator.truediv(1,2)\n", {profile: "operator/1", libraries}), error => error.name === "AttributeError");
 });
 
+test("verified coroutine origin settings are owned by the module session", async () => {
+  const profile = "coroutine-origin/1", libraries = await supplied(profile);
+  const source = `import sys
+print(sys.get_coroutine_origin_tracking_depth())
+sys.set_coroutine_origin_tracking_depth(4)
+print(sys.get_coroutine_origin_tracking_depth())
+`;
+  const compileOptions = {languageProfile: "classes-source/1"};
+  const {registry} = await compileProfileSource(source, {profile, libraries, ...compileOptions});
+  const sessions = [new ModuleSession(registry), new ModuleSession(registry)];
+  try {
+    for (const session of sessions) {
+      let output = "";
+      session.run({}, chunk => { output += chunk; });
+      assert.equal(output, "0\n4\n");
+    }
+  } finally {
+    for (const session of sessions) {
+      session.close();
+      for (const key of ["bytes", "objects", "roots", "frames", "external"]) assert.equal(session.stats()[key], 0, key);
+    }
+    registry.close();
+  }
+  const unverified = await runSourceRequest({
+    modules: [{name: "app", package: false, imports: ["sys"], source, notice: "Origin settings fixture"}, ...libraries],
+    compileOptions,
+  });
+  assert.equal(unverified.error.type, "NameError");
+  assert.equal(unverified.stdout, "");
+});
+
 test("missing/extra/changed modules, import grants and notices fail before execution", async () => {
   await assert.rejects(verifyLibraries("operator/1", []), error => error.code === "LIBRARY_PROFILE");
   await assert.rejects(verifyLibraries("core-only/1", await supplied()), error => error.code === "LIBRARY_PROFILE");
