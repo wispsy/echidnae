@@ -982,12 +982,6 @@
       "boundary": "Retained exception boundary; see the exact ordinary exception API contract."
     },
     {
-      "path": "runtime/functions.mjs",
-      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Delegated coroutine throw of a user exception class remains under #34\");",
-      "owner": "#34",
-      "boundary": "User exception classes can be thrown through generator delegation. Coroutine delegation retains a separate contract."
-    },
-    {
       "path": "runtime/operation-runtime.mjs",
       "site": "if (!value.type?.mro.includes(completion.type)) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Generator throw renormalization of an unrelated exception remains under #120\");",
       "owner": "#120",
@@ -1114,10 +1108,16 @@
       "boundary": "Await in generator-expression bodies needs the async comprehension stage."
     },
     {
-      "path": "runtime/functions.mjs",
-      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"A default-bearing anext with a custom awaitable requires owned iterator reacquisition.\");",
+      "path": "runtime/operation-runtime.mjs",
+      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Multi-argument anext_awaitable.throw requires a separate stage.\");",
       "owner": "#34",
-      "boundary": "The default-bearing await path drives owned native coroutines. Custom awaitables need repeated iterator acquisition."
+      "boundary": "Direct wrapper throw accepts one exception. Deprecated multi-argument normalization remains separate."
+    },
+    {
+      "path": "runtime/operation-runtime.mjs",
+      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Generator await iterators require a separate anext abandonment stage.\");",
+      "owner": "#34",
+      "boundary": "Selected custom await iterators are reacquired per operation. Generator abandonment and its finalizers remain separate."
     },
     {
       "path": "runtime/operation-runtime.mjs",

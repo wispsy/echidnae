@@ -110,6 +110,112 @@ except StopIteration as done:
   }
 });
 
+test('parked anext reacquisition retains an otherwise detached fallback on the second call', async () => {
+  const source = `
+class Step:
+    def __next__(self):
+        return 'first'
+    def send(self, value):
+        raise StopAsyncIteration
+
+class Awaitable:
+    def __init__(self):
+        self.calls = 0
+    def __await__(self):
+        self.calls += 1
+        if self.calls == 2:
+            print('waiting again')
+        return Step()
+
+class Stream:
+    def __anext__(self):
+        return Awaitable()
+
+def pending():
+    fallback = []
+    fallback.append(fallback)
+    return anext(Stream(), fallback)
+
+async def read():
+    return await pending()
+
+coroutine = read()
+print(coroutine.send(None))
+try:
+    coroutine.send('resume')
+except StopIteration as done:
+    print(done.value[0] is done.value)
+`;
+  const modules = [{name: 'app', package: false, imports: [], source, notice: 'Async iterator reacquisition fixture'}];
+  for (const cancel of [false, true]) {
+    const result = await runExecutionRequest({
+      modules, compileOptions: {languageProfile}, parked: true, collectAtPark: true,
+      ...(cancel ? {cancelAfter: 'first\nwaiting again\n'} : {}),
+    });
+    assert.equal(result.stdout, cancel ? 'first\nwaiting again\n' : 'first\nwaiting again\nTrue\n');
+    assert.equal(result.error?.code, cancel ? 'CANCELLED' : undefined);
+    for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(result.closed[key], 0, key);
+  }
+});
+
+test('direct anext send retains a detached fallback until StopIteration owns it', async () => {
+  const source = `
+class Stream:
+    async def __anext__(self):
+        print('driving')
+        raise StopAsyncIteration
+
+def pending():
+    fallback = []
+    fallback.append(fallback)
+    return anext(Stream(), fallback)
+
+try:
+    pending().send(None)
+except StopIteration as done:
+    print(done.args[0] is done.value, done.value[0] is done.value)
+`;
+  const modules = [{name: 'app', package: false, imports: [], source, notice: 'Direct async wrapper lifetime fixture'}];
+  for (const cancel of [false, true]) {
+    const result = await runExecutionRequest({
+      modules, compileOptions: {languageProfile}, parked: true, collectAtPark: true,
+      ...(cancel ? {cancelAfter: 'driving\n'} : {}),
+    });
+    assert.equal(result.stdout, cancel ? 'driving\n' : 'driving\nTrue True\n');
+    assert.equal(result.error?.code, cancel ? 'CANCELLED' : undefined);
+    for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(result.closed[key], 0, key);
+  }
+});
+
+test('async-for await-hook failure preserves its cause and releases on parked cancellation', async () => {
+  const fixture = corpus.cases.find(item => item.id === 'async-for-await-hook-cause-unhandled');
+  const modules = [{name: 'app', package: false, imports: [], source: fixture.source, notice: 'Async iterator diagnostic fixture'}];
+  for (const cancel of [false, true]) {
+    const result = await runExecutionRequest({
+      modules, compileOptions: {languageProfile}, parked: true, collectAtPark: true,
+      ...(cancel ? {cancelAfter: 'await hook\n'} : {}),
+    });
+    assert.equal(result.stdout, 'await hook\n');
+    if (cancel) assert.equal(result.error?.code, 'CANCELLED');
+    else {
+      assert.equal(result.error?.type, 'TypeError');
+      assert.deepEqual(result.error.predecessor, {kind: 'cause', type: 'ValueError', message: 'hook acquisition'});
+    }
+    for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(result.closed[key], 0, key);
+  }
+});
+
+test('delegated coroutine class normalization retains a detached coroutine across cancellation', async () => {
+  const fixture = corpus.cases.find(item => item.id === 'async-builtins-coroutine-throw-native');
+  const modules = [{name: 'app', package: false, imports: [], source: fixture.source, notice: 'Coroutine class throw lifetime fixture'}];
+  const result = await runExecutionRequest({
+    modules, compileOptions: {languageProfile}, parked: true, collectAtPark: true, cancelAfter: 'paused\nnormalize\n',
+  });
+  assert.equal(result.stdout, 'paused\nnormalize\n');
+  assert.equal(result.error?.code, 'CANCELLED');
+  for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(result.closed[key], 0, key);
+});
+
 for (const fixture of corpus.cases) {
   test('coroutine reference across parked execution: ' + fixture.id, async () => {
     const modules = [{name: 'app', package: false, imports: fixture.imports ?? [], source: fixture.source},
@@ -117,7 +223,7 @@ for (const fixture of corpus.cases) {
     for (const quantum of [1, 1000]) {
       const result = await runExecutionRequest({modules, compileOptions: {languageProfile}, quantum, collectAtPark: true});
       if (corpus.implemented_stages.includes(fixture.stage)) {
-        assert.equal(result.ok, true, JSON.stringify(result.error));
+        assert.equal(result.error?.type, fixture.error_type, JSON.stringify(result.error));
         assert.equal(result.stdout, fixture.stdout);
       } else {
         assert.equal(result.error?.code, 'UNSUPPORTED', JSON.stringify(result));
