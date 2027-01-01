@@ -56,13 +56,21 @@ owned number conversion before restarting it.
 
 ## A4 basic JSON profile
 
-Select `json-basic/1` with classes-source/1 for `json.dumps` on bounded
-strings, integers, floats, booleans, None, lists, tuples, and dictionaries.
-It supports the default separators, explicit separator pairs, ASCII
-escaping, scalar dictionary keys, key skipping and sorting, circular
-reference checks, and the non-finite float policy. Container nesting is
-bounded to 32 levels. Decoder support, custom encoders, indentation, and
-default callbacks have separate acceptance scope.
+Select `json-basic/1` with classes-source/1 for `json.dumps` and
+`json.loads`. The encoder accepts exact strings, integers, floats,
+booleans, None, lists, tuples, and dictionaries. It supports the default
+separators, explicit separator pairs, ASCII escaping, scalar dictionary
+keys, key skipping and sorting, circular reference checks, and the
+non-finite float policy.
+
+The decoder accepts exact Python strings and produces owned values.
+Integer tokens retain precision, duplicate keys keep their first
+insertion position and last value, and escaped surrogate pairs become
+one code point. `JSONDecodeError` retains the input and reports the
+message, zero-based character position, and one-based line and column.
+Both operations apply the existing session budgets and a 32-level nesting
+limit. Binary JSON input, custom codecs and callbacks, and indentation
+remain under #126.
 
 ## A2 exceptions and formatting
 
