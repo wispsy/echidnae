@@ -686,5 +686,7 @@ A string key in a native KeyError is quoted and escaped, including after
 an args assignment. ImportError and ModuleNotFoundError use a native string
 msg field. Generated SyntaxError diagnostics include the filename basename
 and line when available. Export is bounded to 1,024 code units per message.
-Custom formatting callbacks and other native message families remain under
+Fresh npm and offline wheel checks compare the selected messages, notes, and
+source frames with CPython. Custom formatting callbacks and other native
+message families remain under
 [#124](https://github.com/wispsy/echidnae/issues/124).
