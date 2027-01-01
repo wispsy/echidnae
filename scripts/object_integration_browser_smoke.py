@@ -210,6 +210,14 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                             diagnostic = page.locator('#diagnostic').inner_text().splitlines()
                             assert 'ValueError: hook acquisition' in diagnostic, diagnostic
                             assert 'The above exception was the direct cause of the following exception:' in diagnostic, diagnostic
+                            delegated = next(case for case in selected_cases
+                                             if case['id'] == 'async-builtins-coroutine-throw-native')
+                            marker = 'coroutine exception constructor active'
+                            busy = delegated['source'].replace(
+                                "        print('normalize')",
+                                f"        print('{marker}')\n        while True: pass",
+                            )
+                            stop_restart(delegated, busy, marker, 'paused\n', 'coroutine-class-throw-offline-stop-restart')
                         return {'schema_version': 1, 'suite': f'interpreter-{checkpoint}-offline/1',
                                 'installed_distribution_required': require_installed, 'package_origin': str(package),
                                 'corpus_sha256': hashlib.sha256(corpus_path.read_bytes()).hexdigest(),
