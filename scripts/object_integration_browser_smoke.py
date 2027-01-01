@@ -102,7 +102,7 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                         'bytearray-insert-remove-', 'bytearray-copy-', 'bytearray-extend-',
                                         'bytearray-slice-', 'bytearray-delete-', 'view-slice-write-')
                         if set_mutations:
-                            prefixes = ('set-update-',)
+                            prefixes = ('set-update-', 'set-union-')
                         selected_cases = [case for case in corpus['cases'] if case['stage'] in corpus['implemented_stages']
                                           and (exception_groups or coroutine_origins or traceback_construction or case['id'].startswith(prefixes))]
                         assert selected_cases, f'Missing {feature} fixtures.'
@@ -193,6 +193,14 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                             records.append({'id': check_id, 'status': 'pass'})
 
                         stop_restart(suspended, busy, marker, preceding, checkpoint + '-offline-stop-restart')
+                        if set_mutations:
+                            union = next(case for case in selected_cases if case['id'] == 'set-union-installed-report')
+                            marker = 'set union retaining its independent result'
+                            busy = union['source'].replace(
+                                '    yield 4',
+                                f"    print('{marker}')\n    while True: pass\n    yield 4",
+                            )
+                            stop_restart(union, busy, marker, '', 'set-union-offline-stop-restart')
                         if bytearray_mutations:
                             resize = next(case for case in selected_cases
                                           if case['id'] == 'bytearray-resize-uses-state-after-owned-index')

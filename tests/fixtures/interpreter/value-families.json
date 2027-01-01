@@ -1620,6 +1620,38 @@
       "stage": "V1",
       "source": "target = {1}\ndef source():\n    yield 5\n    yield 7\n    raise ValueError('later')\ntry:\n    target.update((2, 3), source(), [9])\nexcept ValueError as error:\n    print(str(error), sorted(target))\ntarget.update({11: None}, target)\nprint(sorted(target))\n",
       "stdout": "later [1, 2, 3, 5, 7]\n[1, 2, 3, 5, 7, 11]\n"
+    },
+    {
+      "id": "set-union-basic",
+      "stage": "V1",
+      "source": "s = {1}\nprint(sorted(s.union([2], {3})), sorted(s))\n",
+      "stdout": "[1, 2, 3] [1]\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "set-union-fresh-results-and-failures",
+      "stage": "V1",
+      "source": "target = {1}\nfrozen = frozenset([1, 2])\ncreated = target.union()\nfrozen_created = frozen.union()\nprint(created is target, frozen_created is frozen, sorted(created), sorted(frozen_created))\ncreated.add(3)\nprint(sorted(target), sorted(frozen.union([4], {5: 0}, range(6, 8))))\ntry:\n    target.union([8], [[]])\nexcept TypeError as error:\n    print(str(error), sorted(target))\ntry:\n    frozen.union(source=[5])\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "False False [1] [1, 2]\n[1] [1, 2, 4, 5, 6, 7]\ncannot use 'list' as a set element (unhashable type: 'list') [1]\nfrozenset.union() takes no keyword arguments\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "set-union-base-families-and-cached-hashes",
+      "stage": "V1",
+      "source": "events = []\nclass Key:\n    def __hash__(self):\n        events.append('hash')\n        return 42\nclass Mutable(set):\n    def __iter__(self):\n        events.append('mutable iter')\n        yield 77\nclass Frozen(frozenset):\n    def __iter__(self):\n        events.append('frozen iter')\n        yield 88\nkey = Key()\ntarget = Mutable([key])\nfrozen = Frozen([1])\nsources = {key: None}\nevents.clear()\nresult = set.union(target, sources, frozen)\nimmutable = frozenset.union(frozen, target)\nprint(type(result).__name__, type(immutable).__name__, events)\nprint(len(result), len(immutable), 77 in result, 88 in immutable)\nprint(key in result, key in immutable, events)\n",
+      "stdout": "set frozenset []\n2 2 False False\nTrue True ['hash', 'hash']\n"
+    },
+    {
+      "id": "set-union-installed-report",
+      "stage": "V1",
+      "source": "target = {1, 2}\ndef source():\n    yield 3\n    target.clear()\n    yield 4\nresult = target.union(source(), {5: 0})\nprint(sorted(target), sorted(result))\nfrozen = frozenset([6])\nresult = frozen.union(result, [7])\nprint(isinstance(result, frozenset), sorted(result), sorted(frozen))\n",
+      "stdout": "[] [1, 2, 3, 4, 5]\nTrue [1, 2, 3, 4, 5, 6, 7] [6]\n"
     }
   ]
 }
