@@ -29,7 +29,8 @@
     "LA637",
     "LA638",
     "LA640",
-    "LA641"
+    "LA641",
+    "LA646"
   ],
   "cases": [
     {
@@ -658,6 +659,24 @@
       "stage": "LA641",
       "source": "async def work():\n    return 7\n\njob = work()\nowner = type(job)\nfor operation, args in ((owner.send, ()), (owner.send, (1,)),\n                        (owner.__await__, (1,)), (owner.send, (job,)),\n                        (owner.throw, (job,)), (owner.close, (job, 1))):\n    try: operation(*args)\n    except TypeError as error: print(str(error))\nfor operation in (owner.send, owner.__await__):\n    try: operation(job, value=None)\n    except TypeError as error: print(str(error))\nowner.close(job)\n",
       "stdout": "unbound method coroutine.send() needs an argument\ndescriptor 'send' for 'coroutine' objects doesn't apply to a 'int' object\ndescriptor '__await__' requires a 'coroutine' object but received a 'int'\ncoroutine.send() takes exactly one argument (0 given)\nthrow expected at least 1 argument, got 0\ncoroutine.close() takes no arguments (1 given)\ncoroutine.send() takes no keyword arguments\nwrapper __await__() takes no keyword arguments\n"
+    },
+    {
+      "id": "async-coroutine-throw-malformed-custom-delegate",
+      "stage": "LA646",
+      "source": "class Step:\n    def __await__(self): return self\n    def __iter__(self): return self\n    def __next__(self): return 'pause'\n    def throw(self, error):\n        print('delegated operand', error is token)\n        raise StopIteration(error)\n\nasync def work():\n    return await Step()\n\ntoken = []\njob = work()\nwrapper = job.__await__()\nprint(next(wrapper))\ntry: wrapper.throw(token)\nexcept StopIteration as done: print(done.value is token, job.cr_frame is None)\n\ndef sync():\n    return (yield from Step())\n\ngen = sync()\nprint(next(gen))\ntry: gen.throw(token)\nexcept StopIteration as done: print(done.value is token, gen.gi_frame is None)\n",
+      "stdout": "pause\ndelegated operand True\nTrue True\npause\ndelegated operand True\nTrue True\n"
+    },
+    {
+      "id": "async-coroutine-throw-malformed-missing-delegate",
+      "stage": "LA646",
+      "source": "class Step:\n    def __await__(self): return self\n    def __next__(self): return 'pause'\n    @property\n    def throw(self):\n        print('throw lookup')\n        raise AttributeError('missing')\n\nasync def work():\n    try:\n        await Step()\n    except TypeError:\n        print('unexpected owner injection')\n    finally:\n        print('cleanup')\n\njob = work()\nprint(job.send(None))\nframe = job.cr_frame\ntry: job.throw(object())\nexcept TypeError as error: print(str(error), job.cr_suspended, job.cr_frame is frame)\njob.close()\nprint(job.cr_frame is None)\n",
+      "stdout": "pause\nthrow lookup\nexceptions must be classes or instances deriving from BaseException, not object True True\ncleanup\nTrue\n"
+    },
+    {
+      "id": "async-coroutine-throw-malformed-native-delegate",
+      "stage": "LA646",
+      "source": "def pause():\n    try: yield 'pause'\n    finally: print('delegate cleanup')\n\nclass Pause:\n    def __await__(self):\n        return retained\n\nretained = pause()\n\nasync def work():\n    try: await Pause()\n    except TypeError as error:\n        print(str(error))\n        return 8\n\njob = work()\ntry: job.throw(1)\nexcept TypeError as error: print('fresh', str(error))\nprint(job.send(None))\ntry: job.throw(1)\nexcept StopIteration as done: print(done.value, job.cr_frame is None)\ntry: job.throw(1)\nexcept TypeError as error: print('closed', str(error))\nretained.close()\n",
+      "stdout": "fresh exceptions must be classes or instances deriving from BaseException, not int\npause\nexceptions must be classes or instances deriving from BaseException, not int\n8 True\nclosed exceptions must be classes or instances deriving from BaseException, not int\ndelegate cleanup\n"
     }
   ]
 }
