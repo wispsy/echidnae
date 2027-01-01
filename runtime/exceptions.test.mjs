@@ -171,6 +171,43 @@ run()
 `, 'entered\nsecond\nnew first\nrest\n');
 });
 
+test('a parked predicate retains detached group partitions during a reentrant split', async () => {
+  await lifetime(`
+def make():
+    early = ExceptionGroup('early', [ValueError('kept'), TypeError('remain')])
+    return ExceptionGroup('root', [early, NameError('late')])
+
+class Truth:
+    def __bool__(self):
+        print('entered')
+        group = ExceptionGroup('nested call', [KeyError('nested')])
+        return group.subgroup(lambda error: isinstance(error, KeyError)) is not None
+
+def select(error):
+    if isinstance(error, NameError):
+        return Truth()
+    return isinstance(error, ValueError)
+
+matched, rest = make().split(select)
+print(matched.exceptions[0].exceptions[0].args[0], matched.exceptions[1].args[0])
+print(rest.exceptions[0].exceptions[0].args[0])
+`, 'entered\nkept late\nremain\n');
+});
+
+test('native predicate traversal shares the partition depth bound', async () => {
+  const source = `
+group = ExceptionGroup('leaf', [ValueError()])
+for index in range(20):
+    group = ExceptionGroup('nested', [group])
+group.subgroup(lambda error: False)
+`;
+  const result = await runSourceRequest({modules: [unit(source)], compileOptions: {languageProfile: corpus.profile},
+    options: {maxDepth: 10}});
+  assert.equal(result.error?.code, 'BUDGET');
+  assert.equal(result.error.message, 'Exception group partition depth exceeded.');
+  closed(result.closed);
+});
+
 test('except-star syntax rejects mixed clauses and control transfers leaving its handler', () => {
   const control = "'break', 'continue' and 'return' cannot appear in an except* block";
   const invalid = [

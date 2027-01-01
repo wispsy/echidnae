@@ -105,25 +105,38 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                             marker, preceding = 'next active', ''
                             busy = suspended['source'].replace("return (yield 'paused')", f"print('{marker}')\n            while True: pass")
                             checkpoint = 'async-iteration'
-                        assert busy != suspended['source']
-                        page.fill('#input', busy)
-                        page.evaluate('''marker => {
-                            const result = document.querySelector('#result');
-                            const observer = new MutationObserver(() => {
-                                if (!result.textContent.includes(marker)) return;
-                                observer.disconnect();
-                                document.querySelector('#stop').click();
-                            });
-                            observer.observe(result, {childList: true, characterData: true, subtree: true});
-                        }''', marker)
-                        page.click('#run')
-                        page.wait_for_function("()=>document.querySelector('#status').textContent==='Stopped'")
-                        assert page.locator('#result').inner_text() == preceding + marker + '\n'
-                        page.click('#restart')
-                        ready()
-                        run(suspended['source'], suspended['stdout'])
-                        assert not errors, errors
-                        records.append({'id': checkpoint + '-offline-stop-restart', 'status': 'pass'})
+                        def stop_restart(case, busy, marker, preceding, check_id):
+                            assert busy != case['source']
+                            page.fill('#input', busy)
+                            page.evaluate('''marker => {
+                                const result = document.querySelector('#result');
+                                const observer = new MutationObserver(() => {
+                                    if (!result.textContent.includes(marker)) return;
+                                    observer.disconnect();
+                                    document.querySelector('#stop').click();
+                                });
+                                observer.observe(result, {childList: true, characterData: true, subtree: true});
+                            }''', marker)
+                            page.click('#run')
+                            page.wait_for_function("()=>document.querySelector('#status').textContent==='Stopped'")
+                            assert page.locator('#result').inner_text() == preceding + marker + '\n'
+                            page.click('#restart')
+                            ready()
+                            run(case['source'], case['stdout'])
+                            assert not errors, errors
+                            records.append({'id': check_id, 'status': 'pass'})
+
+                        stop_restart(suspended, busy, marker, preceding, checkpoint + '-offline-stop-restart')
+                        if exception_groups:
+                            predicate = next(case for case in selected_cases
+                                             if case['id'] == 'native-group-predicate-later-callback')
+                            marker = 'later group predicate active'
+                            busy = predicate['source'].replace(
+                                '    return isinstance(error, ValueError)',
+                                f"    if error is third:\n        print('{marker}')\n        while True: pass\n"
+                                '    return isinstance(error, ValueError)',
+                            )
+                            stop_restart(predicate, busy, marker, '', 'group-predicate-offline-stop-restart')
                         return {'schema_version': 1, 'suite': f'interpreter-{checkpoint}-offline/1',
                                 'installed_distribution_required': require_installed, 'package_origin': str(package),
                                 'corpus_sha256': hashlib.sha256(corpus_path.read_bytes()).hexdigest(),

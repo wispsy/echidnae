@@ -1133,12 +1133,6 @@
     },
     {
       "path": "runtime/operation-runtime.mjs",
-      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Exception group partition predicates require an owned callback stage.\");",
-      "owner": "#124",
-      "boundary": "Partitioning matches one exception type or a flat tuple of exception types. User predicates remain under the callback contract."
-    },
-    {
-      "path": "runtime/operation-runtime.mjs",
       "site": "if (receiver.points.some(point => point > 127)) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Non-ASCII str.lower requires a separate text stage.\");",
       "owner": "#116",
       "boundary": "Table rendering uses ASCII boolean text case conversion."

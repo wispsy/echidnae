@@ -7,7 +7,8 @@
     "LA567",
     "LA570",
     "LA573",
-    "LA576"
+    "LA576",
+    "LA579"
   ],
   "cases": [
     {
@@ -128,12 +129,12 @@
       "stdout": "TypeError BaseExceptionGroup.split() takes exactly one argument (0 given)\nTypeError BaseExceptionGroup.subgroup() takes exactly one argument (2 given)\nTypeError BaseExceptionGroup.split() takes no keyword arguments\nTypeError BaseExceptionGroup.derive() takes no keyword arguments\nTypeError expected an exception type, a tuple of exception types, or a callable (other than a class)\nTypeError expected an exception type, a tuple of exception types, or a callable (other than a class)\nValueError second argument (exceptions) must be a non-empty sequence\n"
     },
     {
-      "id": "native-group-predicate-boundary",
-      "stage": "GroupPredicate",
+      "id": "native-group-function-predicate",
+      "stage": "LA579",
       "source": "group = ExceptionGroup('outer', [ValueError()])\ndef matcher(error):\n    return isinstance(error, ValueError)\nprint(group.subgroup(matcher).message)\n",
       "stdout": "outer\n",
       "owner": "#124",
-      "boundary": "Owned predicate callbacks require a separate subgroup stage."
+      "boundary": "A native group accepts an ordinary owned function and rebuilds only selected leaves."
     },
     {
       "id": "single-star-group-remainder-and-finally",
@@ -188,6 +189,38 @@
       "stage": "LA576",
       "source": "leaf = ValueError('leaf')\nstop = KeyboardInterrupt('stop')\ntry:\n    try: raise BaseExceptionGroup('mixed', [leaf, stop])\n    except* Exception: pass\n    except* KeyboardInterrupt: raise\nexcept BaseExceptionGroup as propagated:\n    print(type(propagated).__name__, propagated.message, propagated.exceptions[0] is stop)\ntry:\n    try: raise leaf\n    except* ValueError: raise\n    except* Exception: pass\nexcept ExceptionGroup as wrapped:\n    print(wrapped.message == '', wrapped.exceptions[0] is leaf)\n",
       "stdout": "BaseExceptionGroup mixed True\nTrue True\n"
+    },
+    {
+      "id": "native-group-predicate-preorder",
+      "stage": "LA579",
+      "owner": "#124",
+      "boundary": "Native group predicate callbacks require the owned selector stage.",
+      "source": "events = []\nvalue, stop, fail = ValueError('value'), KeyboardInterrupt('stop'), TypeError('fail')\ninner = BaseExceptionGroup('short circuit', [value, stop])\noriginal = BaseExceptionGroup('root', [inner, fail])\n\nclass Truth:\n    def __init__(self, keep):\n        self.keep = keep\n    def __bool__(self):\n        events.append(('truth', self.keep))\n        return self.keep\n\nclass Select:\n    def __call__(self, error):\n        events.append(('test', type(error).__name__))\n        return Truth(error is inner)\n\nmatched, rest = original.split(Select())\nprint(events)\nprint(matched.exceptions[0] is inner, rest.exceptions[0] is fail)\nprint(type(matched).__name__, type(rest).__name__)\nprint(original.subgroup(lambda error: [error]) is original)\n",
+      "stdout": "[('test', 'BaseExceptionGroup'), ('truth', False), ('test', 'BaseExceptionGroup'), ('truth', True), ('test', 'TypeError'), ('truth', False)]\nTrue True\nBaseExceptionGroup ExceptionGroup\nTrue\n"
+    },
+    {
+      "id": "native-group-predicate-metadata",
+      "stage": "LA579",
+      "owner": "#124",
+      "boundary": "Native group predicate callbacks require the owned selector stage.",
+      "source": "leaf, other = ValueError('leaf'), TypeError('other')\noriginal = ExceptionGroup('root', [ExceptionGroup('inner', [leaf, other])])\noriginal.add_note('root note')\ncause = LookupError('cause')\n\nclass Select:\n    def check(self, error):\n        return error is leaf\n\ntry: raise original from cause\nexcept ExceptionGroup as active:\n    matched, rest = BaseExceptionGroup.split(active, Select().check)\n    print(matched.__traceback__ is active.__traceback__, rest.__cause__ is cause)\n    print(matched.exceptions[0].exceptions[0] is leaf, rest.exceptions[0].exceptions[0] is other)\n    matched.__notes__.append('changed')\n    print(matched.__notes__, rest.__notes__, active.__notes__)\n    print(active.subgroup(lambda error: error is other).exceptions[0].exceptions[0] is other)\n    print(active.subgroup(lambda error: False) is None)\n",
+      "stdout": "True True\nTrue True\n['root note', 'changed'] ['root note'] ['root note']\nTrue\nTrue\n"
+    },
+    {
+      "id": "native-group-predicate-error-order",
+      "stage": "LA579",
+      "owner": "#124",
+      "boundary": "Native group predicate callbacks require the owned selector stage.",
+      "source": "group = ExceptionGroup('root', [ExceptionGroup('first', [ValueError()]), TypeError(), NameError()])\nfailure = LookupError('custom truth')\nseen = []\n\nclass Bad:\n    def __bool__(self):\n        raise failure\n\ndef predicate(error):\n    seen.append(type(error).__name__)\n    if isinstance(error, TypeError):\n        return Bad()\n    return isinstance(error, ValueError)\n\ntry: group.split(predicate)\nexcept LookupError as error:\n    print(error is failure, seen)\n\nseen.clear()\ndef broken(error):\n    seen.append(type(error).__name__)\n    if isinstance(error, ValueError): raise failure\n    return []\ntry: group.subgroup(broken)\nexcept LookupError as error:\n    print(error is failure, seen)\n\nclass CallableClass:\n    def __init__(self, error):\n        print('unexpected call')\ntry: group.split(CallableClass)\nexcept TypeError as error:\n    print(error.args[0])\n",
+      "stdout": "True ['ExceptionGroup', 'ExceptionGroup', 'ValueError', 'TypeError']\nTrue ['ExceptionGroup', 'ExceptionGroup', 'ValueError']\nexpected an exception type, a tuple of exception types, or a callable (other than a class)\n"
+    },
+    {
+      "id": "native-group-predicate-later-callback",
+      "stage": "LA579",
+      "owner": "#124",
+      "boundary": "Native group predicate callbacks require the owned selector stage.",
+      "source": "first, second, third = ValueError('first'), TypeError('second'), NameError('third')\nroot = ExceptionGroup('root', [ExceptionGroup('early', [first, second]), third])\n\ndef choose(error):\n    return isinstance(error, ValueError)\n\nmatched, rest = root.split(choose)\nprint(matched.exceptions[0].message, matched.exceptions[0].exceptions[0] is first)\nprint(rest.exceptions[0].exceptions[0] is second, rest.exceptions[1] is third)\n",
+      "stdout": "early True\nTrue True\n"
     }
   ]
 }
