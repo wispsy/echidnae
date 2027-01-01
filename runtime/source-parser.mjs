@@ -105,7 +105,9 @@ class Parser {
   }
   closeComprehension(value) {
     const span = this.nativeRanges.get(value);
-    this.nativeRanges.set(value, [span[0], span[1], this.previous.span[2], this.previous.span[3]]);
+    const displaySpan = [span[0], span[1], this.previous.span[2], this.previous.span[3]];
+    this.nativeRanges.set(value, displaySpan);
+    if (value.form !== "generator") value.displaySpan = displaySpan;
     return value;
   }
   peek(ahead = 0) { return this.tokens[Math.min(this.index + ahead, this.tokens.length - 1)]; }
@@ -1287,7 +1289,7 @@ class Parser {
       if (this.ending() || [")", "]", "}", ":", "=", "!"].some(value => this.at(value)) || target && this.at("in")) break;
       items.push(expression());
     }
-    if (!tuple && items[0].kind === "Starred" && !this.at("=") && !(target && this.at("in")) && !(named && this.at("for")))
+    if (!tuple && items[0].kind === "Starred" && !this.at("=") && !(target && this.at("in")) && !(named && this.atComprehensionClause()))
       this.fail("A starred expression requires a sequence display.", items[0]);
     return tuple ? this.node("Tuple", start, {items}) : items[0];
   }
@@ -1309,7 +1311,6 @@ class Parser {
         const start = this.take();
         if (this.typeExpression) this.fail("Yield cannot occur in an annotation scope.", start);
         if (!this.functionDepth) this.fail("Yield outside a function.", start);
-        if (this.coroutineBody) this.unsupported("Async generators require a separate stage.", start);
         const delegate = !!this.eat("from");
         const bare = this.ending() || this.at(")") || formattedField && ["}", ":", "!", "="].some(token => this.at(token));
         const value = !delegate && bare ? null : this.expressionList();
@@ -1546,7 +1547,7 @@ class Parser {
           "positional argument follows keyword argument unpacking" : "positional argument follows keyword argument";
         args.push(parseArgument(() => this.namedExpression()));
       }
-      if (this.at("for")) {
+      if (this.atComprehensionClause()) {
         if (args.length === argumentCount) {
           const token = this.peek(), element = keywords.at(-1).value;
           this.comprehension(element, "generator", element, null, false);
@@ -1626,7 +1627,7 @@ class Parser {
   subscriptionOperand(body) {
     // A surrounding display can reinterpret an empty subscript as an adjacent
     // empty list, or select an earlier comprehension/statement diagnostic.
-    let qualified = !(this.at("for") && this.previous.value === ",") &&
+    let qualified = !(this.atComprehensionClause() && this.previous.value === ",") &&
       !(["pass", "break", "continue"].some(value => this.at(value)) && this.peek(1).value === "if");
     if (this.at("]") && this.previous.value === "[") {
       let depth = 0;
@@ -1640,6 +1641,7 @@ class Parser {
     const operand = () => this.rightOperand(body);
     return qualified ? operand() : this.withoutOperandFields(operand);
   }
+  atComprehensionClause() { return this.at("for") || this.at("async") && this.peek(1).value === "for"; }
   comprehension(start, form, element, key = null, clauseFields = true) {
     const before = this.comprehensionClauseFields;
     this.comprehensionClauseFields = before && clauseFields && !["Starred", "StarredArgument"].includes(element.kind);
@@ -1659,7 +1661,10 @@ class Parser {
   }
   comprehensionClauses(start, form, element, key = null) {
     const clauses = [];
-    while (this.eat("for")) {
+    while (this.atComprehensionClause()) {
+      const asynchronous = !!this.eat("async");
+      if (asynchronous && !this.classes) this.unsupported("Async comprehensions require classes-source/1.", this.previous);
+      this.expect("for");
       const target = this.withoutOperandFields(() => this.expressionList(false, true));
       if (!this.at("in")) {
         const targets = target.kind === "Tuple" && !this.grouped.has(target) ? target.items : [target];
@@ -1670,9 +1675,8 @@ class Parser {
       this.target(target, false, false, "loop"); this.expect("in");
       const iterable = this.comprehensionOperand(), filters = [];
       while (this.eat("if")) filters.push(this.comprehensionOperand());
-      clauses.push({target, iterable, filters});
+      clauses.push({target, iterable, filters, ...(asynchronous ? {asynchronous} : {})});
     }
-    if (this.at("async")) this.unsupported("Async comprehensions require a separate stage.");
     if (element.kind === "Starred") {
       const end = form === "list" ? "]" : form === "generator" ? ")" : "}";
       this.fail("Comprehensions cannot unpack their element.", element, "SYNTAX", undefined,
@@ -1979,7 +1983,7 @@ class Parser {
         this.grouped.add(value); return value;
       }
       let value = this.expressionList(true);
-      if (this.at("for")) {
+      if (this.atComprehensionClause()) {
         if (value.kind === "Tuple" && !this.grouped.has(value)) this.fail("A comprehension element cannot be an unparenthesized tuple.", value);
         value = this.comprehension(start, "generator", value);
       }
@@ -1993,9 +1997,9 @@ class Parser {
     if (this.eat("[")) {
       const items = []; let comma = null;
       while (!this.at("]")) {
-        if (comma && this.at("for")) this.comprehensionElements(start, "list", items, comma, "]");
+        if (comma && this.atComprehensionClause()) this.comprehensionElements(start, "list", items, comma, "]");
         items.push(this.starredExpression(true));
-        if (this.at("for")) {
+        if (this.atComprehensionClause()) {
           if (items.length !== 1) this.comprehensionElements(start, "list", items, comma, "]");
           const result = this.comprehension(start, "list", items[0]); this.comprehensionEnd("]"); return this.closeComprehension(result);
         }
@@ -2006,8 +2010,8 @@ class Parser {
     if (this.eat("{")) {
       const entries = [], items = []; let form = null, comma = null, unpacking = null;
       while (!this.at("}")) {
-        if (form === "set" && comma && this.at("for")) this.comprehensionElements(start, "set", items, comma, "}");
-        if (form === "dict" && comma && this.at("for"))
+        if (form === "set" && comma && this.atComprehensionClause()) this.comprehensionElements(start, "set", items, comma, "}");
+        if (form === "dict" && comma && this.atComprehensionClause())
           this.fail("A dictionary comprehension cannot follow an entry comma.", this.peek(), "SYNTAX", undefined,
             this.comprehensionClauseFields ? this.diagnostic("invalid syntax", this.peek().span) : undefined);
         if (this.at("*")) {
@@ -2057,7 +2061,7 @@ class Parser {
             form = "set"; items.push(key);
           }
         }
-        if (this.at("for")) {
+        if (this.atComprehensionClause()) {
           if (form === "set" && items.length !== 1) this.comprehensionElements(start, "set", items, comma, "}");
           if (entries.length === 1 && entries[0][0] === null) {
             this.comprehension(start, "dict", entries[0][1], null, false);
