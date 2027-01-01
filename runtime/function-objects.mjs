@@ -54,6 +54,12 @@ export class SuspendedFunctionValue {
 }
 export class GeneratorValue extends SuspendedFunctionValue {}
 export class CoroutineValue extends SuspendedFunctionValue {}
+export class AnextAwaitableValue {
+  constructor(awaitable, fallback) {
+    this.awaitable = awaitable;
+    this.fallback = fallback;
+  }
+}
 export function generatorRoots(value) {
   const frame = value.frame;
   return [value.callable, value.reflector, ...[value.identityName, value.identityQualname].filter(item => item != null), ...(value.pool === value.callable?.pool ? [] : [value.pool]),

@@ -293,7 +293,13 @@ export function completion(kind, fields = {}) {
         throw new TypeError("Invalid dictionary comparison versions.");
       if (record.serial !== null && (!Number.isSafeInteger(record.serial) || record.serial < 0)) throw new TypeError("Invalid dictionary comparison position.");
       break;
-    case "delegate-iter": case "delegate-await": case "delegate-next": case "delegate-return": case "delegate-close":
+    case "anext-default": case "anext-direct": record = {kind, fallback: fields.fallback, after}; break;
+    case "anext-await-iterator": record = {kind, mode: fields.mode, argument: fields.argument, after}; break;
+    case "delegate-next": case "delegate-close":
+      record = {kind, receiver: fields.receiver, defaulted: fields.defaulted, after}; break;
+    case "delegate-await": record = {kind, receiver: fields.receiver, asyncForValue: fields.asyncForValue, after}; break;
+    case "async-for-await-failure": record = {kind, awaitable: fields.awaitable, synthetic: fields.synthetic}; break;
+    case "delegate-iter": case "delegate-return":
     case "iter-result": case "indexed-result": case "callable-result": record = {kind, receiver: fields.receiver, after}; break;
     case "reverse-bound": case "reverse-length": record = {kind, receiver: fields.receiver, depth: fields.depth, after}; break;
     case "reverse-item": case "reverse-hint": record = {kind, receiver: fields.receiver, index: fields.index, after}; break;
@@ -637,7 +643,16 @@ function visit(record) {
       ...(["set", "set-default"].includes(record.operation) ? [record.item] : []), ...completionRoots(record.after)];
     case "dict-build": return [record.receiver, ...record.parts, ...completionRoots(record.after)];
     case "dict-pair": case "dict-value": case "dict-value-truth": return [record.left, record.right, record.value, ...completionRoots(record.after)];
-    case "delegate-iter": case "delegate-await": case "delegate-next": case "delegate-return": case "delegate-close":
+    case "anext-default": case "anext-direct": return [record.fallback, ...completionRoots(record.after)];
+    case "anext-await-iterator": return [record.argument, ...completionRoots(record.after)];
+    case "delegate-next": case "delegate-close":
+      return record.defaulted ? [record.receiver, record.defaulted, ...completionRoots(record.after)] :
+        [record.receiver, ...completionRoots(record.after)];
+    case "delegate-await":
+      return record.asyncForValue === undefined ? [record.receiver, ...completionRoots(record.after)] :
+        [record.receiver, record.asyncForValue, ...completionRoots(record.after)];
+    case "async-for-await-failure": return [record.awaitable];
+    case "delegate-iter": case "delegate-return":
     case "reverse-bound": case "reverse-length": case "iter-result": case "indexed-result": case "callable-result": return [record.receiver, ...completionRoots(record.after)];
     case "reverse-item": case "reverse-hint": return [record.receiver, record.index, ...completionRoots(record.after)];
     case "next-default": return [record.receiver, record.default, ...completionRoots(record.after)];
@@ -831,7 +846,7 @@ function taskRoots(task) {
 export function controlRoots(task) {
   switch (task.type) {
     case "block": return task.stack;
-    case "delegate": return [task.iterator, task.closing ?? null];
+    case "delegate": return task.defaulted ? [task.iterator, task.closing ?? null, task.defaulted] : [task.iterator, task.closing ?? null];
     case "with": return [task.receiver, task.exit, task.pending?.value ?? null, task.previous ?? null];
     case "while": case "for": case "try": {
       const roots = [task.iterator ?? null, task.pending?.value ?? null, task.caught ?? null, task.previous ?? null];

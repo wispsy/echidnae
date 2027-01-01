@@ -8,7 +8,13 @@
     "LA557",
     "LA546",
     "LA558",
-    "LA561"
+    "LA561",
+    "LA591",
+    "LA594",
+    "LA597",
+    "LA600",
+    "LA601",
+    "LA603"
   ],
   "cases": [
     {
@@ -161,12 +167,143 @@
       "stdout": "waiting\nclose fallback\n"
     },
     {
+      "id": "async-builtins-anext-default-nested",
+      "stage": "LA591",
+      "source": "class Inner:\n    async def __anext__(self):\n        raise StopAsyncIteration\nclass Outer:\n    def __anext__(self):\n        return anext(Inner(), 'inner')\n\nasync def read():\n    return await anext(Outer(), 'outer')\n\ntry: read().send(None)\nexcept StopIteration as done: print(done.value)\n",
+      "stdout": "inner\n"
+    },
+    {
       "id": "async-builtins-anext-default-custom-awaitable",
-      "stage": "AsyncNextCustom",
+      "stage": "LA594",
       "owner": "#34",
       "boundary": "Custom awaitables require repeated iterator acquisition in the default wrapper.",
       "source": "class Turn:\n    def __await__(self):\n        print('await lookup')\n        return iter([1])\nclass Stream:\n    def __anext__(self):\n        return Turn()\nasync def read():\n    return await anext(Stream(), 'fallback')\n\ncoroutine = read()\nprint(coroutine.send(None))\nprint(coroutine.send(None))\ntry: coroutine.close()\nexcept AttributeError as error: print(error.args[0])\n",
       "stdout": "await lookup\n1\nawait lookup\n1\nawait lookup\n'list_iterator' object has no attribute 'close'\n"
+    },
+    {
+      "id": "async-builtins-anext-default-custom-sends",
+      "stage": "LA594",
+      "owner": "#34",
+      "boundary": "The default wrapper must reacquire the iterator on each operation.",
+      "source": "class End(StopAsyncIteration):\n    pass\nclass Steps:\n    def __iter__(self):\n        return self\n    def __next__(self):\n        print('first next')\n        return 'pause'\n    def send(self, value):\n        print('forward send', value)\n        raise End('end send')\n    def throw(self, error):\n        print('forward throw', type(error).__name__)\n        raise End('end throw')\n    def close(self):\n        print('forward close')\n        return 'ignored'\n\nclass Awaitable:\n    def __await__(self):\n        print('acquire')\n        return Steps()\nclass Stream:\n    def __anext__(self):\n        return Awaitable()\n\nasync def read(fallback):\n    return await anext(Stream(), fallback)\n\nfor mode in ('send', 'throw', 'close'):\n    token = []\n    coroutine = read(token)\n    print(mode, coroutine.send(None))\n    try:\n        if mode == 'send': coroutine.send('reply')\n        elif mode == 'throw': coroutine.throw(LookupError())\n        else: print(coroutine.close() is None)\n    except StopIteration as done:\n        print(done.value is token)\n",
+      "stdout": "acquire\nfirst next\nsend pause\nacquire\nforward send reply\nTrue\nacquire\nfirst next\nthrow pause\nacquire\nforward throw LookupError\nTrue\nacquire\nfirst next\nclose pause\nacquire\nforward close\nTrue\n"
+    },
+    {
+      "id": "async-builtins-anext-default-custom-acquisition-fails",
+      "stage": "LA594",
+      "owner": "#34",
+      "boundary": "The default wrapper must reacquire the iterator on each operation.",
+      "source": "class End(StopAsyncIteration):\n    pass\nclass AcquisitionError:\n    def __await__(self):\n        raise End('during acquisition')\nclass NonIterator:\n    def __await__(self):\n        return 7\nclass Stream:\n    def __init__(self, selection):\n        self.selection = selection\n    def __anext__(self):\n        return self.selection\n\nasync def read(selection):\n    return await anext(Stream(selection), 'fallback')\n\nfor sample in (AcquisitionError(), NonIterator()):\n    try: read(sample).send(None)\n    except Exception as error:\n        print(type(error).__name__, error.args[0])\n",
+      "stdout": "End during acquisition\nTypeError __await__() returned non-iterator of type 'int'\n"
+    },
+    {
+      "id": "async-builtins-anext-default-custom-missing-method",
+      "stage": "LA594",
+      "owner": "#34",
+      "boundary": "The default wrapper must reacquire the iterator on each operation.",
+      "source": "class Awaitable:\n    def __await__(self):\n        return iter([17])\nclass Stream:\n    def __anext__(self):\n        return Awaitable()\n\nasync def read():\n    return await anext(Stream(), 'fallback')\n\nfor mode in ('send', 'throw', 'close'):\n    coroutine = read()\n    print(coroutine.send(None))\n    try:\n        if mode == 'send': coroutine.send('reply')\n        elif mode == 'throw': coroutine.throw(LookupError())\n        else: coroutine.close()\n    except AttributeError as error:\n        print(error.args[0])\n",
+      "stdout": "17\n'list_iterator' object has no attribute 'send'\n17\n'list_iterator' object has no attribute 'throw'\n17\n'list_iterator' object has no attribute 'close'\n"
+    },
+    {
+      "id": "async-builtins-anext-default-generator-finalization",
+      "stage": "AsyncNextGenerator",
+      "owner": "#34",
+      "boundary": "Abandonment can run a generator iterator\u2019s finalizer on each wrapper operation.",
+      "source": "class Awaitable:\n    def __await__(self):\n        try: yield 'first'\n        finally: print('iterator finalized')\nclass Stream:\n    def __anext__(self):\n        return Awaitable()\n\nasync def read():\n    return await anext(Stream(), 'fallback')\n\ncoroutine = read()\nprint(coroutine.send(None))\nprint(coroutine.close())\n",
+      "stdout": "iterator finalized\nfirst\nNone\n"
+    },
+    {
+      "id": "async-builtins-anext-direct-identity",
+      "stage": "LA597",
+      "owner": "#34",
+      "boundary": "Direct anext awaitable methods require the owned wrapper protocol.",
+      "source": "class Stream:\n    async def __anext__(self):\n        return 'value'\nclass Empty:\n    async def __anext__(self):\n        raise StopAsyncIteration\n\nvalue = anext(Stream(), 'unused')\nprint(value.__await__() is value, value.__iter__() is value, iter(value) is value)\ntry: value.send(None)\nexcept StopIteration as finished: print(finished.value, finished.args)\ntry: next(value)\nexcept RuntimeError as error: print(error.args[0])\n\ntoken = []\nempty = anext(Empty(), token)\ntry: empty.__next__()\nexcept StopIteration as finished:\n    print(finished.value is token, finished.args[0] is token)\nprint(next(anext(Empty(), token), 'outer default'))\n",
+      "stdout": "True True True\nvalue ('value',)\ncannot reuse already awaited coroutine\nTrue True\nouter default\n"
+    },
+    {
+      "id": "async-builtins-anext-direct-throw-and-close",
+      "stage": "LA597",
+      "owner": "#34",
+      "boundary": "Direct anext awaitable methods require the owned wrapper protocol.",
+      "source": "class Turn:\n    def __await__(self):\n        yield 'pause'\n\nclass Closing:\n    def __init__(self, exhaust):\n        self.exhaust = exhaust\n    async def __anext__(self):\n        try: return await Turn()\n        except GeneratorExit:\n            if self.exhaust: raise StopAsyncIteration\n            return 'closed normally'\n\nuntouched = anext(Closing(False), None)\ntry: untouched.throw(StopAsyncIteration('injected'))\nexcept StopIteration as done:\n    print(done.value is None, done.args == (None,))\nfor exhaust in (False, True):\n    pending = anext(Closing(exhaust), 'fallback')\n    print(pending.send(None))\n    try: print(pending.close())\n    except StopIteration as done: print(done.args[0])\n",
+      "stdout": "True True\npause\nclosed normally\npause\nfallback\n"
+    },
+    {
+      "id": "async-builtins-anext-direct-custom-forwarding",
+      "stage": "LA597",
+      "owner": "#34",
+      "boundary": "Direct anext awaitable methods require the owned wrapper protocol.",
+      "source": "class Steps:\n    def __next__(self):\n        return 'step'\n    def send(self, value):\n        print('send', value)\n        raise StopAsyncIteration\n    def throw(self, error):\n        print('throw', type(error).__name__)\n        raise StopAsyncIteration\n    def close(self):\n        print('close')\n        return 'custom result'\n\nclass Waiting:\n    def __await__(self):\n        print('acquire')\n        return Steps()\nclass Stream:\n    def __anext__(self):\n        return Waiting()\n\nfor mode in ('send', 'throw', 'close'):\n    pending = anext(Stream(), 'default')\n    print(pending.__next__())\n    try:\n        if mode == 'send': pending.send('reply')\n        elif mode == 'throw': pending.throw(LookupError())\n        else: print(pending.close())\n    except StopIteration as done:\n        print(done.value)\n",
+      "stdout": "acquire\nstep\nacquire\nsend reply\ndefault\nacquire\nstep\nacquire\nthrow LookupError\ndefault\nacquire\nstep\nacquire\nclose\ncustom result\n"
+    },
+    {
+      "id": "async-builtins-anext-direct-for-and-nested",
+      "stage": "LA597",
+      "owner": "#34",
+      "boundary": "Direct anext awaitable methods require the owned wrapper protocol.",
+      "source": "class Turn:\n    def __await__(self):\n        yield 'wait'\nclass Stream:\n    async def __anext__(self):\n        await Turn()\n        raise StopAsyncIteration\n\npending = anext(Stream(), 'inner')\nfor item in pending.__iter__():\n    print('for', item)\nprint(list(anext(Stream(), 'list')))\nprint(tuple(anext(Stream(), 'tuple')))\n\nclass Wrapper:\n    def __await__(self):\n        return anext(Stream(), 'inside')\nclass Outer:\n    def __anext__(self):\n        return Wrapper()\n\nasync def drive():\n    pending = anext(Outer(), 'outside')\n    return await pending.__await__()\n\njob = drive()\nprint(job.send(None))\nprint(job.send(None))\njob.close()\n",
+      "stdout": "for wait\n['wait']\n('wait',)\nwait\nwait\n"
+    },
+    {
+      "id": "async-for-invalid-custom-await-iterator",
+      "stage": "LA600",
+      "source": "class Invalid:\n    def __await__(self):\n        return 7\nclass InvalidCoroutine:\n    async def __await__(self):\n        pass\nclass Stream:\n    def __init__(self, result):\n        self.result = result\n    def __aiter__(self):\n        return self\n    def __anext__(self):\n        return self.result\nasync def read(source):\n    async for item in source:\n        print('unexpected item')\n    else:\n        print('unexpected else')\nfor result in (Invalid(), InvalidCoroutine()):\n    try: read(Stream(result)).send(None)\n    except TypeError as outer:\n        cause = outer.__cause__\n        print(outer.args[0])\n        print(cause.args[0])\n        print(outer.__context__ is cause, outer.__suppress_context__, cause.__traceback__ is None)\n",
+      "stdout": "'async for' received an invalid object from __anext__: Invalid\n__await__() returned non-iterator of type 'int'\nTrue True True\n'async for' received an invalid object from __anext__: InvalidCoroutine\n__await__() returned a coroutine\nTrue True True\n"
+    },
+    {
+      "id": "async-with-invalid-custom-await-iterator",
+      "stage": "LA600",
+      "source": "class Invalid:\n    def __await__(self): return 7\nclass Manager:\n    async def __aenter__(self): return self\n    def __aexit__(self, kind, error, trace): return Invalid()\n\nbody = LookupError('body')\nasync def use():\n    async with Manager(): raise body\n\ntry: use().send(None)\nexcept TypeError as error:\n    print(error.args[0])\n    print(error.__cause__ is None, error.__context__ is body, error.__suppress_context__)\n",
+      "stdout": "__await__() returned non-iterator of type 'int'\nTrue True False\n"
+    },
+    {
+      "id": "async-for-await-hook-cause",
+      "stage": "LA601",
+      "source": "class Awaitable:\n    def __init__(self, failure):\n        self.failure = failure\n    def __await__(self):\n        print('await hook')\n        raise self.failure\n\nclass Stream:\n    def __init__(self, result):\n        self.result = result\n    def __aiter__(self): return self\n    def __anext__(self): return self.result\nasync def read(result):\n    async for _ in Stream(result):\n        print('unexpected item')\n    else: print('unexpected else')\n\nfor failure in (ValueError('hook acquisition'), StopAsyncIteration('during acquisition')):\n    try: read(Awaitable(failure)).send(None)\n    except TypeError as error:\n        print(error.args[0])\n        print(error.__cause__ is failure, error.__context__ is failure, error.__suppress_context__)\n        print(failure.__traceback__.tb_frame.f_code.co_name)\n",
+      "stdout": "await hook\n'async for' received an invalid object from __anext__: Awaitable\nTrue True True\n__await__\nawait hook\n'async for' received an invalid object from __anext__: Awaitable\nTrue True True\n__await__\n"
+    },
+    {
+      "id": "async-for-await-iterator-failure-phase",
+      "stage": "LA601",
+      "source": "class Iterator:\n    def __init__(self, failure): self.failure = failure\n    def __next__(self): raise self.failure\nclass Awaitable:\n    def __init__(self, failure): self.failure = failure\n    def __await__(self): return Iterator(self.failure)\nclass Stream:\n    def __init__(self, failure): self.failure = failure\n    def __aiter__(self): return self\n    def __anext__(self): return Awaitable(self.failure)\n\nasync def read(failure):\n    async for _ in Stream(failure):\n        print('unexpected item')\n    else: print('else')\n\ntry: read(StopAsyncIteration()).send(None)\nexcept StopIteration: pass\n\nfailure = LookupError('from iterator')\ntry: read(failure).send(None)\nexcept LookupError as error:\n    print(error is failure, error.__cause__ is None)\n",
+      "stdout": "else\nTrue True\n"
+    },
+    {
+      "id": "async-with-await-hook-failure-phase",
+      "stage": "LA601",
+      "source": "failure = ValueError('exit acquire')\nbody = LookupError('body')\nclass Awaitable:\n    def __await__(self): raise failure\nclass Manager:\n    async def __aenter__(self): return self\n    def __aexit__(self, kind, error, trace): return Awaitable()\nasync def read():\n    async with Manager(): raise body\n\ntry: read().send(None)\nexcept ValueError as error:\n    print(error is failure, error.__context__ is body, error.__cause__ is None)\n",
+      "stdout": "True True True\n"
+    },
+    {
+      "id": "async-for-await-hook-cause-unhandled",
+      "stage": "LA601",
+      "source": "class Awaitable:\n    def __await__(self):\n        print('await hook')\n        raise ValueError('hook acquisition')\nclass Stream:\n    def __aiter__(self): return self\n    def __anext__(self): return Awaitable()\nasync def read():\n    async for _ in Stream(): pass\nread().send(None)\n",
+      "stdout": "await hook\n",
+      "error_type": "TypeError"
+    },
+    {
+      "id": "async-builtins-coroutine-throw-native",
+      "stage": "LA603",
+      "owner": "#34",
+      "boundary": "Delegated coroutine throw of a user exception class requires the owned normalization path.",
+      "source": "class Error(ValueError):\n    def __init__(self):\n        print('normalize')\n        self.args = ([self],)\nclass Turn:\n    def __await__(self):\n        yield 'paused'\nasync def leaf():\n    try: await Turn()\n    except Error as error: return error.args[0][0] is error\nasync def outer(): return await leaf()\ndef detached():\n    job = outer()\n    print(job.send(None))\n    return job\ntry: detached().throw(Error)\nexcept StopIteration as finished: print(finished.value)\n",
+      "stdout": "paused\nnormalize\nTrue\n"
+    },
+    {
+      "id": "async-builtins-coroutine-throw-forward-class",
+      "stage": "LA603",
+      "owner": "#34",
+      "boundary": "Delegated coroutine throw of a user exception class requires the owned normalization path.",
+      "source": "class Error(ValueError):\n    def __init__(self):\n        print('unexpected construction')\nclass Iterator:\n    def __next__(self): return 'ready'\n    def throw(self, *args):\n        print('forward', len(args), args[0] is Error)\n        raise StopIteration('forwarded')\nclass Awaitable:\n    def __await__(self): return Iterator()\nasync def outer():\n    return await Awaitable()\nc = outer()\nprint(c.send(None))\ntry: c.throw(Error)\nexcept StopIteration as finished: print(finished.value)\n",
+      "stdout": "ready\nforward 1 True\nforwarded\n"
+    },
+    {
+      "id": "async-builtins-coroutine-throw-missing-method",
+      "stage": "LA603",
+      "owner": "#34",
+      "boundary": "Delegated coroutine throw of a user exception class requires the owned normalization path.",
+      "source": "class Error(ValueError):\n    def __init__(self):\n        print('normalize')\n        self.args = ('constructed',)\nclass Awaitable:\n    def __await__(self): return iter([42])\nasync def outer():\n    try: await Awaitable()\n    except Error as error: return error.args[0]\nc = outer()\nprint(c.send(None))\ntry: c.throw(Error)\nexcept StopIteration as finished: print(finished.value)\n",
+      "stdout": "42\nnormalize\nconstructed\n"
     }
   ]
 }
