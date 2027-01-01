@@ -298,6 +298,16 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                 f"            print('{marker}')\n            while True: pass",
                             )
                             stop_restart(await_iterator, busy, marker, '', 'coroutine-await-iterator-offline-stop-restart')
+                            parked_frame = next(case for case in selected_cases
+                                                if case['id'] == 'async-coroutine-frame-parked-comprehension-locals')
+                            marker = 'reflected comprehension parked'
+                            busy = parked_frame['source'].replace(
+                                'try: job.send(4)',
+                                f"print('{marker}')\nwhile True: pass\ntry: job.send(4)",
+                            )
+                            preceding = 'fresh 40 False\nparked\nparked True True 2 3 6 False\n'
+                            stop_restart(parked_frame, busy, marker, preceding,
+                                         'parked-coroutine-frame-offline-stop-restart')
                         return {'schema_version': 1, 'suite': f'interpreter-{checkpoint}-offline/1',
                                 'installed_distribution_required': require_installed, 'package_origin': str(package),
                                 'corpus_sha256': hashlib.sha256(corpus_path.read_bytes()).hexdigest(),
