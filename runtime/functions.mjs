@@ -476,6 +476,26 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
   const handlerType = (record, value, site) => {
     return handlerNext(record.position + 1, [...record.names, value], site);
   };
+  const advanceStarClause = task => {
+    if (++task.handlerIndex < task.instruction[2].length) return handlerNext(0, [], state.current);
+    task.phase = "star-merging";
+    const {original, remainder, raised} = task.starData;
+    return mergeStar(original, raised, remainder, state.current, continuation("star-merge-result"));
+  };
+  const starPartitioned = ([matched, remainder]) => {
+    const frame = state.frames.at(-1), task = frame.tasks.at(-1);
+    task.starData.remainder = remainder;
+    if (matched === null) return advanceStarClause(task);
+    task.caught = matched; frame.activeException = matched;
+    return handlerBody();
+  };
+  const starMerged = value => {
+    const task = state.frames.at(-1).tasks.at(-1);
+    task.starData = null;
+    task.phase = "star-merged";
+    settle({kind: value === null ? "normal" : "raise", value});
+    return null;
+  };
   const bind = (callable, positional, keywordNames, keywordValues) => {
     const fn = callable.pool.code.functions[callable.index], constants = callable.pool.code.constants;
     const p = fn.params, ordered = [...p.posonly, ...p.positional], bindings = new Map();
@@ -631,7 +651,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     moduleContext, maxDepth, allocate, mutate, python, nameError, addTrace, registryException, hard, charge, enter, bind, block, store, onOutput,
     setCell, load, loadName, builtinLookup, reflectFrame, generatorFrame, visibleFrame, classNamespace, classFallback, classModule, beginClass, enterClass, classQualification, classFirstline, classEnd, handlerType, raiseException, settle: signal => settle(signal), resumeGenerator: (...args) => resumeGenerator(...args), yieldGenerator: value => yieldGenerator(value),
     delegateResult: (...args) => delegateResult(...args), injectDelegateThrow: value => injectDelegateThrow(value), withResult,
-    awaitForItem: (value, site) => startAwait(value, site, "async-for-item"), exceptionTraceback});
+    awaitForItem: (value, site) => startAwait(value, site, "async-for-item"), starPartitioned, starMerged, exceptionTraceback});
   const leaveGenerator = (frame, status) => {
     const generator = frame.generator, completion = frame.completion;
     state.temporaries.push(generator, ...completionRoots(completion));
@@ -984,12 +1004,9 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
               const groupType = classes.builtin("BaseExceptionGroup");
               if (types.some(type => classes.subclass(type, groupType)))
                 python("TypeError", "catching ExceptionGroup with except* is not allowed. Use except instead.");
-              const [matched, remainder] = splitStar(task.starData.remainder, types);
-              task.starData.remainder = remainder;
-              if (matched !== null) {
-                task.caught = matched; frame.activeException = matched;
-                const writing = handlerBody(); if (writing) dispatch(writing); return;
-              }
+              task.phase = "star-partition";
+              dispatch(splitStar(task.starData.remainder, types, state.current, continuation("star-partition-result")));
+              return;
             } else {
               if (types.some(type => exceptionMatches(task.caught, type))) {
                 const writing = handlerBody(); if (writing) dispatch(writing); return;
@@ -1007,19 +1024,13 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
               if (writing) { dispatch(writing); return; }
             }
           }
-          if (task.starData && (task.phase === "handler" || task.phase === "handler-expression" && signal.kind === "normal")) {
-            const {original, remainder, raised} = task.starData;
-            if (signal.kind === "raise") raised.push(signal.value);
-            if (++task.handlerIndex < handlers.length) {
-              const matching = handlerNext(0, [], state.current);
-              if (matching) dispatch(matching);
-              return;
-            }
-            const propagated = mergeStar(original, raised, remainder);
-            state.temporaries.push(propagated);
-            signal = propagated === null ? {kind: "normal", value: null} : {kind: "raise", value: propagated};
-            task.starData = null;
+          if (task.starData && task.phase === "handler") {
+            if (signal.kind === "raise") task.starData.raised.push(signal.value);
+            const next = advanceStarClause(task);
+            if (next) dispatch(next);
+            return;
           }
+          if (task.starData) task.starData = null;
           if (task.phase === "finally") {
             if (signal.kind === "normal") signal = task.pending;
             frame.activeException = task.previous; frame.ownsException = task.previousOwned; frame.tasks.pop(); continue;

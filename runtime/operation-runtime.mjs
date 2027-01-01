@@ -30,7 +30,7 @@ const NATIVE_ARITIES = Object.freeze({
 // Fixed phases of the existing machine. Python callbacks enter its ordinary
 // frames; destinations use its block stack and single unwinder.
 export function operationRuntime({state, memory, values, classes, moduleContext, maxDepth,
-  allocate, mutate, python, nameError, addTrace, registryException, hard, charge, enter, bind, block, store, onOutput, setCell, load, loadName, builtinLookup, reflectFrame, generatorFrame, visibleFrame, classNamespace, classFallback, classModule, beginClass, enterClass, classQualification, classFirstline, classEnd, handlerType, raiseException, settle, resumeGenerator, yieldGenerator, delegateResult, injectDelegateThrow, withResult, awaitForItem, exceptionTraceback}) {
+  allocate, mutate, python, nameError, addTrace, registryException, hard, charge, enter, bind, block, store, onOutput, setCell, load, loadName, builtinLookup, reflectFrame, generatorFrame, visibleFrame, classNamespace, classFallback, classModule, beginClass, enterClass, classQualification, classFirstline, classEnd, handlerType, raiseException, settle, resumeGenerator, yieldGenerator, delegateResult, injectDelegateThrow, withResult, awaitForItem, starPartitioned, starMerged, exceptionTraceback}) {
   const compiler = dynamicCompiler({state, memory, values, classes, allocate, charge, python, hard});
   const textFormat = textFormatting({state, values, classes, charge, python});
   const sorting = stableSorting({state, values, allocate, mutate, charge, python});
@@ -421,8 +421,6 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     });
   };
   const deriveGroup = (source, children) => {
-    if (source.type)
-      hard("UNSUPPORTED", "UnsupportedOperationError", "Exception group subclass starred handlers require owned derivation.");
     state.temporaries.push(children);
     const derived = makeExceptionGroup("BaseExceptionGroup", [source.nativeFields.get("message"), children], []);
     copyGroupMetadata(source, derived);
@@ -443,25 +441,14 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const actual = classes.typeOf(source);
     return types.some(expected => classes.subclass(actual, expected));
   };
-  const partitionGroup = (source, matches, includeRest, depth) => {
-    charge(1);
-    if (matches(source)) return [source, null];
-    if (!EXCEPTION_GROUP_TYPES.includes(source.name)) return [null, includeRest ? source : null];
-    if (depth >= maxDepth) hard("BUDGET", "ExecutionLimitError", "Exception group partition depth exceeded.");
-    const matched = [], remainder = [];
-    for (const child of source.nativeFields.get("exceptions").items) {
-      const [selected, remaining] = partitionGroup(child, matches, includeRest, depth + 1);
-      if (selected !== null) matched.push(selected);
-      if (remaining !== null) remainder.push(remaining);
-    }
-    const derive = items => items.length ? deriveGroup(source, values.list(items)) : null;
-    return [derive(matched), derive(remainder)];
-  };
   const testGroupCandidate = (record, candidate, frames, site) => {
     charge(1);
     const fields = {...record, candidate, frames};
-    if (record.predicate === null)
-      return valueTask(groupMatches(candidate, record.types), site, continuation("group-candidate-truth", fields));
+    if (record.predicate === null) {
+      const {identities = null} = record;
+      const matches = identities === null ? groupMatches(candidate, record.types) : identities.has(candidate);
+      return valueTask(matches, site, continuation("group-candidate-truth", fields));
+    }
     return callTask(record.predicate, [candidate], [], [], site,
       continuation("group-candidate-result", fields), record.depth);
   };
@@ -531,10 +518,14 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     state.temporaries.push(label);
     return makeExceptionGroup("BaseExceptionGroup", [label, children], []);
   };
-  const splitStar = (source, types) => {
-    if (source === null) return [null, null];
-    if (EXCEPTION_GROUP_TYPES.includes(source.name)) return partitionGroup(source, item => groupMatches(item, types), true, 0);
-    return groupMatches(source, types) ? [wrapStar(values.tuple([source])), null] : [null, source];
+  const splitStar = (source, types, site, after) => {
+    if (source !== null && EXCEPTION_GROUP_TYPES.includes(source.name))
+      return testGroupCandidate({predicate: null, types, split: true, depth: 0, after}, source, [], site);
+    if (source !== null && groupMatches(source, types)) {
+      const wrapped = wrapStar(values.tuple([source]));
+      return valueTask(values.tuple([wrapped, null]), site, after);
+    }
+    return valueTask(values.tuple([null, source]), site, after);
   };
   const collectGroupLeaves = (value, leaves, depth) => {
     charge(1);
@@ -545,27 +536,27 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (depth >= maxDepth) hard("BUDGET", "ExecutionLimitError", "Exception group partition depth exceeded.");
     for (const child of value.nativeFields.get("exceptions").items) collectGroupLeaves(child, leaves, depth + 1);
   };
-  const mergeStar = (original, raised, remainder) => {
-    if (!EXCEPTION_GROUP_TYPES.includes(original.name)) return raised[0] ?? remainder;
+  const finishStarMerge = (errors, site, after) =>
+    valueTask(errors.length > 1 ? wrapStar(values.list(errors)) : errors[0] ?? null, site, after);
+  const mergeStar = (original, raised, remainder, site, after) => {
+    if (!EXCEPTION_GROUP_TYPES.includes(original.name)) return valueTask(raised[0] ?? remainder, site, after);
     const trace = exceptionTraceback(original);
     const surviving = new Set();
-    const output = [];
+    const errors = [];
     if (remainder !== null) collectGroupLeaves(remainder, surviving, 0);
     for (const error of raised) {
       if ((error.cause ?? null) === (original.cause ?? null) && error.context === original.context &&
           exceptionTraceback(error) === trace) {
         collectGroupLeaves(error, surviving, 0);
       } else {
-        output.push(error);
+        errors.push(error);
       }
     }
-    // Reproject surviving identities through the original tree to restore shape and order.
-    if (surviving.size) {
-      const [projection] = partitionGroup(original, item => surviving.has(item), false, 0);
-      if (projection !== null) output.push(projection);
-    }
-    if (output.length <= 1) return output[0] ?? null;
-    return wrapStar(values.list(output));
+    if (!surviving.size) return finishStarMerge(errors, site, after);
+    // Select surviving identities from the original tree to restore shape and order.
+    const merged = continuation("star-merge-projection", {errors, after});
+    return testGroupCandidate({predicate: null, types: [], identities: surviving, split: false, depth: 0, after: merged},
+      original, [], site);
   };
   const initializeException = (receiver, args, keywords, keywordValues, owner) => {
     if (keywords.length && EXCEPTION_GROUP_TYPES.includes(receiver.name))
@@ -2245,6 +2236,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (completion?.kind === "generator-throw-resume") {
       resumeGenerator(completion.receiver, "throw", value, site, completion.after, true);
       return null;
+    }
+    if (completion?.kind === "star-partition-result") return starPartitioned(value.items);
+    if (completion?.kind === "star-merge-result") return starMerged(value);
+    if (completion?.kind === "star-merge-projection") {
+      const errors = value === null ? completion.errors : [...completion.errors, value];
+      return finishStarMerge(errors, site, completion.after);
     }
     if (completion?.kind === "group-candidate-result")
       return unaryTask("truth", value, site, continuation("group-candidate-truth", completion), completion.depth);

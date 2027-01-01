@@ -383,9 +383,11 @@ export function completion(kind, fields = {}) {
     case "exception-args": record = {kind, receiver: fields.receiver, after}; break;
     case "exception-repr":
       record = {kind, receiver: fields.receiver, name: fields.name, single: fields.single, after}; break;
+    case "star-partition-result": case "star-merge-result": record = {kind}; break;
+    case "star-merge-projection": record = {kind, errors: operands(fields.errors), after}; break;
     case "group-candidate-result": case "group-candidate-truth": case "group-partition-matched": case "group-partition-remainder":
       record = {kind, predicate: fields.predicate, types: operands(fields.types), candidate: fields.candidate, frames: operands(fields.frames),
-        selected: fields.selected ?? null, split: fields.split, depth: fields.depth, after};
+        identities: fields.identities ?? null, selected: fields.selected ?? null, split: fields.split, depth: fields.depth, after};
       depthCheck(record.depth); break;
     case "group-derive-method": case "group-derive-result": case "group-derive-notes": case "group-derive-note-stored":
       record = {kind, source: fields.source, children: fields.children, derived: fields.derived ?? null, depth: fields.depth, after};
@@ -673,6 +675,8 @@ function visit(record) {
     case "generator-throw-normalize": return [record.receiver, record.type, ...completionRoots(record.after)];
     case "generator-throw-resume": return [record.receiver, ...completionRoots(record.after)];
     case "exception-args": case "exception-repr": return [record.receiver, ...completionRoots(record.after)];
+    case "star-partition-result": case "star-merge-result": return [];
+    case "star-merge-projection": return [...record.errors, ...completionRoots(record.after)];
     case "group-candidate-result": case "group-candidate-truth": case "group-partition-matched": case "group-partition-remainder":
       return [record.predicate, ...record.types, record.candidate, record.selected,
         ...record.frames.flatMap(frame => [frame.group, frame.matched, frame.remainder]), ...completionRoots(record.after)];
