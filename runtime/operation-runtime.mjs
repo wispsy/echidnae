@@ -3046,6 +3046,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return cIndexTask(completion.item, site, continuation("bytearray-index",
         {receiver: completion.receiver, name: "insert", index: value, after: completion.after}), completion.depth);
     }
+    if (completion?.kind === "bytearray-extend")
+      return valueTask(values.extendBytes(classes.payload(completion.receiver), value.items), site, completion.after);
     if (completion?.kind === "binary-count") return valueTask(values.binaryCount(value, completion.mutable), site, completion.after);
     if (completion?.kind === "binary-result") {
       if (!values.isBinary(value) || value.mutable) python("TypeError", "__bytes__ returned a non-bytes value");
@@ -5061,6 +5063,22 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               }
               if (nativeName !== "pop" && rest.length !== 1)
                 python("TypeError", label + "takes exactly one argument (" + rest.length + " given)");
+              if (nativeName === "extend") {
+                const extension = classes.payload(rest[0]);
+                if (values.isBinary(extension)) task = valueTask(values.extendBytes(receiver, extension.items), site, completion);
+                else if (values.isView(extension)) {
+                  values.liveView(extension);
+                  if (extension.length > 1 && extension.stride !== 1n)
+                    python("TypeError", "can't set bytearray slice from memoryview");
+                  task = valueTask(values.extendBytes(receiver, extension.owner.items, Number(extension.offset), extension.length), site, completion);
+                } else if (extension === rest[0] && (values.isList(extension) || values.isSequenceType(extension, "tuple"))) {
+                  task = consumeTask("bytearray", extension, site,
+                    continuation("bytearray-extend", {receiver: original, after: completion}), depth);
+                } else if (values.isString(extension))
+                  python("TypeError", "expected iterable of integers; got: 'str'");
+                else hard("UNSUPPORTED", "UnsupportedOperationError", "This bytearray extension requires a later iterable stage.");
+                continue;
+              }
               if (nativeName === "pop" && rest.length > 1)
                 python("TypeError", "pop expected at most 1 argument, got " + rest.length);
               task = cIndexTask(rest.length ? rest[0] : -1n, site,

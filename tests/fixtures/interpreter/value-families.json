@@ -1456,6 +1456,26 @@
       "stage": "V2",
       "source": "class Packet(bytearray):\n    pass\nsource = Packet(b'ab')\nresult = bytearray.copy(source)\nprint(type(result) is bytearray, type(source) is Packet, source is result, result)\n",
       "stdout": "True True False bytearray(b'ab')\n"
+    },
+    {
+      "id": "bytearray-extend-self-and-owned-sequences",
+      "stage": "V2",
+      "source": "data = bytearray(b'ab')\nprint(data.extend(data), data)\nprint(data.extend((67, 68)), data)\ntry:\n    data.extend([69, 256])\nexcept ValueError as error:\n    print(str(error), data)\n",
+      "stdout": "None bytearray(b'abab')\nNone bytearray(b'ababCD')\nbyte must be in range(0, 256) bytearray(b'ababCD')\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "bytearray-extend-view-and-export-guards",
+      "stage": "V3",
+      "source": "data = bytearray(b'ab')\nview = memoryview(data)\nprint(data.extend(b''), list(view))\ntry:\n    data.extend(b'cd')\nexcept BufferError as error:\n    print(str(error))\nview.release()\nprint(data.extend(memoryview(b'xyz')[1:]), data)\ntry:\n    data.extend(memoryview(b'xyz')[::2])\nexcept TypeError as error:\n    print(str(error), data)\n",
+      "stdout": "None [97, 98]\nExisting exports of data: object cannot be re-sized\nNone bytearray(b'abyz')\ncan't set bytearray slice from memoryview bytearray(b'abyz')\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
     }
   ]
 }

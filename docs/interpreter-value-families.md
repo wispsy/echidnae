@@ -62,6 +62,10 @@ zero, and leaves equal-length buffers accessible through live exports.
 `insert(index, item, /)` clamps the position after both owned conversions.
 `remove(item, /)` removes the first matching byte. The shared export
 guard runs after conversion and lookup succeed.
+`copy()` returns independent mutable storage. `extend(source, /)`
+accepts owned binary values, contiguous logical views, and exact lists
+and tuples of bytes. Iterable conversion through the selected lists and
+tuples completes before extending the destination.
 
 ## Verification
 
