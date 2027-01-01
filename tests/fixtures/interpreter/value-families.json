@@ -864,14 +864,14 @@
       "stdout": ""
     },
     {
-      "id": "future-set-update",
-      "stage": "Future",
-      "source": "s=set(); s.update([1])\n",
+      "id": "set-update-basic",
+      "stage": "V1",
+      "source": "s=set(); print(s.update([1], (2,)), sorted(s))\n",
       "profiles": [
         "core-source/1",
         "classes-source/1"
       ],
-      "stdout": ""
+      "stdout": "None [1, 2]\n"
     },
     {
       "id": "future-user-set-algebra",

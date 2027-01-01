@@ -1512,8 +1512,8 @@ export class ValueRuntime {
   }
   setLookupKey(value) { return value instanceof SetValue && !value.frozen ? this.newSet(true, value.storage) : value; }
   setMethod(value, name) {
-    if (name === "copy" || !value.frozen && ["add", "discard", "remove", "clear"].includes(name)) return;
-    if (["update", "union", "intersection", "difference", "symmetric_difference", "intersection_update", "difference_update",
+    if (name === "copy" || !value.frozen && ["add", "discard", "remove", "clear", "update"].includes(name)) return;
+    if (["union", "intersection", "difference", "symmetric_difference", "intersection_update", "difference_update",
         "symmetric_difference_update", "issubset", "issuperset", "isdisjoint", "pop"].includes(name))
       this.fail("UnsupportedOperationError", "This set method requires a later value stage.", "UNSUPPORTED");
     this.fail("AttributeError", "Set value has no attribute '" + name + "'");
@@ -2029,7 +2029,8 @@ export class ValueRuntime {
       }
       return this.hashResult(BigInt.asIntN(64, hash ^ BigInt(parts.length)));
     }
-    if (value instanceof ListValue || value instanceof DictValue) this.fail("TypeError", "unhashable mutable value");
+    if (value instanceof ListValue || value instanceof DictValue)
+      this.fail("TypeError", "unhashable type: '" + this.typeName(value) + "'");
     if (value instanceof InstanceValue || value instanceof PropertyAccessorValue)
       this.fail("UnsupportedOperationError", "This hash value family requires its separate protocol stage.", "UNSUPPORTED");
     return this.identityHash(value);
