@@ -19,14 +19,14 @@
     },
     {
       "id": "unicode-values",
-      "source": "text=\"A😀é\"\nprint(len(text),text[1],text[::-1],\"😀\" in text)\n",
+      "source": "text=\"A\ud83d\ude00e\u0301\"\nprint(len(text),text[1],text[::-1],\"\ud83d\ude00\" in text)\n",
       "classification": "supported",
       "reference": {
-        "stdout": "4 😀 ́e😀A True\n",
+        "stdout": "4 \ud83d\ude00 \u0301e\ud83d\ude00A True\n",
         "error_type": null
       },
       "engine": {
-        "stdout": "4 😀 ́e😀A True\n",
+        "stdout": "4 \ud83d\ude00 \u0301e\ud83d\ude00A True\n",
         "error_type": null
       }
     },
@@ -71,7 +71,7 @@
     },
     {
       "id": "builtin-forms",
-      "source": "print(bool(),bool([]),len(\"😀\"),next(iter([7])),isinstance(\"x\",str))\n",
+      "source": "print(bool(),bool([]),len(\"\ud83d\ude00\"),next(iter([7])),isinstance(\"x\",str))\n",
       "classification": "supported",
       "reference": {
         "stdout": "False False 1 7 True\n",
@@ -950,7 +950,7 @@
     },
     {
       "id": "builtin-float",
-      "source": "a=float(\"١.٢٥\")\nprint(a==1.25,a is float(a),isinstance(a,float))\n",
+      "source": "a=float(\"\u0661.\u0662\u0665\")\nprint(a==1.25,a is float(a),isinstance(a,float))\n",
       "classification": "supported",
       "reference": {
         "stdout": "True True True\n",
@@ -1292,7 +1292,7 @@
     },
     {
       "id": "builtin-ord",
-      "source": "print(ord(\"é\"))\n",
+      "source": "print(ord(\"\u00e9\"))\n",
       "classification": "supported",
       "reference": {
         "stdout": "233\n",
@@ -1762,7 +1762,7 @@
     },
     {
       "id": "sequence-repetition-aliases",
-      "source": "item=[7]\na=[item]*3\nprint(a[0] is a[2],len(2*(1,)),len(\"😀\"*3))\n",
+      "source": "item=[7]\na=[item]*3\nprint(a[0] is a[2],len(2*(1,)),len(\"\ud83d\ude00\"*3))\n",
       "classification": "supported",
       "reference": {
         "stdout": "True 2 3\n",
@@ -3023,14 +3023,14 @@
     },
     {
       "id": "function-metadata-__name__-text-4",
-      "source": "def f(): return 7\nx='λ😀'\nf.__name__=x\nprint(f.__name__ is x,f(),f.__name__,f.__qualname__)\n",
+      "source": "def f(): return 7\nx='\u03bb\ud83d\ude00'\nf.__name__=x\nprint(f.__name__ is x,f(),f.__name__,f.__qualname__)\n",
       "classification": "supported",
       "reference": {
-        "stdout": "True 7 λ😀 f\n",
+        "stdout": "True 7 \u03bb\ud83d\ude00 f\n",
         "error_type": null
       },
       "engine": {
-        "stdout": "True 7 λ😀 f\n",
+        "stdout": "True 7 \u03bb\ud83d\ude00 f\n",
         "error_type": null
       }
     },
@@ -4113,14 +4113,14 @@
     },
     {
       "id": "function-directories-unicode-order",
-      "source": "def f(): pass\nf.__dict__={\"😀\":7,\"ω\":9,\"é\":11,\"a\":13}\nprint(*dir(f)[-4:])\n",
+      "source": "def f(): pass\nf.__dict__={\"\ud83d\ude00\":7,\"\u03c9\":9,\"\u00e9\":11,\"a\":13}\nprint(*dir(f)[-4:])\n",
       "classification": "supported",
       "reference": {
-        "stdout": "a é ω 😀\n",
+        "stdout": "a \u00e9 \u03c9 \ud83d\ude00\n",
         "error_type": null
       },
       "engine": {
-        "stdout": "a é ω 😀\n"
+        "stdout": "a \u00e9 \u03c9 \ud83d\ude00\n"
       }
     },
     {
@@ -5351,7 +5351,7 @@
     },
     {
       "id": "iterator-directories-unicode-native-binding",
-      "source": "it=iter(\"é😀\")\nd=object.__dir__.__get__(it)\nprint(d.__self__ is it,d.__name__,d.__qualname__,d()==it.__dir__())\n",
+      "source": "it=iter(\"\u00e9\ud83d\ude00\")\nd=object.__dir__.__get__(it)\nprint(d.__self__ is it,d.__name__,d.__qualname__,d()==it.__dir__())\n",
       "classification": "supported",
       "reference": {
         "stdout": "True __dir__ str_iterator.__dir__ True\n",
@@ -6202,7 +6202,7 @@
     },
     {
       "id": "container-directories-str-sorted-directory",
-      "source": "value=\"a😀a\"\nprint(*dir(value))\n",
+      "source": "value=\"a\ud83d\ude00a\"\nprint(*dir(value))\n",
       "classification": "supported",
       "reference": {
         "stdout": "__add__ __class__ __contains__ __delattr__ __dir__ __doc__ __eq__ __format__ __ge__ __getattribute__ __getitem__ __getnewargs__ __getstate__ __gt__ __hash__ __init__ __init_subclass__ __iter__ __le__ __len__ __lt__ __mod__ __mul__ __ne__ __new__ __reduce__ __reduce_ex__ __repr__ __rmod__ __rmul__ __setattr__ __sizeof__ __str__ __subclasshook__ capitalize casefold center count encode endswith expandtabs find format format_map index isalnum isalpha isascii isdecimal isdigit isidentifier islower isnumeric isprintable isspace istitle isupper join ljust lower lstrip maketrans partition removeprefix removesuffix replace rfind rindex rjust rpartition rsplit rstrip split splitlines startswith strip swapcase title translate upper zfill\n",
@@ -6215,7 +6215,7 @@
     },
     {
       "id": "container-directories-str-raw-directory",
-      "source": "value=\"a😀a\"\nprint(*object.__dir__(value))\n",
+      "source": "value=\"a\ud83d\ude00a\"\nprint(*object.__dir__(value))\n",
       "classification": "supported",
       "reference": {
         "stdout": "__new__ __repr__ __hash__ __str__ __lt__ __le__ __eq__ __ne__ __gt__ __ge__ __iter__ __mod__ __rmod__ __len__ __getitem__ __add__ __mul__ __rmul__ __contains__ encode replace split rsplit join capitalize casefold title center count expandtabs find partition index ljust lower lstrip rfind rindex rjust rstrip rpartition splitlines strip swapcase translate upper startswith endswith removeprefix removesuffix isascii islower isupper istitle isspace isdecimal isdigit isnumeric isalpha isalnum isidentifier isprintable zfill format format_map __format__ maketrans __sizeof__ __getnewargs__ __doc__ __getattribute__ __setattr__ __delattr__ __init__ __reduce_ex__ __reduce__ __getstate__ __subclasshook__ __init_subclass__ __dir__ __class__\n",
@@ -6228,7 +6228,7 @@
     },
     {
       "id": "container-directories-str-native-binding",
-      "source": "value=\"a😀a\"\nd=object.__dir__.__get__(value)\nprint(d.__self__ is value,d.__name__,d.__qualname__,d()==value.__dir__())\n",
+      "source": "value=\"a\ud83d\ude00a\"\nd=object.__dir__.__get__(value)\nprint(d.__self__ is value,d.__name__,d.__qualname__,d()==value.__dir__())\n",
       "classification": "supported",
       "reference": {
         "stdout": "True __dir__ str.__dir__ True\n",
@@ -6241,7 +6241,7 @@
     },
     {
       "id": "container-directories-str-retained-caller",
-      "source": "value=\"a😀a\"\nd=value.__dir__\ndel value\nprint(len(d()),len(dir(d.__self__)))\n",
+      "source": "value=\"a\ud83d\ude00a\"\nd=value.__dir__\ndel value\nprint(len(d()),len(dir(d.__self__)))\n",
       "classification": "supported",
       "reference": {
         "stdout": "81 81\n",
@@ -9080,7 +9080,7 @@
     {
       "id": "iterator-type-directories-unicode-sorted",
       "classification": "supported",
-      "source": "item=iter(\"a😀\")\nvalue=type(item)\nprint(*dir(value))\n",
+      "source": "item=iter(\"a\ud83d\ude00\")\nvalue=type(item)\nprint(*dir(value))\n",
       "reference": {
         "stdout": "__class__ __delattr__ __dir__ __doc__ __eq__ __format__ __ge__ __getattribute__ __getstate__ __gt__ __hash__ __init__ __init_subclass__ __iter__ __le__ __length_hint__ __lt__ __ne__ __new__ __next__ __reduce__ __reduce_ex__ __repr__ __setattr__ __setstate__ __sizeof__ __str__ __subclasshook__\n",
         "error_type": null
@@ -9093,7 +9093,7 @@
     {
       "id": "iterator-type-directories-unicode-raw",
       "classification": "supported",
-      "source": "item=iter(\"a😀\")\nvalue=type(item)\nprint(*type.__dir__(value))\n",
+      "source": "item=iter(\"a\ud83d\ude00\")\nvalue=type(item)\nprint(*type.__dir__(value))\n",
       "reference": {
         "stdout": "__iter__ __next__ __length_hint__ __reduce__ __setstate__ __doc__ __new__ __repr__ __hash__ __str__ __getattribute__ __setattr__ __delattr__ __lt__ __le__ __eq__ __ne__ __gt__ __ge__ __init__ __reduce_ex__ __getstate__ __subclasshook__ __init_subclass__ __format__ __sizeof__ __dir__ __class__\n",
         "error_type": null
@@ -9106,7 +9106,7 @@
     {
       "id": "iterator-type-directories-unicode-binding-metadata",
       "classification": "supported",
-      "source": "item=iter(\"a😀\")\nvalue=type(item)\nd=type.__dir__.__get__(value)\nprint(d.__self__ is value,d.__name__,d.__qualname__,d.__class__ is type(type.mro.__get__(value)),hasattr(d,\"__func__\"),hasattr(d,\"__objclass__\"))\n",
+      "source": "item=iter(\"a\ud83d\ude00\")\nvalue=type(item)\nd=type.__dir__.__get__(value)\nprint(d.__self__ is value,d.__name__,d.__qualname__,d.__class__ is type(type.mro.__get__(value)),hasattr(d,\"__func__\"),hasattr(d,\"__objclass__\"))\n",
       "reference": {
         "stdout": "True __dir__ str_iterator.__dir__ True False False\n",
         "error_type": null
@@ -9119,7 +9119,7 @@
     {
       "id": "iterator-type-directories-unicode-advertised-namespace",
       "classification": "supported",
-      "source": "item=iter(\"a😀\")\nvalue=type(item)\nclass Advertised:\n own=7\n @property\n def __class__(self): return value\nobj=Advertised()\nobj.saved=9\nnames=object.__dir__(obj)\nprint(names[0],\"own\" in names,\"saved\" in names,len(names)==len(dir(value))+1)\n",
+      "source": "item=iter(\"a\ud83d\ude00\")\nvalue=type(item)\nclass Advertised:\n own=7\n @property\n def __class__(self): return value\nobj=Advertised()\nobj.saved=9\nnames=object.__dir__(obj)\nprint(names[0],\"own\" in names,\"saved\" in names,len(names)==len(dir(value))+1)\n",
       "reference": {
         "stdout": "saved False True True\n",
         "error_type": null

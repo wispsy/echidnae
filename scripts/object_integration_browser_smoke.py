@@ -70,7 +70,8 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                     page.reload()
                     ready()
                     if async_iteration:
-                        iterations = [case for case in corpus['cases'] if case['id'].startswith('async-for-')]
+                        iterations = [case for case in corpus['cases'] if case['stage'] in corpus['implemented_stages']
+                                      and case['id'].startswith(('async-for-', 'async-builtins-'))]
                         assert iterations, 'Missing async iteration fixtures.'
                         for case in iterations:
                             run(case['source'], case['stdout'])
