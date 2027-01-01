@@ -44,6 +44,14 @@ checks cover one positional argument to `aiter` and `anext`. The former checks
 the result of `__aiter__`. The latter returns the `__anext__` result intact, so
 an owned coroutine remains pending until the caller advances it.
 
+List, set and dictionary comprehensions inside an async function may await in
+their elements, filters and iterables. The first iterable is evaluated in the
+enclosing scope. Subsequent clauses and nested comprehensions preserve their
+own iteration bindings and suspend on the same owned execution path. The
+reference cases cover evaluation order, retained results, closing a suspended
+await and the source coroutine's traceback and exception handlers. Async `for`
+clauses and async generator expressions are separate stages.
+
 The two-argument `anext(iterator, default)` calls `__anext__` immediately.
 Awaiting its wrapper drives an owned native coroutine and returns the same
 default object on `StopAsyncIteration`. Normal results and other exceptions
@@ -57,8 +65,7 @@ A custom default awaitable reacquires its supported iterator through
 `__await__` on each send, throw and close. Exhaustion while operating the
 iterator returns the default. Acquisition failures propagate with their
 original exception type. Generator iterators can run cleanup on abandonment
-and remain outside this slice, along with async generators and
-comprehensions and host scheduling.
+and remain outside this slice, along with async generators and host scheduling.
 
 The default wrapper exposes bound `__await__`, `__iter__`, `__next__`,
 `send`, single-exception `throw` and `close`. Its iterator is itself.

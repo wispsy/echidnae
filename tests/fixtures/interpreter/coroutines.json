@@ -14,7 +14,8 @@
     "LA597",
     "LA600",
     "LA601",
-    "LA603"
+    "LA603",
+    "LA606"
   ],
   "cases": [
     {
@@ -308,8 +309,8 @@
     {
       "id": "async-comprehension-await-order",
       "stage": "LA606",
-      "source": "async def observe(label, value):\n    print(label, value)\n    return value\n\nasync def build():\n    number = 'outer'\n    result = [\n        (last := await observe('item', number + other))\n        for number in await observe('first', [1, 2])\n        if await observe('filter', number == 2)\n        for other in await observe('second', [10, 20])\n    ]\n    print(result, number, last)\n    print({await observe('set', item) for item in [4, 4]})\n    print({await observe('key', item): await observe('value', item + 1) for item in [7]})\n    print([(lambda value=await observe('default', item): value)() for item in [8]])\n    print([list(locals()) for item in [9] if await observe('locals', True)])\n\njob = build()\ntry: job.send(None)\nexcept StopIteration: pass\n",
-      "stdout": "first [1, 2]\nfilter False\nfilter True\nsecond [10, 20]\nitem 12\nitem 22\n[12, 22] outer 22\nset 4\nset 4\n{4}\nkey 7\nvalue 8\n{7: 8}\ndefault 8\n[8]\nlocals True\n[['number', 'last', 'result', 'item']]\n"
+      "source": "async def observe(label, value):\n    print(label, value)\n    return value\n\nasync def build():\n    number = 'outer'\n    result = [\n        (last := await observe('item', number + other))\n        for number in await observe('first', [1, 2])\n        if await observe('filter', number == 2)\n        for other in await observe('second', [10, 20])\n    ]\n    print(result, number, last)\n    unique = {await observe('set', item) for item in [4, 4]}\n    print(len(unique), 4 in unique)\n    del unique\n    print({await observe('key', item): await observe('value', item + 1) for item in [7]})\n    print([(lambda value=await observe('default', item): value)() for item in [8]])\n    print([list(locals()) for item in [9] if await observe('locals', True)])\n\njob = build()\ntry: job.send(None)\nexcept StopIteration: pass\n",
+      "stdout": "first [1, 2]\nfilter False\nfilter True\nsecond [10, 20]\nitem 12\nitem 22\n[12, 22] outer 22\nset 4\nset 4\n1 True\nkey 7\nvalue 8\n{7: 8}\ndefault 8\n[8]\nlocals True\n[['number', 'last', 'result', 'item']]\n"
     },
     {
       "id": "async-comprehension-nested-await",

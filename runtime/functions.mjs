@@ -13,7 +13,10 @@ import {Raised, operationRuntime} from "./operation-runtime.mjs";
 class Unhandled { constructor(value) { this.value = value; } }
 const builtinNames = new Set(["print", "str", "repr", "len", ...Object.keys(EXCEPTIONS).filter(name => !EXCEPTION_GROUP_TYPES.includes(name))]);
 const nativeExceptionGroupClass = value => value instanceof BuiltinValue && EXCEPTION_GROUP_TYPES.includes(value.name);
-const summary = (frame, cursor) => Object.freeze({function: frame.fn.name,
+const inlineComprehension = fn => ["<listcomp>", "<dictcomp>", "<setcomp>"].includes(fn.name);
+const inlineFrame = frame => inlineComprehension(frame.fn);
+const visibleFrame = frame => { while (frame?.parent && inlineFrame(frame)) frame = frame.parent; return frame; };
+const summary = (frame, cursor) => Object.freeze({function: (frame.fn.coroutine ? visibleFrame(frame) : frame).fn.name,
   location: cursor.block.source ? Object.freeze({filename: cursor.block.source.filename,
     ...(frame.pool.source ? {dynamic_source: true} : {}),
     span: cursor.block.source.spans[Math.max(0, cursor.pc - 1)]}) : null});
@@ -561,11 +564,15 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     if (values.isDict(keywordDefaults)) bindings.pendingDefaults = p.kwonly.filter(key => !bindings.has(key));
     return bindings;
   };
-  const inlineFrame = frame => ["<listcomp>", "<dictcomp>", "<setcomp>"].includes(frame.fn.name);
-  const visibleFrame = frame => { while (frame?.parent && inlineFrame(frame)) frame = frame.parent; return frame; };
   const invalidateFrame = frame => {
     frame.inlineVersion = (frame.inlineVersion ?? 0) + 1;
     if (frame.reflector) { frame.reflector.keys = null; frame.reflector.keyVersion = -1; }
+  };
+  const attachInlineFrame = frame => {
+    if (!inlineFrame(frame) || !frame.parent) return;
+    frame.inlineParent = visibleFrame(frame.parent);
+    frame.inlineParent.inlineFrames.push(frame);
+    invalidateFrame(frame.inlineParent);
   };
   const frameScope = (frame, roots) => {
     const leave = memory.enter(roots, {charge, fail: hard});
@@ -573,6 +580,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       if (frame.inlineParent) {
         const parent = frame.inlineParent;
         parent.inlineFrames = parent.inlineFrames.filter(item => item !== frame); invalidateFrame(parent);
+        frame.inlineParent = null;
       }
       if (frame.reflector) frame.reflector.raw = {fn: frame.fn, pool: frame.pool, index: frame.index, callable: frame.callable,
         locals: frame.locals, closure: frame.closure, namespaceOrder: frame.namespaceOrder, namespaceEnvironment: frame.namespaceEnvironment, dynamicNamespace: frame.dynamicNamespace,
@@ -604,7 +612,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       }
       if (!saved && bindings.has(key)) setCell(cell, bindings.get(key));
     }
-    if (inlineFrame(frame) && frame.parent) { frame.inlineParent = visibleFrame(frame.parent); frame.inlineParent.inlineFrames.push(frame); invalidateFrame(frame.inlineParent); }
+    attachInlineFrame(frame);
     if (saved) { saved.raw = frame; saved.back = frame.parent ? reflectFrame(frame.parent) : null; const layout = valueLayout(saved); memory.resize(saved, layout.bytes, layout.children); }
     block(frame, fn.body);
   };
@@ -727,7 +735,8 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     if (mode === "close") task.closing = value instanceof ExceptionValue || value instanceof ClassValue ?
       value : allocate(ExceptionValue, "GeneratorExit", [], "");
     const finish = continuation(mode === "close" ? "delegate-close" : "delegate-next",
-      {receiver: frame.generator, defaulted: task.defaulted});
+      {receiver: frame.generator, defaulted: task.defaulted,
+        inline: task.iterator instanceof CoroutineValue && inlineComprehension(task.iterator.pool.code.functions[task.iterator.index])});
     if (task.defaulted && task.iterator === null) {
       dispatch(anextAwaitStep(task.defaulted.awaitable, mode, value, site, finish));
       return;
@@ -837,6 +846,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     }
     generator.status = "running";
     generator.frame.active = true; generator.frame.parent = state.frames.at(-2) ?? null;
+    if (!fresh) attachInlineFrame(generator.frame);
     if (generator.reflector) { generator.reflector.raw = generator.frame; generator.reflector.back = generator.frame.parent ? reflectFrame(generator.frame.parent) : null; const layout = valueLayout(generator.reflector); memory.resize(generator.reflector, layout.bytes, layout.children); }
     const frame = generator.frame; frame.generatorMode = mode;
     // A constructor can enter delegation after the throw chose direct injection.
@@ -1061,7 +1071,9 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
         frame.active = false; if (frame.reflector) frame.reflector.back = null;
         generator.reflector = null;
         generator.status = "closed"; generator.frame = null; generator.callable = null; generator.closure = null; generator.bindings.clear();
-        if (signal.kind === "raise" && isException(returned, "StopIteration")) {
+        // The comprehension is inline in the source coroutine. Its return is
+        // internal, while a user StopIteration must reach the source caller.
+        if (signal.kind === "raise" && !frame.completion?.inline && isException(returned, "StopIteration")) {
           const original = returned;
           returned = exception("RuntimeError", (generator instanceof CoroutineValue ? "coroutine" : "generator") + " raised StopIteration");
           mutate(returned, () => {
@@ -1071,7 +1083,9 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
           });
           signal = {kind: "raise", value: returned};
         }
-        if (signal.kind !== "raise" && mode !== "close") {
+        if (signal.kind !== "raise" && mode !== "close" && frame.completion?.inline) {
+          frame.completion = continuation("delegate-return", {receiver: frame.completion.receiver});
+        } else if (signal.kind !== "raise" && mode !== "close") {
           returned = exception("StopIteration", "", returned === null ? [] : [returned]);
           signal = {kind: "raise", value: returned};
         } else if (signal.kind === "raise" && mode === "close" && (isException(returned, "GeneratorExit") || isException(returned, "StopIteration"))) {
@@ -1101,7 +1115,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
           frame.leave(); state.frames.pop(); dispatch(recovery); return;
         }
         if (!parent) throw new Unhandled(returned);
-        addTrace(returned, frame.callsite, parent);
+        if (!frame.completion?.inline) addTrace(returned, frame.callsite, parent);
         frame.leave(); state.frames.pop();
         continue;
       }
@@ -1334,7 +1348,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
         const closure = new Map(owner.code.functions[arg].free.map(key => [key,
           frame.fn.kind === "class" ? key === "__class__" && frame.locals.has("@source:class") ? frame.locals.get("@source:class") : frame.closure.get(key) : frame.locals.get(key) || frame.closure.get(key)]));
         const defaults = op === "function-defaults" ? stack.splice(stack.length - extra - fourth.length) : null;
-        const inlined = ["<listcomp>", "<dictcomp>", "<setcomp>"].includes(owner.code.functions[arg].name);
+        const inlined = inlineComprehension(owner.code.functions[arg]);
         const builtinEntry = inlined ? null : environmentCell(frame.callable.globals, "__builtins__");
         const captured = inlined ? frame.callable.builtins : builtinEntry?.bound ? builtinEntry.value instanceof ModuleValue ? builtinEntry.value.environment : builtinEntry.value : undefined;
         const callable = allocate(FunctionValue, owner, arg, frame.callable.globals, closure, defaults, captured);
