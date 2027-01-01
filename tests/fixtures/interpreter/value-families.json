@@ -1694,6 +1694,16 @@
         "core-source/1",
         "classes-source/1"
       ]
+    },
+    {
+      "id": "set-issubset-basic",
+      "stage": "V1",
+      "source": "s = {1, 2}\nprint(s.issubset([2, 2, 1, 3]), s.issubset([1, 1]), frozenset().issubset(s), s.issubset(s))\n",
+      "stdout": "True False True True\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
     }
   ]
 }

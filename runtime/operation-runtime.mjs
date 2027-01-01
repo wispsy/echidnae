@@ -46,7 +46,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   const userProtocol = value => classes.protocolObject(value);
   const viewSliceBound = record => record?.kind === "slice-index" &&
     record.operation === "set" && values.isView(record.receiver);
-  const setSourceAcquisition = record => record?.kind === "set-scan-iter" ||
+  const setSourceAcquisition = record => ["set-scan-iter", "set-subset-iter"].includes(record?.kind) ||
     record?.kind === "consume-iter" && record.after?.kind === "set-update-source";
   const mathSlotCall = (callable, site, after, depth) => {
     if (!classes.callable(callable))
@@ -2058,6 +2058,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (current.kind === "next-default") return valueTask(current.default, site, current.after);
       if (current.kind === "for-next") return valueTask(null, site, continuation("for-exhausted"));
       if (current.kind === "set-scan-next") return valueTask(true, site, current.after);
+      if (current.kind === "set-subset-next")
+        return valueTask(current.matches.entries.length === current.receiver.entries.length, site, current.after);
       if (current.kind === "search-next") return valueTask(false, site, current.after);
       if (current.kind === "view-set-next") return valueTask(current.result, site, current.after);
       if (current.kind === "view-intersection-next") return valueTask(current.result, site, current.after);
@@ -3042,6 +3044,22 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (completion?.kind === "set-update-source") return setUpdateSources(value, completion.parts, completion.position, site, completion.after, completion.depth);
     if (completion?.kind === "set-key-hash")
       return dictionaryTask(completion.receiver, completion.key, site, completion.after, completion.depth, completion.operation, null, value);
+    if (completion?.kind === "set-subset-iter") {
+      state.temporaries.push(value);
+      return setSubsetNext({...completion, iterator: value, matches: values.dict([])}, site);
+    }
+    if (completion?.kind === "set-subset-next") return unaryTask("hash", value, site,
+      continuation("set-subset-hash", {...completion, key: value}), completion.depth);
+    if (completion?.kind === "set-subset-hash")
+      return dictionaryTask(completion.receiver, completion.key, site,
+        continuation("set-subset-probed", {...completion, hash: value}), completion.depth, "contains", null, value);
+    if (completion?.kind === "set-subset-probed")
+      return value ? dictionaryTask(completion.matches, completion.key, site,
+        continuation("set-subset-stored", {...completion, key: null, hash: null}), completion.depth, "set", null, completion.hash) :
+        setSubsetNext(completion, site);
+    if (completion?.kind === "set-subset-stored")
+      return completion.matches.entries.length === completion.receiver.entries.length ?
+        valueTask(true, site, completion.after) : setSubsetNext(completion, site);
     if (completion?.kind === "set-scan-iter") return setScanNext({...completion, iterator: value}, site);
     if (completion?.kind === "set-scan-next")
       return unaryTask("hash", value, site, continuation("set-key-hash", {
@@ -3633,17 +3651,26 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const receiver = classes.payload(original), label = values.typeName(receiver) + "." + name + "() ";
     if (keywords.length) python("TypeError", label + "takes no keyword arguments");
     if (args.length !== 1) python("TypeError", label + "takes exactly one argument (" + args.length + " given)");
-    const other = args[0], superset = name === "issuperset";
-    if (original === other) return valueTask(superset || receiver.storage.entries.length === 0, site, after);
-    const native = superset ? classes.payload(other) : other;
-    if (!values.isSet(native)) return unaryTask("iter", other, site,
-      continuation("set-scan-iter", {receiver: receiver.storage, source: other, expected: superset, depth, after}), depth);
+    const other = args[0], subset = name === "issubset", containment = name !== "isdisjoint";
+    if (original === other) return valueTask(containment || receiver.storage.entries.length === 0, site, after);
+    const native = containment ? classes.payload(other) : other;
+    if (!values.isSet(native)) {
+      const record = {receiver: receiver.storage, source: other, expected: containment, depth, after};
+      return unaryTask("iter", other, site, continuation(subset ? "set-subset-iter" : "set-scan-iter", record), depth);
+    }
     const left = receiver.storage, right = native.storage;
-    if (superset && left.entries.length < right.entries.length) return valueTask(false, site, after);
-    const [storage, target] = !superset && left.entries.length < right.entries.length ? [left, right] : [right, left];
-    const fast = values.scanExactViews(target, storage, false, superset, true);
+    const scanLeft = subset || !containment && left.entries.length < right.entries.length;
+    const [storage, target] = scanLeft ? [left, right] : [right, left];
+    if (containment && storage.entries.length > target.entries.length) return valueTask(false, site, after);
+    const fast = values.scanExactViews(target, storage, false, containment, true);
     if (fast !== null) return valueTask(fast, site, after);
-    return setScanNext({receiver: target, storage, position: 0, size: storage.entries.length, expected: superset, depth, after}, site);
+    return setScanNext({receiver: target, storage, position: 0, size: storage.entries.length, expected: containment, depth, after}, site);
+  };
+  const setSubsetNext = (record, site) => {
+    const task = unaryTask("next", record.iterator, site,
+      continuation("set-subset-next", {...record, key: null, hash: null}), record.depth);
+    state.temporaries = operationRoots(task);
+    return task;
   };
   const setScanNext = (record, site) => {
     const {receiver, storage, position, size, depth, after} = record;
@@ -5070,7 +5097,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           const nativeOwner = callable.nativeOwner instanceof BuiltinValue ? callable.nativeOwner.name : callable.name.split(".")[0];
           const nativeName = callable.nativeKey ?? callable.name.slice(callable.name.indexOf(".") + 1);
-          if (["set", "frozenset"].includes(nativeOwner) && ["isdisjoint", "issuperset"].includes(nativeName)) {
+          if (["set", "frozenset"].includes(nativeOwner) && ["isdisjoint", "issuperset", "issubset"].includes(nativeName)) {
             task = namedSetScan(nativeName, args[0], args.slice(1), keywords, site, completion, depth); continue;
           }
           if (nativeOwner === "set" && ["update", "union"].includes(nativeName) || nativeOwner === "frozenset" && nativeName === "union") {
@@ -6426,7 +6453,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           if (callable instanceof ValueMethod && values.isSet(callable.receiver)) {
             const receiver = callable.receiver, name = callable.name;
-            if (["isdisjoint", "issuperset"].includes(name)) {
+            if (["isdisjoint", "issuperset", "issubset"].includes(name)) {
               task = namedSetScan(name, receiver, args, keywords, site, completion, depth); continue;
             }
             if (["update", "union"].includes(name)) {

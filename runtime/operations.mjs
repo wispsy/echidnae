@@ -347,7 +347,11 @@ export function completion(kind, fields = {}) {
     case "set-key-hash":
       record = {kind, receiver: fields.receiver, key: fields.key, depth: fields.depth, operation: fields.operation === "contains" ? "contains" : "set", after};
       depthCheck(record.depth); break;
-    case "set-scan-iter":
+    case "set-subset-next": case "set-subset-hash": case "set-subset-probed": case "set-subset-stored":
+      record = {kind, receiver: fields.receiver, iterator: fields.iterator, matches: fields.matches,
+        key: fields.key ?? null, hash: fields.hash ?? null, depth: fields.depth, after};
+      depthCheck(record.depth); break;
+    case "set-scan-iter": case "set-subset-iter":
       record = {kind, receiver: fields.receiver, source: fields.source, expected: fields.expected === true, depth: fields.depth, after}; depthCheck(record.depth); break;
     case "set-scan-next": case "set-scan-probed":
       record = {kind, receiver: fields.receiver, storage: fields.storage ?? null, iterator: fields.iterator ?? null,
@@ -713,7 +717,9 @@ function visit(record) {
     case "hint-length": case "hint-bound": case "hint-call": case "hint-value": case "hint-indexed": return [record.receiver, ...completionRoots(record.after)];
     case "set-update-source": return [...record.parts, ...completionRoots(record.after)];
     case "set-key-hash": return [record.receiver, record.key, ...completionRoots(record.after)];
-    case "set-scan-iter": return [record.receiver, record.source, ...completionRoots(record.after)];
+    case "set-subset-next": case "set-subset-hash": case "set-subset-probed": case "set-subset-stored":
+      return [record.receiver, record.iterator, record.matches, record.key, ...completionRoots(record.after)];
+    case "set-scan-iter": case "set-subset-iter": return [record.receiver, record.source, ...completionRoots(record.after)];
     case "set-scan-next": case "set-scan-probed":
       return [record.receiver, record.storage, record.iterator, ...completionRoots(record.after)];
     case "set-invalid-key": case "set-union-result": return [record.receiver, ...completionRoots(record.after)];
