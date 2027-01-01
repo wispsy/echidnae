@@ -15,6 +15,7 @@ export class ModuleContext {
     registry.entry;
     this.registry = registry; this.memory = memory; this.cache = null; this.builtins = null; this.defaultBuiltins = null; this.closed = false;
     this.libraryProfile = registryLibraryProfile(registry);
+    this.coroutineOriginDepth = 0;
     this.chain = []; this.outputLeases = []; this.activeRun = false;
     let lease = null, external = null;
     const leave = memory.enter(() => [this.cache]);

@@ -1,6 +1,6 @@
 import {ARITHMETIC_SLOTS, NATIVE_PROTOCOL_KEYS, ORDERING_SLOTS} from "./class-policy.mjs";
 import {verifyFunctions} from "./function-bytecode.mjs";
-import {GeneratorValue, CoroutineValue, CoroutineIteratorValue, AnextAwaitableValue, AsyncGeneratorValue, AsyncGeneratorAwaitableValue, SuspendedFunctionValue, inlineComprehension, FrameValue, FrameLocalsValue, Cell, Environment, environmentCell, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_GROUP_TYPES, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, ProtocolIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
+import {GeneratorValue, CoroutineValue, CoroutineIteratorValue, AnextAwaitableValue, AsyncGeneratorValue, AsyncGeneratorAwaitableValue, exhaustAsyncGeneratorStep, SuspendedFunctionValue, inlineComprehension, FrameValue, FrameLocalsValue, Cell, Environment, environmentCell, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_GROUP_TYPES, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, ProtocolIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
 import {ClassRuntime, CONTAINER_METHODS, CONTAINER_METHOD_NAMES} from "./class-values.mjs";
 import {ValueRuntime, valueLayout, IteratorValue, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, GENERIC_ALIAS_ORIGINS, TEMPLATE_TYPE_NAMES, diagnosticStringRepr, syntaxLocationSuffix} from "./values.mjs";
 import {MemoryArena} from "./memory.mjs";
@@ -314,6 +314,9 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       name === "_abc_register" || name === "_abc_subclass" ? "abc" : null;
     if (libraryModule && ["pattern-abcs/1", "spatial-ui-renderer/1"].includes(moduleContext?.libraryProfile) &&
         frame.pool.module?.name === libraryModule && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
+    if (["_get_coroutine_origin_tracking_depth", "_set_coroutine_origin_tracking_depth"].includes(name) &&
+        moduleContext?.libraryProfile === "coroutine-origin/1" &&
+        frame.pool.module?.name === "sys" && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name.slice(1))};
     if (["_annotationlib_get", "_annotationlib_globals", "_annotationlib_builtin"].includes(name) &&
         ["annotationlib/1", "spatial-ui-renderer/1"].includes(moduleContext?.libraryProfile) &&
         frame.pool.module?.name === "annotationlib" && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
@@ -684,10 +687,10 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     settle({kind: "normal", value: null});
     return null;
   };
-  const {dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, matchSequence, matchMappingShape, matchMapping, matchClass, resolveClassBases, prepareClass, splitStar, mergeStar, anextAwaitStep, innermostAnext, importStatement} = operationRuntime({state, memory, values, classes,
+  const {dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, matchSequence, matchMappingShape, matchMapping, matchClass, resolveClassBases, prepareClass, splitStar, mergeStar, anextAwaitStep, innermostAnext, normalizeLegacyThrow, importStatement} = operationRuntime({state, memory, values, classes,
     moduleContext, maxDepth, allocate, mutate, python, nameError, addTrace, registryException, hard, charge, enter, bind, block, store, onOutput,
     setCell, load, loadName, builtinLookup, reflectFrame, generatorFrame, visibleFrame, classNamespace, classFallback, classModule, beginClass, enterClass, classQualification, classFirstline, classEnd, handlerType, raiseException, settle: signal => settle(signal), resumeGenerator: (...args) => resumeGenerator(...args), yieldGenerator: value => yieldGenerator(value),
-    delegateResult: (...args) => delegateResult(...args), injectDelegateThrow: value => injectDelegateThrow(value), withResult,
+    delegateResult: (...args) => delegateResult(...args), injectDelegateThrow: (...args) => injectDelegateThrow(...args), withResult,
     awaitForItem: (value, site) => startAwait(value, site, "async-for-item"), raiseInvalidAsyncForAwait, starPartitioned, starMerged, exceptionTraceback});
   const leaveGenerator = (frame, status) => {
     const generator = frame.generator, completion = frame.completion;
@@ -744,11 +747,29 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     });
     handle(new Raised(value));
   };
-  const injectDelegateThrow = value => {
-    if (!(value instanceof ClassValue) && !nativeExceptionGroupClass(value)) { injectGenerator(value); return; }
-    // Local normalization may reenter the generator, as in a direct throw.
+  const invalidThrowOperand = (value, completion) => {
+    if (completion?.kind === "async-generator-step") exhaustAsyncGeneratorStep(completion.receiver);
+    python("TypeError", "exceptions must be classes or instances deriving from BaseException, not " + classes.typeOf(value).name);
+  };
+  const injectDelegateThrow = (value, legacyArgs = null) => {
+    if (legacyArgs === null && value instanceof ExceptionValue) { injectGenerator(value); return; }
+    // Missing delegate.throw requires local normalization. Leave the
+    // suspension intact if the operand cannot become an exception.
     const frame = state.frames.at(-1), receiver = frame.generator, site = frame.callsite;
+    state.temporaries.push(value, ...(legacyArgs ?? []));
     const after = leaveGenerator(frame, "suspended");
+    if (legacyArgs !== null) {
+      const delegated = frame.tasks.at(-1);
+      delegated.closingArgs = null;
+      delegated.closing = null;
+      state.current = {...site, instruction: frame.returnInstruction};
+      dispatch(normalizeLegacyThrow(receiver, legacyArgs, site, after));
+      return;
+    }
+    if (!exceptionClass(value)) {
+      state.current = {...site, instruction: frame.returnInstruction};
+      invalidThrowOperand(value, after);
+    }
     dispatch(callTask(value, [], [], [], site, continuation("generator-throw-normalize", {receiver, type: value, after})));
   };
   const definitionSite = callable => {
@@ -763,21 +784,26 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     }
     return {function: callable.pool.code.functions[callable.index].name, location: null};
   };
-  const delegateAdvance = (mode, value) => {
+  const delegateAdvance = (mode, value, legacyArgs = null) => {
     const frame = state.frames.at(-1), task = frame.tasks.at(-1), site = task.site;
     if (mode === "throw" && (isException(value, "GeneratorExit") ||
+        value instanceof BuiltinValue && value.name === "GeneratorExit" ||
         value instanceof ClassValue && classes.mro(value).includes(classes.builtin("GeneratorExit")))) mode = "close";
-    if (mode === "close") task.closing = value instanceof ExceptionValue || value instanceof ClassValue ?
-      value : allocate(ExceptionValue, "GeneratorExit", [], "");
+    if (mode === "close") {
+      task.closingArgs = legacyArgs;
+      task.closing = legacyArgs !== null || value instanceof ExceptionValue || value instanceof ClassValue ?
+        value : allocate(ExceptionValue, "GeneratorExit", [], "");
+    }
     const finish = continuation(mode === "close" ? "delegate-close" : "delegate-next",
       {receiver: frame.generator, defaulted: task.defaulted,
         inline: task.iterator instanceof CoroutineValue && inlineComprehension(task.iterator.pool.code.functions[task.iterator.index])});
     if (task.defaulted && task.iterator === null) {
-      dispatch(anextAwaitStep(task.defaulted.awaitable, mode, value, site, finish));
+      dispatch(anextAwaitStep(task.defaulted.awaitable, mode, value, site, finish, legacyArgs));
       return;
     }
     if (task.iterator instanceof CoroutineValue) {
-      const pending = resumeGenerator(task.iterator, mode, mode === "close" ? null : value, site, finish);
+      const pending = resumeGenerator(task.iterator, mode, mode === "close" ? null : value, site, finish, false,
+        mode === "throw" ? legacyArgs : null);
       if (pending) dispatch(pending);
       return;
     }
@@ -786,19 +812,19 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     try { plan = delegateMethod(task.iterator, mode); }
     catch (error) {
       if (!(error instanceof Raised) || error.value.name !== "AttributeError" || mode === "send") throw error;
-      injectDelegateThrow(mode === "close" ? task.closing : value); return;
+      injectDelegateThrow(mode === "close" ? task.closing : value, legacyArgs); return;
     }
-    const args = mode === "close" ? [] : [value];
+    const args = mode === "close" ? [] : legacyArgs ?? [value];
     if (plan.kind === "value") call(plan.value, args, [], [], site, finish);
     else call(plan.callable, plan.args, [], [], site, mode === "send" ?
       continuation("invoke", {args, keywords: [], keywordValues: [], after: finish, depth: 0}) :
-      continuation("delegate-bind", {receiver: mode === "close" ? task.closing : value, args, after: finish}));
+      continuation("delegate-bind", {receiver: mode === "close" ? task.closing : value, args, legacyArgs, after: finish}));
   };
   const delegateResult = (kind, value, site) => {
     const frame = state.frames.at(-1), task = frame.tasks.at(-1);
     if (kind === "delegate-iter") { task.iterator = value; delegateAdvance("send", null); }
     else if (kind === "delegate-next") yieldGenerator(value);
-    else if (kind === "delegate-close") injectDelegateThrow(task.closing);
+    else if (kind === "delegate-close") injectDelegateThrow(task.closing, task.closingArgs);
     else {
       frame.tasks.pop();
       if (task.after) dispatch(deliver(value, continuation(task.after), site));
@@ -839,19 +865,23 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     else call(plan.callable, plan.args, [], [], site,
       continuation("invoke", {args: [], keywords: [], keywordValues: [], after: finish, depth: 0}));
   };
-  const resumeGenerator = (generator, mode, value, site, completion, directThrow = false) => {
+  const resumeGenerator = (generator, mode, value, site, completion, directThrow = false, legacyArgs = null) => {
     const classThrow = mode === "throw" && (value instanceof ClassValue || nativeExceptionGroupClass(value)) && exceptionClass(value);
-    const delegatedClassThrow = classThrow && generator.status === "suspended" && generator.frame.tasks.at(-1).type === "delegate";
-    if (classThrow && !delegatedClassThrow) {
+    const delegatedThrow = mode === "throw" && !directThrow && generator.status === "suspended" &&
+      generator.frame.tasks.at(-1).type === "delegate";
+    if (legacyArgs !== null && !delegatedThrow)
+      return normalizeLegacyThrow(generator, legacyArgs, site, completion);
+    if (classThrow && !delegatedThrow) {
       return callTask(value, [], [], [], site, continuation("generator-throw-normalize", {
         receiver: generator, type: value, after: completion,
       }));
     }
     const coroutine = generator instanceof CoroutineValue, kind = coroutine ? "coroutine" : generator instanceof AsyncGeneratorValue ? "async generator" : "generator";
     if (generator.status === "running") python("ValueError", kind + " already executing");
-    if (mode === "throw" && !delegatedClassThrow) {
-      if (value instanceof BuiltinValue && Object.hasOwn(EXCEPTIONS, value.name)) value = allocate(ExceptionValue, value.name, [], "");
-      if (!(value instanceof ExceptionValue)) python("TypeError", "exceptions must derive from BaseException");
+    if (mode === "throw" && legacyArgs === null) {
+      if (value instanceof BuiltinValue && Object.hasOwn(EXCEPTIONS, value.name) && !nativeExceptionGroupClass(value))
+        value = allocate(ExceptionValue, value.name, [], "");
+      if (!delegatedThrow && !(value instanceof ExceptionValue)) invalidThrowOperand(value, completion);
     }
     const fresh = generator.status === "created";
     if (fresh && mode === "send" && value !== null) python("TypeError", "can't send non-None value to a just-started " + kind);
@@ -873,7 +903,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       }
       python("StopIteration", "");
     }
-    state.temporaries.push(generator, value, ...completionRoots(completion));
+    state.temporaries.push(generator, value, ...(legacyArgs ?? []), ...completionRoots(completion));
     if (fresh) {
       enter(generator.callable, generator.bindings, site, completion, generator);
       generator.frame = state.frames.at(-1); generator.frame.generator = generator;
@@ -895,7 +925,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     if (generator.reflector) { generator.reflector.raw = generator.frame; generator.reflector.back = generator.frame.parent ? reflectFrame(generator.frame.parent) : null; const layout = valueLayout(generator.reflector); memory.resize(generator.reflector, layout.bytes, layout.children); }
     const frame = generator.frame; frame.generatorMode = mode;
     // A constructor can enter delegation after the throw chose direct injection.
-    if (frame.tasks.at(-1).type === "delegate" && !directThrow) delegateAdvance(mode, value);
+    if (frame.tasks.at(-1).type === "delegate" && !directThrow) delegateAdvance(mode, value, legacyArgs);
     else if (mode === "close") injectGenerator(allocate(ExceptionValue, "GeneratorExit", [], ""));
     else if (mode === "throw") injectGenerator(value);
     else if (!fresh) frame.tasks.at(-1).stack.push(value);
