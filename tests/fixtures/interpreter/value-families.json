@@ -1528,6 +1528,24 @@
       "stage": "V3",
       "source": "data = bytearray(b'ab')\nviews = []\nclass Byte:\n    def __index__(self):\n        return 88\ndef source(keep_view):\n    yield Byte()\n    if keep_view:\n        data.append(99)\n        views.append(memoryview(data))\n    yield 89\ntry:\n    data.extend(source(True))\nexcept BufferError:\n    print('guarded', bytes(views[0]))\nviews[0].release()\nprint(data.extend(source(False)), bytes(data))\nview = memoryview(data)\nprint(data.extend(iter(())), bytes(view))\nview.release()\n",
       "stdout": "guarded b'abc'\nNone b'abcXY'\nNone b'abcXY'\n"
+    },
+    {
+      "id": "bytearray-slice-general-protocol-and-replayed-selection",
+      "stage": "V2",
+      "source": "state = bytearray(b'abcdef')\nevents = []\nclass Start:\n    def __index__(self):\n        events.append('start')\n        return len(state) - 3\nclass Sequence:\n    def __getitem__(self, index):\n        events.append(index)\n        if index == 2:\n            raise IndexError\n        if index == 0:\n            state.append(103)\n        return 88 + index\n    def __len__(self):\n        raise AssertionError('unexpected length hint')\nstate[Start():] = Sequence()\nprint(bytes(state), events)\nstate[:0] = (i + 65 for i in range(3))\nstate[5:1:-2] = iter((75, 76))\nprint(bytes(state))\nstate[::2] = iter(())\nprint(bytes(state))\n",
+      "stdout": "b'abcdXY' ['start', 0, 1, 2, 'start']\nb'ABCLbKdXY'\nb'BLKX'\n"
+    },
+    {
+      "id": "bytearray-slice-general-rejects-numbers-and-propagates-errors",
+      "stage": "V2",
+      "source": "state = bytearray(b'abc')\nclass Number:\n    def __int__(self):\n        raise AssertionError('unexpected numeric conversion')\n    def __iter__(self):\n        raise AssertionError('unexpected iteration')\nclass NumberSlot:\n    __float__ = None\n    def __iter__(self):\n        raise AssertionError('unexpected iteration')\nclass Broken:\n    def __iter__(self):\n        raise TypeError('acquisition')\nclass Byte:\n    def __index__(self):\n        raise StopIteration('byte conversion')\nclass WrongByte:\n    def __index__(self):\n        return 'x'\nclass NoByte:\n    __index__ = None\ndef late_fault():\n    yield 65\n    raise TypeError('later')\nfor source in (Number(), NumberSlot(), 1j, Broken(), None, iter((65, 'a')), iter((65, 256)),\n               iter((65, Byte())), iter((65, WrongByte())), iter((65, NoByte())), late_fault()):\n    try:\n        state[1:] = source\n    except (TypeError, ValueError, StopIteration) as error:\n        print(type(error).__name__, str(error), error.__context__, bytes(state))\n",
+      "stdout": "TypeError can assign only bytes, buffers, or iterables of ints in range(0, 256) None b'abc'\nTypeError can assign only bytes, buffers, or iterables of ints in range(0, 256) None b'abc'\nTypeError can assign only bytes, buffers, or iterables of ints in range(0, 256) None b'abc'\nTypeError cannot convert 'Broken' object to bytearray None b'abc'\nTypeError cannot convert 'NoneType' object to bytearray None b'abc'\nTypeError 'str' object cannot be interpreted as an integer None b'abc'\nValueError byte must be in range(0, 256) None b'abc'\nStopIteration byte conversion None b'abc'\nTypeError __index__ returned non-int (type str) None b'abc'\nTypeError 'NoneType' object is not callable None b'abc'\nTypeError later None b'abc'\n"
+    },
+    {
+      "id": "bytearray-slice-general-installed-report",
+      "stage": "V3",
+      "source": "data = bytearray(b'abc')\nexports = []\ndef source(retain):\n    yield 88\n    if retain:\n        exports.append(memoryview(data))\n    yield 89\ntry:\n    data[1:2] = source(True)\nexcept BufferError:\n    print('guarded', bytes(exports[0]))\ndata[1:] = source(False)\nprint(bytes(exports[0]))\nexports[0].release()\ndata[:1] = source(False)\nprint(bytes(data))\n",
+      "stdout": "guarded b'abc'\nb'aXY'\nb'XYXY'\n"
     }
   ]
 }
