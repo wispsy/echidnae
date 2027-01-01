@@ -79,6 +79,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (directClose) return valueTask(null, site, after);
       python(step.closing ? "StopIteration" : "StopAsyncIteration", "", []);
     }
+    if (fresh && mode === "send" && value === null) value = step.initialValue;
     if (value !== null && fresh && step.closing) python("RuntimeError", "can't send non-None value to a just-started coroutine");
     if (value !== null && generator.status === "created") {
       step.status = "closed";
@@ -5793,8 +5794,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           if (callable instanceof ValueMethod && callable.receiver instanceof AsyncGeneratorValue) {
             const {name, receiver} = callable;
-            if (args.length || keywords.length) python("TypeError", "async_generator." + name + "() takes no arguments");
-            task = deliver(name === "__aiter__" ? receiver : allocate(AsyncGeneratorAwaitableValue, receiver, name === "aclose"), completion, site);
+            if (keywords.length) python("TypeError", "async_generator." + name + "() takes no keyword arguments");
+            if (name === "asend" && args.length !== 1)
+              python("TypeError", "async_generator.asend() takes exactly one argument (" + args.length + " given)");
+            if (name !== "asend" && args.length)
+              python("TypeError", name === "aclose" ? "async_generator.aclose() takes no arguments (" + args.length + " given)" : "expected 0 arguments, got " + args.length);
+            task = deliver(name === "__aiter__" ? receiver : allocate(AsyncGeneratorAwaitableValue, receiver, name === "aclose", args[0] ?? null), completion, site);
             continue;
           }
           if (callable instanceof ValueMethod && callable.receiver instanceof AsyncGeneratorAwaitableValue) {

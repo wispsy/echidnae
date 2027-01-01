@@ -1141,7 +1141,7 @@
       "path": "runtime/class-values.mjs",
       "site": "this.fail(\"UnsupportedOperationError\", \"This async generator operation requires a separate stage.\", \"UNSUPPORTED\");",
       "owner": "#34",
-      "boundary": "Async generator asend, athrow, and reflection remain separate."
+      "boundary": "Async generator athrow and reflection remain separate."
     },
     {
       "path": "runtime/operation-runtime.mjs",

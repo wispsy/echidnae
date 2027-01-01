@@ -966,8 +966,8 @@ export class ClassRuntime {
     }
     if (receiver instanceof FunctionValue && name === "__class__") return value(this.builtin("function"));
     if (receiver instanceof AsyncGeneratorValue) {
-      if (["__aiter__", "__anext__", "aclose"].includes(name)) return value(this.make(ValueMethod, receiver, name));
-      if (["asend", "athrow", "ag_code", "ag_frame", "ag_running", "ag_await", "ag_suspended"].includes(name))
+      if (["__aiter__", "__anext__", "asend", "aclose"].includes(name)) return value(this.make(ValueMethod, receiver, name));
+      if (["athrow", "ag_code", "ag_frame", "ag_running", "ag_await", "ag_suspended"].includes(name))
         this.fail("UnsupportedOperationError", "This async generator operation requires a separate stage.", "UNSUPPORTED");
     }
     if (receiver instanceof AsyncGeneratorAwaitableValue && ["__await__", "__iter__", "__next__", "send", "throw", "close"].includes(name))
