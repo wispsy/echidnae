@@ -182,6 +182,12 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
     assert.ok(fixture, "Installed math fixture is missing: " + id);
     return fixture;
   });
+  const jsonCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/json-basic.json"), "utf8"));
+  const jsonCases = ["installed-json-basic-report", "loads-trailing-comma-array"].map(id => {
+    const fixture = jsonCorpus.cases.find(item => item.id === id);
+    assert.ok(fixture, "Installed JSON fixture is missing: " + id);
+    return fixture;
+  });
   const containersCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/practical-containers.json"), "utf8"));
   const nativeViewCase = containersCorpus.cases.find(item => item.id === "dict-view-large-live-native");
   assert.ok(nativeViewCase, "Installed native view fixture is missing");
@@ -325,22 +331,24 @@ const abcProfile = 'pattern-abcs/1';
 const libraryAsset = path => readFileSync(new URL('lib/' + path, import.meta.resolve('@echidnae/python')), 'utf8');
 const loadLibraries = profile => libraryProfile(profile).modules.map(({name, package: package_, imports, source, notice}) =>
   ({name, package: package_, imports, source: libraryAsset(source.path), notice: libraryAsset(notice.path)}));
-const mathProfile = 'math-real/1', mathLibraries = loadLibraries(mathProfile);
-for (const fixture of ${JSON.stringify(mathCases)}) {
-  for (const languageProfile of fixture.profiles ?? ['classes-source/1']) {
-    const {registry} = await compileProfileSource(fixture.source, {
-      languageProfile, profile: mathProfile, libraries: mathLibraries
-    });
-    const session = new ModuleSession(registry);
-    let output = '';
-    const run = () => session.run({}, text => { output += text; });
-    try {
-      if (fixture.error_type) assert.throws(run, {name: fixture.error_type, message: fixture.error_message}, fixture.id);
-      else run();
-      assert.equal(output, fixture.stdout, fixture.id);
-    } finally { session.close(); registry.close(); }
-    for (const key of ['bytes', 'objects', 'roots', 'frames', 'external'])
-      assert.equal(session.stats()[key], 0, fixture.id + ': ' + key);
+const selectedReports = ${JSON.stringify([["math-real/1", mathCases], ["json-basic/1", jsonCases]])};
+for (const [profile, fixtures] of selectedReports) {
+  const libraries = loadLibraries(profile);
+  for (const fixture of fixtures) {
+    for (const languageProfile of fixture.profiles ?? ['classes-source/1']) {
+      const {registry} = await compileProfileSource(fixture.source, {languageProfile, profile, libraries});
+      const session = new ModuleSession(registry);
+      let output = '';
+      const limits = fixture.id === 'installed-json-basic-report' ? {maxSteps: 15000, maxWork: 2500000} : {};
+      const run = () => session.run(limits, text => { output += text; });
+      try {
+        if (fixture.error_type) assert.throws(run, {name: fixture.error_type, message: fixture.error_message}, fixture.id);
+        else run();
+        assert.equal(output, fixture.stdout, fixture.id);
+      } finally { session.close(); registry.close(); }
+      for (const key of ['bytes', 'objects', 'roots', 'frames', 'external'])
+        assert.equal(session.stats()[key], 0, fixture.id + ': ' + key);
+    }
   }
 }
 const originProfile = ${JSON.stringify(originCorpus.library_profile)};

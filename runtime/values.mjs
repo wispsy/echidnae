@@ -536,21 +536,30 @@ export class ValueRuntime {
     this.limit(value.toString().replace(/^-/, "").length <= VALUE_LIMITS.digits, "Integer digit budget exceeded.");
     return this.memory ? this.memory.primitive(value) : value;
   }
-  jsonQuote(value) {
+  jsonQuote(value, ensureAscii = false) {
     const result = [34];
     const chargePoints = count => {
       this.charge(count);
       this.limit(result.length + count < VALUE_LIMITS.text, "JSON string exceeds the text budget.");
     };
     const shortEscapes = new Map([[8, 98], [9, 116], [10, 110], [12, 102], [13, 114], [34, 34], [92, 92]]);
+    const appendHex = point => {
+      chargePoints(6);
+      const digits = point.toString(16).padStart(4, "0");
+      result.push(92, 117, ...Array.from(digits, digit => digit.charCodeAt(0)));
+    };
     for (const point of value.points) {
       const short = shortEscapes.get(point);
       if (short !== undefined) {
         chargePoints(2);
         result.push(92, short);
-      } else if (point < 32) {
-        chargePoints(6);
-        result.push(92, 117, 48, 48, 48 + (point >> 4), "0123456789abcdef".charCodeAt(point & 15));
+      } else if (point < 32 || ensureAscii && point >= 127) {
+        if (point <= 65535) appendHex(point);
+        else {
+          const supplementary = point - 65536;
+          appendHex(0xd800 + (supplementary >> 10));
+          appendHex(0xdc00 + (supplementary & 1023));
+        }
       } else {
         chargePoints(1);
         result.push(point);

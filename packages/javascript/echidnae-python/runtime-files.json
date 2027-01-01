@@ -27,6 +27,7 @@
   "library/importlib/__init__.py",
   "library/importlib/metadata.py",
   "library/json.py",
+  "library/json-basic.py",
   "library/math-real.py",
   "library/operator.py",
   "library/re.py",
