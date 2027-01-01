@@ -1910,8 +1910,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         return valueTask(null, site, continuation("dict-update-pairs", current));
       if (current.kind === "dict-update-pair-iter" && isException(value, "TypeError"))
         return valueTask(null, site, continuation("dict-update-pair-invalid", current));
-      if (current.kind === "consume-iter" && current.after?.kind === "bytearray-extend" && isException(value, "TypeError"))
-        return unaryTask("bytearray-extend-invalid", current.receiver, site, current.after.after);
+      if (current.kind === "consume-iter" && isException(value, "TypeError")) {
+        if (current.after?.kind === "bytearray-extend")
+          return unaryTask("bytearray-extend-invalid", current.receiver, site, current.after.after);
+        if (current.after?.kind === "bytearray-slice-source")
+          return unaryTask("bytearray-slice-invalid", current.receiver, site, current.after.after);
+      }
       if (current.kind === "text-join-iter" && isException(value, "TypeError"))
         return valueTask(null, site, continuation("text-join-invalid", {after: current.after}));
       if (current.kind === "match-class" && isException(value, "AttributeError")) {
@@ -3492,13 +3496,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         const copy = values.binaryValue(values.isView(source) ? values.viewItems(source) : source.items, true);
         return sliceTask(receiver, key, site, after, depth, "set", copy);
       }
-      if (values.isString(source) || ["bigint", "boolean"].includes(typeof source) || values.isFloat(source) ||
-          userProtocol(item) && classes.hasSlot(classes.checkingType(item), "__index__"))
+      if (["str", "int", "bool", "float", "complex"].includes(values.typeName(source)) || userProtocol(item) &&
+          ["__int__", "__float__", "__index__"].some(name => classes.hasSlot(classes.checkingType(item), name)))
         python("TypeError", "can assign only bytes, buffers, or iterables of ints in range(0, 256)");
-      if (item === source && (values.isList(source) || values.isSequenceType(source, "tuple")))
-        return consumeTask("bytearray", source, site,
-          continuation("bytearray-slice-source", {receiver, parts: key, depth, after}), depth);
-      hard("UNSUPPORTED", "UnsupportedOperationError", "This bytearray slice assignment requires a later iterable stage.");
+      return consumeTask("bytearray", item, site,
+        continuation("bytearray-slice-source", {receiver, parts: key, depth, after}), depth);
     }
     return valueTask(operation === "get" ? values.slice(receiver, ...parts) :
       values.mutateSlice(receiver, ...parts, item, operation === "delete"), site, after, depth);
@@ -4510,6 +4512,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           if (operation === "bytearray-extend-invalid")
             python("TypeError", "can't extend bytearray with " + classes.typeOf(value).name);
+          if (operation === "bytearray-slice-invalid")
+            python("TypeError", "cannot convert '" + classes.typeOf(value).name + "' object to bytearray");
           if (operation === "vars-missing") python("TypeError", "vars() argument must have a __dict__ attribute");
           if (operation === "property-name-missing") python("AttributeError", "'property' object has no attribute '__name__'");
           if (["hash", "hash-unhashable"].includes(operation)) {
@@ -4597,7 +4601,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             const indexError = completion?.kind === "text-affix-bound" ?
               "slice indices must be integers or None or have an __index__ method" :
               (EXACT_INDEX_COMPLETIONS.has(completion?.kind) ||
-               completion?.kind === "consume-byte" && completion.after?.kind === "bytearray-extend") ?
+               completion?.kind === "consume-byte" && ["bytearray-extend", "bytearray-slice-source"].includes(completion.after?.kind)) ?
                 "'" + classes.typeOf(value).name + "' object cannot be interpreted as an integer" : null;
             if (!userProtocol(value)) {
               if (typeof value !== "bigint" && typeof value !== "boolean") python("TypeError", indexError ?? "An integer index is required");

@@ -509,12 +509,6 @@
     },
     {
       "path": "runtime/operation-runtime.mjs",
-      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"This bytearray slice assignment requires a later iterable stage.\");",
-      "owner": "#117",
-      "boundary": "Bytearray slice assignment from general iterables retains a separate bounded conversion stage."
-    },
-    {
-      "path": "runtime/operation-runtime.mjs",
       "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Structural dictionary mutation during key comparison requires its restart stage.\");",
       "owner": "#116",
       "boundary": "Expanded sequence APIs, length-hint consumers and dictionary restart semantics."

@@ -196,6 +196,17 @@ test('bytearray extension stages owned iteration before mutation', async () => {
   closed(result);
 });
 
+test('bytearray slice replacement commits only after general iteration and bound replay', async () => {
+  const result = await run('a=bytearray(b"abc")\n' +
+    'class Key:\n def __index__(self): print("key"); return 1\n' +
+    'def source():\n print("started"); yield 88; a.append(100); yield 89\n' +
+    'a[Key():]=source(); print(a)\n' +
+    'try: a[Key():]=iter((89, 256))\nexcept ValueError: print(a)\n');
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, "key\nstarted\nkey\nbytearray(b'aXY')\nkey\nbytearray(b'aXY')\n");
+  closed(result);
+});
+
 test('logical views keep one buffer edge and slices match signed sequence selection', () => {
   const values = new ValueRuntime({numeric: true}), owner = values.binaryValue([0, 1, 2, 3, 4, 5, 6, 7], true), view = values.view(owner);
   assert.equal(valueLayout(view).bytes, 112); assert.deepEqual(valueLayout(view).children, [owner]);
