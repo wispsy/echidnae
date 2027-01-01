@@ -92,6 +92,28 @@ export const LIBRARY_CATALOG = {
       }
     ]
   },
+  "json-basic/1": {
+    "fingerprint": "3d17df514165bf32497e151983b9348849e59eb3d0c45951dedc4bdae5d7ae4a",
+    "id": "json-basic/1",
+    "language_profile": "classes-source/1",
+    "modules": [
+      {
+        "imports": [],
+        "name": "json",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/json-basic.py",
+          "sha256": "607f3317460e56b7fda1d9cc2a459c689c642fdefbf754050c409ee34303a84d",
+          "size_bytes": 3380
+        }
+      }
+    ]
+  },
   "math-real/1": {
     "fingerprint": "f174822cfa3fb446f3c7342d4e85bbf4812543000b10e81f3185ec314283d9e0",
     "id": "math-real/1",

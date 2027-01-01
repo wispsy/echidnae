@@ -1,0 +1,69 @@
+{
+  "schema_version": 1,
+  "suite": "json-basic/1",
+  "reference_version": "3.14.7",
+  "cases": [
+    {
+      "id": "dumps-default-and-compact",
+      "source": "from json import dumps\nvalue = {'title': 'A\ud83d\ude00\u00e9', 'items': (None, True, False, 9007199254740993, -0.0, 1.5)}\nprint(dumps(value))\nprint(dumps(value, ensure_ascii=False, separators=(',', ':')))\nprint(dumps(obj=[5e-324, -8e220]))\n",
+      "stdout": "{\"title\": \"A\\ud83d\\ude00\\u00e9\", \"items\": [null, true, false, 9007199254740993, -0.0, 1.5]}\n{\"title\":\"A\ud83d\ude00\u00e9\",\"items\":[null,true,false,9007199254740993,-0.0,1.5]}\n[5e-324, -8e+220]\n"
+    },
+    {
+      "id": "dumps-ascii-control-del-and-surrogates",
+      "source": "from json import dumps\nvalue = \"a\\x00\\x1f\\x7f\\b\\t\\n\\f\\r\\\\\\\"\\u2028\\u2029\\ud800\ud83d\ude00\\ud83d\\ude00\"\nprint(dumps(value))\nprint(ascii(dumps(value, ensure_ascii=False)))\n",
+      "stdout": "\"a\\u0000\\u001f\\u007f\\b\\t\\n\\f\\r\\\\\\\"\\u2028\\u2029\\ud800\\ud83d\\ude00\\ud83d\\ude00\"\n'\"a\\\\u0000\\\\u001f\\x7f\\\\b\\\\t\\\\n\\\\f\\\\r\\\\\\\\\\\\\"\\u2028\\u2029\\ud800\\U0001f600\\ud83d\\ude00\"'\n"
+    },
+    {
+      "id": "dumps-scalar-dict-keys-and-skipping",
+      "source": "from json import dumps\nprint(dumps({5: 'i', None: 'n', False: 'f', 2.5: 'd'}))\nprint(dumps({(1, 2): 'tuple', 'kept': 'value'}, skipkeys=True))\nprint(dumps({'z': 2, 'a': 1, 'M': 3}, sort_keys=True, separators=[';', '=']))\n",
+      "stdout": "{\"5\": \"i\", \"null\": \"n\", \"false\": \"f\", \"2.5\": \"d\"}\n{\"kept\": \"value\"}\n{\"M\"=3;\"a\"=1;\"z\"=2}\n"
+    },
+    {
+      "id": "dumps-shared-container-and-special-floats",
+      "source": "from json import dumps\nvalues = [float('-inf'), float('inf'), float('nan')]\nprint(dumps([values, values], check_circular=False))\nprint(dumps({float('inf'): 4}))\n",
+      "stdout": "[[-Infinity, Infinity, NaN], [-Infinity, Infinity, NaN]]\n{\"Infinity\": 4}\n"
+    },
+    {
+      "id": "dumps-disallow-nan-value",
+      "source": "from json import dumps\ndumps([float('nan')], allow_nan=False)\n",
+      "stdout": "",
+      "error_type": "ValueError",
+      "error_message": "Out of range float values are not JSON compliant: nan"
+    },
+    {
+      "id": "dumps-disallow-infinite-key",
+      "source": "from json import dumps\ndumps({float('-inf'): True}, allow_nan=False)\n",
+      "stdout": "",
+      "error_type": "ValueError",
+      "error_message": "Out of range float values are not JSON compliant: -inf"
+    },
+    {
+      "id": "dumps-unsupported-value-error",
+      "source": "from json import dumps\ndumps(b'bytes')\n",
+      "stdout": "",
+      "error_type": "TypeError",
+      "error_message": "Object of type bytes is not JSON serializable"
+    },
+    {
+      "id": "dumps-unsupported-dict-key-error",
+      "source": "from json import dumps\ndumps({(1,): 4})\n",
+      "stdout": "",
+      "error_type": "TypeError",
+      "error_message": "keys must be str, int, float, bool or None, not tuple"
+    },
+    {
+      "id": "dumps-circular-array",
+      "source": "from json import dumps\nvalue = []\nvalue.append(value)\ndumps(value)\n",
+      "stdout": "",
+      "error_type": "ValueError",
+      "error_message": "Circular reference detected"
+    },
+    {
+      "id": "dumps-circular-mixed-containers",
+      "source": "from json import dumps\nvalue = {'data': []}\nvalue['data'].append(value)\ndumps(value)\n",
+      "stdout": "",
+      "error_type": "ValueError",
+      "error_message": "Circular reference detected"
+    }
+  ]
+}

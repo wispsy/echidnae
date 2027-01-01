@@ -54,6 +54,16 @@ same reviewed module and notice to `compileProfileSource`. The installed
 checks replay the four functions and stop the offline console during an
 owned number conversion before restarting it.
 
+## A4 basic JSON profile
+
+Select `json-basic/1` with classes-source/1 for `json.dumps` on bounded
+strings, integers, floats, booleans, None, lists, tuples, and dictionaries.
+It supports the default separators, explicit separator pairs, ASCII
+escaping, scalar dictionary keys, key skipping and sorting, circular
+reference checks, and the non-finite float policy. Container nesting is
+bounded to 32 levels. Decoder support, custom encoders, indentation, and
+default callbacks have separate acceptance scope.
+
 ## A2 exceptions and formatting
 
 | Area | Next bounded acceptance | Owner |
