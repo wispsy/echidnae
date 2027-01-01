@@ -4509,7 +4509,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             }
           }
           if (operation === "bytearray-extend-invalid")
-            python("TypeError", "can't extend bytearray with " + classes.checkingType(value).name);
+            python("TypeError", "can't extend bytearray with " + classes.typeOf(value).name);
           if (operation === "vars-missing") python("TypeError", "vars() argument must have a __dict__ attribute");
           if (operation === "property-name-missing") python("AttributeError", "'property' object has no attribute '__name__'");
           if (["hash", "hash-unhashable"].includes(operation)) {
