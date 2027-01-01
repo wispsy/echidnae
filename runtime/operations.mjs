@@ -251,6 +251,9 @@ export function completion(kind, fields = {}) {
     case "item-result": record = {kind, receiver: fields.receiver, after}; break;
     case "index-result": record = {kind, receiver: fields.receiver, after}; break;
     case "coroutine-origin-depth": record = {kind, after}; break;
+    case "traceback-constructor":
+      record = {kind, next: fields.next, frame: fields.frame, line: fields.line,
+        lasti: fields.lasti ?? null, depth: fields.depth, after}; depthCheck(record.depth); break;
     case "hash-result": record = {kind, receiver: fields.receiver, after}; break;
     case "sequence-hash":
       record = {kind, receiver: fields.receiver, position: fields.position, hash: fields.hash, depth: fields.depth, after};
@@ -296,7 +299,8 @@ export function completion(kind, fields = {}) {
       break;
     case "anext-default": case "anext-direct": record = {kind, fallback: fields.fallback, after}; break;
     case "async-generator-step": record = {kind, receiver: fields.receiver, directClose: fields.directClose === true, after}; break;
-    case "anext-await-iterator": record = {kind, mode: fields.mode, argument: fields.argument, after}; break;
+    case "anext-await-iterator": record = {kind, mode: fields.mode, argument: fields.argument,
+      legacyArgs: fields.legacyArgs ? operands(fields.legacyArgs) : null, after}; break;
     case "delegate-next": case "delegate-close":
       record = {kind, receiver: fields.receiver, defaulted: fields.defaulted, inline: fields.inline === true, after}; break;
     case "delegate-await": record = {kind, receiver: fields.receiver, asyncForValue: fields.asyncForValue, after}; break;
@@ -484,7 +488,8 @@ export function completion(kind, fields = {}) {
       depthCheck(record.depth); break;
     case "attribute-result": record = {kind, receiver: fields.receiver, default: fields.default, mode: fields.mode, after};
       if (!["getattr", "hasattr"].includes(record.mode)) throw new TypeError("Invalid attribute result mode."); break;
-    case "delegate-bind": record = {kind, receiver: fields.receiver, args: operands(fields.args), after}; break;
+    case "delegate-bind": record = {kind, receiver: fields.receiver, args: operands(fields.args),
+      legacyArgs: fields.legacyArgs ? operands(fields.legacyArgs) : null, after}; break;
     case "invoke": record = {kind, args: operands(fields.args), keywords: operands(fields.keywords),
       keywordValues: operands(fields.keywordValues), depth: fields.depth, fallback: fields.fallback ?? null, after}; break;
     case "mro-result": case "mro-iter": case "mro-sequence":
@@ -648,7 +653,7 @@ function visit(record) {
     case "dict-pair": case "dict-value": case "dict-value-truth": return [record.left, record.right, record.value, ...completionRoots(record.after)];
     case "anext-default": case "anext-direct": return [record.fallback, ...completionRoots(record.after)];
     case "async-generator-step": return [record.receiver, ...completionRoots(record.after)];
-    case "anext-await-iterator": return [record.argument, ...completionRoots(record.after)];
+    case "anext-await-iterator": return [record.argument, ...(record.legacyArgs ?? []), ...completionRoots(record.after)];
     case "delegate-next": case "delegate-close":
       return record.defaulted ? [record.receiver, record.defaulted, ...completionRoots(record.after)] :
         [record.receiver, ...completionRoots(record.after)];
@@ -688,6 +693,7 @@ function visit(record) {
     case "sentinel-equal": case "sentinel-truth": return [record.receiver, record.value, ...completionRoots(record.after)];
     case "compare-result": case "ne-result": case "sequence-item": case "sequence-truth": return [record.left, record.right, ...completionRoots(record.after)];
     case "coroutine-origin-depth": return completionRoots(record.after);
+    case "traceback-constructor": return [record.next, record.frame, record.line, ...completionRoots(record.after)];
     case "index-key": return [record.receiver, record.key, ...(record.operation === "set" ? [record.item] : []), ...completionRoots(record.after)];
     case "slice-index": return [record.receiver, ...record.parts, ...(record.operation === "set" ? [record.item] : []), ...completionRoots(record.after)];
     case "raise-value": return [record.cause];
@@ -711,7 +717,7 @@ function visit(record) {
     case "advertised-instance": case "advertised-super": case "instance-tuple": case "subclass-tuple": case "check-result": case "check-truth": return [record.receiver, record.type, ...completionRoots(record.after)];
     case "attribute-fallback": return [record.receiver, record.key, record.hook, ...completionRoots(record.after)];
     case "attribute-result": return [record.receiver, record.default, ...completionRoots(record.after)];
-    case "delegate-bind": return [record.receiver, ...record.args, ...completionRoots(record.after)];
+    case "delegate-bind": return [record.receiver, ...record.args, ...(record.legacyArgs ?? []), ...completionRoots(record.after)];
     case "invoke": return [...record.args, ...record.keywordValues, ...completionRoots(record.after)];
     case "mro-result": case "mro-iter": case "mro-sequence": return [record.type, record.cell, record.dictcell, ...record.entries.flatMap(entry => typeof entry[0] === "string" ? [entry[1]] : entry), ...record.keywordValues, ...completionRoots(record.after)];
     case "notify": return [record.type, ...record.entries.flatMap(entry => typeof entry[0] === "string" ? [entry[1]] : entry), ...record.keywordValues, ...completionRoots(record.after)];
@@ -851,7 +857,8 @@ function taskRoots(task) {
 export function controlRoots(task) {
   switch (task.type) {
     case "block": return task.stack;
-    case "delegate": return task.defaulted ? [task.iterator, task.closing ?? null, task.defaulted, ...(task.awaitOwner ? [task.awaitOwner] : [])] : [task.iterator, task.closing ?? null];
+    case "delegate": return [task.iterator, task.closing ?? null, ...(task.defaulted ? [task.defaulted] : []),
+      ...(task.awaitOwner ? [task.awaitOwner] : []), ...(task.closingArgs ?? [])];
     case "with": return [task.receiver, task.exit, task.pending?.value ?? null, task.previous ?? null];
     case "while": case "for": case "try": {
       const roots = [task.iterator ?? null, task.pending?.value ?? null, task.caught ?? null, task.previous ?? null];
