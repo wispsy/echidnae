@@ -208,12 +208,6 @@
       "boundary": "Pattern admission is limited to classes-source/1. Adopted mapping subjects include dictionaries, dictionary subtypes, live native and owned mapping proxies, and optimized frame locals."
     },
     {
-      "path": "runtime/operation-runtime.mjs",
-      "site": "if (!asynchronous && values.isView(task.value)) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Native memoryview context methods remain under #117.\");",
-      "owner": "#117",
-      "boundary": "Native memoryview entry and release on exit have a separate contract."
-    },
-    {
       "path": "runtime/class-values.mjs",
       "site": "if ([\"tb_frame\", \"tb_lasti\", \"tb_lineno\"].includes(name)) this.fail(\"UnsupportedOperationError\", \"Traceback frames without source and CPython instruction offsets remain under #124.\", \"UNSUPPORTED\");",
       "owner": "#124",

@@ -3530,6 +3530,16 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     }
     write(text + "\n"); return deliver(null, after, site);
   };
+  const viewContext = (name, receiver, args, keywords, site, after) => {
+    if (name === "__exit__") {
+      if (keywords.length) python("TypeError", "__exit__() takes no keyword arguments");
+      return valueTask(values.releaseView(receiver), site, after);
+    }
+    if (keywords.length) python("TypeError", "memoryview.__enter__() takes no keyword arguments");
+    if (args.length) python("TypeError", "memoryview.__enter__() takes no arguments (" + args.length + " given)");
+    values.liveView(receiver);
+    return valueTask(receiver, site, after);
+  };
   const sliceNext = (receiver, parts, position, site, after, depth, operation = "get", item = null, originalParts = parts) => {
     const viewMutation = operation === "set" && values.isView(receiver);
     const byteMutation = operation !== "get" && values.isBinary(receiver);
@@ -4170,9 +4180,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         if (task.kind === "unary" && ["with-exit", "with-enter", "async-with-exit", "async-with-enter"].includes(task.operation)) {
           state.temporaries = operationRoots(task);
           const asynchronous = task.operation.startsWith("async-");
-          if (!asynchronous && values.isView(task.value)) hard("UNSUPPORTED", "UnsupportedOperationError", "Native memoryview context methods remain under #117.");
           const type = classes.typeOf(task.value), method = task.operation.endsWith("exit") ? "exit" : "enter";
           const name = "__" + (asynchronous ? "a" : "") + method + "__";
+          if (!asynchronous && values.isView(task.value)) {
+            task = valueTask(allocate(ValueMethod, task.value, name), site, completion); continue;
+          }
           const entry = classes.lookup(type, name);
           if (!entry.found) python("TypeError", "'" + type.name + "' object does not support the " + (asynchronous ? "asynchronous " : "") + "context manager protocol (missed " + name + " method)");
           const plan = classes.bindAttribute(entry.value, task.value, type);
@@ -5169,6 +5181,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           if (nativeOwner === "set" && ["update", "union"].includes(nativeName) || nativeOwner === "frozenset" && nativeName === "union") {
             task = namedSetMerge(nativeName, classes.payload(args[0]), args.slice(1), keywords, site, completion, depth); continue;
           }
+          if (nativeOwner === "memoryview" && ["__enter__", "__exit__"].includes(nativeName)) {
+            task = viewContext(nativeName, args[0], args.slice(1), keywords, site, completion); continue;
+          }
           if (nativeOwner === "math" && ["sqrt", "isfinite", "floor", "ceil"].includes(nativeName)) {
             const label = callable.name + "() ";
             if (keywords.length) python("TypeError", label + "takes no keyword arguments");
@@ -5307,8 +5322,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
                 const extension = classes.payload(rest[0]);
                 if (values.isBinary(extension)) task = valueTask(values.extendBytes(receiver, extension.items), site, completion);
                 else if (values.isView(extension)) {
-                  values.liveView(extension);
-                  if (extension.length > 1 && extension.stride !== 1n)
+                  if (!values.supportsContiguousExport(extension))
                     python("TypeError", "can't set bytearray slice from memoryview");
                   task = valueTask(values.extendBytes(receiver, extension.owner.items, Number(extension.offset), extension.length), site, completion);
                 } else if (values.isString(rest[0])) {
@@ -6474,6 +6488,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             continue;
           }
           if (callable instanceof ValueMethod && values.isView(callable.receiver)) {
+            if (["__enter__", "__exit__"].includes(callable.name)) {
+              task = viewContext(callable.name, callable.receiver, args, keywords, site, completion); continue;
+            }
             if (args.length || keywords.length) {
               if (callable.name === "tobytes" && args.length <= 1 && keywords.every(name => name === "order"))
                 hard("UNSUPPORTED", "UnsupportedOperationError", "Buffer byte-order options require a later value stage.");
