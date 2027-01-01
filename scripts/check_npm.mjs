@@ -195,7 +195,7 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
   const bytearrayCases = ["bytearray-composed-installed-report", "bytearray-resize-installed-report",
     "bytearray-copy-live-export-and-independent-storage", "bytearray-extend-view-and-export-guards",
     "bytearray-slice-installed-report", "bytearray-extend-general-installed-report",
-    "bytearray-slice-general-installed-report"].map(id => {
+    "bytearray-slice-general-installed-report", "bytearray-delete-installed-report"].map(id => {
     const fixture = valueCorpus.cases.find(item => item.id === id);
     assert.ok(fixture, "Installed bytearray fixture is missing: " + id);
     return fixture;

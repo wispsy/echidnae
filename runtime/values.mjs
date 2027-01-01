@@ -880,6 +880,16 @@ export class ValueRuntime {
     if (index < 0n || index >= BigInt(length)) this.fail("IndexError", "pop index out of range");
     return this.removeByteAt(value, Number(index), true);
   }
+  deleteByte(value, key, keyType = null) {
+    const index = integer(key);
+    if (typeof index !== "bigint")
+      this.fail("TypeError", "bytearray indices must be integers or slices, not " + (keyType ?? this.typeName(key)));
+    if (index < -(1n << 63n) || index >= 1n << 63n)
+      this.fail("IndexError", "cannot fit '" + (keyType ?? this.typeName(key)) + "' into an index-sized integer");
+    const length = BigInt(value.items.length), offset = index < 0n ? index + length : index;
+    if (offset < 0n || offset >= length) this.fail("IndexError", "bytearray index out of range");
+    return this.removeByteAt(value, Number(offset), false);
+  }
   removeByte(value, item) {
     const byte = this.byte(item);
     this.charge(value.items.length);
@@ -2274,7 +2284,10 @@ export class ValueRuntime {
   markListGrowth(value) { if (value.sortMutated === false) value.sortMutated = true; }
   remove(value, key) {
     if (value instanceof MemoryViewValue) { this.liveView(value); this.fail("TypeError", "cannot delete memory"); }
-    if (value instanceof BinaryValue && value.mutable) this.fail("UnsupportedOperationError", "Bytearray deletion requires a later value stage.", "UNSUPPORTED");
+    if (value instanceof BinaryValue) {
+      if (!value.mutable) this.fail("TypeError", "'bytes' object doesn't support item deletion");
+      return this.deleteByte(value, key);
+    }
     if (value instanceof ListValue) {
       key = integer(key);
       if (typeof key !== "bigint") this.fail("TypeError", "List indices must be integers.");

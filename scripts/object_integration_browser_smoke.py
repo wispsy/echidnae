@@ -96,7 +96,7 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                         'bytearray-index-callback-', 'bytearray-composed-installed-',
                                         'bytearray-repr-', 'bytearray-display-', 'bytearray-resize-',
                                         'bytearray-insert-remove-', 'bytearray-copy-', 'bytearray-extend-',
-                                        'bytearray-slice-')
+                                        'bytearray-slice-', 'bytearray-delete-')
                         selected_cases = [case for case in corpus['cases'] if case['stage'] in corpus['implemented_stages']
                                           and (exception_groups or coroutine_origins or traceback_construction or case['id'].startswith(prefixes))]
                         assert selected_cases, f'Missing {feature} fixtures.'
@@ -208,6 +208,13 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                 check_id = (prefix + '-offline-stop-restart' if prefix == 'bytearray-extend'
                                             else prefix + '-iterable-offline-stop-restart')
                                 stop_restart(case, busy, marker, '', check_id)
+                            deleted = next(case for case in selected_cases if case['id'] == 'bytearray-delete-installed-report')
+                            marker = 'bytearray deletion with a live export'
+                            busy = deleted['source'].replace(
+                                '        return -2',
+                                f"        print('{marker}')\n        while True: pass\n        return -2",
+                            )
+                            stop_restart(deleted, busy, marker, '', 'bytearray-delete-offline-stop-restart')
                         if exception_groups:
                             predicate = next(case for case in selected_cases
                                              if case['id'] == 'native-group-predicate-later-callback')
