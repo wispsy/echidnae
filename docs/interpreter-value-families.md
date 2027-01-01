@@ -14,7 +14,7 @@ V1/V2/V3 are implemented; Future cases retain explicit refusals.
 | V1 | `set()` / `frozenset()` with zero or one positional iterable, set displays including starred expansion, length/truth/iteration/membership/equality, primitive subset ordering and `\| & ^ -` algebra. `add`, `discard`, `remove`, `clear`, `copy`; frozen sets are immutable and hashable when their element hashes belong to the adopted primitive families. |
 | V2 | ASCII bytes literals including raw/adjacent literals and byte escapes; `bytes` / `bytearray` from no argument, a nonnegative integer, an adopted iterable of byte integers, another binary value, or text plus an explicit encoding. Integer iteration/indexing, slicing, membership, equality/order, concatenation/repetition, bytearray scalar assignment, append, pop, clear and reverse; `decode`, text `encode` and binary repr/str. |
 | V3 | One-dimensional unsigned-byte `memoryview` over owned bytes/bytearray or another live view. Integer indexing/iteration, strided slicing, scalar writes through mutable aliases, equality, readonly hashing, `release`, `tobytes`, `tolist`, `toreadonly` and finite metadata (`obj`, `readonly`, `format`, `itemsize`, `ndim`, `nbytes`, `shape`, `strides`, `suboffsets`, contiguity flags). |
-| Future | Set comprehensions, broader set methods, set-algebra callbacks, recursive frozen-set hashing containing user objects, additional bytearray resizing and slice mutation, non-strict codec policies, additional codecs, buffer casts/formats/dimensions, context-manager views and native buffers remain separate slices. |
+| Future | Set comprehensions, broader set methods, set-algebra callbacks, recursive frozen-set hashing containing user objects, general bytearray extension and slice-assignment iterables, non-strict codec policies, additional codecs, buffer casts/formats/dimensions, context-manager views and native buffers remain separate slices. |
 
 Construction, set membership and selected set mutations use the existing owned
 iterator/hash/equality dispatch for user objects in classes-source/1. Byte
@@ -46,8 +46,7 @@ These are logical quotas, not host RSS or native-memory measurements.
 
 Views retain their underlying owned buffer and a bounded logical selection. Slices
 alias that buffer and survive release of a parent view. Release is idempotent;
-subsequent data operations on that view raise ValueError. Equality retains self identity and returns false against other values; a previously cached readonly hash remains available. Mutable-byte resizing remains
-explicitly unadopted, so this stage makes no exported-buffer resizing claim.
+subsequent data operations on that view raise ValueError. Equality retains self identity and returns false against other values; a previously cached readonly hash remains available.
 Readonly views over mutable bytearrays remain unhashable, matching the owner.
 
 `bytearray.append(item, /)` and `pop(index=-1, /)` support owned index
@@ -66,6 +65,14 @@ guard runs after conversion and lookup succeed.
 accepts owned binary values, contiguous logical views, and exact lists
 and tuples of bytes. Iterable conversion through the selected lists and
 tuples completes before extending the destination.
+
+In classes-source/1, bytearray slice assignment and deletion support contiguous
+and signed extended slices, with owned bytes, bytearrays, logical views, and
+exact lists or tuples as replacement sources. Non-bytearray inputs and
+self-assignment are staged before converting the original slice bounds again.
+Equal-length writes stay visible through live views; length changes and
+empty extended-slice assignments or deletions check the export guard.
+Core-source/1 retains its existing target syntax limits.
 
 ## Verification
 
@@ -109,7 +116,7 @@ or device-compatibility claim.
 
 Build the composed example with `python -m examples.interpreter_values`, adding
 `--core` for primitive keys. Remaining set methods/algebra callbacks, user bytes
-length hints, additional bytearray resizing, buffer slice mutation/casts/formats, non-strict
+length hints, general bytearray extension and slice inputs, memoryview slice mutation/casts/formats, non-strict
 codecs and native buffers remain unfinished. INT-VALUES-01 stays open for these
 continuing APIs; generators, object/exception protocols, formatting and libraries
 retain their own established tasks.
