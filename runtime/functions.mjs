@@ -1,6 +1,6 @@
 import {ARITHMETIC_SLOTS, NATIVE_PROTOCOL_KEYS, ORDERING_SLOTS} from "./class-policy.mjs";
 import {verifyFunctions} from "./function-bytecode.mjs";
-import {GeneratorValue, CoroutineValue, AnextAwaitableValue, AsyncGeneratorValue, AsyncGeneratorAwaitableValue, SuspendedFunctionValue, FrameValue, FrameLocalsValue, Cell, Environment, environmentCell, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_GROUP_TYPES, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, ProtocolIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
+import {GeneratorValue, CoroutineValue, CoroutineIteratorValue, AnextAwaitableValue, AsyncGeneratorValue, AsyncGeneratorAwaitableValue, SuspendedFunctionValue, inlineComprehension, FrameValue, FrameLocalsValue, Cell, Environment, environmentCell, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_GROUP_TYPES, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, ProtocolIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
 import {ClassRuntime, CONTAINER_METHODS, CONTAINER_METHOD_NAMES} from "./class-values.mjs";
 import {ValueRuntime, valueLayout, IteratorValue, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, GENERIC_ALIAS_ORIGINS, TEMPLATE_TYPE_NAMES, diagnosticStringRepr, syntaxLocationSuffix} from "./values.mjs";
 import {MemoryArena} from "./memory.mjs";
@@ -13,7 +13,6 @@ import {Raised, operationRuntime} from "./operation-runtime.mjs";
 class Unhandled { constructor(value) { this.value = value; } }
 const builtinNames = new Set(["print", "str", "repr", "len", ...Object.keys(EXCEPTIONS).filter(name => !EXCEPTION_GROUP_TYPES.includes(name))]);
 const nativeExceptionGroupClass = value => value instanceof BuiltinValue && EXCEPTION_GROUP_TYPES.includes(value.name);
-const inlineComprehension = fn => ["<listcomp>", "<dictcomp>", "<setcomp>"].includes(fn.name);
 const inlineFrame = frame => inlineComprehension(frame.fn);
 const visibleFrame = frame => { while (frame?.parent && inlineFrame(frame)) frame = frame.parent; return frame; };
 const summary = (frame, cursor) => Object.freeze({function: (frame.fn.coroutine ? visibleFrame(frame) : frame).fn.name,
@@ -713,7 +712,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     dispatch(deliver(value, completion, site));
   };
   const delegateMethod = (iterator, name) => {
-    if (iterator instanceof GeneratorValue || iterator instanceof AnextAwaitableValue || iterator instanceof AsyncGeneratorAwaitableValue)
+    if (iterator instanceof GeneratorValue || iterator instanceof AnextAwaitableValue || iterator instanceof AsyncGeneratorAwaitableValue || iterator instanceof CoroutineIteratorValue)
       return {kind: "value", value: allocate(ValueMethod, iterator, name)};
     if (userProtocol(iterator)) return classes.read(iterator, name);
     python("AttributeError", "Delegate has no attribute '" + name + "'");
@@ -792,8 +791,9 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
   const startAwait = (value, site, after = null) => {
     const frame = state.frames.at(-1);
     const defaulted = value instanceof AnextAwaitableValue ? innermostAnext(value) : null;
+    const awaitOwner = defaulted && value !== defaulted ? value : null;
     if (defaulted !== null) value = defaulted.awaitable;
-    frame.tasks.push({type: "delegate", iterator: null, site, after, defaulted});
+    frame.tasks.push({type: "delegate", iterator: null, site, after, defaulted, awaitOwner});
     if (value instanceof CoroutineValue || value instanceof AsyncGeneratorAwaitableValue) {
       delegateResult("delegate-iter", value, site);
       return;
@@ -979,7 +979,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
             task.owned = true; task.phase = "body"; task.iterator = signal.value;
             dispatch(unaryTask("next", task.iterator, task.site, continuation("for-next"))); return;
           }
-          if (task.phase === "iterable" && (signal.value instanceof GeneratorValue || signal.value instanceof AnextAwaitableValue ||
+          if (task.phase === "iterable" && (signal.value instanceof GeneratorValue || signal.value instanceof AnextAwaitableValue || signal.value instanceof CoroutineIteratorValue ||
               userProtocol(signal.value) || signal.value instanceof ProtocolIteratorValue)) {
             task.owned = true; task.phase = "acquire";
             dispatch(unaryTask("iter", signal.value, task.site, continuation("for-iter"))); return;
@@ -1696,7 +1696,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       else if (["truth", "not", "len", "negative", "positive", "invert", "iter", "next"].includes(op))
         dispatch(unaryTask(op, stack.pop(), summary(frame, cursor)));
       else if (op === "contains" && (frame.pool.code.version === 5 || stack.at(-1) instanceof GeneratorValue || stack.at(-1) instanceof DictionaryViewValue || stack.at(-1) instanceof ProtocolIteratorValue) &&
-          (stack.at(-1) instanceof FrameLocalsValue || stack.at(-1) instanceof DictionaryViewValue || stack.at(-1) instanceof ClassNamespaceValue || stack.at(-1) instanceof GeneratorValue || userProtocol(stack.at(-1)) || stack.at(-1) instanceof IteratorValue || stack.at(-1) instanceof ProtocolIteratorValue ||
+          (stack.at(-1) instanceof FrameLocalsValue || stack.at(-1) instanceof DictionaryViewValue || stack.at(-1) instanceof ClassNamespaceValue || stack.at(-1) instanceof GeneratorValue || stack.at(-1) instanceof CoroutineIteratorValue || userProtocol(stack.at(-1)) || stack.at(-1) instanceof IteratorValue || stack.at(-1) instanceof ProtocolIteratorValue ||
            values.hasUserEquality(stack.at(-1)) || values.hasUserEquality(stack.at(-2)) ||
            values.dictionaryNeedsProtocol(stack.at(-1), stack.at(-2)))) {
         const receiver = stack.pop(); dispatch(containsTask(receiver, stack.pop(), summary(frame, cursor)));
