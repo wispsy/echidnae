@@ -21,7 +21,8 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def smoke(require_installed=False, containers=False, exceptions=False, syntax_errors=False, tracebacks=False,
           traceback_descriptors=False, traceback_chains=False, *, async_iteration=False, delegated_throw=False,
-          exception_groups=False, coroutine_origins=False, traceback_construction=False, bytearray_mutations=False):
+          exception_groups=False, coroutine_origins=False, traceback_construction=False, bytearray_mutations=False,
+          set_mutations=False):
     package = Path(echidnae.python.__file__).resolve()
     if require_installed:
         assert not package.is_relative_to(ROOT), 'This check requires an isolated installed distribution.'
@@ -39,7 +40,7 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
         feature = 'exception-groups'
     if traceback_construction:
         feature = 'traceback-construction'
-    if bytearray_mutations:
+    if bytearray_mutations or set_mutations:
         feature = 'value-families'
     corpus_path = ROOT / f'tests/fixtures/interpreter/{feature}.json'
     corpus = json.loads(corpus_path.read_bytes())
@@ -50,6 +51,9 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
         library = {'library_profile': corpus['library_profile']}
     if bytearray_mutations:
         example = next(case['source'] for case in corpus['cases'] if case['id'] == 'bytearray-composed-installed-report')
+        library = {}
+    if set_mutations:
+        example = next(case['source'] for case in corpus['cases'] if case['id'] == 'set-update-installed-report')
         library = {}
     records = []
     with tempfile.TemporaryDirectory() as temporary:
@@ -87,7 +91,7 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                     context.set_offline(True)
                     page.reload()
                     ready()
-                    if async_iteration or delegated_throw or exception_groups or coroutine_origins or traceback_construction or bytearray_mutations:
+                    if async_iteration or delegated_throw or exception_groups or coroutine_origins or traceback_construction or bytearray_mutations or set_mutations:
                         prefixes = ('delegated-user-class-',) if delegated_throw else (
                             'async-for-', 'async-builtins-', 'async-comprehension-', 'async-generator-', 'async-coroutine-',
                         )
@@ -97,6 +101,8 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                         'bytearray-repr-', 'bytearray-display-', 'bytearray-resize-',
                                         'bytearray-insert-remove-', 'bytearray-copy-', 'bytearray-extend-',
                                         'bytearray-slice-', 'bytearray-delete-', 'view-slice-write-')
+                        if set_mutations:
+                            prefixes = ('set-update-',)
                         selected_cases = [case for case in corpus['cases'] if case['stage'] in corpus['implemented_stages']
                                           and (exception_groups or coroutine_origins or traceback_construction or case['id'].startswith(prefixes))]
                         assert selected_cases, f'Missing {feature} fixtures.'
@@ -130,6 +136,14 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                 f"        print('{marker}')\n        while True: pass\n        return 1",
                             )
                             checkpoint = 'bytearray-index'
+                        elif set_mutations:
+                            suspended = next(case for case in selected_cases if case['id'] == 'set-update-installed-report')
+                            marker, preceding = 'set update retained earlier insertions', ''
+                            busy = suspended['source'].replace(
+                                '    yield 7',
+                                f"    print('{marker}')\n    while True: pass\n    yield 7",
+                            )
+                            checkpoint = 'set-update'
                         elif traceback_construction:
                             suspended = next(case for case in selected_cases
                                              if case['id'] == 'traceback-constructed-frame-and-explicit-fields')
@@ -1012,13 +1026,14 @@ if __name__ == '__main__':
     selection.add_argument('--delegated-throw', action='store_true', help='Accept delegated generator throws and stop/restart offline.')
     selection.add_argument('--exception-groups', action='store_true', help='Accept native exception groups and stop/restart offline.')
     selection.add_argument('--bytearray-mutations', action='store_true', help='Accept selected bytearray methods and live buffer exports offline.')
+    selection.add_argument('--set-mutations', action='store_true', help='Accept set mutations and stop/restart offline.')
     parser.add_argument('--report', type=Path)
     args = parser.parse_args()
     report = smoke(args.require_installed, args.containers, args.exceptions, args.syntax_errors, args.tracebacks,
                    args.traceback_descriptors, args.traceback_chains, async_iteration=args.async_iteration,
                    delegated_throw=args.delegated_throw, exception_groups=args.exception_groups,
                    coroutine_origins=args.coroutine_origins, traceback_construction=args.traceback_construction,
-                   bytearray_mutations=args.bytearray_mutations)
+                   bytearray_mutations=args.bytearray_mutations, set_mutations=args.set_mutations)
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
