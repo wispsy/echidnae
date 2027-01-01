@@ -868,9 +868,12 @@ export class ValueRuntime {
     this.limit(value.items.length < VALUE_LIMITS.text, "Binary length budget exceeded."); this.charge(1);
     this.resize(value, 65 + value.items.length, []); value.items.push(byte); return null;
   }
-  popByte(value, index) {
+  checkBytearrayIndex(index) {
     if (index < -(1n << 63n) || index >= 1n << 63n)
       this.fail("OverflowError", "Python int too large to convert to C ssize_t");
+  }
+  popByte(value, index) {
+    this.checkBytearrayIndex(index);
     const length = value.items.length;
     if (length === 0) this.fail("IndexError", "pop from empty bytearray");
     if (index < 0n) index += BigInt(length);
@@ -883,22 +886,29 @@ export class ValueRuntime {
     value.items.splice(position, 1);
     return result;
   }
-  clearBytes(value) {
-    if (!value.items.length) return null;
+  resizeBytes(value, size) {
+    this.checkBytearrayIndex(size);
+    if (size < 0n) this.fail("ValueError", "Can only resize to positive sizes, got " + size);
+    const previous = value.items.length;
+    if (size === BigInt(previous)) return null;
     this.checkBufferResize(value);
-    this.charge(value.items.length);
-    this.resize(value, 64, []);
-    value.items.length = 0;
+    this.limit(size <= BigInt(VALUE_LIMITS.text), "Binary length budget exceeded.");
+    const next = Number(size);
+    this.charge(Math.abs(next - previous));
+    this.resize(value, 64 + next, []);
+    value.items.length = next;
+    if (next > previous) value.items.fill(0, previous);
     return null;
   }
+  clearBytes(value) { return this.resizeBytes(value, 0n); }
   reverseBytes(value) {
     this.charge(value.items.length + 1);
     value.items.reverse();
     return null;
   }
   binaryMethod(value, name) {
-    if (name === "decode" || value.mutable && ["append", "pop", "clear", "reverse"].includes(name)) return;
-    if (value.mutable && ["extend", "insert", "remove", "resize"].includes(name) ||
+    if (name === "decode" || value.mutable && ["append", "pop", "clear", "reverse", "resize"].includes(name)) return;
+    if (value.mutable && ["extend", "insert", "remove"].includes(name) ||
         ["hex", "fromhex", "join", "split", "replace", "strip", "find", "count", "index", "startswith", "endswith"].includes(name))
       this.fail("UnsupportedOperationError", "This binary method requires a later value stage.", "UNSUPPORTED");
     this.fail("AttributeError", "Binary value has no attribute '" + name + "'");

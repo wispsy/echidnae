@@ -1382,6 +1382,32 @@
       "stage": "V2",
       "source": "class Outer:\n    class Packet(bytearray):\n        pass\ndata = Outer.Packet(b'ab')\nprint(repr(data), str(data), format(data), bytearray.__repr__(data), bytearray.__str__(data))\ndata.append(99)\nOuter.Packet.__name__ = 'wide.\u03a9\ud83d\ude00'\nprint(data, repr(data))\nclass Custom(bytearray):\n    def __repr__(self):\n        return 'owned repr'\n    def __str__(self):\n        return 'owned str'\ncustom = Custom(b'cd')\nprint(repr(custom), str(custom), bytearray.__repr__(custom), bytearray.__str__(custom))\n",
       "stdout": "Packet(b'ab') Packet(b'ab') Packet(b'ab') Packet(b'ab') Packet(b'ab')\n\u03a9\ud83d\ude00(b'abc') \u03a9\ud83d\ude00(b'abc')\nowned repr owned str Custom(b'cd') Custom(b'cd')\n"
+    },
+    {
+      "id": "bytearray-resize-shrink-grow-and-zero-fill",
+      "stage": "V2",
+      "source": "data = bytearray(b'abcd')\nalias = data\nprint(data.resize(2), data, data is alias)\nprint(data.resize(5), list(data))\nprint(data.resize(True), data)\nprint(data.resize(0), data)\n",
+      "stdout": "None bytearray(b'ab') True\nNone [97, 98, 0, 0, 0]\nNone bytearray(b'a')\nNone bytearray(b'')\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "bytearray-resize-export-guard-and-errors",
+      "stage": "V3",
+      "source": "data = bytearray(b'ab')\nview = memoryview(data)\nprint(data.resize(2), list(view))\nfor action in (lambda: data.resize(3), lambda: data.resize(1), lambda: data.resize(-1),\n               lambda: data.resize(2**90), lambda: data.resize('4'), lambda: data.resize(size=4)):\n    try:\n        action()\n    except (BufferError, ValueError, OverflowError, TypeError) as error:\n        print(str(error))\nview.release()\nprint(data.resize(3), data)\n",
+      "stdout": "None [97, 98]\nExisting exports of data: object cannot be re-sized\nExisting exports of data: object cannot be re-sized\nCan only resize to positive sizes, got -1\nPython int too large to convert to C ssize_t\n'str' object cannot be interpreted as an integer\nbytearray.resize() takes no keyword arguments\nNone bytearray(b'ab\\x00')\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "bytearray-resize-uses-state-after-owned-index",
+      "stage": "V3",
+      "source": "class Packet(bytearray):\n    pass\nclass Length:\n    def __index__(self):\n        packet.append(99)\n        views.append(memoryview(packet))\n        return 3\npacket = Packet(b'ab')\nviews = []\nmethod = vars(bytearray)['resize']\nprint(method(packet, Length()), bytes(packet), list(views[0]))\nviews[0].release()\nprint(packet.resize(4), bytes(packet), type(packet) is Packet)\n",
+      "stdout": "None b'abc' [97, 98, 99]\nNone b'abc\\x00' True\n"
     }
   ]
 }

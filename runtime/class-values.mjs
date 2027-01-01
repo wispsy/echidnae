@@ -8,7 +8,7 @@ import {isPythonIdentifier} from "./source-identifiers.mjs";
 export const NATIVE_SUBCLASS_BASES = Object.freeze(["int", "float", "complex", "str", "bytes", "tuple", "frozenset", "list", "dict", "set", "bytearray", "property", "staticmethod", "classmethod", "module", "super", ...EXCEPTION_BASES]);
 export const CONTAINER_METHODS = Object.freeze({
   list: Object.freeze(["copy", "clear", "reverse", "insert", "pop", "count", "index", "extend", "remove", "sort"]),
-  bytearray: Object.freeze(["append", "pop", "clear", "reverse"]),
+  bytearray: Object.freeze(["append", "pop", "clear", "reverse", "resize"]),
   tuple: Object.freeze(["count", "index"]),
   dict: Object.freeze(["get", "setdefault", "pop", "keys", "values", "items", "copy", "clear", "popitem", "update"]),
   str: Object.freeze(["strip", "lstrip", "rstrip", "find", "replace", "split", "join", "format", "format_map", "startswith", "endswith"]),
@@ -18,8 +18,9 @@ export const ASYNC_FUNCTION_METHODS = Object.freeze({
   coroutine: Object.freeze(["__await__", "send", "throw", "close"]),
   async_generator: Object.freeze(["__aiter__", "__anext__", "asend", "athrow", "aclose"]),
 });
-// Append is resolved by the existing list and binary-specific paths.
-export const CONTAINER_METHOD_NAMES = new Set(Object.values(CONTAINER_METHODS).flat().filter(name => name !== "append"));
+// These names use binary-specific lookup to preserve baseline work accounting.
+export const BYTEARRAY_LOOKUP_METHODS = new Set(["append", "resize"]);
+export const CONTAINER_METHOD_NAMES = new Set(Object.values(CONTAINER_METHODS).flat().filter(name => !BYTEARRAY_LOOKUP_METHODS.has(name)));
 export const CLASS_LIMITS = Object.freeze({bases: 16, mro: 64, attributes: 128, name: 256});
 const ABC_NATIVE_TYPES = Object.freeze({
   sequence: new Set(["list", "tuple", "range", "str", "bytes", "bytearray", "memoryview"]),
@@ -1826,7 +1827,7 @@ export class ClassRuntime {
     return null;
   }
   hasNativeProtocol(receiver, name) {
-    return (NATIVE_PROTOCOL_KEYS.includes(name) || name === "append" && this.values.isBinary(receiver) && receiver.mutable ||
+    return (NATIVE_PROTOCOL_KEYS.includes(name) || BYTEARRAY_LOOKUP_METHODS.has(name) && this.values.isBinary(receiver) && receiver.mutable ||
       CONTAINER_METHOD_NAMES.has(name) && CONTAINER_METHODS[this.values.typeName(this.payload(receiver))]?.includes(name)) && !this.isType(receiver) && !this.protocolObject(receiver) &&
       !(receiver instanceof FunctionValue || receiver instanceof MethodWrapperValue || receiver instanceof SuperValue) && this.mro(this.typeOf(receiver)).some(base =>
         NATIVE_NAMESPACES[base.root ? "object" : base.name]?.some(entry => entry[0] === name));

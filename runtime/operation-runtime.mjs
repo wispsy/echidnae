@@ -8,7 +8,7 @@ import {SeededRandomState} from "./random-state.mjs";
 import {dynamicEvaluator} from "./dynamic-evaluation.mjs";
 import {dynamicCompiler} from "./dynamic-source.mjs";
 import {isPythonIdentifier} from "./source-identifiers.mjs";
-import {NATIVE_SUBCLASS_BASES, CONTAINER_METHODS, CONTAINER_METHOD_NAMES, ASYNC_FUNCTION_METHODS} from "./class-values.mjs";
+import {NATIVE_SUBCLASS_BASES, CONTAINER_METHODS, CONTAINER_METHOD_NAMES, BYTEARRAY_LOOKUP_METHODS, ASYNC_FUNCTION_METHODS} from "./class-values.mjs";
 import {ARITHMETIC_SLOTS, ORDERING_SLOTS, CLASS_PROTOCOL_NAMES, NATIVE_PROTOCOL_KEYS, allowsClassSpecial} from "./class-policy.mjs";
 import {VALUE_LIMITS, REAL_FORMAT_PRESENTATIONS, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES, syntaxLocationSuffix} from "./values.mjs";
 import {RegistryError} from "./module-registry.mjs";
@@ -3033,7 +3033,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     }
     if (completion?.kind === "bytearray-index") {
       const receiver = classes.payload(completion.receiver);
-      const result = completion.name === "append" ? values.appendByte(receiver, value, true) : values.popByte(receiver, value);
+      let result;
+      if (completion.name === "resize") result = values.resizeBytes(receiver, value);
+      else if (completion.name === "append") result = values.appendByte(receiver, value, true);
+      else result = values.popByte(receiver, value);
       return valueTask(result, site, completion.after);
     }
     if (completion?.kind === "binary-count") return valueTask(values.binaryCount(value, completion.mutable), site, completion.after);
@@ -5026,7 +5029,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             task = valueTask(receiver.points.every(point => point < 128), site, completion);
             continue;
           }
-          const boundContainer = callable instanceof ValueMethod && (nativeName === "append" ?
+          const boundContainer = callable instanceof ValueMethod && (BYTEARRAY_LOOKUP_METHODS.has(nativeName) ?
             values.isBinary(callable.receiver) : CONTAINER_METHOD_NAMES.has(nativeName));
           const containerOwner = boundContainer ? values.typeName(classes.payload(callable.receiver)) : nativeOwner;
           if (CONTAINER_METHODS[containerOwner]?.includes(nativeName)) {
@@ -5040,7 +5043,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
                 const result = nativeName === "clear" ? values.clearBytes(receiver) : values.reverseBytes(receiver);
                 task = valueTask(result, site, completion); continue;
               }
-              if (nativeName === "append" && rest.length !== 1)
+              if ((nativeName === "append" || nativeName === "resize") && rest.length !== 1)
                 python("TypeError", label + "takes exactly one argument (" + rest.length + " given)");
               if (nativeName === "pop" && rest.length > 1)
                 python("TypeError", "pop expected at most 1 argument, got " + rest.length);

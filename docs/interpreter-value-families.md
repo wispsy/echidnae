@@ -57,6 +57,8 @@ Argument conversion and range validation precede the resize guard.
 `clear()` checks that same guard for a nonempty bytearray. `reverse()`
 keeps the length fixed, so writable, readonly, and strided child views
 observe the reordered bytes through the existing owner.
+`resize(size, /)` accepts an owned index, fills newly grown bytes with
+zero, and leaves equal-length buffers accessible through live exports.
 
 ## Verification
 
