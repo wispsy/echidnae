@@ -1704,6 +1704,34 @@
         "core-source/1",
         "classes-source/1"
       ]
+    },
+    {
+      "id": "set-containment-native-and-cardinality",
+      "stage": "V1",
+      "source": "left = set(range(40))\nright = frozenset(range(80))\nprint(left.issubset(right), right.issuperset(left), right.issubset(left), left.issuperset(right))\nprint(left.issubset(list(range(50))), right.issuperset(iter(range(40))))\nprint(left.issubset(range(1,41)), left.issuperset(range(41)))\nfor other in (None, [[]], [[1]]):\n    try:\n        print(set().issubset(other))\n    except TypeError as error:\n        print(str(error))\n    try:\n        print(set().issuperset(other))\n    except TypeError as error:\n        print(str(error))\n",
+      "stdout": "True True False False\nTrue True\nFalse False\n'NoneType' object is not iterable\n'NoneType' object is not iterable\nunhashable type: 'list'\ncannot use 'list' as a set element (unhashable type: 'list')\nunhashable type: 'list'\ncannot use 'list' as a set element (unhashable type: 'list')\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "set-containment-exact-and-native-subclass-hashes",
+      "stage": "V1",
+      "source": "events = []\nclass Key:\n    def __hash__(self):\n        events.append('hash')\n        return 11\nclass Child(set):\n    def __iter__(self):\n        events.append('unexpected iteration')\n        return iter([88])\nclass Frozen(frozenset):\n    def __iter__(self):\n        events.append('unexpected iteration')\n        return iter([99])\nkey = Key()\nsmall = Child([key])\nlarge = Frozen([1, key])\nevents.clear()\nprint(set.issubset(small, large), large.issuperset(small), small.issuperset(large), events)\nprint(small.issubset(small), large.issuperset(large), events)\n",
+      "stdout": "True True False []\nTrue True []\n"
+    },
+    {
+      "id": "set-containment-short-circuit-and-empty-receiver",
+      "stage": "V1",
+      "source": "events = []\ndef visible(values):\n    events.append('start')\n    for item in values:\n        events.append(item)\n        yield item\n    events.append('end')\nprint({1, 2}.issubset(visible([9, 1, 1, 2, 10])), events)\nevents.clear()\nprint({1, 2}.issuperset(visible([1, 3, 4])), events)\nevents.clear()\nprint(set().issubset(visible([1, 2])), events)\nevents.clear()\nprint(set().issuperset(visible([1, 2])), events)\nevents.clear()\nprint({1, 2}.issubset(visible([1, 1, 1])), events)\n",
+      "stdout": "True ['start', 9, 1, 1, 2]\nFalse ['start', 1, 3]\nTrue ['start', 1, 2, 'end']\nFalse ['start', 1]\nFalse ['start', 1, 1, 1, 'end']\n"
+    },
+    {
+      "id": "set-containment-installed-report",
+      "stage": "V1",
+      "source": "def source(items):\n    for item in items:\n        yield item\n    raise AssertionError('iterator consumed after answer')\nprint(frozenset([1, 2]).issubset(source([0, 1, 1, 2])))\nprint({1, 2}.issuperset(source([1, 2, 9])))\nprint({1, 2}.issubset([2, 2]))\n",
+      "stdout": "True\nFalse\nFalse\n"
     }
   ]
 }
