@@ -238,6 +238,10 @@ def checks(costs_path=None):
             '--annotationlib', '--target', target, '--report', f'build/annotationlib-{target}-report.json', seconds=10)
         add(f'math-real-{target}', suite, 'python', 'runtime/check_library_profiles.py',
             '--math-real', '--target', target, '--report', f'build/math-real-{target}-report.json', seconds=10)
+        add(f'json-basic-{target}', suite, 'python', 'runtime/check_library_profiles.py',
+            '--json-basic', '--target', target, '--report', f'build/json-basic-{target}-report.json', seconds=10)
+        add(f'random-seeded-{target}', suite, 'python', 'runtime/check_library_profiles.py',
+            '--random-seeded', '--target', target, '--report', f'build/random-seeded-{target}-report.json', seconds=10)
         add(f'spatial-ui-live-{target}', suite, 'python', 'runtime/check_classes.py', '--target', target,
             '--corpus', 'tests/fixtures/interpreter/spatial-ui-live.json',
             '--report', f'build/spatial-ui-live-{target}-report.json', seconds=15)
@@ -257,6 +261,12 @@ def checks(costs_path=None):
         '--pattern-abcs', '--report', 'build/pattern-abc-console-browser-report.json', seconds=30)
     add('colorsys-console-browser', 'browser-integration', 'python', 'scripts/library_profiles_browser_smoke.py',
         '--colorsys', '--report', 'build/colorsys-console-browser-report.json', seconds=30)
+    add('math-real-console-browser', 'browser-integration', 'python', 'scripts/library_profiles_browser_smoke.py',
+        '--math-real', '--report', 'build/math-real-console-browser-report.json', seconds=30)
+    add('json-basic-console-browser', 'browser-integration', 'python', 'scripts/library_profiles_browser_smoke.py',
+        '--json-basic', '--report', 'build/json-basic-console-browser-report.json', seconds=30)
+    add('random-seeded-console-browser', 'browser-integration', 'python', 'scripts/library_profiles_browser_smoke.py',
+        '--random-seeded', '--report', 'build/random-seeded-console-browser-report.json', seconds=30)
     add('templatelib-console-browser', 'browser-integration', 'python', 'scripts/library_profiles_browser_smoke.py',
         '--templatelib', '--report', 'build/templatelib-console-browser-report.json', seconds=30)
     add('annotations-console-browser', 'browser-integration', 'python', 'scripts/library_profiles_browser_smoke.py',
@@ -268,6 +278,8 @@ def checks(costs_path=None):
     add('micropython-browser', 'browser-integration', 'python', 'scripts/browser_smoke.py', seconds=30)
     add('containers-browser', 'browser-integration', 'python', 'scripts/object_integration_browser_smoke.py',
         '--containers', '--report', 'build/containers-browser-report.json', seconds=20)
+    add('bytearray-mutations-browser', 'browser-integration', 'python', 'scripts/object_integration_browser_smoke.py',
+        '--bytearray-mutations', '--report', 'build/bytearray-mutations-browser-report.json', seconds=20)
     add('exceptions-browser', 'browser-integration', 'python', 'scripts/object_integration_browser_smoke.py',
         '--exceptions', '--report', 'build/exceptions-browser-report.json', seconds=20)
     add('syntax-errors-browser', 'browser-integration', 'python', 'scripts/object_integration_browser_smoke.py',

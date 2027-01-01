@@ -4,10 +4,11 @@ import {isRendererAllowlist, rendererHtmlToken, rendererMatch, rendererPattern, 
 import {stableSorting} from "./sorting.mjs";
 import {lazyIteration} from "./lazy-iteration.mjs";
 import {addCompensated, reprReal, totalCompensated} from "./numeric.mjs";
+import {SeededRandomState} from "./random-state.mjs";
 import {dynamicEvaluator} from "./dynamic-evaluation.mjs";
 import {dynamicCompiler} from "./dynamic-source.mjs";
 import {isPythonIdentifier} from "./source-identifiers.mjs";
-import {NATIVE_SUBCLASS_BASES, CONTAINER_METHODS, CONTAINER_METHOD_NAMES, ASYNC_FUNCTION_METHODS} from "./class-values.mjs";
+import {NATIVE_SUBCLASS_BASES, CONTAINER_METHODS, CONTAINER_METHOD_NAMES, BYTEARRAY_LOOKUP_METHODS, ASYNC_FUNCTION_METHODS} from "./class-values.mjs";
 import {ARITHMETIC_SLOTS, ORDERING_SLOTS, CLASS_PROTOCOL_NAMES, NATIVE_PROTOCOL_KEYS, allowsClassSpecial} from "./class-policy.mjs";
 import {VALUE_LIMITS, REAL_FORMAT_PRESENTATIONS, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES, syntaxLocationSuffix} from "./values.mjs";
 import {RegistryError} from "./module-registry.mjs";
@@ -19,6 +20,7 @@ export class Raised { constructor(value) { this.value = value; } }
 const NATIVE_COMPARISONS = Object.freeze({__eq__: "equal", __ne__: "not-equal",
   ...Object.fromEntries(Object.entries(ORDERING_SLOTS).map(([op, slots]) => [slots[0], op]))});
 const MATCH_SELF_TYPES = new Set(["bool", "bytearray", "bytes", "dict", "float", "frozenset", "int", "list", "set", "str", "tuple"]);
+const EXACT_INDEX_COMPLETIONS = new Set(["coroutine-origin-depth", "traceback-constructor", "random-index", "bytearray-index", "bytearray-insert-index"]);
 const NATIVE_ARITIES = Object.freeze({
   ...Object.fromEntries(["__eq__", "__ne__", "__lt__", "__le__", "__gt__", "__ge__", "__getattribute__", "__delattr__", "__getitem__", "__delitem__", "__contains__", "__delete__"].map(key => [key, [1, 1]])),
   ...Object.fromEntries(["__hash__", "__len__", "__bool__", "__iter__", "__next__", "__neg__", "__pos__", "__invert__", "__int__", "__float__", "__complex__", "__index__", "__abs__", "__bytes__", "__repr__", "__str__"].map(key => [key, [0, 0]])),
@@ -38,8 +40,23 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   const evaluator = dynamicEvaluator({state, values, classes, allocate, enter, bind, loadName, classModule, compiler, python});
   const importer = dynamicImporter({state, moduleContext, values, classes, builtinLookup, python, hard});
   const userProtocol = value => classes.protocolObject(value);
+  const mathSlotCall = (callable, site, after, depth) => {
+    if (!classes.callable(callable))
+      python("TypeError", "'" + classes.typeOf(callable).name + "' object is not callable");
+    return callTask(callable, [], [], [], site, after, depth);
+  };
+  const mathSlot = (plan, site, after, depth) => plan.kind === "value" ?
+    mathSlotCall(plan.value, site, after, depth) :
+    callTask(plan.callable, plan.args, [], [], site, continuation("math-bound-slot", {after, depth}), depth);
+  const mathRoundResult = (name, real, site, after) => {
+    if (Number.isNaN(real)) python("ValueError", "cannot convert float NaN to integer");
+    if (!Number.isFinite(real)) python("OverflowError", "cannot convert float infinity to integer");
+    charge(1075);
+    return valueTask(values.int(BigInt(name === "floor" ? Math.floor(real) : Math.ceil(real))), site, after);
+  };
   const mathRealResult = (name, real, site, after) => {
     if (name === "isfinite") return valueTask(Number.isFinite(real), site, after);
+    if (name === "floor" || name === "ceil") return mathRoundResult(name, real, site, after);
     if (real < 0) python("ValueError", "expected a nonnegative input, got " + reprReal(real, charge));
     return valueTask(values.float(Math.sqrt(real)), site, after);
   };
@@ -53,14 +70,22 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         const plan = classes.special(receiver, slot);
         if (!plan) continue;
         const finish = continuation("math-real-result", {name, slot, receiverType, after});
-        return plan.kind === "value" ? callTask(plan.value, [], [], [], site, finish, depth) :
-          callTask(plan.callable, plan.args, [], [], site,
-            continuation("invoke", {args: [], keywords: [], keywordValues: [], after: finish, depth}), depth);
+        return mathSlot(plan, site, finish, depth);
       }
     }
     if (typeof payload === "bigint" || typeof payload === "boolean")
       return mathRealResult(name, values.number(payload), site, after);
     python("TypeError", "must be real number, not " + classes.typeOf(receiver).name);
+  };
+  const mathRoundCall = (name, receiver, site, after, depth) => {
+    if (typeof receiver === "bigint") return valueTask(receiver, site, after);
+    if (typeof receiver === "boolean") return valueTask(values.int(BigInt(receiver)), site, after);
+    if (userProtocol(receiver)) {
+      charge(1);
+      const plan = classes.special(receiver, "__" + name + "__");
+      if (plan) return mathSlot(plan, site, after, depth);
+    }
+    return mathRealCall(name, receiver, site, after, depth);
   };
   const nonSubscriptable = value => python("TypeError", "'" + classes.typeOf(value).name + "' object is not subscriptable");
   const requireAsyncIterator = (value, forLoop) => {
@@ -2062,7 +2087,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       } else if (completion.kind === "subclass-result") value = completion.receiver;
       else if (completion.kind === "item-result") value = null;
       else if (completion.kind === "index-result") {
-        const type = ["text-affix-bound", "coroutine-origin-depth", "traceback-constructor"].includes(completion.after?.kind) ? classes.typeOf(value).name : null;
+        const exact = completion.after?.kind === "text-affix-bound" || EXACT_INDEX_COMPLETIONS.has(completion.after?.kind);
+        const type = exact ? classes.typeOf(value).name : null;
         value = classes.payload(value);
         if (typeof value !== "bigint" && typeof value !== "boolean")
           python("TypeError", type === null ? "__index__ returned a non-integer value" : "__index__ returned non-int (type " + type + ")");
@@ -3005,6 +3031,23 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       values.appendByte(completion.result, value);
       return consumeNext(completion.name, completion.receiver, completion.result, site, completion.after, completion.depth);
     }
+    if (completion?.kind === "bytearray-index") {
+      const receiver = classes.payload(completion.receiver);
+      let result;
+      if (completion.name === "resize") result = values.resizeBytes(receiver, value);
+      else if (completion.name === "append") result = values.appendByte(receiver, value, true);
+      else if (completion.name === "insert") result = values.insertByte(receiver, completion.index, value);
+      else if (completion.name === "remove") result = values.removeByte(receiver, value);
+      else result = values.popByte(receiver, value);
+      return valueTask(result, site, completion.after);
+    }
+    if (completion?.kind === "bytearray-insert-index") {
+      values.checkBytearrayIndex(value);
+      return cIndexTask(completion.item, site, continuation("bytearray-index",
+        {receiver: completion.receiver, name: "insert", index: value, after: completion.after}), completion.depth);
+    }
+    if (completion?.kind === "bytearray-extend")
+      return valueTask(values.extendBytes(classes.payload(completion.receiver), value.items), site, completion.after);
     if (completion?.kind === "binary-count") return valueTask(values.binaryCount(value, completion.mutable), site, completion.after);
     if (completion?.kind === "binary-result") {
       if (!values.isBinary(value) || value.mutable) python("TypeError", "__bytes__ returned a non-bytes value");
@@ -3019,6 +3062,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     }
     if (completion?.kind === "float-format-result")
       return valueTask(values.formatFloat(value, completion.spec, "float"), site, completion.after);
+    if (completion?.kind === "math-bound-slot")
+      return mathSlotCall(value, site, completion.after, completion.depth);
+    if (completion?.kind === "random-index") return valueTask(value, site, completion.after);
     if (completion?.kind === "math-real-result") {
       const {name, slot, receiverType, after} = completion;
       const payload = classes.payload(value);
@@ -4522,7 +4568,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           if (operation === "index") {
             const indexError = completion?.kind === "text-affix-bound" ?
               "slice indices must be integers or None or have an __index__ method" :
-              ["coroutine-origin-depth", "traceback-constructor"].includes(completion?.kind) ?
+              EXACT_INDEX_COMPLETIONS.has(completion?.kind) ?
                 "'" + classes.typeOf(value).name + "' object cannot be interpreted as an integer" : null;
             if (!userProtocol(value)) {
               if (typeof value !== "bigint" && typeof value !== "boolean") python("TypeError", indexError ?? "An integer index is required");
@@ -4724,6 +4770,49 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               python("TypeError", "expected text to quote");
             task = valueTask(values.jsonQuote(args[0]), site, completion); continue;
           }
+          if (callable.name === "_json_basic_quote") {
+            if (args.length !== 2 || keywords.length || !(args[0] instanceof StringValue) || typeof args[1] !== "boolean")
+              python("TypeError", "JSON quoting requires text and an ASCII flag");
+            task = valueTask(values.jsonQuote(args[0], args[1]), site, completion); continue;
+          }
+          if (callable.name === "_random_seed_state") {
+            const seed = classes.payload(args[0]);
+            if (args.length !== 1 || keywords.length || typeof seed !== "bigint" && typeof seed !== "boolean")
+              python("NotImplementedError", "The selected random profile requires an explicit integer seed");
+            const generator = SeededRandomState.create(BigInt(seed), memory, charge);
+            task = valueTask(generator, site, completion); continue;
+          }
+          if (callable.name === "_random_index") {
+            if (args.length !== 1 || keywords.length) python("TypeError", "An integer argument is required");
+            task = cIndexTask(args[0], site, continuation("random-index", {after: completion}), depth); continue;
+          }
+          if (["_random_real_draw", "_random_bit_draw"].includes(callable.name)) {
+            const generator = args[0];
+            const bits = callable.name === "_random_bit_draw";
+            if (args.length !== (bits ? 2 : 1) || keywords.length || !(generator instanceof SeededRandomState))
+              python("TypeError", "A seeded random state is required");
+            let result;
+            if (bits) {
+              const size = args[1];
+              if (typeof size !== "bigint") python("TypeError", "An integer bit count is required");
+              if (size < 0n) python("ValueError", "Cannot convert negative int");
+              if (size > 4096n) python("OverflowError", "The selected random profile supports at most 4096 bits");
+              if (size === 0n) { task = valueTask(values.int(0n), site, completion); continue; }
+              const words = Math.ceil(Number(size) / 32);
+              charge(words * words);
+              result = generator.draw(words, memory, charge, output => {
+                const excess = BigInt(32 * words) - size;
+                let integer = BigInt(output[words - 1]) >> excess;
+                for (let index = words - 2; index >= 0; index--)
+                  integer = (integer << 32n) | BigInt(output[index]);
+                return values.int(integer);
+              });
+            } else {
+              result = generator.draw(2, memory, charge, ([high, low]) =>
+                values.float(((high >>> 5) * 67108864 + (low >>> 6)) / 9007199254740992));
+            }
+            task = valueTask(result, site, completion); continue;
+          }
           if (["_renderer_re_validate", "_renderer_re_match"].includes(callable.name)) {
             const match = callable.name === "_renderer_re_match";
             const pattern = values.text(classes.payload(args[0]));
@@ -4840,11 +4929,23 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           const nativeOwner = callable.nativeOwner instanceof BuiltinValue ? callable.nativeOwner.name : callable.name.split(".")[0];
           const nativeName = callable.nativeKey ?? callable.name.slice(callable.name.indexOf(".") + 1);
-          if (nativeOwner === "math" && ["sqrt", "isfinite"].includes(nativeName)) {
+          if (nativeOwner === "math" && ["sqrt", "isfinite", "floor", "ceil"].includes(nativeName)) {
             const label = callable.name + "() ";
             if (keywords.length) python("TypeError", label + "takes no keyword arguments");
             if (args.length !== 1) python("TypeError", label + "takes exactly one argument (" + args.length + " given)");
-            task = mathRealCall(nativeName, args[0], site, completion, depth); continue;
+            task = nativeName === "floor" || nativeName === "ceil" ?
+              mathRoundCall(nativeName, args[0], site, completion, depth) :
+              mathRealCall(nativeName, args[0], site, completion, depth);
+            continue;
+          }
+          if (["int", "float"].includes(nativeOwner) && ["__floor__", "__ceil__"].includes(nativeName)) {
+            const label = callable.name + "() ";
+            if (keywords.length) python("TypeError", label + "takes no keyword arguments");
+            if (args.length !== 1) python("TypeError", label + "takes no arguments (" + (args.length - 1) + " given)");
+            const payload = classes.payload(args[0]);
+            task = nativeOwner === "int" ? valueTask(typeof payload === "boolean" ? values.int(BigInt(payload)) : payload, site, completion) :
+              mathRoundResult(nativeName === "__floor__" ? "floor" : "ceil", values.number(payload), site, completion);
+            continue;
           }
           if (Object.hasOwn(ASYNC_FUNCTION_METHODS, nativeOwner) && ASYNC_FUNCTION_METHODS[nativeOwner].includes(nativeName)) {
             if (nativeKind === "wrapper_descriptor" && keywords.length)
@@ -4937,10 +5038,53 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             task = valueTask(receiver.points.every(point => point < 128), site, completion);
             continue;
           }
-          const containerOwner = callable instanceof ValueMethod && CONTAINER_METHOD_NAMES.has(nativeName) ? values.typeName(classes.payload(callable.receiver)) : nativeOwner;
+          const boundContainer = callable instanceof ValueMethod && (BYTEARRAY_LOOKUP_METHODS.has(nativeName) ?
+            values.isBinary(callable.receiver) : CONTAINER_METHOD_NAMES.has(nativeName));
+          const containerOwner = boundContainer ? values.typeName(classes.payload(callable.receiver)) : nativeOwner;
           if (CONTAINER_METHODS[containerOwner]?.includes(nativeName)) {
             const original = callable instanceof ValueMethod ? callable.receiver : args[0];
             const receiver = classes.payload(original), rest = callable instanceof ValueMethod ? args : args.slice(1);
+            if (containerOwner === "bytearray") {
+              const label = "bytearray." + nativeName + "() ";
+              if (keywords.length) python("TypeError", label + "takes no keyword arguments");
+              if (["clear", "reverse", "copy"].includes(nativeName)) {
+                if (rest.length) python("TypeError", label + "takes no arguments (" + rest.length + " given)");
+                let result;
+                if (nativeName === "copy") result = values.binaryValue(receiver.items, true);
+                else if (nativeName === "clear") result = values.clearBytes(receiver);
+                else result = values.reverseBytes(receiver);
+                task = valueTask(result, site, completion); continue;
+              }
+              if (nativeName === "insert") {
+                if (rest.length !== 2) python("TypeError", "insert expected 2 arguments, got " + rest.length);
+                task = cIndexTask(rest[0], site,
+                  continuation("bytearray-insert-index", {receiver: original, item: rest[1], after: completion, depth}), depth);
+                continue;
+              }
+              if (nativeName !== "pop" && rest.length !== 1)
+                python("TypeError", label + "takes exactly one argument (" + rest.length + " given)");
+              if (nativeName === "extend") {
+                const extension = classes.payload(rest[0]);
+                if (values.isBinary(extension)) task = valueTask(values.extendBytes(receiver, extension.items), site, completion);
+                else if (values.isView(extension)) {
+                  values.liveView(extension);
+                  if (extension.length > 1 && extension.stride !== 1n)
+                    python("TypeError", "can't set bytearray slice from memoryview");
+                  task = valueTask(values.extendBytes(receiver, extension.owner.items, Number(extension.offset), extension.length), site, completion);
+                } else if (extension === rest[0] && (values.isList(extension) || values.isSequenceType(extension, "tuple"))) {
+                  task = consumeTask("bytearray", extension, site,
+                    continuation("bytearray-extend", {receiver: original, after: completion}), depth);
+                } else if (values.isString(extension))
+                  python("TypeError", "expected iterable of integers; got: 'str'");
+                else hard("UNSUPPORTED", "UnsupportedOperationError", "This bytearray extension requires a later iterable stage.");
+                continue;
+              }
+              if (nativeName === "pop" && rest.length > 1)
+                python("TypeError", "pop expected at most 1 argument, got " + rest.length);
+              task = cIndexTask(rest.length ? rest[0] : -1n, site,
+                continuation("bytearray-index", {receiver: original, name: nativeName, after: completion}), depth);
+              continue;
+            }
             if (containerOwner === "str") {
               if (nativeName === "format") {
                 task = textFormat.start(original, rest, keywords, keywordValues, site, completion, depth); continue;
@@ -5363,6 +5507,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (nativeName === "append" && nativeOwner === "list") {
               if (keywords.length || rest.length !== 1) python("TypeError", "append takes one argument");
               task = valueTask(values.append(receiver, rest[0]), site, finish); continue;
+            }
+            if (nativeOwner === "bytearray" && original instanceof InstanceValue &&
+                (nativeName === "__repr__" || nativeName === "__str__")) {
+              const name = original.type.name;
+              task = valueTask(values.binaryRepr(receiver, name.slice(name.lastIndexOf(".") + 1)), site, finish); continue;
             }
             const notImplemented = () => valueTask(moduleContext.builtin("NotImplemented", () => allocate(NotImplementedValue)), site, finish);
             const unary = {__len__: "len", __bool__: "truth", __iter__: "iter", __hash__: "hash", __neg__: "negative", __pos__: "positive", __invert__: "invert", __index__: "index", __repr__: "repr", __str__: "str"}[nativeName];

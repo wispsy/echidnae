@@ -1,6 +1,7 @@
 // Independent Python values. Native Number is used only inside explicit floats.
 import {GeneratorValue, CoroutineValue, CoroutineIteratorValue, AnextAwaitableValue, AsyncGeneratorValue, AsyncGeneratorAwaitableValue, SuspendedFunctionValue, FrameValue, FrameLocalsValue, generatorRoots, Cell, Environment, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, ClassValue, HierarchyTransaction, ListSortStorage, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, IntegerIdentityRecord, TracebackValue} from "./function-objects.mjs";
 import {isPrintable} from "./string-printability.mjs";
+import {SeededRandomState} from "./random-state.mjs";
 import {divideIntegers, powerIntegers, powerReals, modularPower, roundInteger, roundReal, reprReal, reprComplex, fixedRealDigits, scientificRealDigits, generalRealDigits, shortestRealDigits, decimalDigit, parseInteger, parseReal, parseComplex, complexArithmetic, complexPower} from "./numeric.mjs";
 export const VALUE_LIMITS = Object.freeze({digits: 4096, text: 65536, items: 1024, depth: 32});
 export const REAL_FORMAT_PRESENTATIONS = "eEfFgG%";
@@ -536,21 +537,30 @@ export class ValueRuntime {
     this.limit(value.toString().replace(/^-/, "").length <= VALUE_LIMITS.digits, "Integer digit budget exceeded.");
     return this.memory ? this.memory.primitive(value) : value;
   }
-  jsonQuote(value) {
+  jsonQuote(value, ensureAscii = false) {
     const result = [34];
     const chargePoints = count => {
       this.charge(count);
       this.limit(result.length + count < VALUE_LIMITS.text, "JSON string exceeds the text budget.");
     };
     const shortEscapes = new Map([[8, 98], [9, 116], [10, 110], [12, 102], [13, 114], [34, 34], [92, 92]]);
+    const appendHex = point => {
+      chargePoints(6);
+      const digits = point.toString(16).padStart(4, "0");
+      result.push(92, 117, ...Array.from(digits, digit => digit.charCodeAt(0)));
+    };
     for (const point of value.points) {
       const short = shortEscapes.get(point);
       if (short !== undefined) {
         chargePoints(2);
         result.push(92, short);
-      } else if (point < 32) {
-        chargePoints(6);
-        result.push(92, 117, 48, 48, 48 + (point >> 4), "0123456789abcdef".charCodeAt(point & 15));
+      } else if (point < 32 || ensureAscii && point >= 127) {
+        if (point <= 65535) appendHex(point);
+        else {
+          const supplementary = point - 65536;
+          appendHex(0xd800 + (supplementary >> 10));
+          appendHex(0xdc00 + (supplementary & 1023));
+        }
       } else {
         chargePoints(1);
         result.push(point);
@@ -852,15 +862,85 @@ export class ValueRuntime {
     if (value < 0n || value > 255n) this.fail("ValueError", "byte must be in range(0, 256)");
     return Number(value);
   }
-  appendByte(value, item) {
+  appendByte(value, item, checkExport = false) {
     const byte = this.byte(item);
+    if (checkExport) this.checkBufferResize(value);
     this.limit(value.items.length < VALUE_LIMITS.text, "Binary length budget exceeded."); this.charge(1);
     this.resize(value, 65 + value.items.length, []); value.items.push(byte); return null;
   }
+  checkBytearrayIndex(index) {
+    if (index < -(1n << 63n) || index >= 1n << 63n)
+      this.fail("OverflowError", "Python int too large to convert to C ssize_t");
+  }
+  popByte(value, index) {
+    this.checkBytearrayIndex(index);
+    const length = value.items.length;
+    if (length === 0) this.fail("IndexError", "pop from empty bytearray");
+    if (index < 0n) index += BigInt(length);
+    if (index < 0n || index >= BigInt(length)) this.fail("IndexError", "pop index out of range");
+    return this.removeByteAt(value, Number(index), true);
+  }
+  removeByte(value, item) {
+    const byte = this.byte(item);
+    this.charge(value.items.length);
+    const position = value.items.indexOf(byte);
+    if (position === -1) this.fail("ValueError", "value not found in bytearray");
+    return this.removeByteAt(value, position, false);
+  }
+  removeByteAt(value, position, returnByte) {
+    this.checkBufferResize(value);
+    const length = value.items.length;
+    this.charge(length - position);
+    const result = returnByte ? this.int(BigInt(value.items[position])) : null;
+    this.resize(value, 64 + (length - 1), []);
+    value.items.splice(position, 1);
+    return result;
+  }
+  insertByte(value, index, item) {
+    const byte = this.byte(item);
+    const length = value.items.length;
+    const offset = index < 0n ? index + BigInt(length) : index;
+    const position = offset < 0n ? 0 : offset > BigInt(length) ? length : Number(offset);
+    this.checkBufferResize(value);
+    this.limit(length < VALUE_LIMITS.text, "Binary length budget exceeded.");
+    this.charge(length - position + 1);
+    this.resize(value, 65 + length, []);
+    value.items.splice(position, 0, byte);
+    return null;
+  }
+  resizeBytes(value, size) {
+    this.checkBytearrayIndex(size);
+    if (size < 0n) this.fail("ValueError", "Can only resize to positive sizes, got " + size);
+    const previous = value.items.length;
+    if (size === BigInt(previous)) return null;
+    this.checkBufferResize(value);
+    this.limit(size <= BigInt(VALUE_LIMITS.text), "Binary length budget exceeded.");
+    const next = Number(size);
+    this.charge(Math.abs(next - previous));
+    this.resize(value, 64 + next, []);
+    value.items.length = next;
+    if (next > previous) value.items.fill(0, previous);
+    return null;
+  }
+  clearBytes(value) { return this.resizeBytes(value, 0n); }
+  extendBytes(value, items, offset = 0, count = items.length) {
+    if (!count) return null;
+    this.checkBufferResize(value);
+    const start = value.items.length;
+    this.limit(start + count <= VALUE_LIMITS.text, "Binary length budget exceeded.");
+    this.charge(count);
+    this.resize(value, 64 + start + count, []);
+    for (let index = 0; index < count; index++) value.items[start + index] = items[offset + index];
+    return null;
+  }
+  reverseBytes(value) {
+    this.charge(value.items.length + 1);
+    value.items.reverse();
+    return null;
+  }
   binaryMethod(value, name) {
-    if (name === "decode") return;
-    if (value.mutable && ["append", "extend", "insert", "pop", "remove", "clear", "reverse", "resize"].includes(name) ||
-        ["hex", "fromhex", "join", "split", "replace", "strip", "find", "count", "index", "startswith", "endswith"].includes(name))
+    if (name === "decode" || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
+    if (["hex", "fromhex", "join", "split", "replace", "strip", "find", "count", "index", "startswith", "endswith"].includes(name))
       this.fail("UnsupportedOperationError", "This binary method requires a later value stage.", "UNSUPPORTED");
     this.fail("AttributeError", "Binary value has no attribute '" + name + "'");
   }
@@ -935,6 +1015,19 @@ export class ValueRuntime {
     }
     return this.string(points);
   }
+  binaryRepr(value, bytearrayName = "bytearray") {
+    const quote = value.items.includes(39) && !value.items.includes(34) ? "\"" : "'";
+    const escapedQuote = value.mutable ? 39 : quote.charCodeAt(0);
+    const parts = [value.mutable ? bytearrayName + "(b" : "b", quote];
+    this.charge(value.items.length + 1);
+    for (const byte of value.items) {
+      parts.push(byte === 92 || byte === escapedQuote ? "\\" + String.fromCharCode(byte) :
+        [9, 10, 13].includes(byte) ? "\\" + {9: "t", 10: "n", 13: "r"}[byte] :
+        byte >= 32 && byte < 127 ? String.fromCharCode(byte) : "\\x" + byte.toString(16).padStart(2, "0"));
+    }
+    parts.push(quote, value.mutable ? ")" : "");
+    return this.string(Array.from(parts.join(""), char => char.codePointAt(0)));
+  }
   repr(value) {
     if (value instanceof ParamSpecPartValue)
       return this.string([...value.origin.name.points, 46, ...Array.from(value.part, char => char.codePointAt(0))]);
@@ -945,16 +1038,7 @@ export class ValueRuntime {
     if (value instanceof FloatValue) return this.string(Array.from(reprReal(value.value, this.charge), char => char.codePointAt(0)));
     if (value instanceof ComplexValue)
       return this.string(Array.from(reprComplex(value.real, value.imag, this.charge), char => char.charCodeAt(0)));
-    if (value instanceof BinaryValue) {
-      const quote = value.items.includes(39) && !value.items.includes(34) ? "\"" : "'", parts = [value.mutable ? "bytearray(b" : "b", quote];
-      this.charge(value.items.length + 1);
-      for (const byte of value.items) {
-        parts.push(byte === 92 || byte === quote.charCodeAt(0) ? "\\" + String.fromCharCode(byte) :
-          [9, 10, 13].includes(byte) ? "\\" + {9: "t", 10: "n", 13: "r"}[byte] :
-          byte >= 32 && byte < 127 ? String.fromCharCode(byte) : "\\x" + byte.toString(16).padStart(2, "0"));
-      }
-      parts.push(quote, value.mutable ? ")" : ""); return this.string(Array.from(parts.join(""), char => char.charCodeAt(0)));
-    }
+    if (value instanceof BinaryValue) return this.binaryRepr(value);
     if (value instanceof EllipsisValue) return this.string(Array.from("Ellipsis", char => char.codePointAt(0)));
     if (value instanceof NotImplementedValue) return this.string(Array.from('NotImplemented', char => char.codePointAt(0)));
     if (value instanceof StringValue) {
@@ -2704,6 +2788,7 @@ const vmLayouts = new Map([
   [ListSortStorage.prototype, value => ({bytes: 96, children: [value.owner, value.working]})],
   [IntegerIdentityRecord.prototype, value => ({bytes: 64 + 2 * (value.integer.toString().length + value.identity.toString().length), children: []})],
   [FloatValue.prototype, value => ({bytes: 64, children: []})],
+  [SeededRandomState.prototype, () => ({bytes: SeededRandomState.storageBytes, children: []})],
   [ComplexValue.prototype, value => ({bytes: 80, children: []})],
   [RangeValue.prototype, value => ({bytes: 112, children: [value.start, value.stop, value.step, value.length]})],
   [BinaryValue.prototype, value => ({bytes: 64 + value.items.length, children: []})],
