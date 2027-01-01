@@ -982,12 +982,6 @@
       "boundary": "Retained exception boundary; see the exact ordinary exception API contract."
     },
     {
-      "path": "runtime/functions.mjs",
-      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Delegated coroutine throw of a user exception class remains under #34\");",
-      "owner": "#34",
-      "boundary": "User exception classes can be thrown through generator delegation. Coroutine delegation retains a separate contract."
-    },
-    {
       "path": "runtime/operation-runtime.mjs",
       "site": "if (!value.type?.mro.includes(completion.type)) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Generator throw renormalization of an unrelated exception remains under #120\");",
       "owner": "#120",

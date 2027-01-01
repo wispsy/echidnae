@@ -30,7 +30,7 @@ const NATIVE_ARITIES = Object.freeze({
 // Fixed phases of the existing machine. Python callbacks enter its ordinary
 // frames; destinations use its block stack and single unwinder.
 export function operationRuntime({state, memory, values, classes, moduleContext, maxDepth,
-  allocate, mutate, python, nameError, addTrace, registryException, hard, charge, enter, bind, block, store, onOutput, setCell, load, loadName, builtinLookup, reflectFrame, generatorFrame, visibleFrame, classNamespace, classFallback, classModule, beginClass, enterClass, classQualification, classFirstline, classEnd, handlerType, raiseException, settle, resumeGenerator, yieldGenerator, delegateResult, injectDelegateThrow, withResult, awaitForItem, starPartitioned, starMerged, exceptionTraceback}) {
+  allocate, mutate, python, nameError, addTrace, registryException, hard, charge, enter, bind, block, store, onOutput, setCell, load, loadName, builtinLookup, reflectFrame, generatorFrame, visibleFrame, classNamespace, classFallback, classModule, beginClass, enterClass, classQualification, classFirstline, classEnd, handlerType, raiseException, settle, resumeGenerator, yieldGenerator, delegateResult, injectDelegateThrow, withResult, awaitForItem, raiseInvalidAsyncForAwait, starPartitioned, starMerged, exceptionTraceback}) {
   const compiler = dynamicCompiler({state, memory, values, classes, allocate, charge, python, hard});
   const textFormat = textFormatting({state, values, classes, charge, python});
   const sorting = stableSorting({state, values, allocate, mutate, charge, python});
@@ -53,12 +53,15 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     }
     return wrapper;
   };
-  const requireAwaitIterator = value => {
-    if (value instanceof CoroutineValue) python("TypeError", "__await__() returned a coroutine");
+  const awaitIteratorError = value => {
+    if (value instanceof CoroutineValue) return "__await__() returned a coroutine";
     if (!values.isIterator(value) && !(value instanceof LazyIteratorValue || value instanceof AnextAwaitableValue) &&
         !(userProtocol(value) && classes.hasSlot(classes.checkingType(value), "__next__")))
-      python("TypeError", "__await__() returned non-iterator of type '" + classes.typeOf(value).name + "'");
+      return "__await__() returned non-iterator of type '" + classes.typeOf(value).name + "'";
+    return null;
   };
+  const asyncForAwaitFailure = (awaitable, cause, synthetic, site) =>
+    unaryTask("async-for-await-failure", cause, site, continuation("async-for-await-failure", {awaitable, synthetic}));
   const anextAwaitStep = (awaitable, mode, argument, site, after) => {
     const plan = userProtocol(awaitable) ? classes.special(awaitable, "__await__") : null;
     if (!plan) python("TypeError", "'" + classes.typeOf(awaitable).name + "' object can't be awaited");
@@ -1806,6 +1809,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         const result = values.list([]); state.temporaries.push(result);
         return attributeTask(current.receiver, "__notes__", site, continuation("exception-note-store", {...current, result}), current.depth, "set", null, null, result);
       }
+      if (current.kind === "delegate-await" && current.asyncForValue !== undefined)
+        return asyncForAwaitFailure(current.asyncForValue, value, false, site);
       if (current.kind === "anext-await-iterator") return null;
       if (current.kind === "anext-direct" && isException(value, "StopAsyncIteration"))
         return unaryTask("anext-default-exhausted", current.fallback, site, current.after);
@@ -2610,7 +2615,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (completion?.kind === "anext-await-iterator") {
       if (value instanceof GeneratorValue)
         hard("UNSUPPORTED", "UnsupportedOperationError", "Generator await iterators require a separate anext abandonment stage.");
-      requireAwaitIterator(value);
+      const error = awaitIteratorError(value);
+      if (error !== null) python("TypeError", error);
       const {mode, argument, after} = completion;
       if (value instanceof AnextAwaitableValue) return driveAnext(value, mode, argument, site, after);
       if (mode === "send" && argument === null) return unaryTask("next", value, site, after);
@@ -2618,6 +2624,15 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         python("AttributeError", "'" + classes.typeOf(value).name + "' object has no attribute '" + mode + "'");
       const args = mode === "close" ? [] : [argument];
       return attributeTask(value, mode, site, continuation("invoke", {args, keywords: [], keywordValues: [], depth: 0, after}));
+    }
+    if (completion?.kind === "delegate-await") {
+      const error = awaitIteratorError(value);
+      if (error !== null) {
+        if (completion.asyncForValue === undefined) python("TypeError", error);
+        const cause = allocate(ExceptionValue, "TypeError", null, error);
+        return asyncForAwaitFailure(completion.asyncForValue, cause, true, site);
+      }
+      return valueTask(value, site, continuation("delegate-iter", {receiver: completion.receiver}));
     }
     if (completion?.kind.startsWith("delegate-")) return delegateResult(completion.kind, value, site);
     count("deliver:" + (completion?.kind ?? "stack"));
@@ -3746,6 +3761,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           const fallback = task.value;
           const scalar = fallback === null || typeof fallback === "boolean" || typeof fallback === "bigint" || fallback instanceof StringValue;
           python("StopIteration", scalar ? display(fallback) : "", [fallback]);
+        }
+        if (task.kind === "unary" && task.operation === "async-for-await-failure") {
+          state.temporaries = operationRoots(task);
+          raiseInvalidAsyncForAwait(completion.awaitable, task.value, completion.synthetic);
         }
         if (task.kind === "unary" && task.operation === "delegate-raise") { injectDelegateThrow(task.value); return; }
         if (task.kind === "unary" && task.operation === "attribute-error") throw new Raised(task.value);
@@ -6234,5 +6253,5 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   };
   const call = (callable, args, keywords, keywordValues, site, completion = null) =>
     dispatch(callTask(callable, args, keywords, keywordValues, site, completion));
-  return Object.freeze({dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, matchSequence, matchMappingShape, matchMapping, matchClass, resolveClassBases, prepareClass, splitStar, mergeStar, requireAwaitIterator, anextAwaitStep, innermostAnext, importStatement: importer.statement});
+  return Object.freeze({dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, matchSequence, matchMappingShape, matchMapping, matchClass, resolveClassBases, prepareClass, splitStar, mergeStar, anextAwaitStep, innermostAnext, importStatement: importer.statement});
 }
