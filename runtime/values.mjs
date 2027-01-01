@@ -13,6 +13,38 @@ function codePointEscape(point) {
   return [92, width === 2 ? 120 : width === 4 ? 117 : 85, ...Array.from(hex, char => char.charCodeAt(0))];
 }
 
+function renderStringRepr(points, append, charge) {
+  charge(2 * points.length + 1);
+  const quote = points.includes(39) && !points.includes(34) ? 34 : 39;
+  if (append(quote) === false) return;
+  for (const point of points) {
+    let added;
+    if (point === quote || point === 92) added = append(92, point);
+    else if ([9, 10, 13].includes(point)) added = append(92, {9: 116, 10: 110, 13: 114}[point]);
+    else if (isPrintable(point, charge)) added = append(point);
+    else added = append(...codePointEscape(point));
+    if (added === false) return;
+  }
+  append(quote);
+}
+
+export function diagnosticStringRepr(value, limit) {
+  let text = "";
+  renderStringRepr(value.points, (...points) => {
+    text += String.fromCodePoint(...points);
+    return text.length < limit;
+  }, () => {});
+  return text.slice(0, limit);
+}
+
+export function syntaxLocationSuffix(filename, line) {
+  const haveLine = typeof line === "bigint";
+  if (filename === null && !haveLine) return "";
+  // The deterministic source profile uses POSIX separators and a signed C long.
+  const number = haveLine && (line < -(1n << 63n) || line > (1n << 63n) - 1n) ? -1n : line;
+  return " (" + (filename ?? "") + (haveLine ? (filename === null ? "" : ", ") + "line " + number.toString() : "") + ")";
+}
+
 function formatCode(point) {
   return point >= 32 && point < 127 ? String.fromCharCode(point) : "\\x" + point.toString(16);
 }
@@ -926,20 +958,12 @@ export class ValueRuntime {
     if (value instanceof EllipsisValue) return this.string(Array.from("Ellipsis", char => char.codePointAt(0)));
     if (value instanceof NotImplementedValue) return this.string(Array.from('NotImplemented', char => char.codePointAt(0)));
     if (value instanceof StringValue) {
-      this.charge(2 * value.points.length + 1);
-      const quote = value.points.includes(39) && !value.points.includes(34) ? 34 : 39, points = [];
-      const append = (...items) => {
+      const points = [];
+      renderStringRepr(value.points, (...items) => {
         this.limit(points.length + items.length <= VALUE_LIMITS.text, "String representation length budget exceeded.");
         this.charge(items.length); points.push(...items);
-      };
-      append(quote);
-      for (const point of value.points) {
-        if (point === quote || point === 92) append(92, point);
-        else if ([9, 10, 13].includes(point)) append(92, {9: 116, 10: 110, 13: 114}[point]);
-        else if (isPrintable(point, this.charge)) append(point);
-        else append(...codePointEscape(point));
-      }
-      append(quote); return this.string(points);
+      }, this.charge);
+      return this.string(points);
     }
     const text = value === null ? "None" : typeof value === "boolean" ? value ? "True" : "False" :
       typeof value === "bigint" ? value.toString() : null;

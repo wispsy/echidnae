@@ -9,7 +9,7 @@ import {dynamicCompiler} from "./dynamic-source.mjs";
 import {isPythonIdentifier} from "./source-identifiers.mjs";
 import {NATIVE_SUBCLASS_BASES, CONTAINER_METHODS, CONTAINER_METHOD_NAMES} from "./class-values.mjs";
 import {ARITHMETIC_SLOTS, ORDERING_SLOTS, CLASS_PROTOCOL_NAMES, NATIVE_PROTOCOL_KEYS, allowsClassSpecial} from "./class-policy.mjs";
-import {VALUE_LIMITS, REAL_FORMAT_PRESENTATIONS, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES} from "./values.mjs";
+import {VALUE_LIMITS, REAL_FORMAT_PRESENTATIONS, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES, syntaxLocationSuffix} from "./values.mjs";
 import {RegistryError} from "./module-registry.mjs";
 import {ModuleValue, FrameValue, FrameLocalsValue, Environment, SOURCE_BUILTINS, environmentCell, GeneratorValue, CoroutineValue, SuspendedFunctionValue, FunctionValue, CallArguments, Cell, CodeValue, SuperValue, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, NamespaceLookupRequest, InstanceValue, BoundMethodValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
 import {completion as continuation, completionRoots, callTask, constructTask, unaryTask, valueTask, itemTask, attributeTask, instanceTask, subclassTask, sliceTask, containsTask, compareTask, dictionaryTask, dictionaryBuildTask, namespaceCreateTask, hierarchyTask, arithmeticTask, numericTask, consumeTask, operationRoots} from "./operations.mjs";
@@ -437,13 +437,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       charge(raw.points.length);
       filename = values.string(raw.points.slice(raw.points.lastIndexOf(47) + 1)); state.temporaries.push(filename);
     }
-    const haveLine = typeof line === "bigint";
-    if (filename === null && !haveLine) return unaryTask("str", value.nativeFields.get("msg"), site, after, depth);
-    // The deterministic source profile uses POSIX separators and a signed
-    // 64-bit C long. Native message callbacks run after these fields are read.
-    const number = haveLine ? line < -(1n << 63n) || line > (1n << 63n) - 1n ? -1n : line : null;
-    const text = " (" + (filename === null ? "" : values.text(filename)) +
-      (haveLine ? (filename === null ? "" : ", ") + "line " + number.toString() : "") + ")";
+    const text = syntaxLocationSuffix(values.text(filename), line);
+    if (!text) return unaryTask("str", value.nativeFields.get("msg"), site, after, depth);
     const suffix = values.string(Array.from(text, char => char.codePointAt(0))); state.temporaries.push(suffix);
     return unaryTask("str", value.nativeFields.get("msg"), site, continuation("syntax-message", {receiver: value, suffix, after}), depth);
   };
