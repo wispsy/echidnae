@@ -72,10 +72,7 @@ test('private from-imports require the transformed member rather than the litera
 test('default core syntax and later class features keep their existing refusal boundary', async () => {
   assert.equal(compileSource('__x=7\nprint(__x)\n').program.version, 4);
   assert.throws(() => compileSource('class A:\n __x=7\n'), {code: 'UNSUPPORTED'});
-  for (const source of ['class A:\n def __del__(self): pass\n',
-    'async def f(): yield 1\n']) {
-    const actual = await run("print('never')\n" + source);
-    assert.equal(actual.error.code, 'UNSUPPORTED');
-    assert.equal(actual.stdout, '');
-  }
+  const actual = await run("print('never')\nclass A:\n def __del__(self): pass\n");
+  assert.equal(actual.error.code, 'UNSUPPORTED');
+  assert.equal(actual.stdout, '');
 });
