@@ -1051,19 +1051,19 @@
       "path": "runtime/operation-runtime.mjs",
       "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"This TypeVarTuple class default is outside the adopted profile.\");",
       "owner": "#125",
-      "boundary": "An omitted sole TypeVarTuple class pack requires a selected unpacked built-in tuple default."
+      "boundary": "An omitted TypeVarTuple class pack requires a selected unpacked built-in tuple default."
     },
     {
       "path": "runtime/operation-runtime.mjs",
       "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"This TypeVarTuple class argument is outside the adopted profile.\");",
       "owner": "#125",
-      "boundary": "Selected TypeVarTuple class arguments include concrete types, explicit tuples and ellipsis."
+      "boundary": "Selected TypeVarTuple class arguments include concrete types, explicit tuples and ellipsis. Mixed signatures retain a boundary for unpacked alias arguments."
     },
     {
       "path": "runtime/operation-runtime.mjs",
       "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Variadic type parameter specialization is outside the adopted profile.\");",
       "owner": "#125",
-      "boundary": "Variadic type parameter specialization"
+      "boundary": "Variadic class specialization admits sole ParamSpec and TypeVarTuple and a TypeVarTuple with a required leading TypeVar and optional required trailing TypeVar. Other mixes remain out of scope."
     },
     {
       "path": "runtime/values.mjs",

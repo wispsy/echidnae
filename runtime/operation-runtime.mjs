@@ -114,15 +114,21 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       };
     });
   };
-  const tuplePackClassSubscription = (receiver, key, parameter, site, after, depth, defaultValue) => {
+  const tuplePackClassSubscription = (receiver, key, parameter, site, after, depth, defaultValue, prefix = 0, suffix = 0) => {
     const cache = receiver.parameterAliases ?? [];
     const previous = cache.find(([old]) => values.equal(old, key));
     if (previous) return valueTask(previous[1], site, after);
     let args = values.isTuple(key) ? key.items : [key];
-    if (!args.length && parameter.evaluators.default) {
+    const required = prefix + suffix;
+    if (args.length < required) {
+      const expected = args.length < prefix ? prefix : required;
+      python("TypeError", "Too few arguments for <class '" + values.typeExpressionText(receiver) +
+        "'>; actual " + args.length + ", expected at least " + expected);
+    }
+    if (args.length === required && parameter.evaluators.default) {
       if (defaultValue === undefined) {
         if (!Object.hasOwn(parameter.cached, "default")) {
-          const resume = continuation("variadic-class-default", {receiver, key, parameter, depth, after});
+          const resume = continuation("variadic-class-default", {receiver, key, parameter, depth, after, prefix, suffix});
           return callTask(parameter.evaluators.default, [1n], [], [], site,
             continuation("type-var-result", {receiver: parameter, field: "default", after: resume}), depth);
         }
@@ -130,10 +136,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       }
       if (!(defaultValue instanceof GenericAliasValue && defaultValue.unpacked && defaultValue.origin.name === "tuple"))
         hard("UNSUPPORTED", "UnsupportedOperationError", "This TypeVarTuple class default is outside the adopted profile.");
-      args = defaultValue.args.items;
+      args = [...args.slice(0, prefix), ...defaultValue.args.items, ...args.slice(prefix)];
     }
     const adopted = value => value === null || value instanceof EllipsisValue || classes.isType(value) ||
-      value instanceof GenericAliasValue || value instanceof UnionValue;
+      value instanceof GenericAliasValue && (!required || !value.unpacked) || value instanceof UnionValue;
     if (args.some(value => !adopted(value) && !(values.isTuple(value) && value.items.every(adopted))))
       hard("UNSUPPORTED", "UnsupportedOperationError", "This TypeVarTuple class argument is outside the adopted profile.");
     const noneType = classes.builtin("NoneType");
@@ -156,6 +162,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return paramSpecClassSubscription(receiver, key, parameters.items[0], site, after, depth);
     if (parameters.items.length === 1 && parameters.items[0].kind === "TypeVarTuple")
       return tuplePackClassSubscription(receiver, key, parameters.items[0], site, after, depth);
+    const [head, pack, tail] = parameters.items;
+    if (parameters.items.length <= 3 && head.kind === "TypeVar" && !head.evaluators.default &&
+        pack?.kind === "TypeVarTuple" && (!tail ||
+          tail.kind === "TypeVar" && !tail.evaluators.default && !pack.evaluators.default))
+      return tuplePackClassSubscription(receiver, key, pack, site, after, depth, undefined, 1, tail ? 1 : 0);
     if (parameters.items.some(parameter => parameter.kind !== "TypeVar"))
       hard("UNSUPPORTED", "UnsupportedOperationError", "Variadic type parameter specialization is outside the adopted profile.");
     const args = values.isTuple(key) ? key.items : [key];
@@ -1843,7 +1854,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (completion?.kind === "variadic-class-default") {
       const specialize = completion.parameter.kind === "TypeVarTuple" ? tuplePackClassSubscription : paramSpecClassSubscription;
       return specialize(completion.receiver, completion.key, completion.parameter,
-        site, completion.after, completion.depth, value);
+        site, completion.after, completion.depth, value, completion.prefix, completion.suffix);
     }
     if (completion?.kind === "type-specialization-default") {
       const args = completion.variadic ? completion.args : [...completion.args, value];
