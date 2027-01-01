@@ -929,7 +929,7 @@ export class ValueRuntime {
     return null;
   }
   binaryMethod(value, name) {
-    if (name === "decode" || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove"].includes(name)) return;
+    if (name === "decode" || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy"].includes(name)) return;
     if (value.mutable && name === "extend" ||
         ["hex", "fromhex", "join", "split", "replace", "strip", "find", "count", "index", "startswith", "endswith"].includes(name))
       this.fail("UnsupportedOperationError", "This binary method requires a later value stage.", "UNSUPPORTED");

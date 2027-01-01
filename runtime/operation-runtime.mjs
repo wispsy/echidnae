@@ -5045,9 +5045,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (containerOwner === "bytearray") {
               const label = "bytearray." + nativeName + "() ";
               if (keywords.length) python("TypeError", label + "takes no keyword arguments");
-              if (nativeName === "clear" || nativeName === "reverse") {
+              if (["clear", "reverse", "copy"].includes(nativeName)) {
                 if (rest.length) python("TypeError", label + "takes no arguments (" + rest.length + " given)");
-                const result = nativeName === "clear" ? values.clearBytes(receiver) : values.reverseBytes(receiver);
+                let result;
+                if (nativeName === "copy") result = values.binaryValue(receiver.items, true);
+                else if (nativeName === "clear") result = values.clearBytes(receiver);
+                else result = values.reverseBytes(receiver);
                 task = valueTask(result, site, completion); continue;
               }
               if (nativeName === "insert") {

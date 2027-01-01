@@ -1440,6 +1440,22 @@
       "stage": "V3",
       "source": "class Packet(bytearray):\n    pass\ndata = Packet(b'abc')\nview = memoryview(data)\nprint(data.resize(3), bytes(data), repr(data))\ntry:\n    data.insert(-3, 120)\nexcept BufferError as error:\n    print(str(error))\nview.release()\ndata.resize(5)\ndata.insert(-1, 121)\ndata.remove(98)\nprint(data, list(data))\n",
       "stdout": "None b'abc' Packet(b'abc')\nExisting exports of data: object cannot be re-sized\nPacket(b'ac\\x00y\\x00') [97, 99, 0, 121, 0]\n"
+    },
+    {
+      "id": "bytearray-copy-live-export-and-independent-storage",
+      "stage": "V3",
+      "source": "data = bytearray(b'ab')\nview = memoryview(data)\ncopy = data.copy()\nprint(copy is data, copy == data)\ncopy.append(99)\ndata[0] = 120\nprint(list(view), copy)\nprint(bytearray().copy())\n",
+      "stdout": "False True\n[120, 98] bytearray(b'abc')\nbytearray(b'')\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "bytearray-copy-subclass-descriptor",
+      "stage": "V2",
+      "source": "class Packet(bytearray):\n    pass\nsource = Packet(b'ab')\nresult = bytearray.copy(source)\nprint(type(result) is bytearray, type(source) is Packet, source is result, result)\n",
+      "stdout": "True True False bytearray(b'ab')\n"
     }
   ]
 }
