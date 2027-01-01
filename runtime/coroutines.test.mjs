@@ -205,6 +205,17 @@ test('async-for await-hook failure preserves its cause and releases on parked ca
   }
 });
 
+test('delegated coroutine class normalization retains a detached coroutine across cancellation', async () => {
+  const fixture = corpus.cases.find(item => item.id === 'async-builtins-coroutine-throw-native');
+  const modules = [{name: 'app', package: false, imports: [], source: fixture.source, notice: 'Coroutine class throw lifetime fixture'}];
+  const result = await runExecutionRequest({
+    modules, compileOptions: {languageProfile}, parked: true, collectAtPark: true, cancelAfter: 'paused\nnormalize\n',
+  });
+  assert.equal(result.stdout, 'paused\nnormalize\n');
+  assert.equal(result.error?.code, 'CANCELLED');
+  for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(result.closed[key], 0, key);
+});
+
 for (const fixture of corpus.cases) {
   test('coroutine reference across parked execution: ' + fixture.id, async () => {
     const modules = [{name: 'app', package: false, imports: fixture.imports ?? [], source: fixture.source},

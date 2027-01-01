@@ -733,7 +733,8 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       return;
     }
     if (task.iterator instanceof CoroutineValue) {
-      resumeGenerator(task.iterator, mode, mode === "close" ? null : value, site, finish);
+      const pending = resumeGenerator(task.iterator, mode, mode === "close" ? null : value, site, finish);
+      if (pending) dispatch(pending);
       return;
     }
     if (mode === "send" && value === null) { dispatch(unaryTask("next", task.iterator, site, finish)); return; }
@@ -796,8 +797,6 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
   const resumeGenerator = (generator, mode, value, site, completion, directThrow = false) => {
     const classThrow = mode === "throw" && (value instanceof ClassValue || nativeExceptionGroupClass(value)) && exceptionClass(value);
     const delegatedClassThrow = classThrow && generator.status === "suspended" && generator.frame.tasks.at(-1).type === "delegate";
-    if (delegatedClassThrow && generator instanceof CoroutineValue)
-      hard("UNSUPPORTED", "UnsupportedOperationError", "Delegated coroutine throw of a user exception class remains under #34");
     if (classThrow && !delegatedClassThrow) {
       return callTask(value, [], [], [], site, continuation("generator-throw-normalize", {
         receiver: generator, type: value, after: completion,

@@ -49,7 +49,9 @@ Awaiting its wrapper drives an owned native coroutine and returns the same
 default object on `StopAsyncIteration`. Normal results and other exceptions
 propagate. Nested default wrappers select the innermost default that handles
 exhaustion. Single-exception coroutine `throw` and explicit `close` share the
-owned unwind path.
+owned unwind path. A single user exception class is forwarded through native
+or custom await delegation. When the iterator lacks `throw`, normalization
+uses an owned call before injecting the exception into the coroutine.
 
 A custom default awaitable reacquires its supported iterator through
 `__await__` on each send, throw and close. Exhaustion while operating the
