@@ -1684,6 +1684,16 @@
       "stage": "V1",
       "source": "target = {1, 2}\ndef source(hit):\n    yield 9\n    if hit:\n        yield 2\n        raise AssertionError('iterator consumed past a match')\n    yield 7\nprint(target.isdisjoint(source(True)), sorted(target))\nprint(frozenset([3]).isdisjoint(source(False)))\n",
       "stdout": "False [1, 2]\nTrue\n"
+    },
+    {
+      "id": "set-issuperset-basic",
+      "stage": "V1",
+      "source": "s = {1, 2}\nprint(s.issuperset([1, 1]), s.issuperset(range(2)), frozenset(s).issuperset({2}), s.issuperset(s))\n",
+      "stdout": "True False True True\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
     }
   ]
 }

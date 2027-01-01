@@ -46,7 +46,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   const userProtocol = value => classes.protocolObject(value);
   const viewSliceBound = record => record?.kind === "slice-index" &&
     record.operation === "set" && values.isView(record.receiver);
-  const setSourceAcquisition = record => record?.kind === "set-disjoint-iter" ||
+  const setSourceAcquisition = record => record?.kind === "set-scan-iter" ||
     record?.kind === "consume-iter" && record.after?.kind === "set-update-source";
   const mathSlotCall = (callable, site, after, depth) => {
     if (!classes.callable(callable))
@@ -2057,7 +2057,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (current.kind === "delegate-next" && !current.inline) return valueTask(classes.exceptionValue(value), site, continuation("delegate-return", {receiver: current.receiver}));
       if (current.kind === "next-default") return valueTask(current.default, site, current.after);
       if (current.kind === "for-next") return valueTask(null, site, continuation("for-exhausted"));
-      if (current.kind === "set-disjoint-next") return valueTask(true, site, current.after);
+      if (current.kind === "set-scan-next") return valueTask(true, site, current.after);
       if (current.kind === "search-next") return valueTask(false, site, current.after);
       if (current.kind === "view-set-next") return valueTask(current.result, site, current.after);
       if (current.kind === "view-intersection-next") return valueTask(current.result, site, current.after);
@@ -3042,14 +3042,14 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (completion?.kind === "set-update-source") return setUpdateSources(value, completion.parts, completion.position, site, completion.after, completion.depth);
     if (completion?.kind === "set-key-hash")
       return dictionaryTask(completion.receiver, completion.key, site, completion.after, completion.depth, completion.operation, null, value);
-    if (completion?.kind === "set-disjoint-iter") return setDisjointNext({...completion, iterator: value}, site);
-    if (completion?.kind === "set-disjoint-next")
+    if (completion?.kind === "set-scan-iter") return setScanNext({...completion, iterator: value}, site);
+    if (completion?.kind === "set-scan-next")
       return unaryTask("hash", value, site, continuation("set-key-hash", {
         receiver: completion.receiver, key: value, operation: "contains", depth: completion.depth,
-        after: continuation("set-disjoint-probed", completion),
+        after: continuation("set-scan-probed", completion),
       }), completion.depth);
-    if (completion?.kind === "set-disjoint-probed")
-      return value ? valueTask(false, site, completion.after) : setDisjointNext(completion, site);
+    if (completion?.kind === "set-scan-probed")
+      return value !== completion.expected ? valueTask(false, site, completion.after) : setScanNext(completion, site);
     if (completion?.kind === "set-invalid-key")
       python("TypeError", "cannot use '" + classes.typeOf(completion.receiver).name + "' as a set element (" + value.message + ")");
     if (completion?.kind === "consume-next") {
@@ -3629,30 +3629,32 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const result = receiver.frozen ? values.newSet(true, copy.storage) : copy;
     return setUpdateSources(result, sources, 0, site, continuation("set-union-result", {receiver: result, after}), depth);
   };
-  const setIsDisjoint = (original, args, keywords, site, after, depth) => {
-    const receiver = classes.payload(original), label = values.typeName(receiver) + ".isdisjoint() ";
+  const namedSetScan = (name, original, args, keywords, site, after, depth) => {
+    const receiver = classes.payload(original), label = values.typeName(receiver) + "." + name + "() ";
     if (keywords.length) python("TypeError", label + "takes no keyword arguments");
     if (args.length !== 1) python("TypeError", label + "takes exactly one argument (" + args.length + " given)");
-    const other = args[0];
-    if (original === other) return valueTask(receiver.storage.entries.length === 0, site, after);
-    if (!values.isSet(other)) return unaryTask("iter", other, site,
-      continuation("set-disjoint-iter", {receiver: receiver.storage, source: other, depth, after}), depth);
-    const left = receiver.storage, right = other.storage;
-    const fast = values.scanExactViews(left, right, false, false, true);
+    const other = args[0], superset = name === "issuperset";
+    if (original === other) return valueTask(superset || receiver.storage.entries.length === 0, site, after);
+    const native = superset ? classes.payload(other) : other;
+    if (!values.isSet(native)) return unaryTask("iter", other, site,
+      continuation("set-scan-iter", {receiver: receiver.storage, source: other, expected: superset, depth, after}), depth);
+    const left = receiver.storage, right = native.storage;
+    if (superset && left.entries.length < right.entries.length) return valueTask(false, site, after);
+    const [storage, target] = !superset && left.entries.length < right.entries.length ? [left, right] : [right, left];
+    const fast = values.scanExactViews(target, storage, false, superset, true);
     if (fast !== null) return valueTask(fast, site, after);
-    const [storage, target] = left.entries.length < right.entries.length ? [left, right] : [right, left];
-    return setDisjointNext({receiver: target, storage, position: 0, size: storage.entries.length, depth, after}, site);
+    return setScanNext({receiver: target, storage, position: 0, size: storage.entries.length, expected: superset, depth, after}, site);
   };
-  const setDisjointNext = (record, site) => {
+  const setScanNext = (record, site) => {
     const {receiver, storage, position, size, depth, after} = record;
     if (storage) {
       if (storage.entries.length !== size) python("RuntimeError", "Set changed size during iteration");
       const entry = storage.entries[values.dictionaryPosition(storage, position)];
       if (!entry) return valueTask(true, site, after);
-      const next = continuation("set-disjoint-probed", {...record, position: entry.position + 1});
+      const next = continuation("set-scan-probed", {...record, position: entry.position + 1});
       return dictionaryTask(receiver, entry.key, site, next, depth, "contains", null, values.dictionaryEntryHash(entry));
     }
-    const task = unaryTask("next", record.iterator, site, continuation("set-disjoint-next", record), depth);
+    const task = unaryTask("next", record.iterator, site, continuation("set-scan-next", record), depth);
     state.temporaries = operationRoots(task);
     return task;
   };
@@ -5068,8 +5070,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           const nativeOwner = callable.nativeOwner instanceof BuiltinValue ? callable.nativeOwner.name : callable.name.split(".")[0];
           const nativeName = callable.nativeKey ?? callable.name.slice(callable.name.indexOf(".") + 1);
-          if (["set", "frozenset"].includes(nativeOwner) && nativeName === "isdisjoint") {
-            task = setIsDisjoint(args[0], args.slice(1), keywords, site, completion, depth); continue;
+          if (["set", "frozenset"].includes(nativeOwner) && ["isdisjoint", "issuperset"].includes(nativeName)) {
+            task = namedSetScan(nativeName, args[0], args.slice(1), keywords, site, completion, depth); continue;
           }
           if (nativeOwner === "set" && ["update", "union"].includes(nativeName) || nativeOwner === "frozenset" && nativeName === "union") {
             task = namedSetMerge(nativeName, classes.payload(args[0]), args.slice(1), keywords, site, completion, depth); continue;
@@ -6424,8 +6426,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           if (callable instanceof ValueMethod && values.isSet(callable.receiver)) {
             const receiver = callable.receiver, name = callable.name;
-            if (name === "isdisjoint") {
-              task = setIsDisjoint(receiver, args, keywords, site, completion, depth); continue;
+            if (["isdisjoint", "issuperset"].includes(name)) {
+              task = namedSetScan(name, receiver, args, keywords, site, completion, depth); continue;
             }
             if (["update", "union"].includes(name)) {
               task = namedSetMerge(name, receiver, args, keywords, site, completion, depth); continue;
