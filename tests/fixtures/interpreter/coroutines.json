@@ -13,7 +13,8 @@
     "LA594",
     "LA597",
     "LA600",
-    "LA601"
+    "LA601",
+    "LA603"
   ],
   "cases": [
     {
@@ -279,6 +280,30 @@
       "source": "class Awaitable:\n    def __await__(self):\n        print('await hook')\n        raise ValueError('hook acquisition')\nclass Stream:\n    def __aiter__(self): return self\n    def __anext__(self): return Awaitable()\nasync def read():\n    async for _ in Stream(): pass\nread().send(None)\n",
       "stdout": "await hook\n",
       "error_type": "TypeError"
+    },
+    {
+      "id": "async-builtins-coroutine-throw-native",
+      "stage": "LA603",
+      "owner": "#34",
+      "boundary": "Delegated coroutine throw of a user exception class requires the owned normalization path.",
+      "source": "class Error(ValueError):\n    def __init__(self):\n        print('normalize')\n        self.args = ([self],)\nclass Turn:\n    def __await__(self):\n        yield 'paused'\nasync def leaf():\n    try: await Turn()\n    except Error as error: return error.args[0][0] is error\nasync def outer(): return await leaf()\ndef detached():\n    job = outer()\n    print(job.send(None))\n    return job\ntry: detached().throw(Error)\nexcept StopIteration as finished: print(finished.value)\n",
+      "stdout": "paused\nnormalize\nTrue\n"
+    },
+    {
+      "id": "async-builtins-coroutine-throw-forward-class",
+      "stage": "LA603",
+      "owner": "#34",
+      "boundary": "Delegated coroutine throw of a user exception class requires the owned normalization path.",
+      "source": "class Error(ValueError):\n    def __init__(self):\n        print('unexpected construction')\nclass Iterator:\n    def __next__(self): return 'ready'\n    def throw(self, *args):\n        print('forward', len(args), args[0] is Error)\n        raise StopIteration('forwarded')\nclass Awaitable:\n    def __await__(self): return Iterator()\nasync def outer():\n    return await Awaitable()\nc = outer()\nprint(c.send(None))\ntry: c.throw(Error)\nexcept StopIteration as finished: print(finished.value)\n",
+      "stdout": "ready\nforward 1 True\nforwarded\n"
+    },
+    {
+      "id": "async-builtins-coroutine-throw-missing-method",
+      "stage": "LA603",
+      "owner": "#34",
+      "boundary": "Delegated coroutine throw of a user exception class requires the owned normalization path.",
+      "source": "class Error(ValueError):\n    def __init__(self):\n        print('normalize')\n        self.args = ('constructed',)\nclass Awaitable:\n    def __await__(self): return iter([42])\nasync def outer():\n    try: await Awaitable()\n    except Error as error: return error.args[0]\nc = outer()\nprint(c.send(None))\ntry: c.throw(Error)\nexcept StopIteration as finished: print(finished.value)\n",
+      "stdout": "42\nnormalize\nconstructed\n"
     }
   ]
 }
