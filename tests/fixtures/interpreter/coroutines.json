@@ -23,7 +23,9 @@
     "LA619",
     "LA622",
     "LA625",
-    "LA628"
+    "LA628",
+    "LA631",
+    "LA634"
   ],
   "cases": [
     {
@@ -562,6 +564,30 @@
       "stage": "LA631",
       "source": "class Label(str): pass\n\nasync def sample():\n    return 1\n\ngen = sample()\nshort, long = Label('short'), Label('long')\ngen.__name__, gen.__qualname__ = short, long\nprint(gen.__name__ is short, gen.__qualname__ is long, gen.cr_code.co_name, sample.__name__)\nfor name in ('__name__', '__qualname__', 'cr_origin', 'cr_running', 'cr_suspended', 'cr_await', 'cr_code'):\n    try: setattr(gen, name, 1)\n    except (AttributeError, TypeError) as error: print(type(error).__name__, str(error))\ngen.close()\nprint(gen.__name__ is short, gen.__qualname__ is long)\n",
       "stdout": "True True sample sample\nTypeError __name__ must be set to a string object\nTypeError __qualname__ must be set to a string object\nAttributeError readonly attribute\nAttributeError attribute 'cr_running' of 'coroutine' objects is not writable\nAttributeError attribute 'cr_suspended' of 'coroutine' objects is not writable\nAttributeError attribute 'cr_await' of 'coroutine' objects is not writable\nAttributeError attribute 'cr_code' of 'coroutine' objects is not writable\nTrue True\n"
+    },
+    {
+      "id": "async-coroutine-wrapper-direct",
+      "stage": "LA634",
+      "source": "class Pause:\n    def __await__(self):\n        try:\n            return (yield 'waiting')\n        finally:\n            print('cleanup')\n\nasync def child():\n    return await Pause()\n\njob = child()\nfirst, second = job.__await__(), job.__await__()\nprint(type(first).__name__, iter(first) is first, first is second)\nprint(next(first))\ntry: second.send(5)\nexcept StopIteration as complete: print(complete.value)\ntry: next(first)\nexcept RuntimeError as error: print(str(error))\n\njob = child()\npending = job.__await__()\nprint(next(pending))\nprint(pending.close())\ntry: next(pending)\nexcept RuntimeError as error: print(str(error))\n",
+      "stdout": "coroutine_wrapper True False\nwaiting\ncleanup\n5\ncannot reuse already awaited coroutine\nwaiting\ncleanup\nNone\ncannot reuse already awaited coroutine\n"
+    },
+    {
+      "id": "async-coroutine-wrapper-custom-await",
+      "stage": "LA634",
+      "source": "class Pause:\n    def __await__(self):\n        try:\n            return (yield 'waiting')\n        except ValueError as error:\n            print('caught', str(error))\n            return 7\n\nasync def child():\n    return await Pause()\n\nclass Delegate:\n    def __init__(self, step):\n        self.step = step\n    def __await__(self):\n        return self.step\n\nasync def outer():\n    return await Delegate(step)\n\nstep = child().__await__()\njob = outer()\nprint(job.send(None), job.cr_await is step)\ntry: job.throw(ValueError('forwarded'))\nexcept StopIteration as complete: print(complete.value)\ntry: next(step)\nexcept RuntimeError as error: print(str(error))\n",
+      "stdout": "waiting True\ncaught forwarded\n7\ncannot reuse already awaited coroutine\n"
+    },
+    {
+      "id": "async-coroutine-wrapper-yield-from-and-for",
+      "stage": "LA634",
+      "source": "class Pause:\n    def __await__(self):\n        yield 'one'\n        yield 'two'\n        return 9\n\nasync def child():\n    return await Pause()\n\ndef drive():\n    result = yield from child().__await__()\n    print('result', result)\n\nprint(list(drive()))\nfor value in child().__await__():\n    print('for', value)\n",
+      "stdout": "result 9\n['one', 'two']\nfor one\nfor two\n"
+    },
+    {
+      "id": "async-coroutine-wrapper-arguments-and-await-boundary",
+      "stage": "LA634",
+      "source": "async def child():\n    return 7\n\njob = child()\nstep = job.__await__()\nfor operation, args in ((step.send, ()), (step.close, (1,)), (step.throw, ()), (job.__await__, (1,))):\n    try: operation(*args)\n    except TypeError as error: print(str(error))\n\nasync def invalid():\n    try: await step\n    except TypeError as error: print(str(error))\n\ntry: invalid().send(None)\nexcept StopIteration: pass\ntry: next(step)\nexcept StopIteration as complete: print(complete.value)\n",
+      "stdout": "coroutine_wrapper.send() takes exactly one argument (0 given)\ncoroutine_wrapper.close() takes no arguments (1 given)\nthrow expected at least 1 argument, got 0\nexpected 0 arguments, got 1\n'coroutine_wrapper' object can't be awaited\n7\n"
     }
   ]
 }
