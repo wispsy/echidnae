@@ -647,7 +647,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     settle({kind: "normal", value: null});
     return null;
   };
-  const {dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, matchSequence, matchMappingShape, matchMapping, matchClass, resolveClassBases, prepareClass, splitStar, mergeStar, requireAwaitIterator, anextAwaitStep, importStatement} = operationRuntime({state, memory, values, classes,
+  const {dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, matchSequence, matchMappingShape, matchMapping, matchClass, resolveClassBases, prepareClass, splitStar, mergeStar, requireAwaitIterator, anextAwaitStep, innermostAnext, importStatement} = operationRuntime({state, memory, values, classes,
     moduleContext, maxDepth, allocate, mutate, python, nameError, addTrace, registryException, hard, charge, enter, bind, block, store, onOutput,
     setCell, load, loadName, builtinLookup, reflectFrame, generatorFrame, visibleFrame, classNamespace, classFallback, classModule, beginClass, enterClass, classQualification, classFirstline, classEnd, handlerType, raiseException, settle: signal => settle(signal), resumeGenerator: (...args) => resumeGenerator(...args), yieldGenerator: value => yieldGenerator(value),
     delegateResult: (...args) => delegateResult(...args), injectDelegateThrow: value => injectDelegateThrow(value), withResult,
@@ -675,7 +675,8 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     dispatch(deliver(value, completion, site));
   };
   const delegateMethod = (iterator, name) => {
-    if (iterator instanceof GeneratorValue) return {kind: "value", value: allocate(ValueMethod, iterator, name)};
+    if (iterator instanceof GeneratorValue || iterator instanceof AnextAwaitableValue)
+      return {kind: "value", value: allocate(ValueMethod, iterator, name)};
     if (userProtocol(iterator)) return classes.read(iterator, name);
     python("AttributeError", "Delegate has no attribute '" + name + "'");
   };
@@ -751,12 +752,8 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
   };
   const startAwait = (value, site, after = null) => {
     const frame = state.frames.at(-1);
-    let defaulted;
-    while (value instanceof AnextAwaitableValue) {
-      charge(1);
-      defaulted = value;
-      value = value.awaitable;
-    }
+    const defaulted = value instanceof AnextAwaitableValue ? innermostAnext(value) : null;
+    if (defaulted !== null) value = defaulted.awaitable;
     frame.tasks.push({type: "delegate", iterator: null, site, after, defaulted});
     if (value instanceof CoroutineValue) {
       delegateResult("delegate-iter", value, site);
@@ -942,7 +939,8 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
             task.owned = true; task.phase = "body"; task.iterator = signal.value;
             dispatch(unaryTask("next", task.iterator, task.site, continuation("for-next"))); return;
           }
-          if (task.phase === "iterable" && (signal.value instanceof GeneratorValue || userProtocol(signal.value) || signal.value instanceof ProtocolIteratorValue)) {
+          if (task.phase === "iterable" && (signal.value instanceof GeneratorValue || signal.value instanceof AnextAwaitableValue ||
+              userProtocol(signal.value) || signal.value instanceof ProtocolIteratorValue)) {
             task.owned = true; task.phase = "acquire";
             dispatch(unaryTask("iter", signal.value, task.site, continuation("for-iter"))); return;
           }

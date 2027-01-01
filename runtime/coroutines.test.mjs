@@ -158,6 +158,35 @@ except StopIteration as done:
   }
 });
 
+test('direct anext send retains a detached fallback until StopIteration owns it', async () => {
+  const source = `
+class Stream:
+    async def __anext__(self):
+        print('driving')
+        raise StopAsyncIteration
+
+def pending():
+    fallback = []
+    fallback.append(fallback)
+    return anext(Stream(), fallback)
+
+try:
+    pending().send(None)
+except StopIteration as done:
+    print(done.args[0] is done.value, done.value[0] is done.value)
+`;
+  const modules = [{name: 'app', package: false, imports: [], source, notice: 'Direct async wrapper lifetime fixture'}];
+  for (const cancel of [false, true]) {
+    const result = await runExecutionRequest({
+      modules, compileOptions: {languageProfile}, parked: true, collectAtPark: true,
+      ...(cancel ? {cancelAfter: 'driving\n'} : {}),
+    });
+    assert.equal(result.stdout, cancel ? 'driving\n' : 'driving\nTrue True\n');
+    assert.equal(result.error?.code, cancel ? 'CANCELLED' : undefined);
+    for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(result.closed[key], 0, key);
+  }
+});
+
 for (const fixture of corpus.cases) {
   test('coroutine reference across parked execution: ' + fixture.id, async () => {
     const modules = [{name: 'app', package: false, imports: fixture.imports ?? [], source: fixture.source},

@@ -10,7 +10,8 @@
     "LA558",
     "LA561",
     "LA591",
-    "LA594"
+    "LA594",
+    "LA597"
   ],
   "cases": [
     {
@@ -237,8 +238,8 @@
       "stage": "LA597",
       "owner": "#34",
       "boundary": "Direct anext awaitable methods require the owned wrapper protocol.",
-      "source": "class Turn:\n    def __await__(self):\n        yield 'wait'\nclass Stream:\n    async def __anext__(self):\n        await Turn()\n        raise StopAsyncIteration\n\npending = anext(Stream(), 'inner')\nfor item in pending.__iter__():\n    print('for', item)\n\nclass Wrapper:\n    def __await__(self):\n        return anext(Stream(), 'inside')\nclass Outer:\n    def __anext__(self):\n        return Wrapper()\n\nasync def drive():\n    pending = anext(Outer(), 'outside')\n    return await pending.__await__()\n\njob = drive()\nprint(job.send(None))\nprint(job.send(None))\njob.close()\n",
-      "stdout": "for wait\nwait\nwait\n"
+      "source": "class Turn:\n    def __await__(self):\n        yield 'wait'\nclass Stream:\n    async def __anext__(self):\n        await Turn()\n        raise StopAsyncIteration\n\npending = anext(Stream(), 'inner')\nfor item in pending.__iter__():\n    print('for', item)\nprint(list(anext(Stream(), 'list')))\nprint(tuple(anext(Stream(), 'tuple')))\n\nclass Wrapper:\n    def __await__(self):\n        return anext(Stream(), 'inside')\nclass Outer:\n    def __anext__(self):\n        return Wrapper()\n\nasync def drive():\n    pending = anext(Outer(), 'outside')\n    return await pending.__await__()\n\njob = drive()\nprint(job.send(None))\nprint(job.send(None))\njob.close()\n",
+      "stdout": "for wait\n['wait']\n('wait',)\nwait\nwait\n"
     }
   ]
 }

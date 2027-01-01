@@ -53,8 +53,15 @@ A custom default awaitable reacquires its supported iterator through
 `__await__` on each send, throw and close. Exhaustion while operating the
 iterator returns the default. Acquisition failures propagate with their
 original exception type. Generator iterators can run cleanup on abandonment
-and remain outside this slice, along with direct wrapper methods, async
-generators and comprehensions, and host scheduling.
+and remain outside this slice, along with async generators and
+comprehensions and host scheduling.
+
+The default wrapper exposes bound `__await__`, `__iter__`, `__next__`,
+`send`, single-exception `throw` and `close`. Its iterator is itself.
+Direct driving converts exhaustion into `StopIteration` with the original
+fallback as its value. The same wrapper works through `iter`, `next`, a
+`for` loop, and list or tuple construction. Unbound method metadata and
+deprecated multi-argument throw forms remain separate.
 
 Owned async context managers are also covered in `classes-source/1`.
 The driver resolves the exit method first, awaits entry and exit, and passes
