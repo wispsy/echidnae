@@ -974,6 +974,19 @@ export class ValueRuntime {
     }
     return this.string(points);
   }
+  binaryRepr(value, bytearrayName = "bytearray") {
+    const quote = value.items.includes(39) && !value.items.includes(34) ? "\"" : "'";
+    const escapedQuote = value.mutable ? 39 : quote.charCodeAt(0);
+    const parts = [value.mutable ? bytearrayName + "(b" : "b", quote];
+    this.charge(value.items.length + 1);
+    for (const byte of value.items) {
+      parts.push(byte === 92 || byte === escapedQuote ? "\\" + String.fromCharCode(byte) :
+        [9, 10, 13].includes(byte) ? "\\" + {9: "t", 10: "n", 13: "r"}[byte] :
+        byte >= 32 && byte < 127 ? String.fromCharCode(byte) : "\\x" + byte.toString(16).padStart(2, "0"));
+    }
+    parts.push(quote, value.mutable ? ")" : "");
+    return this.string(Array.from(parts.join(""), char => char.codePointAt(0)));
+  }
   repr(value) {
     if (value instanceof ParamSpecPartValue)
       return this.string([...value.origin.name.points, 46, ...Array.from(value.part, char => char.codePointAt(0))]);
@@ -984,16 +997,7 @@ export class ValueRuntime {
     if (value instanceof FloatValue) return this.string(Array.from(reprReal(value.value, this.charge), char => char.codePointAt(0)));
     if (value instanceof ComplexValue)
       return this.string(Array.from(reprComplex(value.real, value.imag, this.charge), char => char.charCodeAt(0)));
-    if (value instanceof BinaryValue) {
-      const quote = value.items.includes(39) && !value.items.includes(34) ? "\"" : "'", parts = [value.mutable ? "bytearray(b" : "b", quote];
-      this.charge(value.items.length + 1);
-      for (const byte of value.items) {
-        parts.push(byte === 92 || byte === quote.charCodeAt(0) ? "\\" + String.fromCharCode(byte) :
-          [9, 10, 13].includes(byte) ? "\\" + {9: "t", 10: "n", 13: "r"}[byte] :
-          byte >= 32 && byte < 127 ? String.fromCharCode(byte) : "\\x" + byte.toString(16).padStart(2, "0"));
-      }
-      parts.push(quote, value.mutable ? ")" : ""); return this.string(Array.from(parts.join(""), char => char.charCodeAt(0)));
-    }
+    if (value instanceof BinaryValue) return this.binaryRepr(value);
     if (value instanceof EllipsisValue) return this.string(Array.from("Ellipsis", char => char.codePointAt(0)));
     if (value instanceof NotImplementedValue) return this.string(Array.from('NotImplemented', char => char.codePointAt(0)));
     if (value instanceof StringValue) {

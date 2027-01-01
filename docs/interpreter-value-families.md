@@ -115,3 +115,7 @@ The installed npm and offline wheel checks exercise all four selected
 bytearray methods with live child views. The offline console also stops
 inside an index conversion that holds an export, then restarts and
 replays the resize guard.
+
+Native bytearray display uses the actual subclass name and the bytearray
+quote-escaping rules. Bound and unbound native `__repr__` and `__str__`
+agree for the selected layouts. Ordinary calls honor an owned override.

@@ -1366,6 +1366,22 @@
         "core-source/1",
         "classes-source/1"
       ]
+    },
+    {
+      "id": "bytearray-repr-quotes-and-controls",
+      "stage": "V2",
+      "source": "a = bytearray(b\"'\")\nb = bytearray(b'\\\"')\nc = bytearray(b\"'\\\"\\n\\xff\")\nprint(repr(a), repr(b), repr(c))\nprint(str(a), str(b), str(c))\nprint(repr(bytes(a)), repr(bytes(b)), repr(bytes(c)))\n",
+      "stdout": "bytearray(b\"\\'\") bytearray(b'\"') bytearray(b'\\'\"\\n\\xff')\nbytearray(b\"\\'\") bytearray(b'\"') bytearray(b'\\'\"\\n\\xff')\nb\"'\" b'\"' b'\\'\"\\n\\xff'\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "bytearray-display-subclass-name-and-descriptors",
+      "stage": "V2",
+      "source": "class Outer:\n    class Packet(bytearray):\n        pass\ndata = Outer.Packet(b'ab')\nprint(repr(data), str(data), format(data), bytearray.__repr__(data), bytearray.__str__(data))\ndata.append(99)\nOuter.Packet.__name__ = 'wide.\u03a9\ud83d\ude00'\nprint(data, repr(data))\nclass Custom(bytearray):\n    def __repr__(self):\n        return 'owned repr'\n    def __str__(self):\n        return 'owned str'\ncustom = Custom(b'cd')\nprint(repr(custom), str(custom), bytearray.__repr__(custom), bytearray.__str__(custom))\n",
+      "stdout": "Packet(b'ab') Packet(b'ab') Packet(b'ab') Packet(b'ab') Packet(b'ab')\n\u03a9\ud83d\ude00(b'abc') \u03a9\ud83d\ude00(b'abc')\nowned repr owned str Custom(b'cd') Custom(b'cd')\n"
     }
   ]
 }

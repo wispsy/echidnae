@@ -5471,6 +5471,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               if (keywords.length || rest.length !== 1) python("TypeError", "append takes one argument");
               task = valueTask(values.append(receiver, rest[0]), site, finish); continue;
             }
+            if (nativeOwner === "bytearray" && original instanceof InstanceValue &&
+                (nativeName === "__repr__" || nativeName === "__str__")) {
+              const name = original.type.name;
+              task = valueTask(values.binaryRepr(receiver, name.slice(name.lastIndexOf(".") + 1)), site, finish); continue;
+            }
             const notImplemented = () => valueTask(moduleContext.builtin("NotImplemented", () => allocate(NotImplementedValue)), site, finish);
             const unary = {__len__: "len", __bool__: "truth", __iter__: "iter", __hash__: "hash", __neg__: "negative", __pos__: "positive", __invert__: "invert", __index__: "index", __repr__: "repr", __str__: "str"}[nativeName];
             if (unary) {
