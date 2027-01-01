@@ -11,7 +11,7 @@ import {NATIVE_SUBCLASS_BASES, CONTAINER_METHODS, CONTAINER_METHOD_NAMES, ASYNC_
 import {ARITHMETIC_SLOTS, ORDERING_SLOTS, CLASS_PROTOCOL_NAMES, NATIVE_PROTOCOL_KEYS, allowsClassSpecial} from "./class-policy.mjs";
 import {VALUE_LIMITS, REAL_FORMAT_PRESENTATIONS, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES, syntaxLocationSuffix} from "./values.mjs";
 import {RegistryError} from "./module-registry.mjs";
-import {ModuleValue, FrameValue, FrameLocalsValue, Environment, SOURCE_BUILTINS, environmentCell, GeneratorValue, CoroutineValue, CoroutineIteratorValue, AnextAwaitableValue, AsyncGeneratorValue, AsyncGeneratorAwaitableValue, SuspendedFunctionValue, FunctionValue, CallArguments, Cell, CodeValue, SuperValue, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_GROUP_TYPES, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, NamespaceLookupRequest, InstanceValue, BoundMethodValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
+import {ModuleValue, FrameValue, FrameLocalsValue, Environment, SOURCE_BUILTINS, environmentCell, GeneratorValue, CoroutineValue, CoroutineIteratorValue, AnextAwaitableValue, AsyncGeneratorValue, AsyncGeneratorAwaitableValue, SuspendedFunctionValue, inlineComprehension, FunctionValue, CallArguments, Cell, CodeValue, SuperValue, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_GROUP_TYPES, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, NamespaceLookupRequest, InstanceValue, BoundMethodValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
 import {completion as continuation, completionRoots, callTask, constructTask, unaryTask, valueTask, itemTask, attributeTask, instanceTask, subclassTask, sliceTask, containsTask, compareTask, dictionaryTask, dictionaryBuildTask, namespaceCreateTask, hierarchyTask, arithmeticTask, numericTask, consumeTask, operationRoots} from "./operations.mjs";
 
 export class Raised { constructor(value) { this.value = value; } }
@@ -1698,6 +1698,35 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (fn.blocks.some(block => block.instructions.some(([op]) => ["yield", "yield-from"].includes(op)))) return GeneratorValue;
     return null;
   };
+  const makeSuspended = (type, callable, bindings, site) => {
+    const depth = moduleContext?.coroutineOriginDepth ?? 0;
+    if (type !== CoroutineValue || depth === 0 || inlineComprehension(callable.pool.code.functions[callable.index]))
+      return allocate(type, callable, bindings);
+    const entries = [];
+    let frame = state.frames.at(-1), location = site?.location;
+    while (frame && entries.length < depth) {
+      charge(1);
+      location ??= frame.currentSite;
+      // Eager comprehensions use their enclosing source frame's name and
+      // the original instruction's line.
+      frame = visibleFrame(frame);
+      if (location) {
+        const filename = values.string(Array.from(location.filename, char => char.codePointAt(0)));
+        state.temporaries.push(filename);
+        const line = values.int(BigInt(location.span[0]));
+        const name = values.string(Array.from(frame.fn.name, char => char.codePointAt(0)));
+        state.temporaries.push(name);
+        const entry = values.tuple([filename, line, name]);
+        state.temporaries.push(entry);
+        entries.push(entry);
+      }
+      frame = frame.parent;
+      location = null;
+    }
+    const origin = values.tuple(entries);
+    state.temporaries.push(origin);
+    return allocate(CoroutineValue, callable, bindings, origin);
+  };
   const functionEnter = (record, site) => {
     const bindings = new Map(record.keys.map((key, i) => [key, record.items[i]]));
     const fn = record.receiver.pool.code.functions[record.receiver.index], missing = fn.params.kwonly.filter(name => !bindings.has(name));
@@ -1706,7 +1735,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       python("TypeError", fn.qualname + "() missing " + missing.length + " required keyword-only argument" + (missing.length === 1 ? "" : "s") + ": " + names);
     }
     const suspended = suspendedType(fn);
-    if (suspended) return valueTask(allocate(suspended, record.receiver, bindings), site, record.after);
+    if (suspended) return valueTask(makeSuspended(suspended, record.receiver, bindings, site), site, record.after);
     enter(record.receiver, bindings, site, record.after); return null;
   };
   const functionDefaultsNext = (record, site) => {
@@ -4544,7 +4573,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           const suspended = suspendedType(callable.pool.code.functions[callable.index]);
           if (suspended) {
-            task = deliver(allocate(suspended, callable, bindings), completion, site); continue;
+            task = deliver(makeSuspended(suspended, callable, bindings, site), completion, site); continue;
           }
           enter(callable, bindings, site, completion); return;
         }

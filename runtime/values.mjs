@@ -2716,7 +2716,7 @@ const vmLayouts = new Map([
   [AnextAwaitableValue.prototype, value => ({bytes: 48, children: [value.awaitable, value.fallback]})],
   [CoroutineIteratorValue.prototype, value => ({bytes: 40, children: [value.coroutine]})],
   [AsyncGeneratorAwaitableValue.prototype, value => ({bytes: 64, children: [value.generator, value.initialValue]})],
-  [SuspendedFunctionValue.prototype, value => ({bytes: 152 + 8 * ([value.reflector, value.identityName, value.identityQualname].filter(item => item != null).length) + 48 * (value.frame?.tasks.length ?? 0) + 32 * (value.frame?.locals.size ?? value.bindings.size) + 8 * (value.frame?.tasks.reduce((sum, task) => sum + (task.stack?.length ?? 0), 0) ?? 0), children: generatorRoots(value)})],
+  [SuspendedFunctionValue.prototype, value => ({bytes: 152 + 8 * ([value.reflector, value.identityName, value.identityQualname, value.origin].filter(item => item != null).length) + 48 * (value.frame?.tasks.length ?? 0) + 32 * (value.frame?.locals.size ?? value.bindings.size) + 8 * (value.frame?.tasks.reduce((sum, task) => sum + (task.stack?.length ?? 0), 0) ?? 0), children: generatorRoots(value)})],
   [FrameValue.prototype, value => {
     const overlays = value.raw.inlineFrames ?? [];
     const cells = overlays.flatMap(frame => [...frame.locals.values(), ...frame.closure.values()]);

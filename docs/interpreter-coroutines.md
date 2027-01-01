@@ -109,7 +109,16 @@ Through the frame's live `f_locals` proxy, eager comprehension targets
 remain visible and writable across await boundaries. The innermost target
 shadows enclosing bindings until that comprehension exits. Closing a parked
 coroutine unwinds the active scopes and restores the enclosing locals.
-Origin tracking remains separately scoped.
+Select the `coroutine-origin/1` library profile to use
+`sys.get_coroutine_origin_tracking_depth()` and
+`sys.set_coroutine_origin_tracking_depth(depth)`. Each module session starts
+at zero. A nonzero depth records the nearest visible source frames at
+coroutine creation, innermost first, as `(filename, line, function_name)`
+tuples. Eager comprehensions contribute their containing source frame and
+the original call line. A coroutine keeps its original tuple through
+suspension and close, even when the session depth changes. The profile
+covers these two `sys` operations and captures frames from the active
+source activation.
 
 The native `coroutine` and `async_generator` types expose their ordered
 namespaces and stored descriptors. Reading a state descriptor gives the
