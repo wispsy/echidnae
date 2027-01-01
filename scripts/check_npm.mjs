@@ -192,12 +192,15 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
   const randomCase = randomCorpus.cases.find(item => item.id === "installed-random-seeded-report");
   assert.ok(randomCase, "Installed seeded random fixture is missing");
   const valueCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/value-families.json"), "utf8"));
-  const bytearrayCases = ["bytearray-composed-installed-report", "bytearray-resize-installed-report",
+  const valueFamilyCases = ["bytearray-composed-installed-report", "bytearray-resize-installed-report",
     "bytearray-copy-live-export-and-independent-storage", "bytearray-extend-view-and-export-guards",
     "bytearray-slice-installed-report", "bytearray-extend-general-installed-report",
-    "bytearray-slice-general-installed-report"].map(id => {
+    "bytearray-slice-general-installed-report", "bytearray-delete-installed-report",
+    "view-slice-write-installed-report", "set-update-installed-report", "set-union-installed-report",
+    "set-isdisjoint-installed-report", "set-containment-installed-report", "set-intersection-installed-report",
+    "bytearray-inplace-installed-report", "view-context-installed-report"].map(id => {
     const fixture = valueCorpus.cases.find(item => item.id === id);
-    assert.ok(fixture, "Installed bytearray fixture is missing: " + id);
+    assert.ok(fixture, "Installed value-family fixture is missing: " + id);
     return fixture;
   });
   const containersCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/practical-containers.json"), "utf8"));
@@ -344,7 +347,7 @@ const libraryAsset = path => readFileSync(new URL('lib/' + path, import.meta.res
 const loadLibraries = profile => libraryProfile(profile).modules.map(({name, package: package_, imports, source, notice}) =>
   ({name, package: package_, imports, source: libraryAsset(source.path), notice: libraryAsset(notice.path)}));
 const selectedReports = ${JSON.stringify([["math-real/1", mathCases], ["json-basic/1", jsonCases],
-  ["random-seeded/1", [randomCase]], ["core-only/1", bytearrayCases]])};
+  ["random-seeded/1", [randomCase]], ["core-only/1", valueFamilyCases]])};
 for (const [profile, fixtures] of selectedReports) {
   const libraries = loadLibraries(profile);
   for (const fixture of fixtures) {
