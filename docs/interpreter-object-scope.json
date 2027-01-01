@@ -1154,6 +1154,12 @@
       "site": "if (directThrow && step.status === \"running\") hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Throw into a pending async generator awaitable requires an exception.\");",
       "owner": "#34",
       "boundary": "Malformed exception operands are not forwarded into a pending async generator await delegate."
+    },
+    {
+      "path": "runtime/operation-runtime.mjs",
+      "site": "if (name === \"throw\" && args.length > 1) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Multi-argument coroutine await iterator throw requires a separate stage.\");",
+      "owner": "#34",
+      "boundary": "Coroutine await iterator throw accepts a single exception."
     }
   ],
   "native_tables": {

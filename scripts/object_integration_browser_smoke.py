@@ -291,6 +291,13 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                             )
                             preceding = 'fresh outer outer outer True True False False True\nrunning True False True\n'
                             stop_restart(reflected_coro, busy, marker, preceding, 'coroutine-reflection-offline-stop-restart')
+                            await_iterator = next(case for case in selected_cases if case['id'] == 'async-coroutine-wrapper-custom-await')
+                            marker = 'native coroutine iterator active'
+                            busy = await_iterator['source'].replace(
+                                "            return (yield 'waiting')",
+                                f"            print('{marker}')\n            while True: pass",
+                            )
+                            stop_restart(await_iterator, busy, marker, '', 'coroutine-await-iterator-offline-stop-restart')
                         return {'schema_version': 1, 'suite': f'interpreter-{checkpoint}-offline/1',
                                 'installed_distribution_required': require_installed, 'package_origin': str(package),
                                 'corpus_sha256': hashlib.sha256(corpus_path.read_bytes()).hexdigest(),
