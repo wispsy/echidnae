@@ -418,6 +418,30 @@
       "stage": "LA612",
       "source": "for source in (\"async def invalid():\\n yield from []\",\n               \"async def invalid():\\n yield 1\\n return 2\"):\n    try: compile(source, 'asyncgen.py', 'exec')\n    except SyntaxError as error: print(error.msg)\n",
       "stdout": "'yield from' inside async function\n'return' with value in async generator\n"
+    },
+    {
+      "id": "async-generator-expression-acquisition",
+      "stage": "LA615",
+      "source": "class Items:\n    def __init__(self, label):\n        self.label = label\n        self.items = iter([1, 2])\n\n    def __aiter__(self):\n        print('acquire', self.label)\n        return self\n\n    async def __anext__(self):\n        try: return next(self.items)\n        except StopIteration: raise StopAsyncIteration from None\n\ndef element(item):\n    print('element', item)\n    return item\n\ndef identity(value):\n    return value\n\nitem = 'outer'\ngen = identity(element(item + extra) async for item in Items('expr')\n               if item > 1 for extra in (10, 20))\nprint('built', type(gen).__name__, item)\n\nasync def drain():\n    print([value async for value in gen])\n    print(item)\n\ntry: drain().send(None)\nexcept StopIteration: pass\ntry: (value async for value in 3)\nexcept TypeError as error: print(str(error))\n",
+      "stdout": "acquire expr\nbuilt async_generator outer\nelement 12\nelement 22\n[12, 22]\nouter\n'async for' requires an object with __aiter__ method, got int\n"
+    },
+    {
+      "id": "async-generator-expression-implicit-await",
+      "stage": "LA615",
+      "source": "async def identity(value):\n    print('await', value)\n    return value\n\nasync def factory():\n    explicit = (await identity(item) for item in [1, 2] if await identity(item > 1))\n    print(type(explicit).__name__)\n    print([item async for item in explicit])\n    first = (item for item in await identity([3, 4]))\n    print(type(first).__name__, list(first))\n\ntry: factory().send(None)\nexcept StopIteration: pass\n",
+      "stdout": "async_generator\nawait False\nawait True\nawait 2\n[2]\nawait [3, 4]\ngenerator [3, 4]\n"
+    },
+    {
+      "id": "async-generator-expression-nested-eager",
+      "stage": "LA615",
+      "source": "async def values(item):\n    yield item\n    yield item + 1\n\nouter = ([item async for item in values(start)] for start in [3, 5])\nprint(type(outer).__name__)\n\nasync def collect():\n    print([pair async for pair in outer])\n\ntry: collect().send(None)\nexcept StopIteration: pass\n",
+      "stdout": "async_generator\n[[3, 4], [5, 6]]\n"
+    },
+    {
+      "id": "async-generator-expression-suspended-item",
+      "stage": "LA615",
+      "source": "class Pause:\n    def __await__(self):\n        try:\n            return (yield 'need item')\n        finally:\n            print('await cleanup')\n\nasync def values():\n    try:\n        yield await Pause()\n    finally:\n        print('generator cleanup')\n\ngen = (item * 2 async for item in values())\nstep = anext(gen)\nprint(next(step))\ntry: step.send(6)\nexcept StopIteration as finished: print(finished.value)\ntry: next(anext(gen))\nexcept StopAsyncIteration: print('exhausted')\n",
+      "stdout": "need item\nawait cleanup\n12\ngenerator cleanup\nexhausted\n"
     }
   ]
 }
