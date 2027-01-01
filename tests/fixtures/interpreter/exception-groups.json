@@ -30,7 +30,7 @@
     },
     {
       "id": "split-derive-order",
-      "stage": "GroupAPI",
+      "stage": "LA585",
       "owner": "#124",
       "boundary": "Owned predicate and derive callbacks run in recursive partition order.",
       "source": "class Group(ExceptionGroup):\n    def derive(self, children):\n        print(\"derive\", self.message, len(children))\n        return Group(self.message, children)\ngroup = Group(\"outer\", [Group(\"inner\", [ValueError(), TypeError()]), KeyError()])\ndef select(error):\n    print(\"test\", type(error).__name__)\n    return isinstance(error, ValueError)\nmatch, rest = group.split(select)\nprint(type(match).__name__, type(rest.exceptions[0]).__name__)\n",
@@ -246,6 +246,38 @@
       "boundary": "Exception group subclasses require native layout and allocation.",
       "source": "class Child(ExceptionGroup):\n    pass\n\nfor call in (lambda: Child('one', [ValueError()], extra=True),\n             lambda: Child('none', []),\n             lambda: Child(2, [ValueError()]),\n             lambda: BaseException.__new__(Child, 'unsafe', [ValueError()])):\n    try: call()\n    except Exception as error: print(type(error).__name__, error.args[0])\n\nleaf = ValueError('leaf')\nresult = BaseExceptionGroup.__new__(Child, 'direct', [leaf])\nprint(type(result) is Child, result.exceptions[0] is leaf)\n",
       "stdout": "TypeError Child() takes no keyword arguments\nValueError second argument (exceptions) must be a non-empty sequence\nTypeError BaseExceptionGroup.__new__() argument 1 must be str, not int\nTypeError BaseException.__new__(Child) is not safe, use Child.__new__()\nTrue True\n"
+    },
+    {
+      "id": "group-derive-types-and-shortcut",
+      "stage": "LA585",
+      "owner": "#124",
+      "boundary": "Native group traversal requires owned subclass derivation.",
+      "source": "class Inherited(ExceptionGroup):\n    pass\nclass Tracked(ExceptionGroup):\n    def derive(self, children):\n        print('derive', self.message, type(children).__name__)\n        return Tracked(self.message, children)\n\nfirst, second = ValueError('first'), TypeError('second')\ntracked = Tracked('tracked', [first, second])\noriginal = ExceptionGroup('outer', [tracked, NameError('third')])\nprint(tracked.subgroup(Tracked) is tracked)\nselected, remaining = original.split(ValueError)\nprint(type(selected.exceptions[0]) is Tracked, selected.exceptions[0].exceptions[0] is first)\nprint(type(remaining.exceptions[0]) is Tracked, remaining.exceptions[0].exceptions[0] is second)\nprint(remaining.exceptions[1].args[0])\ninherited = Inherited('inherited', [first, second])\nprint(type(inherited.subgroup(TypeError)) is ExceptionGroup)\n",
+      "stdout": "True\nderive tracked list\nderive tracked list\nTrue True\nTrue True\nthird\nTrue\n"
+    },
+    {
+      "id": "group-derive-owned-metadata",
+      "stage": "LA585",
+      "owner": "#124",
+      "boundary": "Native group traversal requires owned subclass derivation.",
+      "source": "class Target(ExceptionGroup):\n    def __setattr__(self, name, value):\n        if name == '__notes__': print('set notes', value)\n        super().__setattr__(name, value)\n\nclass Source(ExceptionGroup):\n    def derive(self, children):\n        print('derive', children[0].args[0])\n        return Target('derived', children)\n    def __getattribute__(self, name):\n        if name == '__notes__':\n            print('read notes')\n            return ('dynamic note',)\n        return super().__getattribute__(name)\n\ngroup = Source('original', [ValueError('first'), TypeError('second')])\ncause = LookupError('cause')\ntry: raise group from cause\nexcept Source as original:\n    selected, remaining = original.split(ValueError)\n    print(type(selected) is Target, type(remaining) is Target)\n    print(selected.__traceback__ is original.__traceback__, remaining.__cause__ is cause)\n    print(selected.__notes__ == remaining.__notes__, selected.__notes__ is remaining.__notes__)\n",
+      "stdout": "derive first\nread notes\nset notes ['dynamic note']\nderive second\nread notes\nset notes ['dynamic note']\nTrue True\nTrue True\nTrue False\n"
+    },
+    {
+      "id": "group-derive-error-order",
+      "stage": "LA585",
+      "owner": "#124",
+      "boundary": "Native group traversal requires owned subclass derivation.",
+      "source": "class Broken(ExceptionGroup):\n    def derive(self, children):\n        print('derive', children[0].args[0])\n        return ValueError()\ntry:\n    Broken('broken', [ValueError('first'), TypeError('skipped')]).split(ValueError)\nexcept TypeError as error:\n    print(error.args[0])\n\nclass Missing(ExceptionGroup):\n    def __getattribute__(self, name):\n        if name == '__notes__': raise LookupError('note getter')\n        return super().__getattribute__(name)\ntry:\n    Missing('missing', [ValueError('first')]).subgroup(ValueError)\nexcept LookupError as error:\n    print(error.args[0])\n",
+      "stdout": "derive first\nderive must return an instance of BaseExceptionGroup\nnote getter\n"
+    },
+    {
+      "id": "group-derive-existing-result",
+      "stage": "LA585",
+      "owner": "#124",
+      "boundary": "Native group traversal requires owned subclass derivation.",
+      "source": "target = ExceptionGroup('target', [NameError('prior')])\ntarget.add_note('existing')\ntarget.__cause__ = ValueError('clear cause')\ntarget.__context__ = TypeError('clear context')\nprior = None\ntry: raise target\nexcept ExceptionGroup as current:\n    prior = current.__traceback__\n\nclass Reuse(ExceptionGroup):\n    def derive(self, children):\n        return target\nresult = Reuse('source', [ValueError()]).subgroup(ValueError)\nprint(result is target, result.__traceback__ is prior)\nprint(result.__cause__ is None, result.__context__ is None, result.__notes__)\n",
+      "stdout": "True True\nTrue True ['existing']\n"
     }
   ]
 }
