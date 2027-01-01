@@ -1,17 +1,16 @@
 # Exception group reference
 
 The [CPython 3.14.7 corpus](../tests/fixtures/interpreter/exception-groups.json)
-records ten prerequisite observations for [#124](https://github.com/wispsy/echidnae/issues/124).
-Three cover the group API in the reference interpreter. Seven cover `except*`
-in the reference interpreter and verify the current source refusal on Node and
-Chromium.
+records observations for [#124](https://github.com/wispsy/echidnae/issues/124).
+The corpus distinguishes adopted native APIs and handler stages from reference
+cases that still require explicit source refusal in Node and Chromium.
 
 | Behavior | Reference observation |
 | --- | --- |
 | Construction | Group children form an immutable tuple. `BaseExceptionGroup` selects `ExceptionGroup` when every child is an `Exception`. Empty child sequences, non-exception children and base exceptions in `ExceptionGroup` have separate errors. |
 | Partition | Split and subgroup preserve the original shape, leaf identities, traceback and chaining metadata. A predicate tests groups before descendants. Subgroup reconstruction can call a subclass's `derive` for both halves. |
-| Handler selection | Clauses run in source order, testing only unmatched leaves. A matched ordinary exception appears in a temporary group. An unmatched ordinary exception escapes with its identity intact. Group classes cannot be selectors in `except*`. |
-| Merge | A bare reraise rejoins surviving leaves in the original tree order. Newly raised errors keep their matched context and stay outside later clauses' input. The outward exception combines new failures and surviving original leaves when both are present. |
+| Handler selection | Selectors run in source order, even after every leaf has matched. Handler bodies receive only matched leaves from the remainder. A selector failure propagates immediately with the current active exception as context. A matched ordinary exception appears in a temporary group. An unmatched ordinary exception escapes with its identity intact. Group classes cannot be selectors in `except*`. |
+| Merge | A bare reraise with unchanged traceback, cause and context rejoins surviving leaves in the original tree order. Newly raised errors keep their matched context and stay outside later clauses' input. The outward exception combines new failures and surviving original leaves when both are present. |
 | Unwind | Finally runs once after clause processing. Suspending inside a handler preserves the selected subgroup and the pending remainder across resume. |
 
 Adopt construction and native storage before exposing recursive partition
