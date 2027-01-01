@@ -958,6 +958,9 @@ export class ValueRuntime {
     return null;
   }
   concatBytesInPlace(value, source, valueType = "bytearray", sourceType = null) {
+    // The operand's temporary buffer export blocks resizing when it is also the receiver.
+    if (source === value && source.items.length)
+      this.fail("BufferError", "Existing exports of data: object cannot be re-sized");
     if (source instanceof BinaryValue) this.extendBytes(value, source.items);
     else if (source instanceof MemoryViewValue && !source.released && (source.length === 1 || source.stride === 1n))
       this.extendBytes(value, source.owner.items, Number(source.offset), source.length);
