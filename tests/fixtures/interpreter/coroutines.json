@@ -10,7 +10,8 @@
     "LA558",
     "LA561",
     "LA591",
-    "LA594"
+    "LA594",
+    "LA597"
   ],
   "cases": [
     {
@@ -207,6 +208,38 @@
       "boundary": "Abandonment can run a generator iterator\u2019s finalizer on each wrapper operation.",
       "source": "class Awaitable:\n    def __await__(self):\n        try: yield 'first'\n        finally: print('iterator finalized')\nclass Stream:\n    def __anext__(self):\n        return Awaitable()\n\nasync def read():\n    return await anext(Stream(), 'fallback')\n\ncoroutine = read()\nprint(coroutine.send(None))\nprint(coroutine.close())\n",
       "stdout": "iterator finalized\nfirst\nNone\n"
+    },
+    {
+      "id": "async-builtins-anext-direct-identity",
+      "stage": "LA597",
+      "owner": "#34",
+      "boundary": "Direct anext awaitable methods require the owned wrapper protocol.",
+      "source": "class Stream:\n    async def __anext__(self):\n        return 'value'\nclass Empty:\n    async def __anext__(self):\n        raise StopAsyncIteration\n\nvalue = anext(Stream(), 'unused')\nprint(value.__await__() is value, value.__iter__() is value, iter(value) is value)\ntry: value.send(None)\nexcept StopIteration as finished: print(finished.value, finished.args)\ntry: next(value)\nexcept RuntimeError as error: print(error.args[0])\n\ntoken = []\nempty = anext(Empty(), token)\ntry: empty.__next__()\nexcept StopIteration as finished:\n    print(finished.value is token, finished.args[0] is token)\nprint(next(anext(Empty(), token), 'outer default'))\n",
+      "stdout": "True True True\nvalue ('value',)\ncannot reuse already awaited coroutine\nTrue True\nouter default\n"
+    },
+    {
+      "id": "async-builtins-anext-direct-throw-and-close",
+      "stage": "LA597",
+      "owner": "#34",
+      "boundary": "Direct anext awaitable methods require the owned wrapper protocol.",
+      "source": "class Turn:\n    def __await__(self):\n        yield 'pause'\n\nclass Closing:\n    def __init__(self, exhaust):\n        self.exhaust = exhaust\n    async def __anext__(self):\n        try: return await Turn()\n        except GeneratorExit:\n            if self.exhaust: raise StopAsyncIteration\n            return 'closed normally'\n\nuntouched = anext(Closing(False), None)\ntry: untouched.throw(StopAsyncIteration('injected'))\nexcept StopIteration as done:\n    print(done.value is None, done.args == (None,))\nfor exhaust in (False, True):\n    pending = anext(Closing(exhaust), 'fallback')\n    print(pending.send(None))\n    try: print(pending.close())\n    except StopIteration as done: print(done.args[0])\n",
+      "stdout": "True True\npause\nclosed normally\npause\nfallback\n"
+    },
+    {
+      "id": "async-builtins-anext-direct-custom-forwarding",
+      "stage": "LA597",
+      "owner": "#34",
+      "boundary": "Direct anext awaitable methods require the owned wrapper protocol.",
+      "source": "class Steps:\n    def __next__(self):\n        return 'step'\n    def send(self, value):\n        print('send', value)\n        raise StopAsyncIteration\n    def throw(self, error):\n        print('throw', type(error).__name__)\n        raise StopAsyncIteration\n    def close(self):\n        print('close')\n        return 'custom result'\n\nclass Waiting:\n    def __await__(self):\n        print('acquire')\n        return Steps()\nclass Stream:\n    def __anext__(self):\n        return Waiting()\n\nfor mode in ('send', 'throw', 'close'):\n    pending = anext(Stream(), 'default')\n    print(pending.__next__())\n    try:\n        if mode == 'send': pending.send('reply')\n        elif mode == 'throw': pending.throw(LookupError())\n        else: print(pending.close())\n    except StopIteration as done:\n        print(done.value)\n",
+      "stdout": "acquire\nstep\nacquire\nsend reply\ndefault\nacquire\nstep\nacquire\nthrow LookupError\ndefault\nacquire\nstep\nacquire\nclose\ncustom result\n"
+    },
+    {
+      "id": "async-builtins-anext-direct-for-and-nested",
+      "stage": "LA597",
+      "owner": "#34",
+      "boundary": "Direct anext awaitable methods require the owned wrapper protocol.",
+      "source": "class Turn:\n    def __await__(self):\n        yield 'wait'\nclass Stream:\n    async def __anext__(self):\n        await Turn()\n        raise StopAsyncIteration\n\npending = anext(Stream(), 'inner')\nfor item in pending.__iter__():\n    print('for', item)\nprint(list(anext(Stream(), 'list')))\nprint(tuple(anext(Stream(), 'tuple')))\n\nclass Wrapper:\n    def __await__(self):\n        return anext(Stream(), 'inside')\nclass Outer:\n    def __anext__(self):\n        return Wrapper()\n\nasync def drive():\n    pending = anext(Outer(), 'outside')\n    return await pending.__await__()\n\njob = drive()\nprint(job.send(None))\nprint(job.send(None))\njob.close()\n",
+      "stdout": "for wait\n['wait']\n('wait',)\nwait\nwait\n"
     }
   ]
 }

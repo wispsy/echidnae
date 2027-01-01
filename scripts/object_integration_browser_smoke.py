@@ -191,6 +191,14 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                             )
                             stop_restart(custom, busy, marker, 'await lookup\n1\n',
                                          'anext-reacquisition-offline-stop-restart')
+                            direct = next(case for case in selected_cases
+                                          if case['id'] == 'async-builtins-anext-direct-throw-and-close')
+                            marker = 'direct anext send active'
+                            busy = direct['source'].replace(
+                                "        yield 'pause'",
+                                f"        print('{marker}')\n        while True: pass\n        yield 'pause'",
+                            )
+                            stop_restart(direct, busy, marker, 'True True\n', 'anext-direct-offline-stop-restart')
                         return {'schema_version': 1, 'suite': f'interpreter-{checkpoint}-offline/1',
                                 'installed_distribution_required': require_installed, 'package_origin': str(package),
                                 'corpus_sha256': hashlib.sha256(corpus_path.read_bytes()).hexdigest(),

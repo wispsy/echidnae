@@ -45,9 +45,17 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       python("TypeError", forLoop ? "'async for' received an object from __aiter__ that does not implement __anext__: " + type.name :
         "aiter() returned not an async iterator of type '" + type.name + "'");
   };
+  const innermostAnext = wrapper => {
+    charge(1);
+    while (wrapper.awaitable instanceof AnextAwaitableValue) {
+      charge(1);
+      wrapper = wrapper.awaitable;
+    }
+    return wrapper;
+  };
   const requireAwaitIterator = value => {
     if (value instanceof CoroutineValue) python("TypeError", "__await__() returned a coroutine");
-    if (!values.isIterator(value) && !(value instanceof LazyIteratorValue) &&
+    if (!values.isIterator(value) && !(value instanceof LazyIteratorValue || value instanceof AnextAwaitableValue) &&
         !(userProtocol(value) && classes.hasSlot(classes.checkingType(value), "__next__")))
       python("TypeError", "__await__() returned non-iterator of type '" + classes.typeOf(value).name + "'");
   };
@@ -58,6 +66,16 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     return plan.kind === "value" ? callTask(plan.value, [], [], [], site, finish) :
       callTask(plan.callable, plan.args, [], [], site,
         continuation("invoke", {args: [], keywords: [], keywordValues: [], depth: 0, after: finish}));
+  };
+  const driveAnext = (wrapper, mode, argument, site, after) => {
+    const receiver = innermostAnext(wrapper);
+    const finish = continuation("anext-direct", {fallback: receiver.fallback, after});
+    const awaitable = receiver.awaitable;
+    if (awaitable instanceof CoroutineValue) {
+      const method = allocate(ValueMethod, awaitable, mode);
+      return callTask(method, mode === "close" ? [] : [argument], [], [], site, finish);
+    }
+    return anextAwaitStep(awaitable, mode, argument, site, finish);
   };
   const sourceDisplay = () => state.frames.at(-1)?.pool.code.version >= 4;
   const containerDisplay = value => sourceDisplay() &&
@@ -1789,6 +1807,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         return attributeTask(current.receiver, "__notes__", site, continuation("exception-note-store", {...current, result}), current.depth, "set", null, null, result);
       }
       if (current.kind === "anext-await-iterator") return null;
+      if (current.kind === "anext-direct" && isException(value, "StopAsyncIteration"))
+        return unaryTask("anext-default-exhausted", current.fallback, site, current.after);
       if (current.kind === "delegate-bind" && value.name === "AttributeError") return unaryTask("delegate-raise", current.receiver, site);
       if (current.kind.startsWith("call-map-")) {
         if (current.mode === "dict-update") continue;
@@ -2586,11 +2606,13 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (completion?.kind === "delegate-bind") return callTask(value, completion.args, [], [], site, completion.after);
     if (completion?.kind === "anext-default")
       return valueTask(allocate(AnextAwaitableValue, value, completion.fallback), site, completion.after);
+    if (completion?.kind === "anext-direct") return valueTask(value, site, completion.after);
     if (completion?.kind === "anext-await-iterator") {
-      if (value instanceof GeneratorValue || value instanceof AnextAwaitableValue)
-        hard("UNSUPPORTED", "UnsupportedOperationError", "Generator and nested wrapper iterators need a separate anext ownership stage.");
+      if (value instanceof GeneratorValue)
+        hard("UNSUPPORTED", "UnsupportedOperationError", "Generator await iterators require a separate anext abandonment stage.");
       requireAwaitIterator(value);
       const {mode, argument, after} = completion;
+      if (value instanceof AnextAwaitableValue) return driveAnext(value, mode, argument, site, after);
       if (mode === "send" && argument === null) return unaryTask("next", value, site, after);
       if (!userProtocol(value))
         python("AttributeError", "'" + classes.typeOf(value).name + "' object has no attribute '" + mode + "'");
@@ -3712,6 +3734,18 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             callTask(plan.callable, plan.args, [], [], site,
               continuation("invoke", {args: [], keywords: [], keywordValues: [], after: completion, depth}), depth);
           continue;
+        }
+        if (task.kind === "unary" && task.value instanceof AnextAwaitableValue && ["iter", "next"].includes(task.operation)) {
+          state.temporaries = operationRoots(task);
+          task = task.operation === "iter" ? valueTask(task.value, site, completion) :
+            driveAnext(task.value, "send", null, site, completion);
+          continue;
+        }
+        if (task.kind === "unary" && task.operation === "anext-default-exhausted") {
+          state.temporaries = operationRoots(task);
+          const fallback = task.value;
+          const scalar = fallback === null || typeof fallback === "boolean" || typeof fallback === "bigint" || fallback instanceof StringValue;
+          python("StopIteration", scalar ? display(fallback) : "", [fallback]);
         }
         if (task.kind === "unary" && task.operation === "delegate-raise") { injectDelegateThrow(task.value); return; }
         if (task.kind === "unary" && task.operation === "attribute-error") throw new Raised(task.value);
@@ -5673,6 +5707,22 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
                 plan.kind === "bind-call" ? continuation("invoke", {args: plan.invokeArgs, keywords: [], keywordValues: [], after: target, depth}) : target, depth);
             continue;
           }
+          if (callable instanceof ValueMethod && callable.receiver instanceof AnextAwaitableValue) {
+            const {name, receiver} = callable;
+            if (keywords.length) python("TypeError", "anext_awaitable." + name + "() takes no keyword arguments");
+            if (name === "throw" && args.length > 1)
+              hard("UNSUPPORTED", "UnsupportedOperationError", "Multi-argument anext_awaitable.throw requires a separate stage.");
+            if (name === "send" && args.length !== 1)
+              python("TypeError", "anext_awaitable.send() takes exactly one argument (" + args.length + " given)");
+            if (name === "throw" && !args.length) python("TypeError", "throw expected at least 1 argument, got 0");
+            if (name === "close" && args.length)
+              python("TypeError", "anext_awaitable.close() takes no arguments (" + args.length + " given)");
+            if (["__iter__", "__await__", "__next__"].includes(name) && args.length)
+              python("TypeError", "expected 0 arguments, got " + args.length);
+            task = name === "__iter__" || name === "__await__" ? valueTask(receiver, site, completion) :
+              driveAnext(receiver, name === "__next__" ? "send" : name, args[0] ?? null, site, completion);
+            continue;
+          }
           if (callable instanceof ValueMethod && callable.receiver instanceof CoroutineValue) {
             if (callable.name === "throw" && args.length > 1)
               hard("UNSUPPORTED", "UnsupportedOperationError", "Multi-argument coroutine.throw requires a separate stage.");
@@ -5765,7 +5815,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             count("builtin:" + callable.name);
             if (args.length > 1 || keywords.length) python("TypeError", callable.name + "() accepts at most one positional argument");
             const source = args[0];
-            if (args.length && (source instanceof FrameLocalsValue || source instanceof GeneratorValue || userProtocol(source) || source instanceof ProtocolIteratorValue || protocolProxyOwner(source))) {
+            if (args.length && (source instanceof FrameLocalsValue || source instanceof GeneratorValue || source instanceof AnextAwaitableValue ||
+                userProtocol(source) || source instanceof ProtocolIteratorValue || protocolProxyOwner(source))) {
               task = consumeTask(callable.name, source, site, completion, depth); continue;
             }
             if (callable.name === "tuple" && values.isSequenceType(source, "tuple")) { task = valueTask(source, site, completion); continue; }
@@ -6183,5 +6234,5 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   };
   const call = (callable, args, keywords, keywordValues, site, completion = null) =>
     dispatch(callTask(callable, args, keywords, keywordValues, site, completion));
-  return Object.freeze({dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, matchSequence, matchMappingShape, matchMapping, matchClass, resolveClassBases, prepareClass, splitStar, mergeStar, requireAwaitIterator, anextAwaitStep, importStatement: importer.statement});
+  return Object.freeze({dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, matchSequence, matchMappingShape, matchMapping, matchClass, resolveClassBases, prepareClass, splitStar, mergeStar, requireAwaitIterator, anextAwaitStep, innermostAnext, importStatement: importer.statement});
 }
