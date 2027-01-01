@@ -94,7 +94,8 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                         if bytearray_mutations:
                             prefixes = ('bytearray-append-pop-', 'bytearray-clear-reverse-',
                                         'bytearray-index-callback-', 'bytearray-composed-installed-',
-                                        'bytearray-repr-', 'bytearray-display-', 'bytearray-resize-', 'bytearray-insert-remove-')
+                                        'bytearray-repr-', 'bytearray-display-', 'bytearray-resize-',
+                                        'bytearray-insert-remove-', 'bytearray-copy-', 'bytearray-extend-')
                         selected_cases = [case for case in corpus['cases'] if case['stage'] in corpus['implemented_stages']
                                           and (exception_groups or coroutine_origins or traceback_construction or case['id'].startswith(prefixes))]
                         assert selected_cases, f'Missing {feature} fixtures.'
