@@ -111,6 +111,7 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
     return item;
   });
   const syntaxCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/syntax-errors.json"), "utf8"));
+  const constructedTracebacks = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/traceback-construction.json"), "utf8")).cases;
   const tracebackCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/traceback-chains.json"), "utf8"));
   const tracebackMessages = tracebackCorpus.cases.filter(item => item.stage === "LA552");
   assert.ok(tracebackMessages.length, "Installed native traceback chain fixtures are missing");
@@ -283,7 +284,7 @@ for (const languageProfile of ['core-source/1', 'classes-source/1']) {
   assert.equal(nativeViews.stdout, ${JSON.stringify(nativeViewCase.stdout)});
   for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(nativeViews.closed[key], 0, key);
 }
-for (const {id, source, stdout, error_type, error_frames, profiles = ['classes-source/1']} of ${JSON.stringify([frameCase, ...patternCases, ...formattingCases, ...syntaxCases, ...asyncIteration, ...delegatedThrows, ...exceptionGroups])}) {
+for (const {id, source, stdout, error_type, error_frames, expected_notes, profiles = ['classes-source/1']} of ${JSON.stringify([frameCase, ...patternCases, ...formattingCases, ...syntaxCases, ...constructedTracebacks, ...asyncIteration, ...delegatedThrows, ...exceptionGroups])}) {
   for (const languageProfile of profiles) {
     const observation = await runSourceRequest({
       modules: [{name:'app', package:false, imports:[], notice:'Installed source fixture', source}],
@@ -293,6 +294,7 @@ for (const {id, source, stdout, error_type, error_frames, profiles = ['classes-s
     assert.equal(observation.ok, !error_type, label + ': ' + JSON.stringify(observation.error));
     assert.equal(observation.stdout, stdout, label);
     if (error_type) assert.equal(observation.error.type, error_type, label);
+    if (expected_notes) assert.deepEqual(observation.error.notes, expected_notes, label);
     if (error_frames) assert.deepEqual(observation.error.traceback.map(frame =>
       ({function: frame.function, line: frame.location.span[0]})), error_frames, label);
     for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(observation.closed[key], 0, label + ': ' + key);
