@@ -1672,7 +1672,9 @@
         "tests/fixtures/interpreter/coroutines.json:upstream-cpython-test-await-7",
         "tests/fixtures/interpreter/coroutines.json:async-for-exhaustion-break-continue",
         "tests/fixtures/interpreter/coroutines.json:async-for-protocol-errors",
-        "tests/fixtures/interpreter/coroutines.json:async-for-suspended-next-close"
+        "tests/fixtures/interpreter/coroutines.json:async-for-suspended-next-close",
+        "tests/fixtures/interpreter/coroutines.json:async-for-invalid-custom-await-iterator",
+        "tests/fixtures/interpreter/coroutines.json:async-for-await-hook-cause"
       ]
     },
     {
