@@ -30,7 +30,8 @@
     "LA638",
     "LA640",
     "LA641",
-    "LA646"
+    "LA646",
+    "LA647"
   ],
   "cases": [
     {
@@ -677,6 +678,30 @@
       "stage": "LA646",
       "source": "def pause():\n    try: yield 'pause'\n    finally: print('delegate cleanup')\n\nclass Pause:\n    def __await__(self):\n        return retained\n\nretained = pause()\n\nasync def work():\n    try: await Pause()\n    except TypeError as error:\n        print(str(error))\n        return 8\n\njob = work()\ntry: job.throw(1)\nexcept TypeError as error: print('fresh', str(error))\nprint(job.send(None))\ntry: job.throw(1)\nexcept StopIteration as done: print(done.value, job.cr_frame is None)\ntry: job.throw(1)\nexcept TypeError as error: print('closed', str(error))\nretained.close()\n",
       "stdout": "fresh exceptions must be classes or instances deriving from BaseException, not int\npause\nexceptions must be classes or instances deriving from BaseException, not int\n8 True\nclosed exceptions must be classes or instances deriving from BaseException, not int\ndelegate cleanup\n"
+    },
+    {
+      "id": "async-generator-step-malformed-throw-custom-delegate",
+      "stage": "LA647",
+      "source": "class Step:\n    def __await__(self): return self\n    def __next__(self): return 'pending'\n    def throw(self, value):\n        print('async delegate operand', value is token, gen.ag_running)\n        raise StopIteration(value)\n\nasync def source():\n    try: yield await Step()\n    finally: print('generator cleanup')\n\ngen = source()\ntoken = []\npending = anext(gen)\nprint(next(pending))\ntry: pending.throw(token)\nexcept StopIteration as done: print(done.value is token, gen.ag_running)\ntry: next(pending)\nexcept RuntimeError as error: print(str(error))\ntry: next(gen.aclose())\nexcept StopIteration: pass\nprint(gen.ag_frame is None)\n",
+      "stdout": "pending\nasync delegate operand True True\nTrue False\ncannot reuse already awaited __anext__()/asend()\ngenerator cleanup\nTrue\n"
+    },
+    {
+      "id": "async-generator-step-malformed-throw-missing-delegate",
+      "stage": "LA647",
+      "source": "class Step:\n    def __await__(self): return self\n    def __next__(self): return 'pending'\n\nasync def source():\n    try: yield await Step()\n    except TypeError: print('unexpected owner injection')\n    finally: print('cleanup')\n\ngen = source()\npending = gen.asend(None)\nprint(next(pending))\nframe = gen.ag_frame\ntry: pending.throw([])\nexcept TypeError as error: print(str(error), gen.ag_running, gen.ag_frame is frame)\ntry: next(pending)\nexcept RuntimeError as error: print(str(error))\nbad = gen.athrow([])\ntry: next(bad)\nexcept TypeError as error: print(str(error), gen.ag_running, gen.ag_suspended)\ntry: next(bad)\nexcept RuntimeError as error: print(str(error))\ntry: next(gen.aclose())\nexcept StopIteration: pass\nprint(gen.ag_frame is None)\n",
+      "stdout": "pending\nexceptions must be classes or instances deriving from BaseException, not list False True\ncannot reuse already awaited __anext__()/asend()\nexceptions must be classes or instances deriving from BaseException, not list False True\ncannot reuse already awaited aclose()/athrow()\ncleanup\nTrue\n"
+    },
+    {
+      "id": "async-generator-step-malformed-throw-native-delegate",
+      "stage": "LA647",
+      "source": "def pause():\n    try: yield 'pending'\n    finally: print('delegate cleanup')\n\nretained = pause()\n\nclass Pause:\n    def __await__(self): return retained\n\nasync def source():\n    try: yield await Pause()\n    except TypeError as error:\n        print('caught', str(error))\n        yield 8\n\ngen = source()\npending = anext(gen)\nprint(next(pending))\ntry: pending.throw(None)\nexcept StopIteration as done: print(done.value, gen.ag_running)\nretained.close()\ntry: next(anext(gen))\nexcept StopAsyncIteration: print(gen.ag_frame is None)\n",
+      "stdout": "pending\ncaught exceptions must be classes or instances deriving from BaseException, not NoneType\n8 False\ndelegate cleanup\nTrue\n"
+    },
+    {
+      "id": "async-generator-step-malformed-throw-local-validation",
+      "stage": "LA647",
+      "source": "async def source():\n    yield 7\n\ngen = source()\nbad = gen.athrow([])\ntry: next(bad)\nexcept TypeError as error: print(str(error), gen.ag_running, gen.ag_suspended)\ntry: next(bad)\nexcept RuntimeError as error: print(str(error))\ntry: next(anext(gen))\nexcept StopIteration as done: print(done.value)\npending = gen.asend(None)\ntry: pending.throw([])\nexcept TypeError as error: print(str(error), gen.ag_running, gen.ag_suspended)\ntry: next(gen.aclose())\nexcept StopIteration: pass\ntry: gen.aclose().throw([])\nexcept TypeError as error: print(str(error), gen.ag_frame is None)\n",
+      "stdout": "exceptions must be classes or instances deriving from BaseException, not list False False\ncannot reuse already awaited aclose()/athrow()\n7\nexceptions must be classes or instances deriving from BaseException, not list False True\nexceptions must be classes or instances deriving from BaseException, not list True\n"
     }
   ]
 }

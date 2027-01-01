@@ -85,9 +85,12 @@ constructors run as owned calls, and constructor failures enter the
 generator's exception handler. If that handler first suspends on await, later
 sends to the athrow awaitable follow the reference continuation and exhaustion
 behavior. Single-exception `throw(error)` on a step can forward through its
-pending await or inject from an enclosing coroutine. Legacy throw arities,
-malformed pending throw operands and abandonment finalization have separate
-acceptance.
+pending await or inject from an enclosing coroutine. A malformed single
+operand reaches the suspended delegate's `throw` method unchanged. If the
+delegate lacks `throw`, invalid operands raise `TypeError` at the driving
+call and leave the generator suspended. An async-generator step that
+rejects an operand becomes exhausted and clears its running flag.
+Legacy throw arities and abandonment finalization have separate acceptance.
 
 An async generator instance exposes `ag_running`, `ag_suspended`, `ag_await`,
 `ag_frame` and `ag_code` from the owned execution. Native coroutine and

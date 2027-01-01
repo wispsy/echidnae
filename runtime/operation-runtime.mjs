@@ -93,11 +93,6 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (drive === "throw") argument = allocate(ExceptionValue, "GeneratorExit", [], "");
     } else if (directThrow || fresh && mode === "send" && step.operation === "throw") {
       drive = "throw"; argument = directThrow ? value : step.initialValue;
-      if (!(argument instanceof ExceptionValue) && !(classes.isType(argument) && classes.subclass(argument, classes.builtin("BaseException")))) {
-        if (directThrow && step.status === "running") hard("UNSUPPORTED", "UnsupportedOperationError", "Throw into a pending async generator awaitable requires an exception.");
-        step.status = "closed";
-        python("TypeError", "exceptions must be classes or instances deriving from BaseException, not " + classes.typeOf(argument).name);
-      }
     }
     step.status = "running"; generator.runningAsync = true;
     return resumeGenerator(generator, drive, argument, site, continuation("async-generator-step", {receiver: step, directClose, after}));

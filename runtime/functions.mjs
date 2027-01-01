@@ -747,8 +747,13 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     });
     handle(new Raised(value));
   };
-  const invalidThrowOperand = value => python("TypeError",
-    "exceptions must be classes or instances deriving from BaseException, not " + classes.typeOf(value).name);
+  const invalidThrowOperand = (value, completion) => {
+    if (completion?.kind === "async-generator-step") {
+      completion.receiver.status = "closed";
+      completion.receiver.generator.runningAsync = false;
+    }
+    python("TypeError", "exceptions must be classes or instances deriving from BaseException, not " + classes.typeOf(value).name);
+  };
   const injectDelegateThrow = value => {
     if (value instanceof ExceptionValue) { injectGenerator(value); return; }
     // Missing delegate.throw requires local normalization. Leave the
@@ -758,7 +763,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     const after = leaveGenerator(frame, "suspended");
     if (!exceptionClass(value)) {
       state.current = {...site, instruction: frame.returnInstruction};
-      invalidThrowOperand(value);
+      invalidThrowOperand(value, after);
     }
     dispatch(callTask(value, [], [], [], site, continuation("generator-throw-normalize", {receiver, type: value, after})));
   };
@@ -864,7 +869,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     if (mode === "throw") {
       if (value instanceof BuiltinValue && Object.hasOwn(EXCEPTIONS, value.name) && !nativeExceptionGroupClass(value))
         value = allocate(ExceptionValue, value.name, [], "");
-      if (!delegatedThrow && !(value instanceof ExceptionValue)) invalidThrowOperand(value);
+      if (!delegatedThrow && !(value instanceof ExceptionValue)) invalidThrowOperand(value, completion);
     }
     const fresh = generator.status === "created";
     if (fresh && mode === "send" && value !== null) python("TypeError", "can't send non-None value to a just-started " + kind);
