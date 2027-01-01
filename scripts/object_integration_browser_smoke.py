@@ -75,7 +75,9 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                     page.reload()
                     ready()
                     if async_iteration or delegated_throw or exception_groups:
-                        prefixes = ('delegated-user-class-',) if delegated_throw else ('async-for-', 'async-builtins-', 'async-comprehension-')
+                        prefixes = ('delegated-user-class-',) if delegated_throw else (
+                            'async-for-', 'async-builtins-', 'async-comprehension-', 'async-generator-',
+                        )
                         selected_cases = [case for case in corpus['cases'] if case['stage'] in corpus['implemented_stages']
                                           and (exception_groups or case['id'].startswith(prefixes))]
                         assert selected_cases, f'Missing {feature} fixtures.'
@@ -234,6 +236,14 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                 f"            print('{marker}')\n            while True: pass",
                             )
                             stop_restart(async_clause, busy, marker, 'item 10\n', 'async-clause-offline-stop-restart')
+                            async_generator = next(case for case in selected_cases
+                                                   if case['id'] == 'async-generator-parked-step')
+                            marker = 'async generator await active'
+                            busy = async_generator['source'].replace(
+                                "            return (yield 'waiting')",
+                                f"            print('{marker}')\n            while True: pass",
+                            )
+                            stop_restart(async_generator, busy, marker, '', 'async-generator-offline-stop-restart')
                         return {'schema_version': 1, 'suite': f'interpreter-{checkpoint}-offline/1',
                                 'installed_distribution_required': require_installed, 'package_origin': str(package),
                                 'corpus_sha256': hashlib.sha256(corpus_path.read_bytes()).hexdigest(),
