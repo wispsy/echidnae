@@ -54,6 +54,9 @@ export class SuspendedFunctionValue {
 }
 export class GeneratorValue extends SuspendedFunctionValue {}
 export class CoroutineValue extends SuspendedFunctionValue {}
+export class CoroutineIteratorValue {
+  constructor(coroutine) { this.coroutine = coroutine; }
+}
 export const inlineComprehension = fn => ["<listcomp>", "<dictcomp>", "<setcomp>"].includes(fn.name);
 export class AsyncGeneratorValue extends SuspendedFunctionValue {
   runningAsync = false;
