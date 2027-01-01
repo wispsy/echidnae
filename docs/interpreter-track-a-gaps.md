@@ -79,9 +79,12 @@ The npm package supplies the selected JSON module and notice for
 ## A4 seeded random profile
 
 Select `random-seeded/1` with classes-source/1 for explicit integer
-seeds, reseeding, and `Random.random()`. The profile follows the
-CPython 3.14.7 integer-seed and binary64 draw sequence, including
-independent instances and state rollover. Generator state and temporary
+seeds, reseeding, and the `Random` methods `random`, `getrandbits`,
+`randrange`, and `choice`. The profile follows the CPython 3.14.7
+draw sequence across independent instances and state rollover.
+`getrandbits` accepts zero through 4,096 bits. Range selection preserves
+integer strides and uses rejection sampling. Choice uses the owned
+sequence length and index protocols. Generator state and temporary
 buffers are charged to the session arena. The profile serves deterministic
 workloads with explicit inputs and supplies the MT19937 notice.
 

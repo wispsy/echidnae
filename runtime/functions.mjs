@@ -332,7 +332,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
         frame.pool.module?.name === "json" && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
     if (name === "_json_basic_quote" && moduleContext?.libraryProfile === "json-basic/1" &&
         frame.pool.module?.name === "json" && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
-    if (["_random_seed_state", "_random_real_draw"].includes(name) &&
+    if (["_random_seed_state", "_random_real_draw", "_random_bit_draw", "_random_index"].includes(name) &&
         moduleContext?.libraryProfile === "random-seeded/1" &&
         frame.pool.module?.name === "random" && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
     if (name === "_renderer_html_token" && ["renderer-text/1", "spatial-ui-renderer/1"].includes(moduleContext?.libraryProfile) &&

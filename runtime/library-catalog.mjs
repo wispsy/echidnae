@@ -211,7 +211,7 @@ export const LIBRARY_CATALOG = {
     ]
   },
   "random-seeded/1": {
-    "fingerprint": "d96614c4c984050c11c1d248e7a1ce852ac18f4b870446b3f0dbdf16b0fdd505",
+    "fingerprint": "bc1e0f872581258e36bfd0b41ed67bcf7465764612eae7624ade08fc973d67d7",
     "id": "random-seeded/1",
     "language_profile": "classes-source/1",
     "modules": [
@@ -226,8 +226,8 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/random-seeded.py",
-          "sha256": "e3fb0d02261cad1fed8aab90466ac2593f1d58c57b1385dc1e936254df6533a4",
-          "size_bytes": 320
+          "sha256": "1b80bfdb7c7aa201e3aedd1f157ddb65ae36eed9a77a0b60e2227482be6b165e",
+          "size_bytes": 1674
         }
       }
     ]
