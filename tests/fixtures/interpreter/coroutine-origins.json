@@ -1,0 +1,24 @@
+{
+  "schema_version": 1,
+  "suite": "interpreter-coroutine-origins/1",
+  "profile": "classes-source/1",
+  "reference_version": "3.14.7",
+  "library_profile": "coroutine-origin/1",
+  "implemented_stages": [
+    "LA643"
+  ],
+  "cases": [
+    {
+      "id": "coroutine-origin-depth-settings",
+      "stage": "LA643",
+      "source": "import sys\n\nclass Index:\n    def __index__(self):\n        print('index', sys.get_coroutine_origin_tracking_depth())\n        return 3\n\nprint(sys.get_coroutine_origin_tracking_depth())\nprint(sys.set_coroutine_origin_tracking_depth(True), sys.get_coroutine_origin_tracking_depth())\nprint(sys.set_coroutine_origin_tracking_depth(depth=Index()), sys.get_coroutine_origin_tracking_depth())\nprint(sys.set_coroutine_origin_tracking_depth(2147483647), sys.get_coroutine_origin_tracking_depth())\nprint(sys.set_coroutine_origin_tracking_depth(0), sys.get_coroutine_origin_tracking_depth())\n",
+      "stdout": "0\nNone 1\nindex 1\nNone 3\nNone 2147483647\nNone 0\n"
+    },
+    {
+      "id": "coroutine-origin-depth-errors",
+      "stage": "LA643",
+      "source": "from sys import get_coroutine_origin_tracking_depth as get_depth\nfrom sys import set_coroutine_origin_tracking_depth as set_depth\n\nclass Wrong:\n    def __index__(self):\n        return 'bad'\n\nset_depth(2)\nfor value in (-1, 1 << 31, -(1 << 31) - 1, 2.0, object(), Wrong()):\n    try: set_depth(value)\n    except (ValueError, OverflowError, TypeError) as error: print(type(error).__name__, str(error), get_depth())\nfor function, args, keywords in ((get_depth, (1,), {}), (get_depth, (), {'depth': 1}),\n                            (set_depth, (), {}), (set_depth, (), {'bad': 0}),\n                            (set_depth, (0,), {'depth': 0}),\n                            (set_depth, (), {'depth': 0, 'bad': 0})):\n    try: function(*args, **keywords)\n    except TypeError as error: print(str(error), get_depth())\n",
+      "stdout": "ValueError depth must be >= 0 2\nOverflowError Python int too large to convert to C int 2\nOverflowError Python int too large to convert to C int 2\nTypeError 'float' object cannot be interpreted as an integer 2\nTypeError 'object' object cannot be interpreted as an integer 2\nTypeError __index__ returned non-int (type str) 2\nsys.get_coroutine_origin_tracking_depth() takes no arguments (1 given) 2\nsys.get_coroutine_origin_tracking_depth() takes no keyword arguments 2\nset_coroutine_origin_tracking_depth() missing required argument 'depth' (pos 1) 2\nset_coroutine_origin_tracking_depth() missing required argument 'depth' (pos 1) 2\nset_coroutine_origin_tracking_depth() takes at most 1 argument (2 given) 2\nset_coroutine_origin_tracking_depth() takes at most 1 keyword argument (2 given) 2\n"
+    }
+  ]
+}

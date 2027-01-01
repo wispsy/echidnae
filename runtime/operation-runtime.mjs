@@ -1943,7 +1943,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       } else if (completion.kind === "subclass-result") value = completion.receiver;
       else if (completion.kind === "item-result") value = null;
       else if (completion.kind === "index-result") {
-        const type = completion.after?.kind === "text-affix-bound" ? classes.typeOf(value).name : null;
+        const type = ["text-affix-bound", "coroutine-origin-depth"].includes(completion.after?.kind) ? classes.typeOf(value).name : null;
         value = classes.payload(value);
         if (typeof value !== "bigint" && typeof value !== "boolean")
           python("TypeError", type === null ? "__index__ returned a non-integer value" : "__index__ returned non-int (type " + type + ")");
@@ -3079,6 +3079,13 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         block(frame, task.body);
       }
       return null;
+    }
+    if (completion?.kind === "coroutine-origin-depth") {
+      if (value < -2147483648n || value > 2147483647n)
+        python("OverflowError", "Python int too large to convert to C int");
+      if (value < 0n) python("ValueError", "depth must be >= 0");
+      moduleContext.coroutineOriginDepth = Number(value);
+      return valueTask(null, site, completion.after);
     }
     if (completion?.kind === "index-key") return itemTask(completion.receiver, value, site, completion.after, completion.depth, completion.operation, completion.item);
     if (completion?.kind === "slice-index") {
@@ -4358,16 +4365,18 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             continue;
           }
           if (operation === "index") {
-            const sliceError = completion?.kind === "text-affix-bound" ?
-              "slice indices must be integers or None or have an __index__ method" : null;
+            const indexError = completion?.kind === "text-affix-bound" ?
+              "slice indices must be integers or None or have an __index__ method" :
+              completion?.kind === "coroutine-origin-depth" ?
+                "'" + classes.typeOf(value).name + "' object cannot be interpreted as an integer" : null;
             if (!userProtocol(value)) {
-              if (typeof value !== "bigint" && typeof value !== "boolean") python("TypeError", sliceError ?? "An integer index is required");
+              if (typeof value !== "bigint" && typeof value !== "boolean") python("TypeError", indexError ?? "An integer index is required");
               task = deliver(typeof value === "boolean" ? values.int(BigInt(value)) : value, completion, site); continue;
             }
             charge(1);
             if (++depth > maxDepth) python("RecursionError", "maximum implicit index dispatch depth exceeded");
             const plan = classes.special(value, "__index__");
-            if (!plan) python("TypeError", sliceError ?? "Instance has no integer-index type slot");
+            if (!plan) python("TypeError", indexError ?? "Instance has no integer-index type slot");
             const finish = continuation("index-result", {receiver: value, after: completion});
             if (plan.kind === "value") task = callTask(plan.value, [], [], [], site, finish, depth);
             else task = callTask(plan.callable, plan.args, [], [], site,
@@ -5600,6 +5609,25 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             const receiver = args[0];
             task = callTask(receiver.annotator, [], [], [], site,
               continuation("function-annotation-result", {receiver, after: completion}), depth);
+            continue;
+          }
+          if (callable.name === "get_coroutine_origin_tracking_depth") {
+            if (keywords.length) python("TypeError", "sys.get_coroutine_origin_tracking_depth() takes no keyword arguments");
+            if (args.length) python("TypeError", "sys.get_coroutine_origin_tracking_depth() takes no arguments (" + args.length + " given)");
+            task = valueTask(values.int(BigInt(moduleContext.coroutineOriginDepth)), site, completion); continue;
+          }
+          if (callable.name === "set_coroutine_origin_tracking_depth") {
+            const count = args.length + keywords.length;
+            const label = "set_coroutine_origin_tracking_depth() ";
+            if (keywords.length > 1) python("TypeError", label + "takes at most 1 keyword argument (" + keywords.length + " given)");
+            if (count > 1) python("TypeError", label + "takes at most 1 argument (" + count + " given)");
+            if (!args.length && keywords[0] !== "depth")
+              python("TypeError", label + "missing required argument 'depth' (pos 1)");
+            const item = args.length ? args[0] : keywordValues[0], payload = classes.payload(item);
+            const after = continuation("coroutine-origin-depth", {after: completion});
+            if (typeof payload === "bigint" || typeof payload === "boolean")
+              task = deliver(typeof payload === "boolean" ? values.int(BigInt(payload)) : payload, after, site);
+            else task = unaryTask("index", item, site, after, depth);
             continue;
           }
           if (callable.name === "_annotationlib_globals") {
