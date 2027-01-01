@@ -3308,8 +3308,8 @@
     {
       "id": "bytearray",
       "status": "partial",
-      "scope": "Finite binary construction, ASCII literals, indexing/slicing/iteration/membership, scalar bytearray writes, strict UTF-8/ASCII/Latin-1 conversion and binary repr/str. Runtime strict ASCII/UTF-8 decoder failures expose native fields/args, exact spans/reasons and immutable snapshots (LA-41–LA-43).",
-      "gaps": "Broader methods/codecs, non-strict errors, bytes user length hints and bytearray resizing remain deferred. CPython one-byte bytes-cache identity for runtime decoder snapshots remains a named #117 qualification.",
+      "scope": "Finite binary construction, ASCII literals, indexing/slicing/iteration/membership, scalar bytearray writes, strict UTF-8/ASCII/Latin-1 conversion and binary repr/str. Runtime strict ASCII/UTF-8 decoder failures expose native fields/args, exact spans/reasons and immutable snapshots (LA-41–LA-43). Bytearray append, pop, clear and reverse preserve owned buffer export behavior.",
+      "gaps": "Broader methods/codecs, non-strict errors, bytes user length hints and additional bytearray resizing remain deferred. CPython one-byte bytes-cache identity for runtime decoder snapshots remains a named #117 qualification.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -3323,7 +3323,8 @@
       ],
       "evidence": [
         "tests/fixtures/interpreter/value-families.json:bytes-utf8",
-        "tests/fixtures/interpreter/value-families.json:bytes-index-protocol"
+        "tests/fixtures/interpreter/value-families.json:bytes-index-protocol",
+        "tests/fixtures/interpreter/value-families.json:bytearray-composed-installed-report"
       ]
     },
     {
