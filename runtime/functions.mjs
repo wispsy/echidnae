@@ -1,6 +1,6 @@
 import {ARITHMETIC_SLOTS, NATIVE_PROTOCOL_KEYS, ORDERING_SLOTS} from "./class-policy.mjs";
 import {verifyFunctions} from "./function-bytecode.mjs";
-import {GeneratorValue, CoroutineValue, AnextAwaitableValue, SuspendedFunctionValue, FrameValue, FrameLocalsValue, Cell, Environment, environmentCell, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_GROUP_TYPES, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, ProtocolIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
+import {GeneratorValue, CoroutineValue, AnextAwaitableValue, AsyncGeneratorValue, AsyncGeneratorAwaitableValue, SuspendedFunctionValue, FrameValue, FrameLocalsValue, Cell, Environment, environmentCell, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_GROUP_TYPES, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, ProtocolIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
 import {ClassRuntime, CONTAINER_METHODS, CONTAINER_METHOD_NAMES} from "./class-values.mjs";
 import {ValueRuntime, valueLayout, IteratorValue, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, GENERIC_ALIAS_ORIGINS, TEMPLATE_TYPE_NAMES, diagnosticStringRepr, syntaxLocationSuffix} from "./values.mjs";
 import {MemoryArena} from "./memory.mjs";
@@ -683,7 +683,12 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     frame.leave(); frame.leave = null; state.frames.pop();
     return completion;
   };
-  const yieldGenerator = value => {
+  const finishAsyncStep = completion => {
+    completion.receiver.status = "closed";
+    completion.receiver.generator.runningAsync = false;
+    return completion.after;
+  };
+  const yieldGenerator = (value, asyncItem = false) => {
     const frame = state.frames.at(-1);
     if (!frame.generator) hard("BYTECODE", "BytecodeError", "Yield requires a generator frame.");
     state.temporaries.push(value);
@@ -691,11 +696,19 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     frame.suspensionSite = task.type === "delegate" ? task.site : {function: frame.fn.name, location: state.current.location};
     const mode = frame.generatorMode, site = frame.callsite;
     const completion = leaveGenerator(frame, "suspended");
+    if (completion?.kind === "async-generator-step") {
+      if (!asyncItem && mode !== "close") { dispatch(deliver(value, completion.after, site)); return; }
+      const after = finishAsyncStep(completion);
+      state.current = {...site, instruction: frame.returnInstruction};
+      const closing = completion.directClose || completion.receiver.closing;
+      dispatch(unaryTask(closing ? "async-generator-ignored-close" : "async-generator-item", value, site, after));
+      return;
+    }
     if (mode === "close") python("RuntimeError", (frame.generator instanceof CoroutineValue ? "coroutine" : "generator") + " ignored GeneratorExit");
     dispatch(deliver(value, completion, site));
   };
   const delegateMethod = (iterator, name) => {
-    if (iterator instanceof GeneratorValue || iterator instanceof AnextAwaitableValue)
+    if (iterator instanceof GeneratorValue || iterator instanceof AnextAwaitableValue || iterator instanceof AsyncGeneratorAwaitableValue)
       return {kind: "value", value: allocate(ValueMethod, iterator, name)};
     if (userProtocol(iterator)) return classes.read(iterator, name);
     python("AttributeError", "Delegate has no attribute '" + name + "'");
@@ -776,7 +789,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     const defaulted = value instanceof AnextAwaitableValue ? innermostAnext(value) : null;
     if (defaulted !== null) value = defaulted.awaitable;
     frame.tasks.push({type: "delegate", iterator: null, site, after, defaulted});
-    if (value instanceof CoroutineValue) {
+    if (value instanceof CoroutineValue || value instanceof AsyncGeneratorAwaitableValue) {
       delegateResult("delegate-iter", value, site);
       return;
     }
@@ -811,7 +824,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
         receiver: generator, type: value, after: completion,
       }));
     }
-    const coroutine = generator instanceof CoroutineValue, kind = coroutine ? "coroutine" : "generator";
+    const coroutine = generator instanceof CoroutineValue, kind = coroutine ? "coroutine" : generator instanceof AsyncGeneratorValue ? "async generator" : "generator";
     if (generator.status === "running") python("ValueError", kind + " already executing");
     if (mode === "throw" && !delegatedClassThrow) {
       if (value instanceof BuiltinValue && Object.hasOwn(EXCEPTIONS, value.name)) value = allocate(ExceptionValue, value.name, [], "");
@@ -824,7 +837,11 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       if (fresh && mode === "throw") addTrace(value, definitionSite(generator));
       if (generator.reflector) { generator.reflector.raw.active = false; generator.reflector.back = null; generator.reflector = null; }
       generator.status = "closed"; generator.callable = null; generator.closure = null; generator.bindings.clear();
-      if (mode === "close") { dispatch(deliver(null, completion, site)); return; }
+      if (mode === "close") {
+        if (completion?.kind === "async-generator-step") dispatch(unaryTask("async-generator-closed", null, site, finishAsyncStep(completion)));
+        else dispatch(deliver(null, completion, site));
+        return;
+      }
       if (mode === "throw") { addTrace(value, site); throw new Raised(value); }
       python("StopIteration", "");
     }
@@ -1072,11 +1089,16 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
         frame.active = false; if (frame.reflector) frame.reflector.back = null;
         generator.reflector = null;
         generator.status = "closed"; generator.frame = null; generator.callable = null; generator.closure = null; generator.bindings.clear();
+        const asyncStep = frame.completion?.kind === "async-generator-step" ? frame.completion : null;
+        if (asyncStep) frame.completion = finishAsyncStep(asyncStep);
+        const closing = asyncStep?.receiver.closing || asyncStep?.directClose;
         // The comprehension is inline in the source coroutine. Its return is
         // internal, while a user StopIteration must reach the source caller.
-        if (signal.kind === "raise" && !frame.completion?.inline && isException(returned, "StopIteration")) {
+        if (signal.kind === "raise" && !frame.completion?.inline &&
+            (isException(returned, "StopIteration") || asyncStep && isException(returned, "StopAsyncIteration"))) {
           const original = returned;
-          returned = exception("RuntimeError", (generator instanceof CoroutineValue ? "coroutine" : "generator") + " raised StopIteration");
+          const kind = asyncStep ? "async generator" : generator instanceof CoroutineValue ? "coroutine" : "generator";
+          returned = exception("RuntimeError", kind + " raised " + (isException(original, "StopAsyncIteration") ? "StopAsyncIteration" : "StopIteration"));
           mutate(returned, () => {
             const before = [returned.context, returned.cause, returned.suppressContext];
             returned.context = original; returned.cause = original; returned.suppressContext = true;
@@ -1084,7 +1106,16 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
           });
           signal = {kind: "raise", value: returned};
         }
-        if (signal.kind !== "raise" && mode !== "close" && frame.completion?.inline) {
+        if (asyncStep) {
+          if (signal.kind !== "raise" || closing && isException(returned, "GeneratorExit")) {
+            if (asyncStep.directClose) {
+              returned = null; signal = {kind: "return", value: null};
+            } else {
+              returned = allocate(ExceptionValue, closing ? "StopIteration" : "StopAsyncIteration", [], "");
+              signal = {kind: "raise", value: returned};
+            }
+          }
+        } else if (signal.kind !== "raise" && mode !== "close" && frame.completion?.inline) {
           frame.completion = continuation("delegate-return", {receiver: frame.completion.receiver});
         } else if (signal.kind !== "raise" && mode !== "close") {
           returned = exception("StopIteration", "", returned === null ? [] : [returned]);
@@ -1374,7 +1405,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
           const pending = resolveClassBases({callable, bases, explicit, hasMeta, keywords, keywordValues}, summary(frame, cursor));
           if (pending) dispatch(pending);
         }
-      } else if (op === "yield") yieldGenerator(stack.pop());
+      } else if (op === "yield" || op === "async-yield") yieldGenerator(stack.pop(), op === "async-yield");
       else if (op === "await") startAwait(stack.pop(), summary(frame, cursor));
       else if (op === "yield-from") {
         const iterable = stack.pop(), site = summary(frame, cursor);

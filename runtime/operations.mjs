@@ -294,6 +294,7 @@ export function completion(kind, fields = {}) {
       if (record.serial !== null && (!Number.isSafeInteger(record.serial) || record.serial < 0)) throw new TypeError("Invalid dictionary comparison position.");
       break;
     case "anext-default": case "anext-direct": record = {kind, fallback: fields.fallback, after}; break;
+    case "async-generator-step": record = {kind, receiver: fields.receiver, directClose: fields.directClose === true, after}; break;
     case "anext-await-iterator": record = {kind, mode: fields.mode, argument: fields.argument, after}; break;
     case "delegate-next": case "delegate-close":
       record = {kind, receiver: fields.receiver, defaulted: fields.defaulted, inline: fields.inline === true, after}; break;
@@ -644,6 +645,7 @@ function visit(record) {
     case "dict-build": return [record.receiver, ...record.parts, ...completionRoots(record.after)];
     case "dict-pair": case "dict-value": case "dict-value-truth": return [record.left, record.right, record.value, ...completionRoots(record.after)];
     case "anext-default": case "anext-direct": return [record.fallback, ...completionRoots(record.after)];
+    case "async-generator-step": return [record.receiver, ...completionRoots(record.after)];
     case "anext-await-iterator": return [record.argument, ...completionRoots(record.after)];
     case "delegate-next": case "delegate-close":
       return record.defaulted ? [record.receiver, record.defaulted, ...completionRoots(record.after)] :
