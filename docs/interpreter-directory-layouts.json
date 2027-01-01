@@ -99,6 +99,11 @@
       "instance_case": "instance-RuntimeError"
     },
     {
+      "type": "StopAsyncIteration",
+      "type_case": "type-StopAsyncIteration",
+      "instance_case": "instance-StopAsyncIteration"
+    },
+    {
       "type": "StopIteration",
       "type_case": "type-StopIteration",
       "instance_case": "instance-StopIteration"

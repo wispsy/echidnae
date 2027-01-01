@@ -267,7 +267,7 @@ class Parser {
       if (this.at("def") || this.asyncDefinition()) return [this.definition()];
       if (this.at("class") && this.classes) return [this.classDefinition()];
       if (this.at("if")) return [this.branch()];
-      if (this.at("while") || this.at("for")) return [this.loop()];
+      if (this.at("while") || this.at("for") || this.classes && this.at("async") && this.peek(1).value === "for") return [this.loop()];
       if (this.at("try")) return [this.attempt()];
       if (this.classes && (this.at("with") || this.at("async") && this.peek(1).value === "with")) return [this.withStatement()];
       if (this.matchHeader()) return [this.matchStatement()];
@@ -954,7 +954,9 @@ class Parser {
     try { return body(); } finally { this.operandFields = before; }
   }
   loop() {
-    const start = this.take(), kind = start.value === "for" ? "For" : "While";
+    const asynchronous = !!this.eat("async"), start = asynchronous ? this.previous : this.peek();
+    const kind = this.take().value === "for" ? "For" : "While";
+    if (asynchronous && !this.coroutineBody) this.fail("'async for' outside async function", start);
     let test = null, target = null, iterable = null;
     if (kind === "For") {
       target = this.withoutOperandFields(() => this.expressionList(false, true)); this.target(target, false, false, "loop");
@@ -965,7 +967,7 @@ class Parser {
     this.loopDepth++; let body;
     try { body = this.suite(start); } finally { this.loopDepth--; }
     const otherwise = this.eat("else") ? this.suite(this.previous) : [];
-    return this.node(kind, start, {test, target, iterable, body, otherwise}, otherwise.at(-1) || body.at(-1));
+    return this.node(kind, start, {test, target, iterable, body, otherwise, ...(asynchronous ? {asynchronous} : {})}, otherwise.at(-1) || body.at(-1));
   }
   matchHeader() {
     if (!this.kind("name") || this.peek().value !== "match") return false;

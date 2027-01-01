@@ -25,6 +25,7 @@ def inventory():
         'method_descriptor': 'MethodDescriptorType', 'wrapper_descriptor': 'WrapperDescriptorType',
         'builtin_function_or_method': 'BuiltinFunctionType', 'generator': 'GeneratorType',
         'module': 'ModuleType', 'code': 'CodeType', 'frame': 'FrameType', 'cell': 'CellType', 'NoneType': 'NoneType',
+        'traceback': 'TracebackType',
         'NotImplementedType': 'NotImplementedType', 'ellipsis': 'EllipsisType', 'getset_descriptor': 'GetSetDescriptorType',
         'member_descriptor': 'MemberDescriptorType', 'classmethod_descriptor': 'ClassMethodDescriptorType',
     }.items():

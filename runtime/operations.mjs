@@ -366,7 +366,8 @@ export function completion(kind, fields = {}) {
     case "compare-result": case "ne-result": case "sequence-item": case "sequence-truth":
       record = {kind, left: fields.left, right: fields.right, operation: fields.operation, position: fields.position, depth: fields.depth, after};
       depthCheck(record.depth); comparisonCheck(record.operation, record.position); break;
-    case "for-iter": case "for-next": case "for-exhausted": record = {kind}; break;
+    case "for-iter": case "for-next": case "for-exhausted":
+    case "async-for-iter": case "async-for-await": case "async-for-item": record = {kind}; break;
     case "index-key": record = {kind, receiver: fields.receiver, key: fields.key, operation: itemOperation(fields.operation ?? "get"), item: fields.item ?? null, after, depth: fields.depth}; depthCheck(record.depth); break;
     case "slice-index":
       record = {kind, receiver: fields.receiver, parts: operands(fields.parts), position: fields.position, operation: itemOperation(fields.operation ?? "get"), item: fields.item ?? null, after, depth: fields.depth};
@@ -526,6 +527,7 @@ function visit(record) {
     case "module-entry": case "module-hook": return [record.receiver, record.key, ...completionRoots(record.after)];
     case "module-mutate": return [record.receiver, record.key, ...completionRoots(record.after)];
     case "class": case "condition": case "name-stored": case "discard": case "for-iter": case "for-next": case "for-exhausted": return [];
+    case "async-for-iter": case "async-for-await": case "async-for-item": return [];
     case "with-exit-bound": case "with-enter-bound": case "with-entered": case "with-exited": case "with-tested": case "with-await-enter": case "with-await-exit": return [];
     case "match-sequence-length": return [record.receiver];
     case "match-mapping-length": case "match-mapping-duplicate": return [];

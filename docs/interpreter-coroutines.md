@@ -30,8 +30,15 @@ sends resume an owned await iterator. A completed coroutine cannot resume.
 with `--target node` or `--target browser`, each with `--parked` for forced
 collection at execution boundaries.
 
-Async generators, async iteration, coroutine
-reflection, event-loop primitives, and host awaitables have separate gates.
+Owned async iterators can drive an `async for` loop through type-level
+`__aiter__` and `__anext__` lookup. The driver awaits each next result and
+ends the loop normally when that operation raises `StopAsyncIteration`.
+The reference cases cover target unpacking, break, continue, loop else,
+protocol errors for missing hooks and non-awaitable results, and a suspended
+next operation resumed or closed by its caller. Chained diagnostics from
+invalid custom await hooks, async generators and comprehensions, the async iteration builtins,
+event-loop primitives, coroutine reflection and host awaitables retain
+separate gates.
 
 Owned async context managers are also covered in `classes-source/1`.
 The driver resolves the exit method first, awaits entry and exit, and passes
