@@ -5026,7 +5026,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             task = valueTask(receiver.points.every(point => point < 128), site, completion);
             continue;
           }
-          const containerOwner = callable instanceof ValueMethod && CONTAINER_METHOD_NAMES.has(nativeName) ? values.typeName(classes.payload(callable.receiver)) : nativeOwner;
+          const boundContainer = callable instanceof ValueMethod && (nativeName === "append" ?
+            values.isBinary(callable.receiver) : CONTAINER_METHOD_NAMES.has(nativeName));
+          const containerOwner = boundContainer ? values.typeName(classes.payload(callable.receiver)) : nativeOwner;
           if (CONTAINER_METHODS[containerOwner]?.includes(nativeName)) {
             const original = callable instanceof ValueMethod ? callable.receiver : args[0];
             const receiver = classes.payload(original), rest = callable instanceof ValueMethod ? args : args.slice(1);

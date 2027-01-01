@@ -18,7 +18,8 @@ export const ASYNC_FUNCTION_METHODS = Object.freeze({
   coroutine: Object.freeze(["__await__", "send", "throw", "close"]),
   async_generator: Object.freeze(["__aiter__", "__anext__", "asend", "athrow", "aclose"]),
 });
-export const CONTAINER_METHOD_NAMES = new Set(Object.values(CONTAINER_METHODS).flat());
+// Append is resolved by the existing list and binary-specific paths.
+export const CONTAINER_METHOD_NAMES = new Set(Object.values(CONTAINER_METHODS).flat().filter(name => name !== "append"));
 export const CLASS_LIMITS = Object.freeze({bases: 16, mro: 64, attributes: 128, name: 256});
 const ABC_NATIVE_TYPES = Object.freeze({
   sequence: new Set(["list", "tuple", "range", "str", "bytes", "bytearray", "memoryview"]),
@@ -1825,7 +1826,8 @@ export class ClassRuntime {
     return null;
   }
   hasNativeProtocol(receiver, name) {
-    return (NATIVE_PROTOCOL_KEYS.includes(name) || CONTAINER_METHOD_NAMES.has(name) && CONTAINER_METHODS[this.values.typeName(this.payload(receiver))]?.includes(name)) && !this.isType(receiver) && !this.protocolObject(receiver) &&
+    return (NATIVE_PROTOCOL_KEYS.includes(name) || name === "append" && this.values.isBinary(receiver) && receiver.mutable ||
+      CONTAINER_METHOD_NAMES.has(name) && CONTAINER_METHODS[this.values.typeName(this.payload(receiver))]?.includes(name)) && !this.isType(receiver) && !this.protocolObject(receiver) &&
       !(receiver instanceof FunctionValue || receiver instanceof MethodWrapperValue || receiver instanceof SuperValue) && this.mro(this.typeOf(receiver)).some(base =>
         NATIVE_NAMESPACES[base.root ? "object" : base.name]?.some(entry => entry[0] === name));
   }

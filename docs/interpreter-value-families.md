@@ -100,7 +100,7 @@ or device-compatibility claim.
 
 Build the composed example with `python -m examples.interpreter_values`, adding
 `--core` for primitive keys. Remaining set methods/algebra callbacks, user bytes
-length hints, bytearray resizing, buffer slice mutation/casts/formats, non-strict
+length hints, additional bytearray resizing, buffer slice mutation/casts/formats, non-strict
 codecs and native buffers remain unfinished. INT-VALUES-01 stays open for these
 continuing APIs; generators, object/exception protocols, formatting and libraries
 retain their own established tasks.
@@ -110,3 +110,8 @@ arguments through LA-38–LA-43; see [the exception contract](interpreter-except
 Decoder snapshots preserve exact bytes content after mutable-input changes.
 The one-byte CPython bytes-cache identity difference is explicitly recorded
 under #117, outside successful differential counts.
+
+The installed npm and offline wheel checks exercise all four selected
+bytearray methods with live child views. The offline console also stops
+inside an index conversion that holds an export, then restarts and
+replays the resize guard.

@@ -1356,6 +1356,16 @@
         "core-source/1",
         "classes-source/1"
       ]
+    },
+    {
+      "id": "bytearray-composed-installed-report",
+      "stage": "V3",
+      "source": "data = bytearray(b'abcd')\nview = memoryview(data)\nchild = view[::2].toreadonly()\ndata.reverse()\nprint(data, list(child))\nview.release()\ntry:\n    data.append(33)\nexcept BufferError as error:\n    print(str(error))\nchild.release()\nprint(data.append(33), data.pop(1), data)\nprint(data.clear(), data)\n",
+      "stdout": "bytearray(b'dcba') [100, 98]\nExisting exports of data: object cannot be re-sized\nNone 99 bytearray(b'dba!')\nNone bytearray(b'')\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
     }
   ]
 }
