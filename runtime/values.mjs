@@ -2285,7 +2285,7 @@ export class ValueRuntime {
   remove(value, key) {
     if (value instanceof MemoryViewValue) { this.liveView(value); this.fail("TypeError", "cannot delete memory"); }
     if (value instanceof BinaryValue) {
-      if (!value.mutable) this.fail("TypeError", "'bytes' object does not support item deletion");
+      if (!value.mutable) this.fail("TypeError", "'bytes' object doesn't support item deletion");
       return this.deleteByte(value, key);
     }
     if (value instanceof ListValue) {

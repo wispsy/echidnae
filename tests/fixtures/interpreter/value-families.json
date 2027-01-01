@@ -1546,6 +1546,28 @@
       "stage": "V3",
       "source": "data = bytearray(b'abc')\nexports = []\ndef source(retain):\n    yield 88\n    if retain:\n        exports.append(memoryview(data))\n    yield 89\ntry:\n    data[1:2] = source(True)\nexcept BufferError:\n    print('guarded', bytes(exports[0]))\ndata[1:] = source(False)\nprint(bytes(exports[0]))\nexports[0].release()\ndata[:1] = source(False)\nprint(bytes(data))\n",
       "stdout": "guarded b'abc'\nb'aXY'\nb'XYXY'\n"
+    },
+    {
+      "id": "bytearray-delete-bounds-export-and-alias",
+      "stage": "V3",
+      "source": "data = bytearray(b'abcde')\nalias = data\ndel data[True]\ndel data[-1]\nprint(alias, alias is data)\nview = memoryview(alias)\nfor index in (0, -1, -20, 2**65, 'bad', None):\n    try:\n        del data[index]\n    except (BufferError, IndexError, TypeError) as error:\n        print(str(error), bytes(view))\nview.release()\ndel data[-3]\nprint(alias)\nliteral = b'x'\ntry:\n    del literal[0]\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "bytearray(b'acd') True\nExisting exports of data: object cannot be re-sized b'acd'\nExisting exports of data: object cannot be re-sized b'acd'\nbytearray index out of range b'acd'\ncannot fit 'int' into an index-sized integer b'acd'\nbytearray indices must be integers or slices, not str b'acd'\nbytearray indices must be integers or slices, not NoneType b'acd'\nbytearray(b'cd')\n'bytes' object doesn't support item deletion\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "bytearray-delete-owned-key-types",
+      "stage": "V2",
+      "source": "class Packet(bytearray):\n    def __delitem__(self, key):\n        print('override')\n        bytearray.__delitem__(self, key)\nclass Number(int):\n    def __index__(self):\n        raise AssertionError('integer subtype uses native payload')\nclass Missing:\n    pass\nclass NoIndex:\n    __index__ = None\nclass Bad:\n    def __index__(self):\n        return 'bad'\nclass Wide:\n    def __index__(self):\n        return 2**100\ndata = Packet(b'abcd')\ndel data[Number(1)]\nprint(data)\nfor key in (Missing(), NoIndex(), Bad(), Wide()):\n    try:\n        bytearray.__delitem__(data, key)\n    except (TypeError, IndexError) as error:\n        print(str(error), bytes(data))\n",
+      "stdout": "override\nPacket(b'acd')\nbytearray indices must be integers or slices, not Missing b'acd'\n'NoneType' object is not callable b'acd'\n__index__ returned non-int (type str) b'acd'\ncannot fit 'Wide' into an index-sized integer b'acd'\n"
+    },
+    {
+      "id": "bytearray-delete-installed-report",
+      "stage": "V3",
+      "source": "data = bytearray(b'abc')\nviews = []\nclass Key:\n    def __init__(self, hold):\n        self.hold = hold\n    def __index__(self):\n        data.append(88)\n        if self.hold:\n            views.append(memoryview(data))\n        return -2\ntry:\n    del data[Key(True)]\nexcept BufferError:\n    print('guarded', bytes(views[0]))\nviews[0].release()\ndel data[Key(False)]\nprint(bytes(data))\n",
+      "stdout": "guarded b'abcX'\nb'abcX'\n"
     }
   ]
 }

@@ -3476,7 +3476,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     }
     const byteMutation = operation !== "get" && values.isBinary(receiver);
     if (byteMutation && !receiver.mutable)
-      python("TypeError", "bytes object does not support item " + (operation === "delete" ? "deletion" : "assignment"));
+      python("TypeError", operation === "delete" ? "'bytes' object doesn't support item deletion" :
+        "bytes object does not support item assignment");
     state.temporaries.push(receiver, ...parts, ...(operation === "set" ? [item] : []));
     if (byteMutation && operation === "set") state.temporaries.push(...originalParts);
     if (!values.isSequence(receiver)) python("TypeError", "Slicing requires an adopted sequence");
@@ -4482,7 +4483,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           } else if (values.isSlice(key) && (operation === "get" ? values.isSequence(receiver) : values.isList(receiver) || values.isView(receiver) || values.isBinary(receiver))) {
             task = sliceTask(receiver, [key.start, key.stop, key.step], site, completion, depth, operation, item);
           } else if (operation === "delete" && values.isBinary(receiver) && userProtocol(key)) {
-            if (!receiver.mutable) python("TypeError", "'bytes' object does not support item deletion");
+            if (!receiver.mutable) python("TypeError", "'bytes' object doesn't support item deletion");
             const type = classes.typeOf(key);
             if (typeof classes.payload(key) !== "bigint" && !classes.hasSlot(type, "__index__"))
               python("TypeError", "bytearray indices must be integers or slices, not " + type.name);

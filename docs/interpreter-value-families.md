@@ -60,7 +60,8 @@ observe the reordered bytes through the existing owner.
 zero, and leaves equal-length buffers accessible through live exports.
 `insert(index, item, /)` clamps the position after both owned conversions.
 `remove(item, /)` removes the first matching byte. The shared export
-guard runs after conversion and lookup succeed.
+guard runs after conversion and lookup succeed. Scalar deletion uses the same
+guard after signed index conversion and bounds checking.
 `copy()` returns independent mutable storage. `extend(source, /)`
 accepts owned binary values, contiguous logical views, and adopted iterables
 of byte integers, including class iteration and indexed fallback in
@@ -119,7 +120,7 @@ or device-compatibility claim.
 
 Build the composed example with `python -m examples.interpreter_values`, adding
 `--core` for primitive keys. Remaining set methods/algebra callbacks, user bytes
-length hints, scalar bytearray deletion, memoryview slice mutation/casts/formats, non-strict
+length hints, memoryview slice mutation/casts/formats, non-strict
 codecs and native buffers remain unfinished. INT-VALUES-01 stays open for these
 continuing APIs; generators, object/exception protocols, formatting and libraries
 retain their own established tasks.
