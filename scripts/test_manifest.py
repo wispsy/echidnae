@@ -280,6 +280,8 @@ def checks(costs_path=None):
         '--containers', '--report', 'build/containers-browser-report.json', seconds=20)
     add('bytearray-mutations-browser', 'browser-integration', 'python', 'scripts/object_integration_browser_smoke.py',
         '--bytearray-mutations', '--report', 'build/bytearray-mutations-browser-report.json', seconds=20)
+    add('set-mutations-browser', 'browser-integration', 'python', 'scripts/object_integration_browser_smoke.py',
+        '--set-mutations', '--report', 'build/set-mutations-browser-report.json', seconds=20)
     add('exceptions-browser', 'browser-integration', 'python', 'scripts/object_integration_browser_smoke.py',
         '--exceptions', '--report', 'build/exceptions-browser-report.json', seconds=20)
     add('syntax-errors-browser', 'browser-integration', 'python', 'scripts/object_integration_browser_smoke.py',

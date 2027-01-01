@@ -222,6 +222,7 @@ export class ValueRuntime {
     this.nanIds = new WeakMap(); this.nextNan = 1;
     this.identityIds = new WeakMap(); this.nextIdentity = 1n;
     this.integerIdentityIds = new Map();
+    this.borrowedViews = new WeakSet();
   }
   make(bytes, children, create) { return this.memory ? this.memory.allocate(bytes, children, create) : create(); }
   resize(value, bytes, children) { this.memory?.resize(value, bytes, children); }
@@ -796,6 +797,7 @@ export class ValueRuntime {
   }
   isBinary(value) { return value instanceof BinaryValue; }
   isView(value) { return value instanceof MemoryViewValue; }
+  supportsContiguousExport(value) { return !value.released && (value.length === 1 || value.stride === 1n); }
   liveView(value) { if (value.released) this.fail("ValueError", "operation forbidden on released memoryview object"); }
   checkBufferResize(owner) {
     if (this.memory?.liveValues(MemoryViewValue).some(view => !view.released && view.owner === owner)) this.fail("BufferError", "Existing exports of data: object cannot be re-sized");
@@ -816,14 +818,22 @@ export class ValueRuntime {
       const view = new MemoryViewValue(owner, offset, stride, length, readonly); if (sourceObject) view.sourceObject = sourceObject; return view;
     });
   }
+  borrowView(value) {
+    if (!(value instanceof MemoryViewValue)) return this.view(value);
+    this.liveView(value);
+    // The transient export roots the source view across owned slice-bound callbacks.
+    const borrow = this.viewValue(value.owner, value.offset, value.stride, value.length, value.readonly, value);
+    this.borrowedViews.add(value);
+    return borrow;
+  }
   viewItems(value) {
     this.liveView(value); const items = [];
     for (let index = 0; index < value.length; index++) { this.charge(1); items.push(value.owner.items[Number(value.offset + value.stride * BigInt(index))]); }
     return items;
   }
   viewMethod(name) {
-    if (["release", "tobytes", "tolist", "toreadonly"].includes(name)) return true;
-    if (["cast", "hex", "count", "index", "__enter__", "__exit__"].includes(name))
+    if (["release", "tobytes", "tolist", "toreadonly", "__enter__", "__exit__"].includes(name)) return true;
+    if (["cast", "hex", "count", "index"].includes(name))
       this.fail("UnsupportedOperationError", "This buffer-view API requires a later value stage.", "UNSUPPORTED");
     return false;
   }
@@ -842,6 +852,11 @@ export class ValueRuntime {
   }
   releaseView(value) {
     if (value.released) return null;
+    if (this.borrowedViews.has(value)) {
+      const exports = this.memory?.liveValues(MemoryViewValue).filter(view => !view.released && view.sourceObject === value).length ?? 0;
+      if (exports) this.fail("BufferError", "memoryview has " + exports + " exported buffer" + (exports === 1 ? "" : "s"));
+      this.borrowedViews.delete(value);
+    }
     this.charge(1); this.resize(value, 112, []); value.owner = null; if (value.sourceObject) value.sourceObject = null; value.released = true; return null;
   }
   binaryValue(items, mutable = false) {
@@ -879,6 +894,16 @@ export class ValueRuntime {
     if (index < 0n) index += BigInt(length);
     if (index < 0n || index >= BigInt(length)) this.fail("IndexError", "pop index out of range");
     return this.removeByteAt(value, Number(index), true);
+  }
+  deleteByte(value, key, keyType = null) {
+    const index = integer(key);
+    if (typeof index !== "bigint")
+      this.fail("TypeError", "bytearray indices must be integers or slices, not " + (keyType ?? this.typeName(key)));
+    if (index < -(1n << 63n) || index >= 1n << 63n)
+      this.fail("IndexError", "cannot fit '" + (keyType ?? this.typeName(key)) + "' into an index-sized integer");
+    const length = BigInt(value.items.length), offset = index < 0n ? index + length : index;
+    if (offset < 0n || offset >= length) this.fail("IndexError", "bytearray index out of range");
+    return this.removeByteAt(value, Number(offset), false);
   }
   removeByte(value, item) {
     const byte = this.byte(item);
@@ -932,6 +957,36 @@ export class ValueRuntime {
     this.resize(value, 64 + start + count, []);
     for (let index = 0; index < count; index++) value.items[start + index] = items[offset + index];
     return null;
+  }
+  concatBytesInPlace(value, source, valueType = "bytearray", sourceType = null) {
+    // The operand's temporary buffer export blocks resizing when it is also the receiver.
+    if (source === value && source.items.length)
+      this.fail("BufferError", "Existing exports of data: object cannot be re-sized");
+    if (source instanceof BinaryValue) this.extendBytes(value, source.items);
+    else if (source instanceof MemoryViewValue && this.supportsContiguousExport(source))
+      this.extendBytes(value, source.owner.items, Number(source.offset), source.length);
+    else this.fail("TypeError", "can't concat " + (sourceType ?? this.typeName(source)) + " to " + valueType);
+    return value;
+  }
+  repeatBytesInPlace(value, key, keyType = null) {
+    const count = integer(key);
+    if (typeof count !== "bigint")
+      this.fail("TypeError", "'" + (keyType ?? this.typeName(key)) + "' object cannot be interpreted as an integer");
+    if (count < -(1n << 63n) || count >= 1n << 63n)
+      this.fail("OverflowError", "cannot fit '" + (keyType ?? this.typeName(key)) + "' into an index-sized integer");
+    const previous = value.items.length, length = count <= 0n ? 0n : BigInt(previous) * count;
+    if (length === BigInt(previous)) return value;
+    if (length === 0n) {
+      this.resizeBytes(value, 0n);
+      return value;
+    }
+    this.checkBufferResize(value);
+    this.limit(length <= BigInt(VALUE_LIMITS.text), "Binary length budget exceeded.");
+    const next = Number(length);
+    this.charge(next - previous);
+    this.resize(value, 64 + next, []);
+    for (let index = previous; index < next; index++) value.items[index] = value.items[index % previous];
+    return value;
   }
   reverseBytes(value) {
     this.charge(value.items.length + 1);
@@ -1366,11 +1421,12 @@ export class ValueRuntime {
     }
     return null;
   }
-  checkConstructionHint(value) {
+  checkConstructionHint(value, bytearray = false) {
     const range = value instanceof IteratorValue && value.value instanceof RangeValue ? value.value : value;
     if (!(range instanceof RangeValue)) return;
     const length = value instanceof IteratorValue ? value.exhausted ? 0n : range.length - value.index : range.length;
-    if (length > 9223372036854775807n) this.fail("OverflowError", "Python int too large to convert to length hint");
+    if (length > 9223372036854775807n)
+      this.fail("OverflowError", "Python int too large to convert to " + (bytearray ? "C ssize_t" : "length hint"));
   }
   emptyConstructionHint(value) {
     if (value instanceof IteratorValue) {
@@ -1487,9 +1543,9 @@ export class ValueRuntime {
   }
   setLookupKey(value) { return value instanceof SetValue && !value.frozen ? this.newSet(true, value.storage) : value; }
   setMethod(value, name) {
-    if (name === "copy" || !value.frozen && ["add", "discard", "remove", "clear"].includes(name)) return;
-    if (["update", "union", "intersection", "difference", "symmetric_difference", "intersection_update", "difference_update",
-        "symmetric_difference_update", "issubset", "issuperset", "isdisjoint", "pop"].includes(name))
+    if (["copy", "union", "intersection", "isdisjoint", "issuperset", "issubset"].includes(name) || !value.frozen && ["add", "discard", "remove", "clear", "update", "intersection_update"].includes(name)) return;
+    if (["difference", "symmetric_difference", "difference_update",
+        "symmetric_difference_update", "pop"].includes(name))
       this.fail("UnsupportedOperationError", "This set method requires a later value stage.", "UNSUPPORTED");
     this.fail("AttributeError", "Set value has no attribute '" + name + "'");
   }
@@ -1505,6 +1561,16 @@ export class ValueRuntime {
     if (!value.storage.entries.length) return null;
     this.charge(value.storage.entries.length + 1); this.resize(value.storage, 96, []);
     value.storage.entries = []; value.storage.version++; return null;
+  }
+  replaceSetContents(receiver, result) {
+    const destination = receiver.storage, source = result.storage;
+    if (destination.entries.length === source.entries.length) {
+      this.charge(destination.entries.length + source.entries.length);
+      const existing = new Set(destination.entries.map(entry => entry.key));
+      if (source.entries.every(entry => existing.has(entry.key))) return null;
+    }
+    this.cloneDictionaryEntries(destination, source);
+    return null;
   }
   primitiveSet(value) {
     if (this.hasUserEquality(value)) this.fail("UnsupportedOperationError", "Set algebra and frozen hashing with user keys require a later value stage.", "UNSUPPORTED");
@@ -1557,8 +1623,10 @@ export class ValueRuntime {
   }
   inplace(operation, left, right) {
     this.charge(1);
-    if (left instanceof BinaryValue && left.mutable && ["add", "multiply"].includes(operation))
-      this.fail("UnsupportedOperationError", "Bytearray resizing requires a later value stage.", "UNSUPPORTED");
+    if (left instanceof BinaryValue && left.mutable) {
+      if (operation === "add") return this.concatBytesInPlace(left, right);
+      if (operation === "multiply") return this.repeatBytesInPlace(left, right);
+    }
     if (left instanceof SetValue && ["bit-or", "bit-and", "bit-xor", "subtract"].includes(operation))
       return this.setAlgebra(operation, left, right, !left.frozen);
     if (!(left instanceof ListValue)) return this.binary(operation, left, right);
@@ -2004,7 +2072,8 @@ export class ValueRuntime {
       }
       return this.hashResult(BigInt.asIntN(64, hash ^ BigInt(parts.length)));
     }
-    if (value instanceof ListValue || value instanceof DictValue) this.fail("TypeError", "unhashable mutable value");
+    if (value instanceof ListValue || value instanceof DictValue)
+      this.fail("TypeError", "unhashable type: '" + this.typeName(value) + "'");
     if (value instanceof InstanceValue || value instanceof PropertyAccessorValue)
       this.fail("UnsupportedOperationError", "This hash value family requires its separate protocol stage.", "UNSUPPORTED");
     return this.identityHash(value);
@@ -2273,7 +2342,10 @@ export class ValueRuntime {
   markListGrowth(value) { if (value.sortMutated === false) value.sortMutated = true; }
   remove(value, key) {
     if (value instanceof MemoryViewValue) { this.liveView(value); this.fail("TypeError", "cannot delete memory"); }
-    if (value instanceof BinaryValue && value.mutable) this.fail("UnsupportedOperationError", "Bytearray deletion requires a later value stage.", "UNSUPPORTED");
+    if (value instanceof BinaryValue) {
+      if (!value.mutable) this.fail("TypeError", "'bytes' object doesn't support item deletion");
+      return this.deleteByte(value, key);
+    }
     if (value instanceof ListValue) {
       key = integer(key);
       if (typeof key !== "bigint") this.fail("TypeError", "List indices must be integers.");
@@ -2304,6 +2376,24 @@ export class ValueRuntime {
     start = normalize(start, positive ? 0n : length - 1n);
     stop = normalize(stop, positive ? length : -1n);
     return {start, stop, step, positive};
+  }
+  mutateViewSlice(value, parts, source) {
+    this.liveView(value);
+    const {start, stop, step, positive} = this.sliceBounds(BigInt(value.length), ...parts);
+    const distance = positive ? stop - start : start - stop;
+    const count = distance <= 0n ? 0 : Number((distance - 1n) / (positive ? step : -step) + 1n);
+    if (count !== source.length)
+      this.fail("ValueError", "memoryview assignment: lvalue and rvalue have different structures");
+    const replacement = this.viewItems(source);
+    this.charge(count);
+    this.releaseView(source);
+    let position = value.offset + start * value.stride;
+    const stride = step * value.stride;
+    for (const item of replacement) {
+      value.owner.items[Number(position)] = item;
+      position += stride;
+    }
+    return null;
   }
   mutateByteSlice(value, parts, replacement) {
     const previous = value.items.length;
