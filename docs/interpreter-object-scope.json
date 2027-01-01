@@ -1138,12 +1138,6 @@
       "boundary": "Table rendering uses ASCII boolean text case conversion."
     },
     {
-      "path": "runtime/class-values.mjs",
-      "site": "this.fail(\"UnsupportedOperationError\", \"This async generator operation requires a separate stage.\", \"UNSUPPORTED\");",
-      "owner": "#34",
-      "boundary": "Async generator reflection remains separate."
-    },
-    {
       "path": "runtime/operation-runtime.mjs",
       "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Async generator athrow requires one exception argument.\");",
       "owner": "#34",
