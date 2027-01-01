@@ -220,6 +220,12 @@
       "boundary": "Native memoryview entry and release on exit have a separate contract."
     },
     {
+      "path": "runtime/operation-runtime.mjs",
+      "site": "else hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"This bytearray extension requires a later iterable stage.\");",
+      "owner": "#117",
+      "boundary": "Bytearray extension accepts owned binary values, contiguous logical views, and exact lists or tuples. General iterable extension retains its own contract."
+    },
+    {
       "path": "runtime/class-values.mjs",
       "site": "if ([\"tb_frame\", \"tb_lasti\", \"tb_lineno\"].includes(name)) this.fail(\"UnsupportedOperationError\", \"Traceback frames without source and CPython instruction offsets remain under #124.\", \"UNSUPPORTED\");",
       "owner": "#124",
