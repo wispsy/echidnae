@@ -711,7 +711,8 @@ selected children. `split` and `subgroup` match one exception type or a flat
 tuple, preserving leaf order and identity. An already-matching group is reused.
 New partitions preserve traceback, cause and context identity and copy list
 or tuple notes into independent lists. The partition walk shares the execution
-work and depth budgets.
+work and depth budgets. Packed npm and the installed offline console replay
+these cases, including a stop while both partitions are live and a restart.
 
 Subclass construction, other child and note sequences, predicate callbacks,
 `except*` and representation after malformed args replacement remain under #124.
