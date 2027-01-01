@@ -3308,8 +3308,8 @@
     {
       "id": "bytearray",
       "status": "partial",
-      "scope": "Finite binary construction, ASCII literals, indexing/slicing/iteration/membership, scalar bytearray writes, strict UTF-8/ASCII/Latin-1 conversion and binary repr/str. Runtime strict ASCII/UTF-8 decoder failures expose native fields/args, exact spans/reasons and immutable snapshots (LA-41–LA-43). Bytearray append, pop, clear, reverse, resize, insert, remove, copy and extend from adopted iterables preserve owned buffer export behavior. Native bytearray display preserves subclass names. Classes-source supports bounded slice assignment and deletion with owned binary values, logical views, and exact lists and tuples.",
-      "gaps": "Broader methods/codecs, non-strict errors, bytes user length hints and general bytearray slice-assignment iterables remain deferred. CPython one-byte bytes-cache identity for runtime decoder snapshots remains a named #117 qualification.",
+      "scope": "Finite binary construction, ASCII literals, indexing/slicing/iteration/membership, scalar bytearray writes, strict UTF-8/ASCII/Latin-1 conversion and binary repr/str. Runtime strict ASCII/UTF-8 decoder failures expose native fields/args, exact spans/reasons and immutable snapshots (LA-41–LA-43). Bytearray append, pop, clear, reverse, resize, insert, remove, copy, extension from adopted iterables, and in-place concatenation and repetition preserve owned buffer export behavior. Native bytearray display preserves subclass names. Scalar deletion supports owned indices. Classes-source supports bounded slice assignment and deletion with owned binary values, logical views, and adopted iterables.",
+      "gaps": "Broader methods/codecs, non-strict errors and bytes user length hints remain deferred. CPython one-byte bytes-cache identity for runtime decoder snapshots remains a named #117 qualification.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -3329,7 +3329,10 @@
         "tests/fixtures/interpreter/value-families.json:bytearray-copy-live-export-and-independent-storage",
         "tests/fixtures/interpreter/value-families.json:bytearray-extend-view-and-export-guards",
         "tests/fixtures/interpreter/value-families.json:bytearray-extend-general-installed-report",
-        "tests/fixtures/interpreter/value-families.json:bytearray-slice-installed-report"
+        "tests/fixtures/interpreter/value-families.json:bytearray-slice-installed-report",
+        "tests/fixtures/interpreter/value-families.json:bytearray-slice-general-installed-report",
+        "tests/fixtures/interpreter/value-families.json:bytearray-delete-installed-report",
+        "tests/fixtures/interpreter/value-families.json:bytearray-inplace-installed-report"
       ]
     },
     {
@@ -4613,7 +4616,7 @@
     {
       "id": "frozenset",
       "status": "partial",
-      "scope": "Zero/one positional iterable construction, set displays, membership/equality/iteration, finite methods and primitive algebra; owned iterator/hash/equality callbacks in classes-source/1.",
+      "scope": "Zero/one positional iterable construction, set displays, membership/equality/iteration, variadic union and intersection, disjointness, subset and superset checks, other finite methods and primitive algebra; owned iterator/hash/equality callbacks in classes-source/1.",
       "gaps": "Broader methods, set-algebra callbacks, recursive user-key frozen hashing and comprehensions remain deferred.",
       "reference_version": "3.14.7",
       "targets": [
@@ -4627,6 +4630,10 @@
         "builtin-frozenset"
       ],
       "evidence": [
+        "tests/fixtures/interpreter/value-families.json:set-intersection-installed-report",
+        "tests/fixtures/interpreter/value-families.json:set-containment-installed-report",
+        "tests/fixtures/interpreter/value-families.json:set-isdisjoint-installed-report",
+        "tests/fixtures/interpreter/value-families.json:set-union-installed-report",
         "tests/fixtures/interpreter/value-families.json:set-display",
         "tests/fixtures/interpreter/value-families.json:set-owned-callbacks"
       ]
@@ -5053,8 +5060,8 @@
     {
       "id": "memoryview",
       "status": "partial",
-      "scope": "One-dimensional unsigned-byte views over owned bytes/bytearray, strided aliases, scalar writes, readonly/cached hashing, release, finite metadata and conversion methods.",
-      "gaps": "Native buffers, other formats/dimensions/casts, slice mutation, context management and overflowing nested strides remain deferred.",
+      "scope": "One-dimensional unsigned-byte views over owned bytes/bytearray, strided aliases, scalar writes and fixed-width slice assignment and synchronous contexts in classes-source, readonly/cached hashing, release, finite metadata and conversion methods.",
+      "gaps": "Native buffers, other formats/dimensions/casts, context management and overflowing nested strides remain deferred.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -5067,6 +5074,8 @@
         "builtin-memoryview"
       ],
       "evidence": [
+        "tests/fixtures/interpreter/value-families.json:view-context-installed-report",
+        "tests/fixtures/interpreter/value-families.json:view-slice-write-installed-report",
         "tests/fixtures/interpreter/value-families.json:view-alias",
         "tests/fixtures/interpreter/value-families.json:view-hash"
       ]
@@ -5437,7 +5446,7 @@
     {
       "id": "set",
       "status": "partial",
-      "scope": "Zero/one positional iterable construction, set displays, membership/equality/iteration, finite methods and primitive algebra; owned iterator/hash/equality callbacks in classes-source/1.",
+      "scope": "Zero/one positional iterable construction, set displays, membership/equality/iteration, variadic update, union, intersection and intersection update, disjointness, subset and superset checks, and other finite methods, and primitive algebra; owned iterator/hash/equality callbacks in classes-source/1.",
       "gaps": "Broader methods, set-algebra callbacks, recursive user-key frozen hashing and comprehensions remain deferred.",
       "reference_version": "3.14.7",
       "targets": [
@@ -5451,8 +5460,13 @@
         "builtin-set"
       ],
       "evidence": [
+        "tests/fixtures/interpreter/value-families.json:set-intersection-installed-report",
+        "tests/fixtures/interpreter/value-families.json:set-containment-installed-report",
+        "tests/fixtures/interpreter/value-families.json:set-isdisjoint-installed-report",
+        "tests/fixtures/interpreter/value-families.json:set-union-installed-report",
         "tests/fixtures/interpreter/value-families.json:set-display",
-        "tests/fixtures/interpreter/value-families.json:set-owned-callbacks"
+        "tests/fixtures/interpreter/value-families.json:set-owned-callbacks",
+        "tests/fixtures/interpreter/value-families.json:set-update-installed-report"
       ]
     },
     {

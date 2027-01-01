@@ -188,12 +188,6 @@
       "boundary": "Serialization/reduction library protocol."
     },
     {
-      "corpus": "tests/fixtures/interpreter/repetition.json",
-      "case": "bytearray-inplace-deferred",
-      "owner": "#117",
-      "boundary": "Bytearray resizing through in-place repetition."
-    },
-    {
       "corpus": "tests/fixtures/interpreter/sequence-directories.json",
       "case": "unread-range-reduction",
       "owner": "#126",
@@ -212,12 +206,6 @@
       "site": "if (!this.classes) this.unsupported(\"Structural patterns require classes-source/1.\", start);",
       "owner": "#121",
       "boundary": "Pattern admission is limited to classes-source/1. Adopted mapping subjects include dictionaries, dictionary subtypes, live native and owned mapping proxies, and optimized frame locals."
-    },
-    {
-      "path": "runtime/operation-runtime.mjs",
-      "site": "if (!asynchronous && values.isView(task.value)) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Native memoryview context methods remain under #117.\");",
-      "owner": "#117",
-      "boundary": "Native memoryview entry and release on exit have a separate contract."
     },
     {
       "path": "runtime/class-values.mjs",
@@ -500,12 +488,6 @@
       "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Structural source dictionary mutation during keyword expansion requires its restart stage.\");",
       "owner": "#116",
       "boundary": "Expanded sequence APIs, length-hint consumers and dictionary restart semantics."
-    },
-    {
-      "path": "runtime/operation-runtime.mjs",
-      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Buffer slice mutation requires a later value stage.\");",
-      "owner": "#117",
-      "boundary": "Expanded binary/buffer/set/codec value APIs."
     },
     {
       "path": "runtime/operation-runtime.mjs",
@@ -797,12 +779,6 @@
     },
     {
       "path": "runtime/values.mjs",
-      "site": "this.fail(\"UnsupportedOperationError\", \"Bytearray resizing requires a later value stage.\", \"UNSUPPORTED\");",
-      "owner": "#117",
-      "boundary": "Expanded binary/buffer/set/codec value APIs."
-    },
-    {
-      "path": "runtime/values.mjs",
       "site": "} else if (right instanceof IteratorValue || right instanceof ProtocolIteratorValue) this.fail(\"UnsupportedOperationError\", \"List += with an iterator is outside the source profile.\", \"UNSUPPORTED\");",
       "owner": "#116",
       "boundary": "Expanded sequence APIs, length-hint consumers and dictionary restart semantics."
@@ -860,12 +836,6 @@
       "site": "this.fail(\"UnsupportedOperationError\", \"Native namespace entries require their own layout contract.\", \"UNSUPPORTED\");",
       "owner": "table:native-apis",
       "boundary": "Adopted finite names execute through owned paths; unadopted names use the native field/API/slot owners."
-    },
-    {
-      "path": "runtime/values.mjs",
-      "site": "if (value instanceof BinaryValue && value.mutable) this.fail(\"UnsupportedOperationError\", \"Bytearray deletion requires a later value stage.\", \"UNSUPPORTED\");",
-      "owner": "#117",
-      "boundary": "Expanded binary/buffer/set/codec value APIs."
     },
     {
       "path": "runtime/values.mjs",
