@@ -195,6 +195,13 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                 f"        print('{marker}')\n        while True: pass\n        return 1",
                             )
                             stop_restart(sliced, busy, marker, '', 'bytearray-slice-offline-stop-restart')
+                            extended = next(case for case in selected_cases if case['id'] == 'bytearray-extend-general-installed-report')
+                            marker = 'bytearray extension with a staged byte'
+                            busy = extended['source'].replace(
+                                '    yield 89',
+                                f"    print('{marker}')\n    while True: pass\n    yield 89",
+                            )
+                            stop_restart(extended, busy, marker, '', 'bytearray-extend-offline-stop-restart')
                         if exception_groups:
                             predicate = next(case for case in selected_cases
                                              if case['id'] == 'native-group-predicate-later-callback')
