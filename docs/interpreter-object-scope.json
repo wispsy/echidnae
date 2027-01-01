@@ -1121,12 +1121,6 @@
     },
     {
       "path": "runtime/operation-runtime.mjs",
-      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Exception group subclass starred handlers require owned derivation.\");",
-      "owner": "#124",
-      "boundary": "Starred handlers use bounded native partitioning until clause selection and reraised projection can call subclass derive."
-    },
-    {
-      "path": "runtime/operation-runtime.mjs",
       "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Exception group construction currently requires an exact list or tuple of exceptions.\");",
       "owner": "#124",
       "boundary": "Native group constructors support exact list and tuple children. Sequence subtypes and callback-bearing sequence construction remain under the group API contract."
