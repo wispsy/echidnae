@@ -3033,6 +3033,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (completion.name === "list" && value !== true) values.markListGrowth(completion.result);
       return consumeNext(completion.name, completion.receiver, completion.result, site, completion.after, completion.depth);
     }
+    if (completion?.kind === "set-union-result") return valueTask(completion.receiver, site, completion.after);
     if (completion?.kind === "set-update-source") return setUpdateSources(value, completion.parts, completion.position, site, completion.after, completion.depth);
     if (completion?.kind === "set-update-hash")
       return dictionaryTask(completion.receiver, completion.key, site, completion.after, completion.depth, "set", null, value);
@@ -3608,6 +3609,13 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return consumeTask("set-update", source, site, next, depth, result);
     }
     return valueTask(null, site, after);
+  };
+  const namedSetMerge = (name, receiver, sources, keywords, site, after, depth) => {
+    if (keywords.length) python("TypeError", values.typeName(receiver) + "." + name + "() takes no keyword arguments");
+    if (name === "update") return setUpdateSources(receiver, sources, 0, site, after, depth);
+    const copy = values.copySet(receiver, false);
+    const result = receiver.frozen ? values.newSet(true, copy.storage) : copy;
+    return setUpdateSources(result, sources, 0, site, continuation("set-union-result", {receiver: result, after}), depth);
   };
   const viewSetCachedNext = (record, site) => {
     const {result, storage, position, size, depth, after} = record;
@@ -5022,9 +5030,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           const nativeOwner = callable.nativeOwner instanceof BuiltinValue ? callable.nativeOwner.name : callable.name.split(".")[0];
           const nativeName = callable.nativeKey ?? callable.name.slice(callable.name.indexOf(".") + 1);
-          if (nativeOwner === "set" && nativeName === "update") {
-            if (keywords.length) python("TypeError", "set.update() takes no keyword arguments");
-            task = setUpdateSources(classes.payload(args[0]), args.slice(1), 0, site, completion, depth); continue;
+          if (nativeOwner === "set" && ["update", "union"].includes(nativeName) || nativeOwner === "frozenset" && nativeName === "union") {
+            task = namedSetMerge(nativeName, classes.payload(args[0]), args.slice(1), keywords, site, completion, depth); continue;
           }
           if (nativeOwner === "math" && ["sqrt", "isfinite", "floor", "ceil"].includes(nativeName)) {
             const label = callable.name + "() ";
@@ -6376,9 +6383,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           if (callable instanceof ValueMethod && values.isSet(callable.receiver)) {
             const receiver = callable.receiver, name = callable.name;
-            if (name === "update") {
-              if (keywords.length) python("TypeError", "set.update() takes no keyword arguments");
-              task = setUpdateSources(receiver, args, 0, site, completion, depth); continue;
+            if (["update", "union"].includes(name)) {
+              task = namedSetMerge(name, receiver, args, keywords, site, completion, depth); continue;
             }
             if (keywords.length || args.length !== (["add", "discard", "remove"].includes(name) ? 1 : 0))
               python("TypeError", name + "() received invalid arguments");
