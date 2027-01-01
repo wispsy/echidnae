@@ -65,8 +65,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     unaryTask("async-for-await-failure", cause, site, continuation("async-for-await-failure", {awaitable, synthetic}));
   const driveAsyncGenerator = (step, mode, value, site, after) => {
     const generator = step.generator, directClose = mode === "close", fresh = step.status === "created";
-    if (directClose && step.status !== "running") { step.status = "closed"; return valueTask(null, site, after); }
-    if (step.status === "closed") python("RuntimeError", "cannot reuse already awaited " + (step.closing ? "aclose()/athrow()" : "__anext__()/asend()"));
+    if (step.status === "closed") {
+      if (directClose) return valueTask(null, site, after);
+      python("RuntimeError", "cannot reuse already awaited " + (step.closing ? "aclose()/athrow()" : "__anext__()/asend()"));
+    }
     if (fresh && generator.runningAsync) {
       step.status = "closed";
       python("RuntimeError", (step.closing ? "aclose" : "anext") + "(): asynchronous generator is already running");
@@ -74,6 +76,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (generator.status === "running") python("ValueError", "async generator already executing");
     if (generator.status === "closed") {
       step.status = "closed";
+      if (directClose) return valueTask(null, site, after);
       python(step.closing ? "StopIteration" : "StopAsyncIteration", "", []);
     }
     if (value !== null && fresh && step.closing) python("RuntimeError", "can't send non-None value to a just-started coroutine");

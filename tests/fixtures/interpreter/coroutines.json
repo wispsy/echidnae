@@ -18,7 +18,8 @@
     "LA606",
     "LA609",
     "LA612",
-    "LA615"
+    "LA615",
+    "LA618"
   ],
   "cases": [
     {
@@ -443,6 +444,12 @@
       "stage": "LA615",
       "source": "class Pause:\n    def __await__(self):\n        try:\n            return (yield 'need item')\n        finally:\n            print('await cleanup')\n\nasync def values():\n    try:\n        yield await Pause()\n    finally:\n        print('generator cleanup')\n\ngen = (item * 2 async for item in values())\nstep = anext(gen)\nprint(next(step))\ntry: step.send(6)\nexcept StopIteration as finished: print(finished.value)\ntry: next(anext(gen))\nexcept StopAsyncIteration: print('exhausted')\n",
       "stdout": "need item\nawait cleanup\n12\ngenerator cleanup\nexhausted\n"
+    },
+    {
+      "id": "async-generator-close-fresh-step",
+      "stage": "LA618",
+      "source": "class Pause:\n    def __await__(self):\n        return (yield 'await paused')\n\nasync def values():\n    print('body')\n    try:\n        yield 1\n        yield await Pause()\n    finally:\n        print('cleanup')\n\nfor started in [False, True]:\n    for closing in [False, True]:\n        gen = values()\n        if started:\n            try: next(anext(gen))\n            except StopIteration as e: print(e.value)\n        step = gen.aclose() if closing else gen.__anext__()\n        print('close', step.close(), step.close())\n        try: next(anext(gen))\n        except StopAsyncIteration: print('exhausted')\n        try: next(step)\n        except RuntimeError as e: print(str(e))\n\ngen = values()\ntry: next(anext(gen))\nexcept StopIteration as e: print(e.value)\npending = anext(gen)\nprint(next(pending))\nother = gen.aclose()\ntry: other.close()\nexcept RuntimeError as e: print(str(e))\ntry: pending.send(9)\nexcept StopIteration as e: print(e.value)\ntry: next(anext(gen))\nexcept StopAsyncIteration: print('exhausted')\ntry: next(other)\nexcept RuntimeError as e: print(str(e))\n",
+      "stdout": "close None None\nexhausted\ncannot reuse already awaited __anext__()/asend()\nclose None None\nexhausted\ncannot reuse already awaited aclose()/athrow()\nbody\n1\ncleanup\nclose None None\nexhausted\ncannot reuse already awaited __anext__()/asend()\nbody\n1\ncleanup\nclose None None\nexhausted\ncannot reuse already awaited aclose()/athrow()\nbody\n1\nawait paused\naclose(): asynchronous generator is already running\n9\ncleanup\nexhausted\ncannot reuse already awaited aclose()/athrow()\n"
     }
   ]
 }

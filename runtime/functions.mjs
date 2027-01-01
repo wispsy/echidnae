@@ -838,8 +838,10 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       if (generator.reflector) { generator.reflector.raw.active = false; generator.reflector.back = null; generator.reflector = null; }
       generator.status = "closed"; generator.callable = null; generator.closure = null; generator.bindings.clear();
       if (mode === "close") {
-        if (completion?.kind === "async-generator-step") dispatch(unaryTask("async-generator-closed", null, site, finishAsyncStep(completion)));
-        else dispatch(deliver(null, completion, site));
+        if (completion?.kind === "async-generator-step") {
+          const after = finishAsyncStep(completion);
+          dispatch(completion.directClose ? deliver(null, after, site) : unaryTask("async-generator-closed", null, site, after));
+        } else dispatch(deliver(null, completion, site));
         return;
       }
       if (mode === "throw") { addTrace(value, site); throw new Raised(value); }
