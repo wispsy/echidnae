@@ -208,6 +208,21 @@ group.subgroup(lambda error: False)
   closed(result.closed);
 });
 
+test('a detached group subclass retains its native children while its initializer is parked', async () => {
+  await lifetime(`
+class Group(ExceptionGroup):
+    def __init__(self, message, children):
+        children.clear()
+        print('entered')
+        print(self.exceptions[0].args[0])
+
+def build():
+    return Group('group', [ValueError('leaf')])
+
+print(type(build()) is Group)
+`, 'entered\nleaf\nTrue\n');
+});
+
 test('except-star syntax rejects mixed clauses and control transfers leaving its handler', () => {
   const control = "'break', 'continue' and 'return' cannot appear in an except* block";
   const invalid = [

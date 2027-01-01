@@ -731,5 +731,12 @@ raises of selected subgroups accumulate in handler order before the projected
 group. The partition and projection walks share the execution work and depth
 budgets. Packed npm and the offline wheel replay the adopted cases.
 
-Subclass construction and derivation, other child and note sequences, and
+Group subclasses retain their allocated type, including subclasses of
+`BaseExceptionGroup` whose children are all ordinary exceptions. Subclasses
+that inherit `Exception` reject children outside that hierarchy. Custom
+`__new__` and `__init__` run through the owned constructor path. The native
+message and child fields stay read-only. Group representations use the stored
+message and children when args contain a list or tuple of children.
+
+Subclass derivation during partitioning, other child and note sequences, and
 representation after malformed args replacement remain under #124.

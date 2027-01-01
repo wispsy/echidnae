@@ -360,7 +360,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     }
     return value;
   };
-  const makeExceptionGroup = (name, args, keywords) => {
+  const makeExceptionGroup = (name, args, keywords, subtype = null) => {
     if (args.length !== 2)
       python("TypeError", "BaseExceptionGroup.__new__() takes exactly 2 arguments (" + args.length + " given)");
     const [label, children] = args, rawLabel = classes.payload(label);
@@ -383,13 +383,17 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         python("ValueError", "Item " + index + " of second argument (exceptions) is not an exception");
       onlyOrdinary = onlyOrdinary && isException(item, "Exception");
     }
-    if (!onlyOrdinary && name === "ExceptionGroup") python("TypeError", "Cannot nest BaseExceptions in an ExceptionGroup");
-    const kind = onlyOrdinary ? "ExceptionGroup" : "BaseExceptionGroup";
+    if (!onlyOrdinary) {
+      if (subtype !== null && classes.subclass(subtype, classes.builtin("Exception")))
+        python("TypeError", "Cannot nest BaseExceptions in '" + subtype.name + "'");
+      if (name === "ExceptionGroup") python("TypeError", "Cannot nest BaseExceptions in an ExceptionGroup");
+    }
+    const kind = subtype === null ? onlyOrdinary ? "ExceptionGroup" : "BaseExceptionGroup" : name;
     if (keywords.length) python("TypeError", kind + "() takes no keyword arguments");
     const exceptions = tuple ? children : values.tuple(items);
     state.temporaries.push(exceptions);
     const display = values.text(rawLabel) + " (" + items.length + " sub-exception" + (items.length === 1 ? "" : "s") + ")";
-    const group = allocate(ExceptionValue, kind, args, display);
+    const group = allocate(ExceptionValue, kind, args, display, subtype);
     state.temporaries.push(group);
     mutate(group, () => {
       group.nativeFields.set("message", label); group.nativeFields.set("exceptions", exceptions);
@@ -409,6 +413,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     return null;
   };
   const deriveGroup = (source, children) => {
+    if (source.type)
+      hard("UNSUPPORTED", "UnsupportedOperationError", "Exception group subclass partitions require owned derivation.");
     state.temporaries.push(children);
     const derived = makeExceptionGroup("BaseExceptionGroup", [source.nativeFields.get("message"), children], []);
     const trace = exceptionTraceback(source);
@@ -539,6 +545,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     return wrapStar(values.list(output));
   };
   const initializeException = (receiver, args, keywords, keywordValues, owner) => {
+    if (keywords.length && EXCEPTION_GROUP_TYPES.includes(receiver.name))
+      python("TypeError", classes.typeOf(receiver).name + "() takes no keyword arguments");
     const importing = ["ImportError", "ModuleNotFoundError"].includes(owner);
     const fields = ["NameError", "UnboundLocalError"].includes(owner) ? ["name"] : owner === "AttributeError" ? ["name", "obj"] : importing ? ["name", "path", "name_from"] : null;
     if (!fields && keywords.length) python("TypeError", ["UnicodeTranslateError", "UnicodeEncodeError", "UnicodeDecodeError"].includes(owner) ? classes.typeOf(receiver).name + "() takes no keyword arguments" : "Exception initialization does not accept keywords");
@@ -661,10 +669,17 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       "Exception representation length budget exceeded.");
     return valueTask(values.string(parentheses ? [...prefix, 40, ...points, 41] : [...prefix, ...points]), site, after);
   };
-  const exceptionRepr = (receiver, site, after, depth) => {
+  const exceptionRepr = (receiver, site, after, depth, owner = receiver.name) => {
     if (++depth > maxDepth) python("RecursionError", "maximum exception representation depth exceeded");
     const name = receiver.type?.name ?? receiver.name;
-    const args = classes.exceptionArgs(receiver);
+    let args = classes.exceptionArgs(receiver);
+    const childForm = args.items[1];
+    if (EXCEPTION_GROUP_TYPES.includes(owner) && (values.isList(childForm) || values.isTuple(childForm))) {
+      const children = receiver.nativeFields.get("exceptions");
+      const sequence = values.isList(childForm) ? values.list(children.items) : children;
+      state.temporaries.push(sequence);
+      args = values.tuple([receiver.nativeFields.get("message"), sequence]);
+    }
     if (!args.items.length) return finishExceptionRepr(name, null, false, site, after);
     const single = args.items.length === 1;
     return unaryTask("repr", single ? args.items[0] : args, site,
@@ -4302,11 +4317,14 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               callTask(plan.callable, plan.args, [], [], site, continuation("invoke", {args, keywords, keywordValues, after: target, depth}), depth);
             continue;
           }
-          if (classes.hasSlot(callable, "__new__") || classes.isMetaclass(callable) || NATIVE_SUBCLASS_BASES.includes(classes.layoutFamily(callable))) {
+          const customNew = classes.hasSlot(callable, "__new__");
+          if (customNew || classes.isMetaclass(callable) || NATIVE_SUBCLASS_BASES.includes(classes.layoutFamily(callable))) {
             if (++depth > maxDepth) python("RecursionError", "maximum constructor dispatch depth exceeded");
             let item = classes.lookup(callable, "__new__");
-            if (classes.isMetaclass(callable) && !classes.hasSlot(callable, "__new__") && item.value instanceof BuiltinValue && item.value.name === "object.__new__")
+            if (!customNew && classes.isMetaclass(callable) && item.value instanceof BuiltinValue && item.value.name === "object.__new__")
               item = {found: true, value: classes.builtin("type.__new__")};
+            if (!customNew && callable.mro.some(base => base instanceof BuiltinValue && base.name === "BaseExceptionGroup"))
+              item = {found: true, value: classes.builtin("BaseExceptionGroup.__new__")};
             const plan = classes.bindAttribute(item.value, null, callable);
             const target = continuation("new-result", {type: callable, args, keywords, keywordValues, after: completion, depth});
             const positional = [callable, ...args];
@@ -4488,12 +4506,14 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (nativeName === "__new__") {
               const type = args[0];
               if (!classes.isType(type) || !classes.subclass(type, classes.builtin(nativeOwner))) python("TypeError", nativeOwner + ".__new__ requires a subtype receiver");
-              if (type instanceof BuiltinValue && EXCEPTION_GROUP_TYPES.includes(type.name)) {
+              const bases = classes.mro(type).filter(base => base instanceof BuiltinValue && EXCEPTION_BASES.includes(base.name));
+              const group = bases.find(base => EXCEPTION_GROUP_TYPES.includes(base.name));
+              if (group) {
                 if (nativeOwner !== "BaseExceptionGroup")
                   python("TypeError", nativeOwner + ".__new__(" + type.name + ") is not safe, use " + type.name + ".__new__()");
-                task = valueTask(makeExceptionGroup(type.name, args.slice(1), []), site, completion); continue;
+                task = valueTask(makeExceptionGroup(group.name, args.slice(1), [], type instanceof ClassValue ? type : null), site, completion);
+                continue;
               }
-              const bases = classes.mro(type).filter(base => base instanceof BuiltinValue && EXCEPTION_BASES.includes(base.name));
               let solid = type instanceof ClassValue ? type.storage.solid : type;
               while (solid instanceof ClassValue && !solid.root) { charge(1); solid = solid.storage.baseSolid; }
               const base = bases.find(base => EXCEPTION_LAYOUTS[base.name] === solid?.name) ?? (solid instanceof BuiltinValue && EXCEPTION_BASES.includes(solid.name) ? solid : bases[0]);
@@ -4518,7 +4538,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (nativeName === "__repr__") {
               if (keywords.length) python("TypeError", "wrapper __repr__() takes no keyword arguments");
               if (args.length !== 1) python("TypeError", "expected 0 arguments, got " + (args.length - 1));
-              task = exceptionRepr(args[0], site, completion, depth); continue;
+              task = exceptionRepr(args[0], site, completion, depth, nativeOwner); continue;
             }
           }
           if (nativeOwner === "str" && nativeName === "lower" &&
