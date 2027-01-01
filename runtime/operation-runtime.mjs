@@ -39,6 +39,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   const importer = dynamicImporter({state, moduleContext, values, classes, builtinLookup, python, hard});
   const userProtocol = value => classes.protocolObject(value);
   const nonSubscriptable = value => python("TypeError", "'" + classes.typeOf(value).name + "' object is not subscriptable");
+  const requireAsyncIterator = (value, forLoop) => {
+    const type = classes.typeOf(value);
+    if (!classes.hasSlot(type, "__anext__"))
+      python("TypeError", forLoop ? "'async for' received an object from __aiter__ that does not implement __anext__: " + type.name :
+        "aiter() returned not an async iterator of type '" + type.name + "'");
+  };
   const sourceDisplay = () => state.frames.at(-1)?.pool.code.version >= 4;
   const containerDisplay = value => sourceDisplay() &&
     (values.representationKind(value) !== null || protocolProxyOwner(value) !== null);
@@ -2693,6 +2699,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         continuation("sentinel-equal", {receiver: iterator, value, after: completion.after, depth: 0}));
     }
     if (completion?.kind === "next-default") return valueTask(value, site, completion.after);
+    if (completion?.kind === "aiter-result") {
+      requireAsyncIterator(value, false);
+      return valueTask(value, site, completion.after);
+    }
     if (completion?.kind === "async-for-await") { awaitForItem(value, site); return null; }
     if (["for-iter", "for-next", "for-exhausted", "async-for-iter", "async-for-item"].includes(completion?.kind)) {
       const frame = state.frames.at(-1), task = frame.tasks.at(-1);
@@ -2701,9 +2711,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         return unaryTask("next", value, task.site, continuation("for-next"));
       }
       if (completion.kind === "async-for-iter") {
-        const type = classes.typeOf(value);
-        if (!classes.hasSlot(type, "__anext__"))
-          python("TypeError", "'async for' received an object from __aiter__ that does not implement __anext__: " + type.name);
+        requireAsyncIterator(value, true);
         task.iterator = value; task.phase = "async-next";
         return unaryTask("async-next", value, task.site, continuation("async-for-await"));
       }
@@ -3414,13 +3422,16 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           task = plan.kind === "value" ? valueTask(plan.value, site, completion) : callTask(plan.callable, plan.args, [], [], site, completion);
           continue;
         }
-        if (task.kind === "unary" && ["async-iter", "async-next"].includes(task.operation)) {
+        if (task.kind === "unary" && ["async-iter", "async-next", "aiter", "anext"].includes(task.operation)) {
           state.temporaries = operationRoots(task);
-          const receiver = task.value, name = task.operation === "async-iter" ? "__aiter__" : "__anext__";
+          const receiver = task.value, acquisition = task.operation === "async-iter" || task.operation === "aiter";
+          const name = acquisition ? "__aiter__" : "__anext__";
           const plan = userProtocol(receiver) ? classes.special(receiver, name) : null;
           if (!plan) {
             const type = classes.typeOf(receiver).name;
-            if (name === "__aiter__") python("TypeError", "'async for' requires an object with __aiter__ method, got " + type);
+            if (!task.operation.startsWith("async-"))
+              python("TypeError", "'" + type + "' object is not an async " + (acquisition ? "iterable" : "iterator"));
+            if (acquisition) python("TypeError", "'async for' requires an object with __aiter__ method, got " + type);
             python("TypeError", "'async for' requires an iterator with __anext__ method, got " + type);
           }
           task = plan.kind === "value" ? callTask(plan.value, [], [], [], site, completion, depth) :
@@ -5781,6 +5792,19 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             }
             const finish = callable.name === "next" && args.length === 2 ?
               continuation("next-default", {receiver: args[0], default: args[1], after: completion}) : completion;
+            task = unaryTask(callable.name, args[0], site, finish, depth); continue;
+          }
+          if (callable.name === "aiter" || callable.name === "anext") {
+            const acquire = callable.name === "aiter";
+            if (keywords.length) python("TypeError", callable.name + "() takes no keyword arguments");
+            if (acquire && args.length !== 1) python("TypeError", "aiter() takes exactly one argument (" + args.length + " given)");
+            if (!acquire) {
+              if (args.length === 0) python("TypeError", "anext expected at least 1 argument, got 0");
+              if (args.length > 2) python("TypeError", "anext expected at most 2 arguments, got " + args.length);
+              if (args.length === 2) hard("UNSUPPORTED", "UnsupportedOperationError", "An anext default requires the owned async iteration awaitable stage.");
+            }
+            count("builtin:" + callable.name);
+            const finish = acquire ? continuation("aiter-result", {after: completion}) : completion;
             task = unaryTask(callable.name, args[0], site, finish, depth); continue;
           }
           if (callable.name === "slice") {

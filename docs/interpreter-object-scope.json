@@ -1115,6 +1115,12 @@
     },
     {
       "path": "runtime/operation-runtime.mjs",
+      "site": "if (args.length === 2) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"An anext default requires the owned async iteration awaitable stage.\");",
+      "owner": "#34",
+      "boundary": "One-argument anext returns the next-method result directly. The two-argument overload requires an owned awaitable that substitutes the default on exhaustion."
+    },
+    {
+      "path": "runtime/operation-runtime.mjs",
       "site": "if (receiver.points.some(point => point > 127)) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Non-ASCII str.lower requires a separate text stage.\");",
       "owner": "#116",
       "boundary": "Table rendering uses ASCII boolean text case conversion."

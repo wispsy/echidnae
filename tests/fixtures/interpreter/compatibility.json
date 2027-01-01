@@ -655,16 +655,13 @@
     {
       "id": "builtin-aiter",
       "source": "print(callable(aiter))\n",
-      "classification": "deferred",
+      "classification": "supported",
       "reference": {
         "stdout": "True\n",
         "error_type": null
       },
       "engine": {
-        "stdout": "",
-        "error_type": "NameError",
-        "code": "PYTHON",
-        "phase": "execute"
+        "stdout": "True\n"
       }
     },
     {
@@ -682,16 +679,13 @@
     {
       "id": "builtin-anext",
       "source": "print(callable(anext))\n",
-      "classification": "deferred",
+      "classification": "supported",
       "reference": {
         "stdout": "True\n",
         "error_type": null
       },
       "engine": {
-        "stdout": "",
-        "error_type": "NameError",
-        "code": "PYTHON",
-        "phase": "execute"
+        "stdout": "True\n"
       }
     },
     {
