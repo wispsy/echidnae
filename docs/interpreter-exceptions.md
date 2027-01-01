@@ -722,7 +722,9 @@ handlers receive their selected subgroup, with the original traceback and
 leaf identities. The alias is cleared on handler exit. Unhandled leaves are
 propagated in their original relative order. A bare reraise preserves the
 original group shape. A new exception or an explicit raise of the selected
-subgroup precedes the remainder in the merged result.
+subgroup precedes the remainder in the merged result. Packed npm and the
+offline wheel replay these cases. The offline console also stops inside
+a live starred handler and restarts before replaying its clause.
 
 Subclass construction, other child and note sequences, predicate callbacks,
 multiple starred clauses and representation after malformed args replacement
