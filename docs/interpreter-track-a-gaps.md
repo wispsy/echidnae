@@ -76,6 +76,15 @@ The npm package supplies the selected JSON module and notice for
 `compileProfileSource`. An offline console selects it with
 `--language-profile classes-source/1 --library-profile json-basic/1`.
 
+## A4 seeded random profile
+
+Select `random-seeded/1` with classes-source/1 for explicit integer
+seeds, reseeding, and `Random.random()`. The profile follows the
+CPython 3.14.7 integer-seed and binary64 draw sequence, including
+independent instances and state rollover. Generator state and temporary
+buffers are charged to the session arena. The profile serves deterministic
+workloads with explicit inputs and supplies the MT19937 notice.
+
 ## A2 exceptions and formatting
 
 | Area | Next bounded acceptance | Owner |

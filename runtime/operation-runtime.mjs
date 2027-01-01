@@ -4,6 +4,7 @@ import {isRendererAllowlist, rendererHtmlToken, rendererMatch, rendererPattern, 
 import {stableSorting} from "./sorting.mjs";
 import {lazyIteration} from "./lazy-iteration.mjs";
 import {addCompensated, reprReal, totalCompensated} from "./numeric.mjs";
+import {SeededRandomState} from "./random-state.mjs";
 import {dynamicEvaluator} from "./dynamic-evaluation.mjs";
 import {dynamicCompiler} from "./dynamic-source.mjs";
 import {isPythonIdentifier} from "./source-identifiers.mjs";
@@ -4753,6 +4754,21 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (args.length !== 2 || keywords.length || !(args[0] instanceof StringValue) || typeof args[1] !== "boolean")
               python("TypeError", "JSON quoting requires text and an ASCII flag");
             task = valueTask(values.jsonQuote(args[0], args[1]), site, completion); continue;
+          }
+          if (callable.name === "_random_seed_state") {
+            const seed = classes.payload(args[0]);
+            if (args.length !== 1 || keywords.length || typeof seed !== "bigint" && typeof seed !== "boolean")
+              python("NotImplementedError", "The selected random profile requires an explicit integer seed");
+            const generator = SeededRandomState.create(BigInt(seed), memory, charge);
+            task = valueTask(generator, site, completion); continue;
+          }
+          if (callable.name === "_random_real_draw") {
+            const generator = args[0];
+            if (args.length !== 1 || keywords.length || !(generator instanceof SeededRandomState))
+              python("TypeError", "A seeded random state is required");
+            const result = generator.draw(2, memory, charge, ([high, low]) =>
+              values.float(((high >>> 5) * 67108864 + (low >>> 6)) / 9007199254740992));
+            task = valueTask(result, site, completion); continue;
           }
           if (["_renderer_re_validate", "_renderer_re_match"].includes(callable.name)) {
             const match = callable.name === "_renderer_re_match";

@@ -1,6 +1,7 @@
 // Independent Python values. Native Number is used only inside explicit floats.
 import {GeneratorValue, CoroutineValue, CoroutineIteratorValue, AnextAwaitableValue, AsyncGeneratorValue, AsyncGeneratorAwaitableValue, SuspendedFunctionValue, FrameValue, FrameLocalsValue, generatorRoots, Cell, Environment, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, ClassValue, HierarchyTransaction, ListSortStorage, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, IntegerIdentityRecord, TracebackValue} from "./function-objects.mjs";
 import {isPrintable} from "./string-printability.mjs";
+import {SeededRandomState} from "./random-state.mjs";
 import {divideIntegers, powerIntegers, powerReals, modularPower, roundInteger, roundReal, reprReal, reprComplex, fixedRealDigits, scientificRealDigits, generalRealDigits, shortestRealDigits, decimalDigit, parseInteger, parseReal, parseComplex, complexArithmetic, complexPower} from "./numeric.mjs";
 export const VALUE_LIMITS = Object.freeze({digits: 4096, text: 65536, items: 1024, depth: 32});
 export const REAL_FORMAT_PRESENTATIONS = "eEfFgG%";
@@ -2713,6 +2714,7 @@ const vmLayouts = new Map([
   [ListSortStorage.prototype, value => ({bytes: 96, children: [value.owner, value.working]})],
   [IntegerIdentityRecord.prototype, value => ({bytes: 64 + 2 * (value.integer.toString().length + value.identity.toString().length), children: []})],
   [FloatValue.prototype, value => ({bytes: 64, children: []})],
+  [SeededRandomState.prototype, () => ({bytes: SeededRandomState.storageBytes, children: []})],
   [ComplexValue.prototype, value => ({bytes: 80, children: []})],
   [RangeValue.prototype, value => ({bytes: 112, children: [value.start, value.stop, value.step, value.length]})],
   [BinaryValue.prototype, value => ({bytes: 64 + value.items.length, children: []})],

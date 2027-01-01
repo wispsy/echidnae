@@ -1,0 +1,27 @@
+{
+  "schema_version": 1,
+  "suite": "random-seeded/1",
+  "reference_version": "3.14.7",
+  "cases": [
+    {
+      "id": "random-integer-seed-sign-and-size",
+      "source": "from random import Random\nfor seed in (0, 1, -1, True, 2**160 + 2**63 + 3, -2**160 - 2**63 - 3):\n    generator = Random(seed)\n    print(generator.random(), generator.random())\n",
+      "stdout": "0.8444218515250481 0.7579544029403025\n0.13436424411240122 0.8474337369372327\n0.13436424411240122 0.8474337369372327\n0.13436424411240122 0.8474337369372327\n0.3273401443249232 0.03576970205283514\n0.3273401443249232 0.03576970205283514\n"
+    },
+    {
+      "id": "random-interleaved-instances-and-reseed",
+      "source": "from random import Random\nleft = Random(19)\nright = Random(x=19)\nother = Random(20)\nfirst = left.random()\nprint(first == right.random(), first == other.random())\nprint(left.random() == right.random(), left.random() == right.random())\nprint(left.seed(a=19, version=1), left.random() == first)\n",
+      "stdout": "True False\nTrue True\nNone True\n"
+    },
+    {
+      "id": "random-negative-int-subclass-seed",
+      "source": "from random import Random\nclass IntegerSeed(int):\n    def __abs__(self):\n        raise RuntimeError('wrong seed conversion')\nprint(Random(IntegerSeed(-54321)).random(), Random(54321).random())\n",
+      "stdout": "0.48866987066258627 0.48866987066258627\n"
+    },
+    {
+      "id": "random-across-state-block-boundary",
+      "source": "from random import Random\ngenerator = Random(123)\nfor index in range(314):\n    draw = generator.random()\n    if index >= 310:\n        print(index, draw)\n",
+      "stdout": "310 0.5604854687225679\n311 0.3900868227859483\n312 0.9836708374629459\n313 0.4969333772990141\n"
+    }
+  ]
+}

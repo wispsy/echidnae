@@ -210,6 +210,28 @@ export const LIBRARY_CATALOG = {
       }
     ]
   },
+  "random-seeded/1": {
+    "fingerprint": "d96614c4c984050c11c1d248e7a1ce852ac18f4b870446b3f0dbdf16b0fdd505",
+    "id": "random-seeded/1",
+    "language_profile": "classes-source/1",
+    "modules": [
+      {
+        "imports": [],
+        "name": "random",
+        "notice": {
+          "path": "licenses/MT19937.txt",
+          "sha256": "0bc7ead3ade2059ccf7108ebfcc4c4ab252aabeec3579c7d083ffca3c910aa7c",
+          "size_bytes": 1486
+        },
+        "package": false,
+        "source": {
+          "path": "library/random-seeded.py",
+          "sha256": "e3fb0d02261cad1fed8aab90466ac2593f1d58c57b1385dc1e936254df6533a4",
+          "size_bytes": 320
+        }
+      }
+    ]
+  },
   "renderer-text/1": {
     "fingerprint": "cec4e95107dc61c6ceb93c2d47da4e0277d0b2c2b2cc8559164c2646c4594476",
     "id": "renderer-text/1",
