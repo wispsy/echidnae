@@ -161,6 +161,10 @@ class Compiler {
     };
     const visit = value => {
       this.charge(value);
+      if (node.coroutine && value.kind === "Yield") {
+        if (value.delegate) this.bindingError("Delegated yield in an async function.", value, "'yield from' inside async function");
+        scope.asyncGenerator = true;
+      }
       if (value.kind === "Declaration") {
         for (const key of value.names) {
           const global = value.declaration === "global";
@@ -447,10 +451,10 @@ class Compiler {
       if (node.form !== "generator") body = [make("Assign", {targets: [name(result)], value: make(node.form === "dict" ? "Dict" : node.form === "set" ? "Set" : "List", node.form === "dict" ? {entries: []} : {items: []})}),
         ...body, make("Return", {value: name(result)})];
       const callable = make("Lambda", {walrusTargets: [...walrusTargets], comprehensionTargets: [...comprehensionTargets], name: {list: "<listcomp>", dict: "<dictcomp>", set: "<setcomp>", generator: "<genexpr>"}[node.form],
-        ...(coroutine && node.form !== "generator" ? {coroutine: true} : {}),
+        ...(coroutine ? {coroutine: true} : {}),
         params: {posonly: [{name: parameter, value: null, span: node.span}], positional: [], kwonly: [], vararg: [], kwarg: []}, body});
       const call = make("ComprehensionCall", {callable, iterable: node.clauses[0].iterable, asynchronous: node.clauses[0].asynchronous});
-      return callable.coroutine ? make("Await", {value: call, displaySpan: node.displaySpan}) : call;
+      return coroutine && node.form !== "generator" ? make("Await", {value: call, displaySpan: node.displaySpan}) : call;
     };
     return lower(root);
   }
@@ -744,12 +748,15 @@ class Compiler {
           if (value.spec) expr(value.spec);
           emit(value, value.spec ? "format-with-spec" : "format-value");
         }
-        else if (value.kind === "Yield") { value.value ? expr(value.value) : pushNone(value); emit(value, value.delegate ? "yield-from" : "yield"); }
+        else if (value.kind === "Yield") {
+          value.value ? expr(value.value) : pushNone(value);
+          emit(value, scope.asyncGenerator ? "async-yield" : value.delegate ? "yield-from" : "yield");
+        }
         else if (value.kind === "Await") {
-          if (!fn.coroutine && value.displaySpan && fn.name !== "<genexpr>")
+          if (!fn.coroutine && value.displaySpan)
             this.bindingError("Async comprehension outside async function.", value,
               "asynchronous comprehension outside of an asynchronous function", {span: value.displaySpan});
-          if (!fn.coroutine) this.fail("Await in an implicit generator needs the async comprehension stage.", value, "UNSUPPORTED");
+          if (!fn.coroutine) this.fail("Await requires a coroutine source scope.", value, "UNSUPPORTED");
           expr(value.value); emit(value, "await");
         }
         else if (value.kind === "NamedExpression") { expr(value.value); emit(value, "dup"); emit(value, "store", value.name); }
@@ -1070,7 +1077,10 @@ class Compiler {
           expr(value.value);
           emit(value, value.key ? "dict-insert" : value.form === "set" ? "set-insert" : "list-push"); emit(value, "pop");
         }
-        else if (value.kind === "Return") { value.value ? expr(value.value) : pushNone(value); emit(value, "return"); }
+        else if (value.kind === "Return") {
+          if (scope.asyncGenerator && value.value) this.bindingError("Value returned from an async generator.", value, "'return' with value in async generator");
+          value.value ? expr(value.value) : pushNone(value); emit(value, "return");
+        }
         else if (value.kind === "Raise") {
           if (value.value) { expr(value.value); if (value.cause) expr(value.cause); emit(value, value.cause ? "raise-from" : "raise"); }
           else emit(value, "reraise");
