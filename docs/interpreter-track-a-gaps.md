@@ -72,6 +72,10 @@ Both operations apply the existing session budgets and a 32-level nesting
 limit. Binary JSON input, custom codecs and callbacks, and indentation
 remain under #126.
 
+The npm package supplies the selected JSON module and notice for
+`compileProfileSource`. An offline console selects it with
+`--language-profile classes-source/1 --library-profile json-basic/1`.
+
 ## A2 exceptions and formatting
 
 | Area | Next bounded acceptance | Owner |
@@ -129,7 +133,7 @@ references created by substitution, and alternate evaluation formats remain unde
 | --- | --- | --- |
 | A3 language and builtins | Remaining ordered containers, binary/set/buffer APIs, delegated generator protocol forms, and deferred annotations and generics. | Expand exact language and API cases with ownership, comparison and refusal evidence. [#116](https://github.com/wispsy/echidnae/issues/116), [#117](https://github.com/wispsy/echidnae/issues/117), [#120](https://github.com/wispsy/echidnae/issues/120), [#125](https://github.com/wispsy/echidnae/issues/125) |
 | A3 async language | Coroutines, native await, async iteration and context managers, and cancellation. | Qualify language semantics on the owned execution machine. Keep scheduling, device capabilities and application acceptance under the shared host contract. [#34](https://github.com/wispsy/echidnae/issues/34), [#601](https://github.com/wispsy/echidnae/issues/601) |
-| A4 standard library | Measure the selected `json` and seeded `random.Random` APIs, then select later collection, iteration and typing APIs from real workloads. | Keep a per-module API register with exact signatures, import/resource closure, diagnostics, notices and target results. [#126](https://github.com/wispsy/echidnae/issues/126) |
+| A4 standard library | Measure seeded `random.Random` APIs and further selected JSON options, then select later collection, iteration and typing APIs from real workloads. | Keep a per-module API register with exact signatures, import/resource closure, diagnostics, notices and target results. [#126](https://github.com/wispsy/echidnae/issues/126) |
 | A4 packages | Probe a pinned downstream pure-Python use distinct from the standard-library palette. | Record original and reduced source, exact entry points, independent execution, offline behavior and omitted dependencies. [#128](https://github.com/wispsy/echidnae/issues/128) |
 | A5 support claim | Reconcile the full declared Python 3.14 scope, with browser host restrictions and native extension ABI recorded explicitly. | Account for supported, refused, divergent and untested cases in a versioned inventory. Evaluate release readiness against its installed-artifact and host gates. [#600](https://github.com/wispsy/echidnae/issues/600), [#36](https://github.com/wispsy/echidnae/issues/36) |
 
