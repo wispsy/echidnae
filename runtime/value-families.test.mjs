@@ -364,3 +364,14 @@ test('staged symmetric difference survives collection and releases an interrupte
     }
   } finally { registry.close(); }
 });
+
+test('set.pop returns the stored key without hashing or equality and invalidates iterators', async () => {
+  const result = await run('class K:\n def __hash__(self): print("hash"); return 1\n' +
+    ' def __eq__(self,other): raise AssertionError("equality callback")\n' +
+    'k=K(); s={k}; active=iter(s); print(set.pop(s) is k,len(s))\n' +
+    'try: next(active)\nexcept RuntimeError as e: print(str(e))\n' +
+    'try: s.pop()\nexcept KeyError as e: print(e.args[0])\n');
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, 'hash\nTrue 0\nSet changed size during iteration\npop from an empty set\n');
+  closed(result);
+});

@@ -3700,6 +3700,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const result = receiver.frozen ? values.newSet(true, copy.storage) : copy;
     return setUpdateSources(result, sources, 0, site, continuation("set-union-result", {receiver: result, after}), depth);
   };
+  const namedSetPop = (receiver, args, keywords, site, after) => {
+    if (keywords.length) python("TypeError", "set.pop() takes no keyword arguments");
+    if (args.length) python("TypeError", "set.pop() takes no arguments (" + args.length + " given)");
+    return valueTask(values.popSet(receiver), site, after);
+  };
   const namedSetScan = (name, original, args, keywords, site, after, depth) => {
     const receiver = classes.payload(original), label = values.typeName(receiver) + "." + name + "() ";
     if (keywords.length) python("TypeError", label + "takes no keyword arguments");
@@ -5260,6 +5265,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           const nativeOwner = callable.nativeOwner instanceof BuiltinValue ? callable.nativeOwner.name : callable.name.split(".")[0];
           const nativeName = callable.nativeKey ?? callable.name.slice(callable.name.indexOf(".") + 1);
+          if (nativeOwner === "set" && nativeName === "pop") {
+            task = namedSetPop(classes.payload(args[0]), args.slice(1), keywords, site, completion); continue;
+          }
           if (["set", "frozenset"].includes(nativeOwner) && ["isdisjoint", "issuperset", "issubset"].includes(nativeName)) {
             task = namedSetScan(nativeName, args[0], args.slice(1), keywords, site, completion, depth); continue;
           }
@@ -6654,6 +6662,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             }
             if (["update", "union"].includes(name)) {
               task = namedSetMerge(name, receiver, args, keywords, site, completion, depth); continue;
+            }
+            if (name === "pop") {
+              task = namedSetPop(receiver, args, keywords, site, completion); continue;
             }
             if (keywords.length || args.length !== (["add", "discard", "remove"].includes(name) ? 1 : 0))
               python("TypeError", name + "() received invalid arguments");
