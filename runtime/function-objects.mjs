@@ -54,15 +54,20 @@ export class SuspendedFunctionValue {
 }
 export class GeneratorValue extends SuspendedFunctionValue {}
 export class CoroutineValue extends SuspendedFunctionValue {}
+export class CoroutineIteratorValue {
+  constructor(coroutine) { this.coroutine = coroutine; }
+}
+export const inlineComprehension = fn => ["<listcomp>", "<dictcomp>", "<setcomp>"].includes(fn.name);
 export class AsyncGeneratorValue extends SuspendedFunctionValue {
   runningAsync = false;
 }
 export class AsyncGeneratorAwaitableValue {
-  constructor(generator, closing, initialValue = null) {
+  constructor(generator, operation, initialValue = null) {
     this.generator = generator;
-    this.closing = closing;
+    this.operation = operation;
     this.initialValue = initialValue;
     this.status = "created";
+    this.awaited = false;
   }
 }
 export class AnextAwaitableValue {

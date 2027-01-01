@@ -76,7 +76,7 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                     ready()
                     if async_iteration or delegated_throw or exception_groups:
                         prefixes = ('delegated-user-class-',) if delegated_throw else (
-                            'async-for-', 'async-builtins-', 'async-comprehension-', 'async-generator-',
+                            'async-for-', 'async-builtins-', 'async-comprehension-', 'async-generator-', 'async-coroutine-',
                         )
                         selected_cases = [case for case in corpus['cases'] if case['stage'] in corpus['implemented_stages']
                                           and (exception_groups or case['id'].startswith(prefixes))]
@@ -259,6 +259,45 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                 f"            print('{marker}')\n            while True: pass",
                             )
                             stop_restart(asend, busy, marker, 'ready\n', 'async-generator-asend-offline-stop-restart')
+                            athrow = next(case for case in selected_cases if case['id'] == 'async-generator-athrow-class-constructor')
+                            marker = 'async generator exception constructor active'
+                            busy = athrow['source'].replace(
+                                "        print('construct')",
+                                f"        print('{marker}')\n        while True: pass",
+                            )
+                            stop_restart(athrow, busy, marker, 'ready\nstep created\n', 'async-generator-athrow-offline-stop-restart')
+                            step_throw = next(case for case in selected_cases
+                                              if case['id'] == 'async-generator-step-throw-delegates')
+                            marker = 'async iterator throw active'
+                            busy = step_throw['source'].replace(
+                                "        print('delegate class', error is Chosen)",
+                                f"        print('{marker}')\n        while True: pass",
+                            )
+                            stop_restart(step_throw, busy, marker, 'pending\n', 'async-generator-step-throw-offline-stop-restart')
+                            reflected = next(case for case in selected_cases
+                                             if case['id'] == 'async-generator-reflection-frame-lifecycle')
+                            marker = 'reflected async generator active'
+                            busy = reflected['source'].replace(
+                                '    value = await Pause()',
+                                f"    print('{marker}')\n    while True: pass",
+                            )
+                            preceding = 'fresh sample sample sample True True True 4\nrunning True False True True\n'
+                            stop_restart(reflected, busy, marker, preceding, 'async-generator-reflection-offline-stop-restart')
+                            reflected_coro = next(case for case in selected_cases if case['id'] == 'async-coroutine-reflection-lifecycle')
+                            marker = 'reflected coroutine awaiting child'
+                            busy = reflected_coro['source'].replace(
+                                "        return (yield 'parked')",
+                                f"        print('{marker}')\n        while True: pass",
+                            )
+                            preceding = 'fresh outer outer outer True True False False True\nrunning True False True\n'
+                            stop_restart(reflected_coro, busy, marker, preceding, 'coroutine-reflection-offline-stop-restart')
+                            await_iterator = next(case for case in selected_cases if case['id'] == 'async-coroutine-wrapper-custom-await')
+                            marker = 'native coroutine iterator active'
+                            busy = await_iterator['source'].replace(
+                                "            return (yield 'waiting')",
+                                f"            print('{marker}')\n            while True: pass",
+                            )
+                            stop_restart(await_iterator, busy, marker, '', 'coroutine-await-iterator-offline-stop-restart')
                         return {'schema_version': 1, 'suite': f'interpreter-{checkpoint}-offline/1',
                                 'installed_distribution_required': require_installed, 'package_origin': str(package),
                                 'corpus_sha256': hashlib.sha256(corpus_path.read_bytes()).hexdigest(),
