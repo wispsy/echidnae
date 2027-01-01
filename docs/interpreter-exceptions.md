@@ -714,5 +714,16 @@ or tuple notes into independent lists. The partition walk shares the execution
 work and depth budgets. Packed npm and the installed offline console replay
 these cases, including a stop while both partitions are live and a restart.
 
+## A single starred exception handler
+
+Classes-source/1 admits one typed `except*` clause with optional `else` and
+`finally`. A matching ordinary exception is wrapped for the handler. Group
+handlers receive their selected subgroup, with the original traceback and
+leaf identities. The alias is cleared on handler exit. Unhandled leaves are
+propagated in their original relative order. A bare reraise preserves the
+original group shape. A new exception or an explicit raise of the selected
+subgroup precedes the remainder in the merged result.
+
 Subclass construction, other child and note sequences, predicate callbacks,
-`except*` and representation after malformed args replacement remain under #124.
+multiple starred clauses and representation after malformed args replacement
+remain under #124.

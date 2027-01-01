@@ -133,6 +133,35 @@ group.split(ValueError)
   closed(result.closed);
 });
 
+test('a parked except-star handler retains both the bound subgroup and its remainder', async () => {
+  await lifetime(`
+def run():
+    try:
+        try:
+            raise ExceptionGroup('group', [ValueError('matched'), TypeError('remaining')])
+        except* ValueError as matched:
+            print("entered")
+            print(matched.exceptions[0].args[0])
+    except ExceptionGroup as remaining:
+        print(remaining.exceptions[0].args[0])
+
+run()
+`, 'entered\nmatched\nremaining\n');
+});
+
+test('except-star syntax rejects mixed clauses and control transfers leaving its handler', () => {
+  const control = "'break', 'continue' and 'return' cannot appear in an except* block";
+  const invalid = [
+    ['try: pass\nexcept*:\n pass\n', 'expected one or more exception types'],
+    ['try: pass\nexcept* ValueError: pass\nexcept TypeError: pass\n', "cannot have both 'except' and 'except*' on the same 'try'"],
+    ['def run():\n try: pass\n except* ValueError:\n  return 1\n', control],
+    ['while True:\n try: pass\n except* ValueError:\n  break\n', control],
+    ['while True:\n try: pass\n except* ValueError:\n  continue\n', control],
+  ];
+  for (const [source, message] of invalid)
+    assert.throws(() => compileSource(source, {languageProfile: corpus.profile}), {code: 'SYNTAX', message});
+});
+
 for (const phase of ['hash', 'equal', 'truth']) test('native key ' + phase + ' retains detached mutation operands across parked collection and interruption', async () => {
   const setup = 'def make():\n value=[7]\n return lambda:value\ntarget=make().__closure__[0]\n';
   const source = phase === 'hash' ? setup + 'class Key(str):\n def __hash__(self):\n  global target\n  target=None\n  print("entered")\n  raise ValueError("suppressed")\nkey=Key("cell_contents")\ntry: setattr(target,key,[9])\nexcept AttributeError as e:\n key.error=e\n e.obj.cell_contents.append(e)\n e.args=()\n print(e.name is key,e.obj.cell_contents[0],e.obj.cell_contents[1] is e,e.__context__ is None)\n' :

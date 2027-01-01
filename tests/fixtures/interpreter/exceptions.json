@@ -75,7 +75,8 @@
     "LA500",
     "LA510",
     "LA511",
-    "LA512"
+    "LA512",
+    "LA573"
   ],
   "cases": [
     {
@@ -928,12 +929,10 @@
       "stdout": "7\nclosed\n8 missing\n"
     },
     {
-      "id": "exception-groups-deferred",
-      "stage": "Future",
+      "id": "exception-single-except-star",
+      "stage": "LA573",
       "source": "try:\n raise ExceptionGroup(\"group\",[ValueError(7)])\nexcept* ValueError: print(\"caught\")\n",
-      "stdout": "caught\n",
-      "owner": "#124",
-      "boundary": "Exception groups and except* require a separate splitting/merging reference contract"
+      "stdout": "caught\n"
     },
     {
       "id": "exception-traceback-unraised",

@@ -458,6 +458,22 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const parts = partitionGroup(receiver, types, method === "split", depth);
     return method === "split" ? values.tuple(parts) : parts[0];
   };
+  const wrapStar = children => {
+    state.temporaries.push(children);
+    const label = values.string([]);
+    state.temporaries.push(label);
+    return makeExceptionGroup("BaseExceptionGroup", [label, children], []);
+  };
+  const splitStar = (original, types) => {
+    if (EXCEPTION_GROUP_TYPES.includes(original.name)) return partitionGroup(original, types, true, 0);
+    return types.some(expected => classes.subclass(classes.typeOf(original), expected)) ?
+      [wrapStar(values.tuple([original])), null] : [null, original];
+  };
+  const mergeStar = (original, raised, remainder, reraised) => {
+    if (raised === null) return remainder;
+    if (reraised) return EXCEPTION_GROUP_TYPES.includes(original.name) ? partitionGroup(original, [], true, 0)[1] : raised;
+    return remainder === null ? raised : wrapStar(values.list([raised, remainder]));
+  };
   const initializeException = (receiver, args, keywords, keywordValues, owner) => {
     const importing = ["ImportError", "ModuleNotFoundError"].includes(owner);
     const fields = ["NameError", "UnboundLocalError"].includes(owner) ? ["name"] : owner === "AttributeError" ? ["name", "obj"] : importing ? ["name", "path", "name_from"] : null;
@@ -6006,5 +6022,5 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   };
   const call = (callable, args, keywords, keywordValues, site, completion = null) =>
     dispatch(callTask(callable, args, keywords, keywordValues, site, completion));
-  return Object.freeze({dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, matchSequence, matchMappingShape, matchMapping, matchClass, resolveClassBases, prepareClass, importStatement: importer.statement});
+  return Object.freeze({dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, matchSequence, matchMappingShape, matchMapping, matchClass, resolveClassBases, prepareClass, splitStar, mergeStar, importStatement: importer.statement});
 }

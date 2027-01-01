@@ -562,16 +562,13 @@
     {
       "id": "exception-groups",
       "source": "try:\n raise ExceptionGroup(\"g\",[ValueError(\"v\")])\nexcept* ValueError: print(\"caught\")\n",
-      "classification": "deferred",
+      "classification": "supported",
       "reference": {
         "stdout": "caught\n",
         "error_type": null
       },
       "engine": {
-        "stdout": "",
-        "error_type": null,
-        "code": "UNSUPPORTED",
-        "phase": "parse"
+        "stdout": "caught\n"
       }
     },
     {
