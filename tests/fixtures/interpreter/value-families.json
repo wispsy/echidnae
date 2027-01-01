@@ -1071,8 +1071,8 @@
       "stdout": "iter\nlen\n1\n"
     },
     {
-      "id": "future-bytearray-inplace",
-      "stage": "Future",
+      "id": "bytearray-inplace-concat-basic",
+      "stage": "V2",
       "source": "a=bytearray(b\"a\"); b=a; a+=b\"b\"; print(b==b\"ab\")\n",
       "profiles": [
         "core-source/1",
@@ -1774,6 +1774,28 @@
       "stage": "V1",
       "source": "target = {1, 2}\ndef source():\n    target.add(3)\n    yield 3\n    yield 2\nresult = target.intersection(source())\nprint(sorted(target), sorted(result))\nfrozen = frozenset([2, 3])\nresult = frozen.intersection(source(), (3, 4))\nprint(type(result).__name__, sorted(result))\nprint(target.intersection_update(source(), [3]), sorted(target))\n",
       "stdout": "[1, 2, 3] [2, 3]\nfrozenset [3]\nNone [3]\n"
+    },
+    {
+      "id": "bytearray-inplace-alias-and-export-guards",
+      "stage": "V3",
+      "source": "data = bytearray(b'ab')\nalias = data\nview = memoryview(data)\ndata += b''\ndata *= True\nprint(data is alias, bytes(view))\ntry:\n    data += b'c'\nexcept BufferError as error:\n    print(str(error))\ntry:\n    data *= False\nexcept BufferError as error:\n    print(str(error))\ntry:\n    data *= 2**100\nexcept OverflowError as error:\n    print(str(error))\nview.release()\ntry:\n    data += data\nexcept BufferError as error:\n    print(str(error))\ndata += bytearray(data)\ndata += memoryview(b'0123')[1:3]\ndata *= 2\nprint(alias)\ndata *= -4\nview = memoryview(data)\ndata *= 10\nprint(data is alias, bytes(view))\nview.release()\n",
+      "stdout": "True b'ab'\nExisting exports of data: object cannot be re-sized\nExisting exports of data: object cannot be re-sized\ncannot fit 'int' into an index-sized integer\nExisting exports of data: object cannot be re-sized\nbytearray(b'abab12abab12')\nTrue b''\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "bytearray-inplace-descriptors-and-reflected-dispatch",
+      "stage": "V3",
+      "source": "class Packet(bytearray):\n    pass\nclass Reflected:\n    def __radd__(self, other):\n        return 41\n    def __rmul__(self, other):\n        return 42\n    def __index__(self):\n        return 2\npacket = Packet(b'ab')\nprint(bytearray.__iadd__(packet, b'c') is packet, bytearray.__imul__(packet, Reflected()) is packet, packet)\nvalue = bytearray(b'ab')\nvalue += Reflected()\nprint(value)\nvalue = bytearray(b'ab')\nvalue *= Reflected()\nprint(value)\nfor operand in (None, [], memoryview(b'ab')[::-1]):\n    try:\n        bytearray.__iadd__(packet, operand)\n    except TypeError as error:\n        print(str(error))\nreleased = memoryview(b'ab')\nreleased.release()\ntry:\n    bytearray.__iadd__(packet, released)\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "True True Packet(b'abcabc')\n41\n42\ncan't concat NoneType to Packet\ncan't concat list to Packet\ncan't concat memoryview to Packet\ncan't concat memoryview to Packet\n"
+    },
+    {
+      "id": "bytearray-inplace-installed-report",
+      "stage": "V3",
+      "source": "data = bytearray(b'ab')\nviews = []\nclass Count:\n    def __init__(self, export):\n        self.export = export\n    def __index__(self):\n        data.append(89)\n        if self.export:\n            views.append(memoryview(data))\n        return 2\ntry:\n    data *= Count(True)\nexcept BufferError:\n    print('guarded', bytes(views[0]))\nviews[0].release()\nalias = data\ndata *= Count(False)\ndata += memoryview(b'ABC')[1:]\nprint(bytes(data), data is alias)\n",
+      "stdout": "guarded b'abY'\nb'abYYabYYBC' True\n"
     }
   ]
 }

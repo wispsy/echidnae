@@ -100,7 +100,7 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                         'bytearray-index-callback-', 'bytearray-composed-installed-',
                                         'bytearray-repr-', 'bytearray-display-', 'bytearray-resize-',
                                         'bytearray-insert-remove-', 'bytearray-copy-', 'bytearray-extend-',
-                                        'bytearray-slice-', 'bytearray-delete-', 'view-slice-write-')
+                                        'bytearray-slice-', 'bytearray-delete-', 'bytearray-inplace-', 'view-slice-write-')
                         if set_mutations:
                             prefixes = ('set-update-', 'set-union-', 'set-isdisjoint-', 'set-containment-', 'set-intersection-')
                         selected_cases = [case for case in corpus['cases'] if case['stage'] in corpus['implemented_stages']
@@ -266,6 +266,13 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                 f"        print('{marker}')\n        while True: pass\n        return 0",
                             )
                             stop_restart(view_write, busy, marker, '', 'view-slice-write-offline-stop-restart')
+                            repeated = next(case for case in selected_cases if case['id'] == 'bytearray-inplace-installed-report')
+                            marker = 'bytearray repetition with a live export'
+                            busy = repeated['source'].replace(
+                                '        return 2',
+                                f"        print('{marker}')\n        while True: pass\n        return 2",
+                            )
+                            stop_restart(repeated, busy, marker, '', 'bytearray-inplace-offline-stop-restart')
                         if exception_groups:
                             predicate = next(case for case in selected_cases
                                              if case['id'] == 'native-group-predicate-later-callback')

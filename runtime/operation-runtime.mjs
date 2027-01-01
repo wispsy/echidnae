@@ -20,7 +20,7 @@ export class Raised { constructor(value) { this.value = value; } }
 const NATIVE_COMPARISONS = Object.freeze({__eq__: "equal", __ne__: "not-equal",
   ...Object.fromEntries(Object.entries(ORDERING_SLOTS).map(([op, slots]) => [slots[0], op]))});
 const MATCH_SELF_TYPES = new Set(["bool", "bytearray", "bytes", "dict", "float", "frozenset", "int", "list", "set", "str", "tuple"]);
-const EXACT_INDEX_COMPLETIONS = new Set(["coroutine-origin-depth", "traceback-constructor", "random-index", "bytearray-index", "bytearray-insert-index", "bytearray-delete-index"]);
+const EXACT_INDEX_COMPLETIONS = new Set(["coroutine-origin-depth", "traceback-constructor", "random-index", "bytearray-index", "bytearray-insert-index", "bytearray-delete-index", "bytearray-repeat-count"]);
 const SLICE_INDEX_ERROR = "slice indices must be integers or None or have an __index__ method";
 const exactIndexError = completion => completion?.kind === "text-affix-bound" ||
   EXACT_INDEX_COMPLETIONS.has(completion?.kind) || completion?.kind === "consume-byte" &&
@@ -343,6 +343,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return valueTask(typeof value === "boolean" ? values.int(BigInt(value)) : value, site, after);
     return unaryTask("index", operand, site, after, depth);
   };
+  const bytearrayRepeatTask = (receiver, operand, site, after, depth) =>
+    cIndexTask(operand, site, continuation("bytearray-repeat-count", {
+      receiver, keyType: classes.typeOf(operand).name, after,
+    }), depth);
   const tracebackConstructor = (args, keywords, keywordValues, site, after, depth) => {
     const names = ["tb_next", "tb_frame", "tb_lasti", "tb_lineno"], count = args.length + keywords.length;
     if (count > names.length) python("TypeError", "traceback() takes at most 4 arguments (" + count + " given)");
@@ -3109,6 +3113,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return cIndexTask(completion.item, site, continuation("bytearray-index",
         {receiver: completion.receiver, name: "insert", index: value, after: completion.after}), completion.depth);
     }
+    if (completion?.kind === "bytearray-repeat-count") {
+      values.repeatBytesInPlace(classes.payload(completion.receiver), value, completion.keyType);
+      return valueTask(completion.receiver, site, completion.after);
+    }
     if (completion?.kind === "bytearray-delete-index")
       return valueTask(values.deleteByte(completion.receiver, value, completion.keyType), site, completion.after);
     if (completion?.kind === "bytearray-slice-source")
@@ -4319,10 +4327,18 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               python("TypeError", "unsupported operands for ternary power");
             task = valueTask(values.numericCall("pow", args.map(value => classes.payload(value))), site, completion); continue;
           }
+          if (task.nativeInplace && operation === "add" && values.isBinary(left) && left.mutable) {
+            const source = classes.payload(right);
+            task = valueTask(values.concatBytesInPlace(left, source, "bytearray", classes.typeOf(right).name), site, completion);
+            continue;
+          }
           if (task.nativeInplace && operation === "add" && values.isList(left) && userProtocol(right)) {
             const iterator = classes.lookup(classes.checkingType(right), "__iter__");
             if (iterator.found ? iterator.value !== null : classes.lookup(classes.checkingType(right), "__getitem__").found)
               hard("UNSUPPORTED", "UnsupportedOperationError", "List += with a user iterable requires its own sequence stage.");
+          }
+          if (task.nativeInplace && operation === "multiply" && values.isBinary(left) && left.mutable) {
+            task = bytearrayRepeatTask(left, right, site, completion, depth); continue;
           }
           if (operation === "multiply") {
             const repeatable = value => values.isString(value) || values.isBinary(value) || values.isList(value) || values.isSequenceType(value, "tuple");
@@ -5719,6 +5735,13 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             }
             if (["__iadd__", "__imul__", "__isub__", "__iand__", "__ior__", "__ixor__"].includes(nativeName)) {
               if (keywords.length || rest.length !== 1) python("TypeError", nativeName + " takes one argument");
+              if (nativeOwner === "bytearray" && nativeName === "__imul__") {
+                task = bytearrayRepeatTask(original, rest[0], site, finish, depth); continue;
+              }
+              if (nativeOwner === "bytearray" && nativeName === "__iadd__") {
+                values.concatBytesInPlace(receiver, operands[0], classes.typeOf(original).name, classes.typeOf(rest[0]).name);
+                task = valueTask(original, site, finish); continue;
+              }
               if (nativeOwner === "dict" && nativeName === "__ior__" && rest[0] instanceof FrameLocalsValue) {
                 task = populateDictionary(original, rest, [], [], site, continuation("init", {instance: original, after: completion}), depth);
                 continue;
