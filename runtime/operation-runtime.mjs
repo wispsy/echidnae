@@ -408,15 +408,18 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       hard("UNSUPPORTED", "UnsupportedOperationError", "Exception group partitioning requires native list or tuple note sequences.");
     return null;
   };
-  const partitionGroup = (source, types, includeRest, depth) => {
+  const groupMatches = (source, types) => {
+    const actual = classes.typeOf(source);
+    return types.some(expected => classes.subclass(actual, expected));
+  };
+  const partitionGroup = (source, matches, includeRest, depth) => {
     charge(1);
-    const type = classes.typeOf(source);
-    if (types.some(expected => classes.subclass(type, expected))) return [source, null];
+    if (matches(source)) return [source, null];
     if (!EXCEPTION_GROUP_TYPES.includes(source.name)) return [null, includeRest ? source : null];
     if (depth >= maxDepth) hard("BUDGET", "ExecutionLimitError", "Exception group partition depth exceeded.");
     const matched = [], remainder = [];
     for (const child of source.nativeFields.get("exceptions").items) {
-      const [selected, remaining] = partitionGroup(child, types, includeRest, depth + 1);
+      const [selected, remaining] = partitionGroup(child, matches, includeRest, depth + 1);
       if (selected !== null) matched.push(selected);
       if (remaining !== null) remainder.push(remaining);
     }
@@ -455,7 +458,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         hard("UNSUPPORTED", "UnsupportedOperationError", "Exception group partition predicates require an owned callback stage.");
       python("TypeError", "expected an exception type, a tuple of exception types, or a callable (other than a class)");
     }
-    const parts = partitionGroup(receiver, types, method === "split", depth);
+    const parts = partitionGroup(receiver, item => groupMatches(item, types), method === "split", depth);
     return method === "split" ? values.tuple(parts) : parts[0];
   };
   const wrapStar = children => {
@@ -464,15 +467,41 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     state.temporaries.push(label);
     return makeExceptionGroup("BaseExceptionGroup", [label, children], []);
   };
-  const splitStar = (original, types) => {
-    if (EXCEPTION_GROUP_TYPES.includes(original.name)) return partitionGroup(original, types, true, 0);
-    return types.some(expected => classes.subclass(classes.typeOf(original), expected)) ?
-      [wrapStar(values.tuple([original])), null] : [null, original];
+  const splitStar = (source, types) => {
+    if (source === null) return [null, null];
+    if (EXCEPTION_GROUP_TYPES.includes(source.name)) return partitionGroup(source, item => groupMatches(item, types), true, 0);
+    return groupMatches(source, types) ? [wrapStar(values.tuple([source])), null] : [null, source];
   };
-  const mergeStar = (original, raised, remainder, reraised) => {
-    if (raised === null) return remainder;
-    if (reraised) return EXCEPTION_GROUP_TYPES.includes(original.name) ? partitionGroup(original, [], true, 0)[1] : raised;
-    return remainder === null ? raised : wrapStar(values.list([raised, remainder]));
+  const collectGroupLeaves = (value, leaves, depth) => {
+    charge(1);
+    if (!EXCEPTION_GROUP_TYPES.includes(value.name)) {
+      leaves.add(value);
+      return;
+    }
+    if (depth >= maxDepth) hard("BUDGET", "ExecutionLimitError", "Exception group partition depth exceeded.");
+    for (const child of value.nativeFields.get("exceptions").items) collectGroupLeaves(child, leaves, depth + 1);
+  };
+  const mergeStar = (original, raised, remainder) => {
+    if (!EXCEPTION_GROUP_TYPES.includes(original.name)) return raised[0] ?? remainder;
+    const trace = exceptionTraceback(original);
+    const surviving = new Set();
+    const output = [];
+    if (remainder !== null) collectGroupLeaves(remainder, surviving, 0);
+    for (const error of raised) {
+      if ((error.cause ?? null) === (original.cause ?? null) && error.context === original.context &&
+          exceptionTraceback(error) === trace) {
+        collectGroupLeaves(error, surviving, 0);
+      } else {
+        output.push(error);
+      }
+    }
+    // Reproject surviving identities through the original tree to restore shape and order.
+    if (surviving.size) {
+      const [projection] = partitionGroup(original, item => surviving.has(item), false, 0);
+      if (projection !== null) output.push(projection);
+    }
+    if (output.length <= 1) return output[0] ?? null;
+    return wrapStar(values.list(output));
   };
   const initializeException = (receiver, args, keywords, keywordValues, owner) => {
     const importing = ["ImportError", "ModuleNotFoundError"].includes(owner);

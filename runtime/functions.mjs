@@ -955,6 +955,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
           void body;
           if (task.phase === "body" && signal.kind === "raise") {
             task.phase = "matching"; task.caught = signal.value; frame.activeException = signal.value; frame.ownsException = true;
+            if (attempt === "try-star") task.starData = {original: signal.value, remainder: signal.value, raised: []};
             if (handlers.some(([types]) => !Array.isArray(types)) || frame.callable.globals.dictionary !== null || frame.namespaceEnvironment) {
               task.handlerIndex = 0; const matching = handlerNext(0, [], state.current);
               if (matching) dispatch(matching); return;
@@ -983,16 +984,12 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
               const groupType = classes.builtin("BaseExceptionGroup");
               if (types.some(type => classes.subclass(type, groupType)))
                 python("TypeError", "catching ExceptionGroup with except* is not allowed. Use except instead.");
-              const original = task.caught, [matched, remainder] = splitStar(original, types);
+              const [matched, remainder] = splitStar(task.starData.remainder, types);
+              task.starData.remainder = remainder;
               if (matched !== null) {
-                task.starData = {original, remainder, traceback: exceptionTraceback(matched),
-                  cause: matched.cause ?? null, context: matched.context};
                 task.caught = matched; frame.activeException = matched;
                 const writing = handlerBody(); if (writing) dispatch(writing); return;
               }
-              task.phase = "unmatched";
-              state.temporaries.push(remainder);
-              signal = {kind: "raise", value: remainder};
             } else {
               if (types.some(type => exceptionMatches(task.caught, type))) {
                 const writing = handlerBody(); if (writing) dispatch(writing); return;
@@ -1009,16 +1006,19 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
               const writing = store(frame, alias, null, false, continuation("resume-control", {signal: signal.kind, value: signal.value}));
               if (writing) { dispatch(writing); return; }
             }
-            if (task.starData) {
-              const {original, remainder, traceback, cause, context} = task.starData;
-              const raised = signal.kind === "raise" ? signal.value : null;
-              const reraised = raised === task.caught && (raised.cause ?? null) === cause &&
-                raised.context === context && exceptionTraceback(raised) === traceback;
-              const propagated = mergeStar(original, raised, remainder, reraised);
-              state.temporaries.push(propagated);
-              signal = propagated === null ? {kind: "normal", value: null} : {kind: "raise", value: propagated};
+          }
+          if (task.starData && (task.phase === "handler" || task.phase === "handler-expression" && signal.kind === "normal")) {
+            const {original, remainder, raised} = task.starData;
+            if (signal.kind === "raise") raised.push(signal.value);
+            if (++task.handlerIndex < handlers.length) {
+              const matching = handlerNext(0, [], state.current);
+              if (matching) dispatch(matching);
+              return;
             }
-            frame.activeException = task.previous; frame.ownsException = task.previousOwned;
+            const propagated = mergeStar(original, raised, remainder);
+            state.temporaries.push(propagated);
+            signal = propagated === null ? {kind: "normal", value: null} : {kind: "raise", value: propagated};
+            task.starData = null;
           }
           if (task.phase === "finally") {
             if (signal.kind === "normal") signal = task.pending;

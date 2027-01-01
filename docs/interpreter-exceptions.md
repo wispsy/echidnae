@@ -714,18 +714,20 @@ or tuple notes into independent lists. The partition walk shares the execution
 work and depth budgets. Packed npm and the installed offline console replay
 these cases, including a stop while both partitions are live and a restart.
 
-## A single starred exception handler
+## Starred exception handlers
 
-Classes-source/1 admits one typed `except*` clause with optional `else` and
-`finally`. A matching ordinary exception is wrapped for the handler. Group
-handlers receive their selected subgroup, with the original traceback and
-leaf identities. The alias is cleared on handler exit. Unhandled leaves are
-propagated in their original relative order. A bare reraise preserves the
-original group shape. A new exception or an explicit raise of the selected
-subgroup precedes the remainder in the merged result. Packed npm and the
-offline wheel replay these cases. The offline console also stops inside
-a live starred handler and restarts before replaying its clause.
+Classes-source/1 admits typed `except*` clauses with optional `else` and
+`finally`. The selectors run in source order, including after the last leaf
+matches. Each body receives a subgroup of the remaining leaves, or a transient
+wrapper around a matching ordinary exception. The alias is cleared on exit.
+A selector failure propagates with the active exception as context.
+
+A bare reraise with matching traceback, cause and context is projected onto
+the original tree alongside unhandled leaves. The projection retains leaf
+identity, original order and group metadata. New exceptions and explicit
+raises of selected subgroups accumulate in handler order before the projected
+group. The partition and projection walks share the execution work and depth
+budgets. Packed npm and the offline wheel replay the adopted cases.
 
 Subclass construction, other child and note sequences, predicate callbacks,
-multiple starred clauses and representation after malformed args replacement
-remain under #124.
+and representation after malformed args replacement remain under #124.

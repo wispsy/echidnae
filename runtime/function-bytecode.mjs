@@ -254,8 +254,8 @@ export function verifyFunctions(program) {
         } else if (op === "try" || classes && op === "try-star") {
           length = 5; blockRef(arg, "statement");
           if (!Array.isArray(extra) || extra.length > 32 || (!extra.length && instruction[4] === null)) fail("Try requires handlers or finally.");
-          if (op === "try-star" && (extra.length !== 1 || !Array.isArray(extra[0]) || Array.isArray(extra[0][0])))
-            fail("Try-star requires one typed expression handler.");
+          if (op === "try-star" && (!extra.length || extra.some(handler => !Array.isArray(handler) || Array.isArray(handler[0]))))
+            fail("Try-star requires typed expression handlers.");
           extra.forEach((handler, index) => {
             if (!Array.isArray(handler) || handler.length !== 4 || (handler[1] !== null && !writable(handler[1]))) fail("Invalid exception clause.");
             if (Array.isArray(handler[0])) {
