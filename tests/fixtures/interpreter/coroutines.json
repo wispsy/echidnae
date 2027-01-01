@@ -87,6 +87,24 @@
       "stage": "LA546",
       "source": "class EnterOnly:\n    async def __aenter__(self):\n        print('too soon')\nclass Invalid:\n    def __aenter__(self):\n        return None\n    async def __aexit__(self, kind, error, trace):\n        print('too soon')\nasync def main(scope):\n    async with scope:\n        print('unexpected body')\nfor scope in (EnterOnly(), Invalid()):\n    try:\n        main(scope).send(None)\n    except TypeError as error:\n        print(str(error))\n",
       "stdout": "'EnterOnly' object does not support the asynchronous context manager protocol (missed __aexit__ method)\n'async with' received an object from __aenter__ that does not implement __await__: NoneType\n"
+    },
+    {
+      "id": "async-for-exhaustion-break-continue",
+      "stage": "LA558",
+      "source": "events = []\nclass End(StopAsyncIteration):\n    pass\n\nclass Stream:\n    def __init__(self):\n        self.index = 0\n\n    def __aiter__(self):\n        events.append('iter')\n        return self\n\n    async def __anext__(self):\n        self.index += 1\n        events.append(self.index)\n        if self.index > 3:\n            raise End('exhausted')\n        return self.index, self.index * 10\n\nasync def consume(stop):\n    async for left, right in Stream():\n        if left == 1:\n            continue\n        events.append(right)\n        if stop:\n            break\n    else:\n        events.append('else')\n\nfor stop in (False, True):\n    try:\n        consume(stop).send(None)\n    except StopIteration:\n        print(events)\n        events.clear()\n",
+      "stdout": "['iter', 1, 2, 20, 3, 30, 4, 'else']\n['iter', 1, 2, 20]\n"
+    },
+    {
+      "id": "async-for-protocol-errors",
+      "stage": "LA558",
+      "source": "class BadIterator:\n    def __aiter__(self):\n        return 7\n\nclass BadNext:\n    def __aiter__(self):\n        return self\n\n    def __anext__(self):\n        return 7\n\nclass Early:\n    def __aiter__(self):\n        raise StopAsyncIteration('acquiring')\n\nclass One:\n    def __aiter__(self):\n        return self\n\n    async def __anext__(self):\n        return 1\n\nasync def loop(value):\n    async for item in value:\n        raise StopAsyncIteration('body')\n    else:\n        print('else')\n\nfor value in (object(), BadIterator(), BadNext(), Early(), One()):\n    try:\n        loop(value).send(None)\n    except (TypeError, StopAsyncIteration) as error:\n        print(type(error).__name__, str(error))\n",
+      "stdout": "TypeError 'async for' requires an object with __aiter__ method, got object\nTypeError 'async for' received an object from __aiter__ that does not implement __anext__: int\nTypeError 'async for' received an invalid object from __anext__: int\nStopAsyncIteration acquiring\nStopAsyncIteration body\n"
+    },
+    {
+      "id": "async-for-suspended-next-close",
+      "stage": "LA558",
+      "source": "class Turn:\n    def __await__(self):\n        try:\n            return (yield 'paused')\n        finally:\n            print('await cleanup')\n\nclass Stream:\n    def __aiter__(self):\n        return self\n\n    async def __anext__(self):\n        try:\n            return await Turn()\n        finally:\n            print('next cleanup')\n\nasync def read():\n    try:\n        async for item in Stream():\n            return item\n    finally:\n        print('loop cleanup')\n\npending = read()\nprint(pending.send(None))\ntry:\n    pending.send('received')\nexcept StopIteration as done:\n    print(done.value)\npending = read()\nprint(pending.send(None))\nprint(pending.close())\n",
+      "stdout": "paused\nawait cleanup\nnext cleanup\nloop cleanup\nreceived\npaused\nawait cleanup\nnext cleanup\nloop cleanup\nNone\n"
     }
   ]
 }
