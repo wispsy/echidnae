@@ -157,6 +157,19 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                             )
                             stop_restart(derivation, busy, marker, 'True\nderive tracked list\n',
                                          'group-derive-offline-stop-restart')
+                            projection = next(case for case in selected_cases
+                                              if case['id'] == 'star-subclass-projection-order')
+                            marker = 'starred subclass projection active'
+                            busy = projection['source'].replace(
+                                "        print('derive', self.message, len(children))",
+                                "        if self.message == 'outer' and len(children) == 2 and "
+                                'isinstance(children[0].exceptions[0], ValueError):\n'
+                                f"            print('{marker}')\n            while True: pass\n"
+                                "        print('derive', self.message, len(children))",
+                            )
+                            preceding = ('derive inner 1\nderive inner 1\nderive outer 1\nderive outer 2\nfirst True\n'
+                                         'derive inner 1\nderive outer 1\nderive outer 1\nsecond True\nderive inner 1\n')
+                            stop_restart(projection, busy, marker, preceding, 'star-subclass-offline-stop-restart')
                         return {'schema_version': 1, 'suite': f'interpreter-{checkpoint}-offline/1',
                                 'installed_distribution_required': require_installed, 'package_origin': str(package),
                                 'corpus_sha256': hashlib.sha256(corpus_path.read_bytes()).hexdigest(),
