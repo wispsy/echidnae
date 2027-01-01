@@ -6,7 +6,8 @@
   "implemented_stages": [
     "LA522",
     "LA537",
-    "LA539"
+    "LA539",
+    "LA552"
   ],
   "cases": [
     {
@@ -278,6 +279,160 @@
           "message": "1",
           "notes": [],
           "frames": []
+        }
+      ]
+    },
+    {
+      "id": "traceback-chain-keyerror-string",
+      "stage": "LA552",
+      "source": "mapping = {}\ntry:\n    try:\n        mapping[\"can't\\nfind\"]\n    except KeyError as error:\n        error.add_note('lookup note')\n        raise LookupError('missing entry') from error\nexcept LookupError as error:\n    raise ValueError('report') from error\n",
+      "stdout": "",
+      "error_type": "ValueError",
+      "error_frames": [
+        {
+          "function": "<module>",
+          "line": 9
+        }
+      ],
+      "predecessor": {
+        "kind": "cause",
+        "type": "LookupError",
+        "message": "missing entry"
+      },
+      "notes": [],
+      "chain": [
+        {
+          "kind": "cause",
+          "type": "LookupError",
+          "message": "missing entry",
+          "notes": [],
+          "frames": [
+            {
+              "function": "<module>",
+              "line": 7
+            }
+          ]
+        },
+        {
+          "kind": "cause",
+          "type": "KeyError",
+          "message": "\"can't\\nfind\"",
+          "notes": [
+            "lookup note"
+          ],
+          "frames": [
+            {
+              "function": "<module>",
+              "line": 4
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "traceback-chain-import-error-msg",
+      "stage": "LA552",
+      "source": "try:\n    raise ModuleNotFoundError('old message', name='nested.module')\nexcept ModuleNotFoundError as error:\n    error.msg = 'import diagnostic'\n    error.args = ('different arguments',)\n    error.add_note('check package selection')\n    raise RuntimeError('outer') from error\n",
+      "stdout": "",
+      "error_type": "RuntimeError",
+      "error_frames": [
+        {
+          "function": "<module>",
+          "line": 7
+        }
+      ],
+      "predecessor": {
+        "kind": "cause",
+        "type": "ModuleNotFoundError",
+        "message": "import diagnostic"
+      },
+      "notes": [],
+      "chain": [
+        {
+          "kind": "cause",
+          "type": "ModuleNotFoundError",
+          "message": "import diagnostic",
+          "notes": [
+            "check package selection"
+          ],
+          "frames": [
+            {
+              "function": "<module>",
+              "line": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "traceback-chain-compiled-syntax",
+      "stage": "LA552",
+      "source": "def parse():\n    compile('answer =', '/workspace/generated/report.py', 'exec')\n\ntry:\n    try:\n        raise LookupError('suppressed context')\n    except LookupError:\n        parse()\nexcept SyntaxError as error:\n    error.__suppress_context__ = True\n    error.add_note('correct the generated source')\n    raise RuntimeError('outer') from error\n",
+      "stdout": "",
+      "error_type": "RuntimeError",
+      "error_frames": [
+        {
+          "function": "<module>",
+          "line": 12
+        }
+      ],
+      "predecessor": {
+        "kind": "cause",
+        "type": "SyntaxError",
+        "message": "invalid syntax (report.py, line 1)"
+      },
+      "notes": [],
+      "chain": [
+        {
+          "kind": "cause",
+          "type": "SyntaxError",
+          "message": "invalid syntax (report.py, line 1)",
+          "notes": [
+            "correct the generated source"
+          ],
+          "frames": [
+            {
+              "function": "<module>",
+              "line": 8
+            },
+            {
+              "function": "parse",
+              "line": 2
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "traceback-chain-mutated-key",
+      "stage": "LA552",
+      "source": "try:\n    raise KeyError('initial')\nexcept KeyError as error:\n    error.args = ('a \"quote\" and a \\t tab',)\n    raise ValueError('report') from error\n",
+      "stdout": "",
+      "error_type": "ValueError",
+      "error_frames": [
+        {
+          "function": "<module>",
+          "line": 5
+        }
+      ],
+      "predecessor": {
+        "kind": "cause",
+        "type": "KeyError",
+        "message": "'a \"quote\" and a \\t tab'"
+      },
+      "notes": [],
+      "chain": [
+        {
+          "kind": "cause",
+          "type": "KeyError",
+          "message": "'a \"quote\" and a \\t tab'",
+          "notes": [],
+          "frames": [
+            {
+              "function": "<module>",
+              "line": 2
+            }
+          ]
         }
       ]
     }
