@@ -12,6 +12,11 @@ export const CONTAINER_METHODS = Object.freeze({
   dict: Object.freeze(["get", "setdefault", "pop", "keys", "values", "items", "copy", "clear", "popitem", "update"]),
   str: Object.freeze(["strip", "lstrip", "rstrip", "find", "replace", "split", "join", "format", "format_map", "startswith", "endswith"]),
 });
+export const ASYNC_FUNCTION_METHODS = Object.freeze({
+  __proto__: null,
+  coroutine: Object.freeze(["__await__", "send", "throw", "close"]),
+  async_generator: Object.freeze(["__aiter__", "__anext__", "asend", "athrow", "aclose"]),
+});
 export const CONTAINER_METHOD_NAMES = new Set(Object.values(CONTAINER_METHODS).flat());
 export const CLASS_LIMITS = Object.freeze({bases: 16, mro: 64, attributes: 128, name: 256});
 const ABC_NATIVE_TYPES = Object.freeze({
@@ -969,7 +974,9 @@ export class ClassRuntime {
       return {kind: "call", callable: this.builtin("native-method-qualname"), args: [receiver]};
     if (receiver instanceof BoundMethodValue && !receiver.pythonMethod && receiver.callable instanceof BuiltinValue && (NATIVE_CHECK_METHODS.has(receiver.callable.name) || ["type.mro", "type.__dir__"].includes(receiver.callable.name)) && ["__name__", "__qualname__"].includes(name))
       return value(this.values.string(Array.from((name === "__qualname__" ? (receiver.receiver.qualname ?? receiver.receiver.name) + "." : "") + receiver.callable.name.slice("type.".length), char => char.codePointAt(0))));
-    if (receiver instanceof BoundMethodValue && !receiver.pythonMethod && receiver.callable instanceof BuiltinValue && NATIVE_PROPERTY_METHODS.has(receiver.callable.name)) {
+    if (receiver instanceof BoundMethodValue && !receiver.pythonMethod && receiver.callable instanceof BuiltinValue &&
+        (NATIVE_PROPERTY_METHODS.has(receiver.callable.name) ||
+         ASYNC_FUNCTION_METHODS[receiver.callable.nativeOwner?.name]?.includes(receiver.callable.nativeKey))) {
       if (name === "__class__") return value(this.typeOf(receiver));
       if (["__name__", "__qualname__"].includes(name)) return this.read(receiver.callable, name);
     }
@@ -986,7 +993,8 @@ export class ClassRuntime {
     if (receiver instanceof AsyncGeneratorValue) {
       if (name === "__class__") return value(this.builtin("async_generator"));
       if (name === "__doc__") return value(null);
-      if (["__aiter__", "__anext__", "asend", "athrow", "aclose"].includes(name)) return value(this.make(ValueMethod, receiver, name));
+      if (ASYNC_FUNCTION_METHODS.async_generator.includes(name))
+        return this.bindNamespaceDescriptor(this.nativeProtocolEntry(this.builtin("async_generator"), name).value, receiver);
       if (name === "ag_code") return value(this.codeObject(receiver.pool, receiver.index));
       if (name === "ag_frame") return {kind: "call", callable: this.builtin("generator-frame"), args: [receiver]};
       if (name === "ag_running") return value(receiver.runningAsync);
@@ -1008,7 +1016,8 @@ export class ClassRuntime {
       if (name === "cr_suspended") return value(receiver.status === "suspended");
       if (name === "cr_await") return value(this.suspendedAwait(receiver));
       if (name === "cr_origin") return value(null);
-      if (["__await__", "send", "throw", "close"].includes(name)) return value(this.make(ValueMethod, receiver, name));
+      if (ASYNC_FUNCTION_METHODS.coroutine.includes(name))
+        return this.bindNamespaceDescriptor(this.nativeProtocolEntry(this.builtin("coroutine"), name).value, receiver);
       this.fail("AttributeError", "'coroutine' object has no attribute '" + name + "'");
     }
     if (receiver instanceof GeneratorValue) {

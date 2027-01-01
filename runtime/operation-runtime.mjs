@@ -7,7 +7,7 @@ import {addCompensated, totalCompensated} from "./numeric.mjs";
 import {dynamicEvaluator} from "./dynamic-evaluation.mjs";
 import {dynamicCompiler} from "./dynamic-source.mjs";
 import {isPythonIdentifier} from "./source-identifiers.mjs";
-import {NATIVE_SUBCLASS_BASES, CONTAINER_METHODS, CONTAINER_METHOD_NAMES} from "./class-values.mjs";
+import {NATIVE_SUBCLASS_BASES, CONTAINER_METHODS, CONTAINER_METHOD_NAMES, ASYNC_FUNCTION_METHODS} from "./class-values.mjs";
 import {ARITHMETIC_SLOTS, ORDERING_SLOTS, CLASS_PROTOCOL_NAMES, NATIVE_PROTOCOL_KEYS, allowsClassSpecial} from "./class-policy.mjs";
 import {VALUE_LIMITS, REAL_FORMAT_PRESENTATIONS, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES, syntaxLocationSuffix} from "./values.mjs";
 import {RegistryError} from "./module-registry.mjs";
@@ -4676,6 +4676,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           const nativeOwner = callable.nativeOwner instanceof BuiltinValue ? callable.nativeOwner.name : callable.name.split(".")[0];
           const nativeName = callable.nativeKey ?? callable.name.slice(callable.name.indexOf(".") + 1);
+          if (Object.hasOwn(ASYNC_FUNCTION_METHODS, nativeOwner) && ASYNC_FUNCTION_METHODS[nativeOwner].includes(nativeName)) {
+            if (nativeKind === "wrapper_descriptor" && keywords.length)
+              python("TypeError", "wrapper " + nativeName + "() takes no keyword arguments");
+            task = callTask(allocate(ValueMethod, args[0], nativeName), args.slice(1), keywords, keywordValues, site, completion, depth);
+            continue;
+          }
           if (EXCEPTION_BASES.includes(nativeOwner)) {
             if (nativeOwner === "BaseExceptionGroup" && ["derive", "subgroup", "split"].includes(nativeName)) {
               task = groupMethod(args[0], nativeName, args.slice(1), keywords, site, completion, depth); continue;
@@ -5830,16 +5836,21 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             continue;
           }
           if (callable instanceof ValueMethod && callable.receiver instanceof CoroutineValue) {
-            if (callable.name === "__await__") {
-              if (keywords.length || args.length) python("TypeError", "expected 0 arguments, got " + (args.length + keywords.length));
-              task = deliver(allocate(CoroutineIteratorValue, callable.receiver), completion, site);
+            const {name, receiver} = callable;
+            if (keywords.length) python("TypeError", "coroutine." + name + "() takes no keyword arguments");
+            if (name === "__await__") {
+              if (args.length) python("TypeError", "expected 0 arguments, got " + args.length);
+              task = deliver(allocate(CoroutineIteratorValue, receiver), completion, site);
               continue;
             }
-            if (callable.name === "throw" && args.length > 1)
+            if (name === "throw" && args.length > 1)
               hard("UNSUPPORTED", "UnsupportedOperationError", "Multi-argument coroutine.throw requires a separate stage.");
-            if (keywords.length || args.length !== Number(callable.name !== "close"))
-              python("TypeError", "Invalid coroutine method arguments");
-            task = resumeGenerator(callable.receiver, callable.name, args[0] ?? null, site, completion);
+            if (name === "throw" && !args.length) python("TypeError", "throw expected at least 1 argument, got 0");
+            if (name === "send" && args.length !== 1)
+              python("TypeError", "coroutine.send() takes exactly one argument (" + args.length + " given)");
+            if (name === "close" && args.length)
+              python("TypeError", "coroutine.close() takes no arguments (" + args.length + " given)");
+            task = resumeGenerator(receiver, name, args[0] ?? null, site, completion);
             continue;
           }
           if (callable instanceof ValueMethod && callable.receiver instanceof CoroutineIteratorValue) {
