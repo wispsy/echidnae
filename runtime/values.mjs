@@ -2715,10 +2715,19 @@ const vmLayouts = new Map([
     children: value.value === null ? [] : value.owner === undefined ? [value.value] : [value.value, value.owner]} : value.value?.namespace ? {bytes: 80, children: [value.value]} : value.value instanceof RangeValue ? {bytes: 80, children: [value.value, value.index]} : {bytes: 64, children: [value.value]}],
   [AnextAwaitableValue.prototype, value => ({bytes: 48, children: [value.awaitable, value.fallback]})],
   [CoroutineIteratorValue.prototype, value => ({bytes: 40, children: [value.coroutine]})],
-  [AsyncGeneratorAwaitableValue.prototype, value => ({bytes: 64, children: [value.generator, value.initialValue]})],
-  [SuspendedFunctionValue.prototype, value => ({bytes: 152 + 8 * ([value.reflector, value.identityName, value.identityQualname].filter(item => item != null).length) + 48 * (value.frame?.tasks.length ?? 0) + 32 * (value.frame?.locals.size ?? value.bindings.size) + 8 * (value.frame?.tasks.reduce((sum, task) => sum + (task.stack?.length ?? 0), 0) ?? 0), children: generatorRoots(value)})],
-  [FrameValue.prototype, value => ({bytes: 128 + 8 * (value.locals.size + value.closure.size + (value.keys === null ? 0 : 1) + (value.extras === null ? 0 : 1)) + (value.nameKeys === null ? 0 : 8 + [...value.nameKeys.keys()].reduce((sum, name) => sum + 32 + 2 * name.length, 0)),
-    children: [value.pool, value.callable, value.back, ...value.locals.values(), ...value.closure.values(), value.keys, value.extras, ...(value.nameKeys?.values() ?? []), ...(value.raw.namespaceEnvironment ? [value.raw.namespaceEnvironment] : [])]})],
+  [AsyncGeneratorAwaitableValue.prototype, value => ({
+    bytes: 64 + (value.throwArgs === null ? 0 : 8 + 8 * value.throwArgs.length),
+    children: [value.generator, value.initialValue, ...(value.throwArgs ?? [])]})],
+  [SuspendedFunctionValue.prototype, value => ({bytes: 152 + 8 * ([value.reflector, value.identityName, value.identityQualname, value.origin].filter(item => item != null).length) + 48 * (value.frame?.tasks.length ?? 0) + 32 * (value.frame?.locals.size ?? value.bindings.size) + 8 * (value.frame?.tasks.reduce((sum, task) => sum + (task.stack?.length ?? 0), 0) ?? 0), children: generatorRoots(value)})],
+  [FrameValue.prototype, value => {
+    const overlays = value.raw.inlineFrames ?? [];
+    const cells = overlays.flatMap(frame => [...frame.locals.values(), ...frame.closure.values()]);
+    return {bytes: 128 + 32 * overlays.length + 8 * (value.locals.size + value.closure.size + cells.length +
+      (value.keys === null ? 0 : 1) + (value.extras === null ? 0 : 1)) +
+      (value.nameKeys === null ? 0 : 8 + [...value.nameKeys.keys()].reduce((sum, name) => sum + 32 + 2 * name.length, 0)),
+      children: [value.pool, value.callable, value.back, ...value.locals.values(), ...value.closure.values(), ...cells,
+        value.keys, value.extras, ...(value.nameKeys?.values() ?? []), ...(value.raw.namespaceEnvironment ? [value.raw.namespaceEnvironment] : [])]};
+  }],
   [FrameLocalsValue.prototype, value => ({bytes: 48, children: [value.frame]})],
   [LazyIteratorValue.prototype, value => ({bytes: 104 + 8 * value.iterators.length, children: [...value.iterators, value.callable, value.index]})],
   [ProtocolIteratorValue.prototype, value => ({bytes: 88, children: [value.source, value.sentinel, value.index]})],
@@ -2745,7 +2754,7 @@ const vmLayouts = new Map([
   [PropertyValue.prototype, value => ({bytes: 80 + (value.propertyName === undefined ? 0 : 8) + (value.documentation == null ? 0 : 8),
     children: [value.fget, value.fset, value.fdel, ...(value.propertyName === undefined ? [] : [value.propertyName]), ...(value.documentation == null ? [] : [value.documentation])]})],
   [MethodWrapperValue.prototype, value => ({bytes: 64 + (value.attributes === null ? 0 : 8), children: [value.callable, ...(value.attributes === null ? [] : [value.attributes])]})],
-  [TracebackValue.prototype, value => ({bytes: 112 + 2 * (value.site.function.length + (value.site.location?.filename.length || 0)),
+  [TracebackValue.prototype, value => ({bytes: 112 + (value.site.lasti === undefined ? 0 : 16) + 2 * (value.site.function.length + (value.site.location?.filename.length || 0)),
     children: [value.site.frame, value.next]})],
   [ExceptionValue.prototype, value => {
       const entries = value.attributes instanceof Map ? [...value.attributes] : null;

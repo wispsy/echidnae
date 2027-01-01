@@ -85,9 +85,19 @@ constructors run as owned calls, and constructor failures enter the
 generator's exception handler. If that handler first suspends on await, later
 sends to the athrow awaitable follow the reference continuation and exhaustion
 behavior. Single-exception `throw(error)` on a step can forward through its
-pending await or inject from an enclosing coroutine. Legacy throw arities,
-malformed pending throw operands and abandonment finalization have separate
-acceptance.
+pending await or inject from an enclosing coroutine. A malformed single
+operand reaches the suspended delegate's `throw` method unchanged. If the
+delegate lacks `throw`, invalid operands raise `TypeError` at the driving
+call and leave the generator suspended. An async-generator step that
+rejects an operand becomes exhausted and clears its running flag.
+The two- and three-argument forms of generator, coroutine, coroutine await
+iterator and async-generator step `throw` preserve the original arguments
+through delegation. Local normalization accepts an optional owned traceback
+and calls exception constructors with the reference argument shape. A
+delegated `GeneratorExit` closes the delegate before local normalization.
+Async-generator `athrow` retains its arguments until driven, including
+the arity check. Warning emission and abandonment finalization have
+separate acceptance.
 
 An async generator instance exposes `ag_running`, `ag_suspended`, `ag_await`,
 `ag_frame` and `ag_code` from the owned execution. Native coroutine and
@@ -95,13 +105,38 @@ generator await delegates retain their identity while parked. A frame viewed
 before execution keeps its identity and locals through suspension and close.
 The generator releases its frame reference at close. `__name__` and
 `__qualname__` accept strings, including string subclasses, and preserve their
-identity. Native type descriptor reflection is outside this instance contract.
+identity.
 
-Native coroutine instances expose `cr_code`, `cr_running`, `cr_suspended`,
-`cr_await` and the default `cr_origin` of `None`, plus writable names. The
+Native coroutine instances expose `cr_code`, `cr_frame`, `cr_running`,
+`cr_suspended`, `cr_await` and the default `cr_origin` of `None`, plus
+writable names. The
 await field preserves the source delegate through nested eager comprehensions
 and preserves the original wrapper for nested default-bearing `anext` calls.
-Coroutine frame reflection and origin tracking remain separately scoped.
+The read-only `cr_frame` exposes the same owned frame before entry, while
+running and during suspension. It becomes `None` on completion or close.
+A retained frame still exposes its locals and has no caller while parked.
+Through the frame's live `f_locals` proxy, eager comprehension targets
+remain visible and writable across await boundaries. The innermost target
+shadows enclosing bindings until that comprehension exits. Closing a parked
+coroutine unwinds the active scopes and restores the enclosing locals.
+Select the `coroutine-origin/1` library profile to use
+`sys.get_coroutine_origin_tracking_depth()` and
+`sys.set_coroutine_origin_tracking_depth(depth)`. Each module session starts
+at zero. A nonzero depth records the nearest visible source frames at
+coroutine creation, innermost first, as `(filename, line, function_name)`
+tuples. Eager comprehensions contribute their containing source frame and
+the original call line. A coroutine keeps its original tuple through
+suspension and close, even when the session depth changes. The profile
+covers these two `sys` operations and captures frames from the active
+source activation.
+
+The native `coroutine` and `async_generator` types expose their ordered
+namespaces and stored descriptors. Reading a state descriptor gives the
+same value as instance access. Writable name descriptors preserve the
+assigned string object. Binding or calling the supported driving methods
+through their type descriptors uses the same owned execution and
+one-exception throw paths as instance calls. Native finalizers, native
+layout size queries and generic type subscription have separate gates.
 
 The two-argument `anext(iterator, default)` calls `__anext__` immediately.
 Awaiting its wrapper drives an owned native coroutine and returns the same
@@ -119,11 +154,12 @@ original exception type. Generator iterators can run cleanup on abandonment
 and remain outside this slice, along with host scheduling.
 
 The default wrapper exposes bound `__await__`, `__iter__`, `__next__`,
-`send`, single-exception `throw` and `close`. Its iterator is itself.
-Direct driving converts exhaustion into `StopIteration` with the original
-fallback as its value. The same wrapper works through `iter`, `next`, a
-`for` loop, and list or tuple construction. Unbound method metadata and
-deprecated multi-argument throw forms remain separate.
+`send`, `throw` and `close`. Its iterator is itself. The wrapper forwards
+the full `throw` argument list to the native coroutine or the reacquired
+owned iterator. Native methods validate their own arity. Direct driving
+converts exhaustion into `StopIteration` with the original fallback object.
+The same wrapper works through `iter`, `next`, a `for` loop, and list or
+tuple construction. Unbound method metadata remains separately scoped.
 
 Owned async context managers are also covered in `classes-source/1`.
 The driver resolves the exit method first, awaits entry and exit, and passes
