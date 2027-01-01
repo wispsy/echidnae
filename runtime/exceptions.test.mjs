@@ -104,6 +104,35 @@ use(build())
 `, 'entered\nTrue True\n');
 });
 
+test('native group partitions retain a matched leaf and independent notes across parking', async () => {
+  await lifetime(`
+def partition():
+    leaf = ValueError('leaf')
+    group = BaseExceptionGroup('outer', [leaf, GeneratorExit()])
+    group.add_note('before')
+    match, rest = group.split(ValueError)
+    print("entered")
+    match.__notes__.append('matched')
+    print(match.exceptions[0] is leaf, rest.__notes__, group.__notes__)
+
+partition()
+`, "entered\nTrue ['before'] ['before']\n");
+});
+
+test('native group partition depth is bounded and releases derived owners', async () => {
+  const source = `
+group = ExceptionGroup('leaf', [ValueError()])
+for index in range(20):
+    group = ExceptionGroup('nested', [ValueError(), group])
+group.split(ValueError)
+`;
+  const result = await runSourceRequest({modules: [unit(source)], compileOptions: {languageProfile: corpus.profile},
+    options: {maxDepth: 10}});
+  assert.equal(result.error?.code, 'BUDGET');
+  assert.equal(result.error.message, 'Exception group partition depth exceeded.');
+  closed(result.closed);
+});
+
 for (const phase of ['hash', 'equal', 'truth']) test('native key ' + phase + ' retains detached mutation operands across parked collection and interruption', async () => {
   const setup = 'def make():\n value=[7]\n return lambda:value\ntarget=make().__closure__[0]\n';
   const source = phase === 'hash' ? setup + 'class Key(str):\n def __hash__(self):\n  global target\n  target=None\n  print("entered")\n  raise ValueError("suppressed")\nkey=Key("cell_contents")\ntry: setattr(target,key,[9])\nexcept AttributeError as e:\n key.error=e\n e.obj.cell_contents.append(e)\n e.args=()\n print(e.name is key,e.obj.cell_contents[0],e.obj.cell_contents[1] is e,e.__context__ is None)\n' :

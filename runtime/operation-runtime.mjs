@@ -397,6 +397,67 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     });
     return group;
   };
+  const groupNotes = source => {
+    const attributes = source.attributes;
+    const notes = attributes instanceof Map ? attributes.get("__notes__") : attributes?.entries.find(entry =>
+      entry.key instanceof StringValue && values.text(entry.key) === "__notes__")?.value;
+    if (notes === undefined || notes === null) return null;
+    if (values.isList(notes) || values.isTuple(notes)) return values.list(notes.items);
+    if (notes instanceof StringValue || values.isBinary(notes) || values.isRange(notes) ||
+        classes.hasSlot(classes.typeOf(notes), "__getitem__"))
+      hard("UNSUPPORTED", "UnsupportedOperationError", "Exception group partitioning requires native list or tuple note sequences.");
+    return null;
+  };
+  const partitionGroup = (source, types, includeRest, depth) => {
+    charge(1);
+    const type = classes.typeOf(source);
+    if (types.some(expected => classes.subclass(type, expected))) return [source, null];
+    if (!EXCEPTION_GROUP_TYPES.includes(source.name)) return [null, includeRest ? source : null];
+    if (depth >= maxDepth) hard("BUDGET", "ExecutionLimitError", "Exception group partition depth exceeded.");
+    const matched = [], remainder = [];
+    for (const child of source.nativeFields.get("exceptions").items) {
+      const [selected, remaining] = partitionGroup(child, types, includeRest, depth + 1);
+      if (selected !== null) matched.push(selected);
+      if (remaining !== null) remainder.push(remaining);
+    }
+    const derive = items => {
+      if (!items.length) return null;
+      const children = values.list(items);
+      state.temporaries.push(children);
+      const derived = makeExceptionGroup("BaseExceptionGroup", [source.nativeFields.get("message"), children], []);
+      const trace = exceptionTraceback(source);
+      mutate(derived, () => {
+        derived.tracebackView = trace;
+        derived.cause = source.cause ?? null;
+        derived.context = source.context;
+        derived.suppressContext = true;
+        return () => { delete derived.tracebackView; delete derived.cause; derived.context = null; delete derived.suppressContext; };
+      });
+      const notes = groupNotes(source);
+      if (notes !== null) {
+        state.temporaries.push(notes);
+        values.set(classes.functionDictionary(derived), values.namespaceName("__notes__"), notes);
+      }
+      return derived;
+    };
+    return [derive(matched), derive(remainder)];
+  };
+  const groupMethod = (receiver, method, args, keywords, depth) => {
+    if (keywords.length) python("TypeError", "BaseExceptionGroup." + method + "() takes no keyword arguments");
+    if (args.length !== 1)
+      python("TypeError", "BaseExceptionGroup." + method + "() takes exactly one argument (" + args.length + " given)");
+    const argument = args[0];
+    if (method === "derive") return makeExceptionGroup("BaseExceptionGroup", [receiver.nativeFields.get("message"), argument], []);
+    const selector = classes.payload(argument), tuple = values.isTuple(selector);
+    const types = tuple ? selector.items : [argument], base = classes.builtin("BaseException");
+    if (types.some(type => !classes.isType(type) || !classes.subclass(type, base))) {
+      if (!tuple && !classes.isType(argument) && classes.callable(argument))
+        hard("UNSUPPORTED", "UnsupportedOperationError", "Exception group partition predicates require an owned callback stage.");
+      python("TypeError", "expected an exception type, a tuple of exception types, or a callable (other than a class)");
+    }
+    const parts = partitionGroup(receiver, types, method === "split", depth);
+    return method === "split" ? values.tuple(parts) : parts[0];
+  };
   const initializeException = (receiver, args, keywords, keywordValues, owner) => {
     const importing = ["ImportError", "ModuleNotFoundError"].includes(owner);
     const fields = ["NameError", "UnboundLocalError"].includes(owner) ? ["name"] : owner === "AttributeError" ? ["name", "obj"] : importing ? ["name", "path", "name_from"] : null;
@@ -4326,6 +4387,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           const nativeOwner = callable.nativeOwner instanceof BuiltinValue ? callable.nativeOwner.name : callable.name.split(".")[0];
           const nativeName = callable.nativeKey ?? callable.name.slice(callable.name.indexOf(".") + 1);
           if (EXCEPTION_BASES.includes(nativeOwner)) {
+            if (nativeOwner === "BaseExceptionGroup" && ["derive", "subgroup", "split"].includes(nativeName)) {
+              task = valueTask(groupMethod(args[0], nativeName, args.slice(1), keywords, depth), site, completion); continue;
+            }
             if (nativeName === "with_traceback") {
               if (keywords.length) python("TypeError", "BaseException.with_traceback() takes no keyword arguments");
               if (args.length !== 2)

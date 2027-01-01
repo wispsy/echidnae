@@ -4,7 +4,8 @@
   "profile": "classes-source/1",
   "reference_version": "3.14.7",
   "implemented_stages": [
-    "LA567"
+    "LA567",
+    "LA570"
   ],
   "cases": [
     {
@@ -17,10 +18,10 @@
     },
     {
       "id": "recursive-split-metadata",
-      "stage": "GroupAPI",
+      "stage": "LA570",
       "owner": "#124",
       "boundary": "Split retains nested shape, leaf identity and copied group metadata.",
-      "source": "leaf = ValueError(\"leaf\")\nother = TypeError(\"other\")\ncause = LookupError(\"cause\")\noriginal = ExceptionGroup(\"outer\", [ExceptionGroup(\"inner\", [leaf, other]), KeyError(\"key\")])\noriginal.add_note(\"note\")\ntry: raise original from cause\nexcept ExceptionGroup as group:\n    match, rest = group.split(ValueError)\n    print(match.message, match.exceptions[0].message, match.exceptions[0].exceptions[0] is leaf)\n    print(rest.message, rest.exceptions[0].exceptions[0] is other, type(rest.exceptions[1]).__name__)\n    print(match.__traceback__ is group.__traceback__, match.__cause__ is cause, match.__notes__)\n    print(group.subgroup(OSError) is None)\n",
+      "source": "leaf = ValueError(\"leaf\")\nother = TypeError(\"other\")\ncause = LookupError(\"cause\")\noriginal = ExceptionGroup(\"outer\", [ExceptionGroup(\"inner\", [leaf, other]), KeyError(\"key\")])\noriginal.add_note(\"note\")\ntry: raise original from cause\nexcept ExceptionGroup as group:\n    match, rest = group.split(ValueError)\n    print(match.message, match.exceptions[0].message, match.exceptions[0].exceptions[0] is leaf)\n    print(rest.message, rest.exceptions[0].exceptions[0] is other, type(rest.exceptions[1]).__name__)\n    print(match.__traceback__ is group.__traceback__, match.__cause__ is cause, match.__notes__)\n    print(group.subgroup(AssertionError) is None)\n",
       "stdout": "outer inner True\nouter True KeyError\nTrue True ['note']\nTrue\n"
     },
     {

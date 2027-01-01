@@ -705,5 +705,13 @@ excluded from ordinary Exception handlers.
 The message and child attributes are read-only. Changing args preserves both
 fields and the native message text. Nested groups, regular exception matching,
 and note and traceback storage use the existing owned exception machinery.
-Subclass construction, other child sequences, partitioning, `except*` and the
-representation of groups with malformed replacement args remain under #124.
+
+Native `derive` constructs a new group using the original message and the
+selected children. `split` and `subgroup` match one exception type or a flat
+tuple, preserving leaf order and identity. An already-matching group is reused.
+New partitions preserve traceback, cause and context identity and copy list
+or tuple notes into independent lists. The partition walk shares the execution
+work and depth budgets.
+
+Subclass construction, other child and note sequences, predicate callbacks,
+`except*` and representation after malformed args replacement remain under #124.
