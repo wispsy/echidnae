@@ -65,6 +65,28 @@ print(make().throw(Error))
 `, 'entered\nTrue\n');
 });
 
+test('delegated generator throw retains a detached receiver during fallback normalization', async () => {
+  await lifetime(`
+class Error(ValueError):
+    def __init__(self):
+        self.args = ([self],)
+        print("entered")
+
+def relay():
+    try:
+        yield from [1, 2]
+    except Error as error:
+        yield error.args[0][0] is error
+
+def make():
+    generator = relay()
+    next(generator)
+    return generator
+
+print(make().throw(Error))
+`, 'entered\nTrue\n');
+});
+
 for (const phase of ['hash', 'equal', 'truth']) test('native key ' + phase + ' retains detached mutation operands across parked collection and interruption', async () => {
   const setup = 'def make():\n value=[7]\n return lambda:value\ntarget=make().__closure__[0]\n';
   const source = phase === 'hash' ? setup + 'class Key(str):\n def __hash__(self):\n  global target\n  target=None\n  print("entered")\n  raise ValueError("suppressed")\nkey=Key("cell_contents")\ntry: setattr(target,key,[9])\nexcept AttributeError as e:\n key.error=e\n e.obj.cell_contents.append(e)\n e.args=()\n print(e.name is key,e.obj.cell_contents[0],e.obj.cell_contents[1] is e,e.__context__ is None)\n' :

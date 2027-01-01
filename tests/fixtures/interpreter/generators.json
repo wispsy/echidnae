@@ -7,7 +7,8 @@
     "G1",
     "G2",
     "O68",
-    "O74"
+    "O74",
+    "LA564"
   ],
   "cases": [
     {
@@ -427,6 +428,66 @@
       ],
       "owner": "profile:core-source/1",
       "boundary": "Generator/code/frame reflection is admitted only by classes-source/1; core remains explicitly reduced."
+    },
+    {
+      "id": "delegated-user-class-original-identity",
+      "stage": "LA564",
+      "source": "class NativeError(ValueError):\n    def __init__(self):\n        print('constructed')\n\nclass Delegate:\n    def __iter__(self):\n        return self\n\n    def __next__(self):\n        return 'ready'\n\n    def throw(self, arg):\n        print(arg is NativeError)\n        return 'handled'\n\n    def close(self):\n        print('delegate close')\n\ndef relay(value):\n    try:\n        yield from value\n    finally:\n        print('relay close')\n\ngenerator = relay(Delegate())\nprint(next(generator))\nprint(generator.throw(NativeError))\ngenerator.close()\n\nclass Returning(Delegate):\n    def throw(self, arg):\n        print(arg is NativeError)\n        raise StopIteration(73)\n\ndef relay_result():\n    value = yield from Returning()\n    print(value)\n    yield 'finished'\n\ngenerator = relay_result()\nprint(next(generator))\nprint(generator.throw(NativeError))\ngenerator.close()\n",
+      "stdout": "ready\nTrue\nhandled\ndelegate close\nrelay close\nready\nTrue\n73\nfinished\n",
+      "profiles": [
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "delegated-user-class-fallback-injection",
+      "stage": "LA564",
+      "source": "class NativeError(ValueError):\n    def __init__(self):\n        print('constructed')\n\nclass NeedsArg(ValueError):\n    def __init__(self, required):\n        print('unexpected')\n\nclass Plain:\n    def __iter__(self):\n        return self\n\n    def __next__(self):\n        return 'ready'\n\nclass Descriptor(Plain):\n    @property\n    def throw(self):\n        print('lookup')\n        raise AttributeError('missing')\n\ndef relay(value):\n    try:\n        yield from value\n    except NativeError:\n        yield 'caught user class'\n    except TypeError as error:\n        print(str(error))\n        yield 'caught constructor failure'\n    finally:\n        print('relay close')\n\nfor iterator, exception in [(Plain(), NativeError), (Descriptor(), NativeError), (Plain(), NeedsArg)]:\n    generator = relay(iterator)\n    print(next(generator))\n    print(generator.throw(exception))\n    generator.close()\n",
+      "stdout": "ready\nconstructed\ncaught user class\nrelay close\nready\nlookup\nconstructed\ncaught user class\nrelay close\nready\nNeedsArg.__init__() missing 1 required positional argument: 'required'\ncaught constructor failure\nrelay close\n",
+      "profiles": [
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "delegated-user-class-nested-and-exit",
+      "stage": "LA564",
+      "source": "class NativeError(ValueError):\n    def __init__(self):\n        print('constructed')\n\nclass Exit(GeneratorExit):\n    def __init__(self):\n        print('exit constructed')\n\nclass Delegate:\n    def __iter__(self):\n        return self\n\n    def __next__(self):\n        return 'ready'\n\n    def throw(self, value):\n        print('unexpected throw')\n\n    def close(self):\n        print('delegate close')\n\ndef inner():\n    try:\n        yield 'inner ready'\n    except NativeError:\n        yield 'inner caught'\n    finally:\n        print('inner close')\n\ndef relay(value):\n    try:\n        yield from value\n    except Exit:\n        yield 'exit caught'\n    finally:\n        print('relay close')\n\ngenerator = relay(relay(inner()))\nprint(next(generator))\nprint(generator.throw(NativeError))\ngenerator.close()\ngenerator = relay(Delegate())\nprint(next(generator))\nprint(generator.throw(Exit))\ngenerator.close()\n",
+      "stdout": "inner ready\nconstructed\ninner caught\ninner close\nrelay close\nrelay close\nready\ndelegate close\nexit constructed\nexit caught\nrelay close\n",
+      "profiles": [
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "delegated-user-class-reentrant-normalization",
+      "stage": "LA564",
+      "source": "class Reenter(ValueError):\n    def __init__(self):\n        print('resumed', next(active))\n\ndef relay():\n    try:\n        yield from [1, 2]\n    except Reenter:\n        yield 'caught'\n\nactive = relay()\nprint(next(active))\nprint(active.throw(Reenter))\nactive.close()\n",
+      "stdout": "1\nresumed 2\ncaught\n",
+      "profiles": [
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "delegated-user-class-constructor-frames",
+      "stage": "LA564",
+      "source": "class Broken(ValueError):\n    def __init__(self):\n        raise LookupError('constructor failed')\n\ndef relay():\n    yield from [1]\n\ngenerator = relay()\nprint(next(generator))\ngenerator.throw(Broken)\n",
+      "stdout": "1\n",
+      "error_type": "LookupError",
+      "error_frames": [
+        {
+          "function": "<module>",
+          "line": 10
+        },
+        {
+          "function": "relay",
+          "line": 6
+        },
+        {
+          "function": "__init__",
+          "line": 3
+        }
+      ],
+      "profiles": [
+        "classes-source/1"
+      ]
     }
   ]
 }

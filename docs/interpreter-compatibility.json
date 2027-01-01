@@ -1484,6 +1484,9 @@
       "evidence": [
         "tests/fixtures/interpreter/generators.json:send-return",
         "tests/fixtures/interpreter/generators.json:delegation-throw-close",
+        "tests/fixtures/interpreter/generators.json:delegated-user-class-fallback-injection",
+        "tests/fixtures/interpreter/generators.json:delegated-user-class-reentrant-normalization",
+        "tests/fixtures/interpreter/generators.json:delegated-user-class-constructor-frames",
         "tests/fixtures/interpreter/exceptions.json:exception-generator-throw-class",
         "tests/fixtures/interpreter/exceptions.json:exception-generator-throw-constructor-frames",
         "tests/fixtures/interpreter/generators.json:comprehension-class-scope",

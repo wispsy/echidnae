@@ -30,7 +30,7 @@ const NATIVE_ARITIES = Object.freeze({
 // Fixed phases of the existing machine. Python callbacks enter its ordinary
 // frames; destinations use its block stack and single unwinder.
 export function operationRuntime({state, memory, values, classes, moduleContext, maxDepth,
-  allocate, mutate, python, nameError, addTrace, registryException, hard, charge, enter, bind, block, store, onOutput, setCell, load, loadName, builtinLookup, reflectFrame, generatorFrame, visibleFrame, classNamespace, classFallback, classModule, beginClass, enterClass, classQualification, classFirstline, classEnd, handlerType, raiseException, settle, resumeGenerator, yieldGenerator, delegateResult, injectGenerator, withResult, awaitForItem, exceptionTraceback}) {
+  allocate, mutate, python, nameError, addTrace, registryException, hard, charge, enter, bind, block, store, onOutput, setCell, load, loadName, builtinLookup, reflectFrame, generatorFrame, visibleFrame, classNamespace, classFallback, classModule, beginClass, enterClass, classQualification, classFirstline, classEnd, handlerType, raiseException, settle, resumeGenerator, yieldGenerator, delegateResult, injectDelegateThrow, withResult, awaitForItem, exceptionTraceback}) {
   const compiler = dynamicCompiler({state, memory, values, classes, allocate, charge, python, hard});
   const textFormat = textFormatting({state, values, classes, charge, python});
   const sorting = stableSorting({state, values, allocate, mutate, charge, python});
@@ -3439,7 +3439,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               continuation("invoke", {args: [], keywords: [], keywordValues: [], after: completion, depth}), depth);
           continue;
         }
-        if (task.kind === "unary" && task.operation === "delegate-raise") { injectGenerator(task.value); return; }
+        if (task.kind === "unary" && task.operation === "delegate-raise") { injectDelegateThrow(task.value); return; }
         if (task.kind === "unary" && task.operation === "attribute-error") throw new Raised(task.value);
         if (task.kind === "unary" && task.operation === "list-sort-mutated") python("ValueError", "list modified during sort");
         if (task.kind === "unary" && task.operation === "class-delete-missing") python("NameError", "name is not defined in class namespace");

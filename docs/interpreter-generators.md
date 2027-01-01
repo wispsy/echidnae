@@ -74,6 +74,15 @@ escaping StopIteration rules.
 The exception corpus exercises direct injection, constructor errors and
 reentry. Interruption tests park inside a constructor with a detached
 generator and a cyclic exception payload, collect, then finish, cancel or
-close. User-class arguments to delegates, renormalization after a constructor
-returns an unrelated exception, and deprecated multi-argument throws remain
-separate slices of #120.
+close. A `yield from` delegate with a throw method receives the original
+exception class, so the delegating generator does not instantiate it first.
+If the method is absent, the delegating generator normalizes locally while
+it is suspended. Its constructor can advance the generator before injection.
+A thrown GeneratorExit subclass closes the delegate before local
+normalization. The installed npm and offline console cases include exhaustion,
+nested generators, descriptor lookup failure and original constructor frames.
+The offline console also stops during fallback normalization and restarts.
+
+Renormalization after an unrelated constructor result and deprecated
+multi-argument throws remain under #120. Coroutine delegation has its own
+contract under #34.
