@@ -64,8 +64,13 @@ worker assembly.
 This is an **alpha runtime with bounded profiles**, not unrestricted Python
 compatibility. `core-source/1` admits a selected scalar/container/function
 profile; `classes-source/1` additionally admits the qualified class protocols.
-The selected async scope includes owned coroutine creation, await, and
-async context management. Native extensions and ambient browser or OS
+The selected async scope includes owned coroutine creation, await, async
+context management, asynchronous iteration, comprehensions, native async
+generators and selected frame/type reflection and throw behavior. Native
+exception groups, ordered except* clauses and constructed traceback fields
+are supported within the documented profiles. See the
+[async contract](https://github.com/wispsy/echidnae/blob/main/docs/interpreter-coroutines.md)
+and [exception contract](https://github.com/wispsy/echidnae/blob/main/docs/interpreter-exceptions.md). Native extensions and ambient browser or OS
 capabilities remain outside the runtime. See the
 [language scope](https://github.com/wispsy/echidnae/blob/main/docs/interpreter-source.md),
 [compatibility inventory](https://github.com/wispsy/echidnae/blob/main/docs/interpreter-compatibility.md)
