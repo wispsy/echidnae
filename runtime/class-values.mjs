@@ -965,7 +965,7 @@ export class ClassRuntime {
     }
     if (receiver instanceof FunctionValue && name === "__class__") return value(this.builtin("function"));
     if (receiver instanceof AnextAwaitableValue && ["__await__", "__iter__", "__next__", "send", "throw", "close"].includes(name))
-      this.fail("UnsupportedOperationError", "Direct anext awaitable methods require the owned wrapper protocol.", "UNSUPPORTED");
+      return value(this.make(ValueMethod, receiver, name));
     if (receiver instanceof CoroutineValue) {
       if (name === "__class__") return value(this.builtin("coroutine"));
       if (["send", "throw", "close"].includes(name)) return value(this.make(ValueMethod, receiver, name));
