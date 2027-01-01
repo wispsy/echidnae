@@ -957,6 +957,13 @@ export class ValueRuntime {
     for (let index = 0; index < count; index++) value.items[start + index] = items[offset + index];
     return null;
   }
+  concatBytesInPlace(value, source, valueType = "bytearray", sourceType = null) {
+    if (source instanceof BinaryValue) this.extendBytes(value, source.items);
+    else if (source instanceof MemoryViewValue && !source.released && (source.length === 1 || source.stride === 1n))
+      this.extendBytes(value, source.owner.items, Number(source.offset), source.length);
+    else this.fail("TypeError", "can't concat " + (sourceType ?? this.typeName(source)) + " to " + valueType);
+    return value;
+  }
   reverseBytes(value) {
     this.charge(value.items.length + 1);
     value.items.reverse();
@@ -1592,8 +1599,10 @@ export class ValueRuntime {
   }
   inplace(operation, left, right) {
     this.charge(1);
-    if (left instanceof BinaryValue && left.mutable && ["add", "multiply"].includes(operation))
-      this.fail("UnsupportedOperationError", "Bytearray resizing requires a later value stage.", "UNSUPPORTED");
+    if (left instanceof BinaryValue && left.mutable) {
+      if (operation === "add") return this.concatBytesInPlace(left, right);
+      if (operation === "multiply") this.fail("UnsupportedOperationError", "Bytearray resizing requires a later value stage.", "UNSUPPORTED");
+    }
     if (left instanceof SetValue && ["bit-or", "bit-and", "bit-xor", "subtract"].includes(operation))
       return this.setAlgebra(operation, left, right, !left.frozen);
     if (!(left instanceof ListValue)) return this.binary(operation, left, right);

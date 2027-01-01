@@ -791,9 +791,9 @@
     },
     {
       "path": "runtime/values.mjs",
-      "site": "this.fail(\"UnsupportedOperationError\", \"Bytearray resizing requires a later value stage.\", \"UNSUPPORTED\");",
+      "site": "if (operation === \"multiply\") this.fail(\"UnsupportedOperationError\", \"Bytearray resizing requires a later value stage.\", \"UNSUPPORTED\");",
       "owner": "#117",
-      "boundary": "Expanded binary/buffer/set/codec value APIs."
+      "boundary": "In-place bytearray repetition retains a separate resize and index-conversion stage."
     },
     {
       "path": "runtime/values.mjs",

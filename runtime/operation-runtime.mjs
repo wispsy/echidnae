@@ -4319,6 +4319,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               python("TypeError", "unsupported operands for ternary power");
             task = valueTask(values.numericCall("pow", args.map(value => classes.payload(value))), site, completion); continue;
           }
+          if (task.nativeInplace && operation === "add" && values.isBinary(left) && left.mutable) {
+            const source = classes.payload(right);
+            task = valueTask(values.concatBytesInPlace(left, source, "bytearray", classes.typeOf(right).name), site, completion);
+            continue;
+          }
           if (task.nativeInplace && operation === "add" && values.isList(left) && userProtocol(right)) {
             const iterator = classes.lookup(classes.checkingType(right), "__iter__");
             if (iterator.found ? iterator.value !== null : classes.lookup(classes.checkingType(right), "__getitem__").found)
@@ -5719,6 +5724,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             }
             if (["__iadd__", "__imul__", "__isub__", "__iand__", "__ior__", "__ixor__"].includes(nativeName)) {
               if (keywords.length || rest.length !== 1) python("TypeError", nativeName + " takes one argument");
+              if (nativeOwner === "bytearray" && nativeName === "__iadd__") {
+                values.concatBytesInPlace(receiver, operands[0], classes.typeOf(original).name, classes.typeOf(rest[0]).name);
+                task = valueTask(original, site, finish); continue;
+              }
               if (nativeOwner === "dict" && nativeName === "__ior__" && rest[0] instanceof FrameLocalsValue) {
                 task = populateDictionary(original, rest, [], [], site, continuation("init", {instance: original, after: completion}), depth);
                 continue;

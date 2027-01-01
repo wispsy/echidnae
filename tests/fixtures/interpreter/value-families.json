@@ -1071,8 +1071,8 @@
       "stdout": "iter\nlen\n1\n"
     },
     {
-      "id": "future-bytearray-inplace",
-      "stage": "Future",
+      "id": "bytearray-inplace-concat-basic",
+      "stage": "V2",
       "source": "a=bytearray(b\"a\"); b=a; a+=b\"b\"; print(b==b\"ab\")\n",
       "profiles": [
         "core-source/1",
