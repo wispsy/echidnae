@@ -97,27 +97,27 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     step.status = "running"; generator.runningAsync = true;
     return resumeGenerator(generator, drive, argument, site, continuation("async-generator-step", {receiver: step, directClose, after}));
   };
-  const anextAwaitStep = (awaitable, mode, argument, site, after) => {
+  const anextAwaitStep = (awaitable, mode, argument, site, after, legacyArgs = null) => {
     if (awaitable instanceof AsyncGeneratorAwaitableValue) {
       const method = allocate(ValueMethod, awaitable, mode);
-      return callTask(method, mode === "close" ? [] : [argument], [], [], site, after);
+      return callTask(method, mode === "close" ? [] : legacyArgs ?? [argument], [], [], site, after);
     }
     const plan = userProtocol(awaitable) ? classes.special(awaitable, "__await__") : null;
     if (!plan) python("TypeError", "'" + classes.typeOf(awaitable).name + "' object can't be awaited");
-    const finish = continuation("anext-await-iterator", {mode, argument, after});
+    const finish = continuation("anext-await-iterator", {mode, argument, legacyArgs, after});
     return plan.kind === "value" ? callTask(plan.value, [], [], [], site, finish) :
       callTask(plan.callable, plan.args, [], [], site,
         continuation("invoke", {args: [], keywords: [], keywordValues: [], depth: 0, after: finish}));
   };
-  const driveAnext = (wrapper, mode, argument, site, after) => {
+  const driveAnext = (wrapper, mode, argument, site, after, legacyArgs = null) => {
     const receiver = innermostAnext(wrapper);
     const finish = continuation("anext-direct", {fallback: receiver.fallback, after});
     const awaitable = receiver.awaitable;
     if (awaitable instanceof CoroutineValue) {
       const method = allocate(ValueMethod, awaitable, mode);
-      return callTask(method, mode === "close" ? [] : [argument], [], [], site, finish);
+      return callTask(method, mode === "close" ? [] : legacyArgs ?? [argument], [], [], site, finish);
     }
-    return anextAwaitStep(awaitable, mode, argument, site, finish);
+    return anextAwaitStep(awaitable, mode, argument, site, finish, legacyArgs);
   };
   const sourceDisplay = () => state.frames.at(-1)?.pool.code.version >= 4;
   const containerDisplay = value => sourceDisplay() &&
@@ -968,7 +968,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   const legacyThrow = (receiver, args, site, after, depth) => {
     if (args.length > 3) python("TypeError", "throw expected at most 3 arguments, got " + args.length);
     if (receiver.status === "suspended" && receiver.frame.tasks.at(-1)?.type === "delegate")
-      hard("UNSUPPORTED", "UnsupportedOperationError", "Legacy throw delegation requires a separate stage.");
+      return resumeGenerator(receiver, "throw", args[0], site, after, false, args);
+    return normalizeLegacyThrow(receiver, args, site, after, depth);
+  };
+  const normalizeLegacyThrow = (receiver, args, site, after, depth = 0) => {
     const [type, value, traceback = null] = args;
     if (traceback !== null && !(traceback instanceof TracebackValue))
       python("TypeError", "throw() third argument must be a traceback object");
@@ -1908,7 +1911,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (current.kind === "anext-await-iterator") return null;
       if (current.kind === "anext-direct" && isException(value, "StopAsyncIteration"))
         return unaryTask("anext-default-exhausted", current.fallback, site, current.after);
-      if (current.kind === "delegate-bind" && value.name === "AttributeError") return unaryTask("delegate-raise", current.receiver, site);
+      if (current.kind === "delegate-bind" && value.name === "AttributeError") return unaryTask("delegate-raise", current.receiver, site, current);
       if (current.kind.startsWith("call-map-")) {
         if (current.mode === "dict-update") continue;
         if (current.mode === "pattern-rest") {
@@ -2722,12 +2725,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         hard("UNSUPPORTED", "UnsupportedOperationError", "Generator await iterators require a separate anext abandonment stage.");
       const error = awaitIteratorError(value);
       if (error !== null) python("TypeError", error);
-      const {mode, argument, after} = completion;
-      if (value instanceof AnextAwaitableValue) return driveAnext(value, mode, argument, site, after);
+      const {mode, argument, after, legacyArgs} = completion;
+      if (value instanceof AnextAwaitableValue) return driveAnext(value, mode, argument, site, after, legacyArgs);
       if (mode === "send" && argument === null) return unaryTask("next", value, site, after);
       if (!userProtocol(value))
         python("AttributeError", "'" + classes.typeOf(value).name + "' object has no attribute '" + mode + "'");
-      const args = mode === "close" ? [] : [argument];
+      const args = mode === "close" ? [] : legacyArgs ?? [argument];
       return attributeTask(value, mode, site, continuation("invoke", {args, keywords: [], keywordValues: [], depth: 0, after}));
     }
     if (completion?.kind === "delegate-await") {
@@ -3894,7 +3897,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           state.temporaries = operationRoots(task);
           raiseInvalidAsyncForAwait(completion.awaitable, task.value, completion.synthetic);
         }
-        if (task.kind === "unary" && task.operation === "delegate-raise") { injectDelegateThrow(task.value); return; }
+        if (task.kind === "unary" && task.operation === "delegate-raise") {
+          injectDelegateThrow(task.value, task.completion.legacyArgs); return;
+        }
         if (task.kind === "unary" && task.operation === "attribute-error") throw new Raised(task.value);
         if (task.kind === "unary" && task.operation === "list-sort-mutated") python("ValueError", "list modified during sort");
         if (task.kind === "unary" && task.operation === "class-delete-missing") python("NameError", "name is not defined in class namespace");
@@ -6462,5 +6467,5 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   };
   const call = (callable, args, keywords, keywordValues, site, completion = null) =>
     dispatch(callTask(callable, args, keywords, keywordValues, site, completion));
-  return Object.freeze({dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, matchSequence, matchMappingShape, matchMapping, matchClass, resolveClassBases, prepareClass, splitStar, mergeStar, anextAwaitStep, innermostAnext, importStatement: importer.statement});
+  return Object.freeze({dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, matchSequence, matchMappingShape, matchMapping, matchClass, resolveClassBases, prepareClass, splitStar, mergeStar, anextAwaitStep, innermostAnext, normalizeLegacyThrow, importStatement: importer.statement});
 }

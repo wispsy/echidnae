@@ -575,12 +575,6 @@
     },
     {
       "path": "runtime/operation-runtime.mjs",
-      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Legacy throw delegation requires a separate stage.\");",
-      "owner": "#120",
-      "boundary": "Local legacy throw normalizes arguments and owned tracebacks. Forwarding through a suspended delegate remains separately scoped."
-    },
-    {
-      "path": "runtime/operation-runtime.mjs",
       "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Buffer byte-order options require a later value stage.\");",
       "owner": "#117",
       "boundary": "Expanded binary/buffer/set/codec value APIs."

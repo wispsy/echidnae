@@ -32,7 +32,8 @@
     "LA641",
     "LA646",
     "LA647",
-    "LA649"
+    "LA649",
+    "LA650"
   ],
   "cases": [
     {
@@ -721,6 +722,30 @@
       "stage": "LA649",
       "source": "class Broken(Exception):\n    def __init__(self, value): raise KeyError(value)\n\ndef source():\n    try: yield 'started'\n    except KeyError as error: print('caught', error.args)\n\ngen = source()\nnext(gen)\nfor args in ((ValueError, None, 42), (ValueError(), 42, 42),\n             (ValueError(), 42, None), (int, None), (ValueError, None, None, 1)):\n    try: gen.throw(*args)\n    except TypeError as error: print(str(error), gen.gi_suspended)\ntry: gen.throw(Broken, 'constructor failure')\nexcept StopIteration: print(gen.gi_frame is None)\n",
       "stdout": "throw() third argument must be a traceback object True\nthrow() third argument must be a traceback object True\ninstance exception may not have a separate value True\nexceptions must be classes or instances deriving from BaseException, not type True\nthrow expected at most 3 arguments, got 4 True\ncaught ('constructor failure',)\nTrue\n"
+    },
+    {
+      "id": "async-coroutine-legacy-delegated-throw-packet",
+      "stage": "LA650",
+      "source": "class Step:\n    def __await__(self): return self\n    def __iter__(self): return self\n    def __next__(self): return 'pending'\n    def throw(self, *args):\n        print('legacy packet', len(args), args[0] is first, args[1] is second, args[2] is third)\n        raise StopIteration(7)\n\nasync def outer():\n    return await Step()\n\ndef sync():\n    return (yield from Step())\n\nfirst, second, third = object(), [], {}\nfor job in (outer().__await__(), sync()):\n    print(next(job))\n    try: job.throw(first, second, third)\n    except StopIteration as done: print(done.value)\n",
+      "stdout": "pending\nlegacy packet 3 True True True\n7\npending\nlegacy packet 3 True True True\n7\n"
+    },
+    {
+      "id": "async-coroutine-legacy-delegated-throw-native",
+      "stage": "LA650",
+      "source": "class Pause:\n    def __await__(self):\n        try: yield 'pending'\n        except ValueError as error:\n            print('native caught', error.args)\n            return error\n\nasync def child():\n    return await Pause()\n\nasync def outer(inner):\n    return await inner\n\ninner = child()\njob = outer(inner)\nprint(job.send(None), job.cr_await is inner)\ntry: job.throw(ValueError, ('left', 'right'), None)\nexcept StopIteration as done: print(done.value.args, job.cr_frame is None, inner.cr_frame is None)\n",
+      "stdout": "pending True\nnative caught ('left', 'right')\n('left', 'right') True True\n"
+    },
+    {
+      "id": "async-coroutine-legacy-delegated-throw-fallback",
+      "stage": "LA650",
+      "source": "class Step:\n    def __await__(self): return self\n    def __next__(self): return 'pending'\n    @property\n    def throw(self):\n        print('lookup')\n        raise AttributeError('no method')\n\nasync def outer():\n    try: return await Step()\n    except ValueError as error:\n        print('owner caught', error.args)\n        return 8\n\njob = outer()\nprint(job.send(None))\ntry: job.throw(ValueError, None, 42)\nexcept TypeError as error: print(str(error), job.cr_suspended)\ntry: job.throw(ValueError, ('payload',))\nexcept StopIteration as done: print(done.value, job.cr_frame is None)\n",
+      "stdout": "pending\nlookup\nthrow() third argument must be a traceback object True\nlookup\nowner caught ('payload',)\n8 True\n"
+    },
+    {
+      "id": "async-coroutine-legacy-delegated-throw-exit",
+      "stage": "LA650",
+      "source": "class Step:\n    def __await__(self): return self\n    def __next__(self): return 'pending'\n    @property\n    def close(self):\n        print('close lookup')\n        raise AttributeError('no close method')\n\nasync def outer():\n    try: return await Step()\n    except GeneratorExit as error:\n        print('exit payload', error.args)\n        raise\n\njob = outer()\nprint(job.send(None))\ntry: job.throw(GeneratorExit, 'bad', 42)\nexcept TypeError as error: print(str(error), job.cr_suspended)\ntry: job.throw(GeneratorExit, 'done')\nexcept GeneratorExit as error: print(error.args, job.cr_frame is None)\n",
+      "stdout": "pending\nclose lookup\nthrow() third argument must be a traceback object True\nclose lookup\nexit payload ('done',)\n('done',) True\n"
     }
   ]
 }
