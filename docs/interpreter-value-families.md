@@ -91,6 +91,11 @@ of byte integers, including class iteration and indexed fallback in
 classes-source/1. Iterable acquisition precedes the source length hint.
 Hints do not preallocate storage. All bytes are converted under the binary
 budget before the destination changes, and any resize checks current exports.
+`+=` concatenates adopted binary values and contiguous logical views in
+place. A nonempty self-concatenation raises BufferError because the source
+export protects the same bytearray. `*=` converts an owned index before
+reading the current buffer length, checks signed count and binary growth
+bounds, and retains the receiver and its aliases.
 
 In classes-source/1, bytearray slice assignment and deletion support contiguous
 and signed extended slices, with owned bytes, bytearrays, logical views, and
