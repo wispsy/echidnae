@@ -11,7 +11,7 @@ V1/V2/V3 are implemented; Future cases retain explicit refusals.
 
 | Stage | Adopted surface |
 | --- | --- |
-| V1 | `set()` / `frozenset()` with zero or one positional iterable, set displays including starred expansion, length/truth/iteration/membership/equality, primitive subset ordering and `\| & ^ -` algebra. `add`, `discard`, `remove`, `clear`, `copy`, `update`, `union`; frozen sets are immutable and hashable when their element hashes belong to the adopted primitive families. |
+| V1 | `set()` / `frozenset()` with zero or one positional iterable, set displays including starred expansion, length/truth/iteration/membership/equality, primitive subset ordering and `\| & ^ -` algebra. `add`, `discard`, `remove`, `clear`, `copy`, `update`, `union`, `isdisjoint`; frozen sets are immutable and hashable when their element hashes belong to the adopted primitive families. |
 | V2 | ASCII bytes literals including raw/adjacent literals and byte escapes; `bytes` / `bytearray` from no argument, a nonnegative integer, an adopted iterable of byte integers, another binary value, or text plus an explicit encoding. Integer iteration/indexing, slicing, membership, equality/order, concatenation/repetition, bytearray scalar assignment, append, pop, clear and reverse; `decode`, text `encode` and binary repr/str. |
 | V3 | One-dimensional unsigned-byte `memoryview` over owned bytes/bytearray or another live view. Integer indexing/iteration, strided slicing, scalar and fixed-width slice writes through mutable aliases, equality, readonly hashing, `release`, `tobytes`, `tolist`, `toreadonly` and finite metadata (`obj`, `readonly`, `format`, `itemsize`, `ndim`, `nbytes`, `shape`, `strides`, `suboffsets`, contiguity flags). |
 | Future | Set comprehensions, broader set methods, set-algebra callbacks, recursive frozen-set hashing containing user objects, non-strict codec policies, additional codecs, buffer casts/formats/dimensions, context-manager views and native buffers remain separate slices. |
@@ -30,6 +30,9 @@ cached key hashes, and updating a set from itself leaves its storage intact.
 `set.union(*sources)` and `frozenset.union(*sources)` use the same source order,
 with fresh base-family results. Each union copies its receiver before
 iterating additional sources, so callbacks can mutate the original independently.
+`isdisjoint(other)` short-circuits at the first shared element. Exact native
+sets and frozensets use cached key hashes; other inputs use the owned
+iterator and hash protocols.
 
 Set order is deliberately unspecified; cases compare membership and counts rather
 than CPython's incidental iteration order. Equal numeric keys retain one element.
