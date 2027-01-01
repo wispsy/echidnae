@@ -1512,8 +1512,8 @@ export class ValueRuntime {
   }
   setLookupKey(value) { return value instanceof SetValue && !value.frozen ? this.newSet(true, value.storage) : value; }
   setMethod(value, name) {
-    if (["copy", "union", "intersection", "isdisjoint", "issuperset", "issubset"].includes(name) || !value.frozen && ["add", "discard", "remove", "clear", "update"].includes(name)) return;
-    if (["difference", "symmetric_difference", "intersection_update", "difference_update",
+    if (["copy", "union", "intersection", "isdisjoint", "issuperset", "issubset"].includes(name) || !value.frozen && ["add", "discard", "remove", "clear", "update", "intersection_update"].includes(name)) return;
+    if (["difference", "symmetric_difference", "difference_update",
         "symmetric_difference_update", "pop"].includes(name))
       this.fail("UnsupportedOperationError", "This set method requires a later value stage.", "UNSUPPORTED");
     this.fail("AttributeError", "Set value has no attribute '" + name + "'");
@@ -1530,6 +1530,16 @@ export class ValueRuntime {
     if (!value.storage.entries.length) return null;
     this.charge(value.storage.entries.length + 1); this.resize(value.storage, 96, []);
     value.storage.entries = []; value.storage.version++; return null;
+  }
+  replaceSetContents(receiver, result) {
+    const destination = receiver.storage, source = result.storage;
+    if (destination.entries.length === source.entries.length) {
+      this.charge(destination.entries.length + source.entries.length);
+      const existing = new Set(destination.entries.map(entry => entry.key));
+      if (source.entries.every(entry => existing.has(entry.key))) return null;
+    }
+    this.cloneDictionaryEntries(destination, source);
+    return null;
   }
   primitiveSet(value) {
     if (this.hasUserEquality(value)) this.fail("UnsupportedOperationError", "Set algebra and frozen hashing with user keys require a later value stage.", "UNSUPPORTED");

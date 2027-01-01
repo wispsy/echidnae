@@ -3061,6 +3061,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         setMatchFinish(completion, site) : setMatchNext(completion, site);
     if (completion?.kind === "set-intersection-source")
       return intersectSetSources(value, completion.parts, completion.position, site, completion.after, completion.depth);
+    if (completion?.kind === "set-intersection-commit")
+      return valueTask(values.replaceSetContents(completion.receiver, value), site, completion.after);
     if (completion?.kind === "set-scan-iter") return setScanNext({...completion, iterator: value}, site);
     if (completion?.kind === "set-scan-next")
       return unaryTask("hash", value, site, continuation("set-key-hash", {
@@ -3667,13 +3669,16 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (fast !== null) return valueTask(fast, site, after);
     return setScanNext({receiver: target, storage, position: 0, size: storage.entries.length, expected: containment, depth, after}, site);
   };
-  const namedSetIntersection = (receiver, sources, keywords, site, after, depth) => {
-    if (keywords.length) python("TypeError", values.typeName(receiver) + ".intersection() takes no keyword arguments");
+  const namedSetIntersection = (name, receiver, sources, keywords, site, after, depth) => {
+    const update = name === "intersection_update";
+    if (keywords.length) python("TypeError", values.typeName(receiver) + "." + name + "() takes no keyword arguments");
     if (!sources.length) {
+      if (update) return valueTask(null, site, after);
       const copy = values.copySet(receiver, false);
       return valueTask(receiver.frozen ? values.newSet(true, copy.storage) : copy, site, after);
     }
-    return intersectSetSources(receiver, sources, 0, site, after, depth);
+    const finish = update ? continuation("set-intersection-commit", {receiver, after}) : after;
+    return intersectSetSources(receiver, sources, 0, site, finish, depth);
   };
   const intersectSetSources = (receiver, parts, position, site, after, depth) => {
     if (position === parts.length) return valueTask(receiver, site, after);
@@ -5141,8 +5146,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           if (["set", "frozenset"].includes(nativeOwner) && ["isdisjoint", "issuperset", "issubset"].includes(nativeName)) {
             task = namedSetScan(nativeName, args[0], args.slice(1), keywords, site, completion, depth); continue;
           }
-          if (["set", "frozenset"].includes(nativeOwner) && nativeName === "intersection") {
-            task = namedSetIntersection(classes.payload(args[0]), args.slice(1), keywords, site, completion, depth); continue;
+          if (["set", "frozenset"].includes(nativeOwner) && nativeName === "intersection" ||
+              nativeOwner === "set" && nativeName === "intersection_update") {
+            task = namedSetIntersection(nativeName, classes.payload(args[0]), args.slice(1), keywords, site, completion, depth); continue;
           }
           if (nativeOwner === "set" && ["update", "union"].includes(nativeName) || nativeOwner === "frozenset" && nativeName === "union") {
             task = namedSetMerge(nativeName, classes.payload(args[0]), args.slice(1), keywords, site, completion, depth); continue;
@@ -6500,8 +6506,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (["isdisjoint", "issuperset", "issubset"].includes(name)) {
               task = namedSetScan(name, receiver, args, keywords, site, completion, depth); continue;
             }
-            if (name === "intersection") {
-              task = namedSetIntersection(receiver, args, keywords, site, completion, depth); continue;
+            if (["intersection", "intersection_update"].includes(name)) {
+              task = namedSetIntersection(name, receiver, args, keywords, site, completion, depth); continue;
             }
             if (["update", "union"].includes(name)) {
               task = namedSetMerge(name, receiver, args, keywords, site, completion, depth); continue;

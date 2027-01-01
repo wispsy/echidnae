@@ -1742,6 +1742,16 @@
         "core-source/1",
         "classes-source/1"
       ]
+    },
+    {
+      "id": "set-intersection-update-basic",
+      "stage": "V1",
+      "source": "s = {1, 2, 3}\na = s\nprint(s.intersection_update((2, 3), {3, 4}), a is s, sorted(a))\n",
+      "stdout": "None True [3]\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
     }
   ]
 }

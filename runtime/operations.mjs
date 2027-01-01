@@ -360,7 +360,7 @@ export function completion(kind, fields = {}) {
       record = {kind, receiver: fields.receiver, storage: fields.storage ?? null, iterator: fields.iterator ?? null,
         position: fields.position ?? 0, size: fields.size ?? 0, expected: fields.expected === true, depth: fields.depth, after};
       depthCheck(record.depth); break;
-    case "set-invalid-key": case "set-union-result": record = {kind, receiver: fields.receiver, after}; break;
+    case "set-invalid-key": case "set-union-result": case "set-intersection-commit": record = {kind, receiver: fields.receiver, after}; break;
     case "consume-iter": case "consume-hinted": case "consume-next": case "consume-truth": case "consume-stored": case "consume-byte":
       record = {kind, name: consumerName(fields.name), receiver: fields.receiver, result: fields.result ?? null, hinted: fields.hinted === true, depth: fields.depth, after};
       depthCheck(record.depth); break;
@@ -725,7 +725,7 @@ function visit(record) {
     case "set-scan-iter": case "set-match-iter": return [record.receiver, record.source, ...completionRoots(record.after)];
     case "set-scan-next": case "set-scan-probed":
       return [record.receiver, record.storage, record.iterator, ...completionRoots(record.after)];
-    case "set-invalid-key": case "set-union-result": return [record.receiver, ...completionRoots(record.after)];
+    case "set-invalid-key": case "set-union-result": case "set-intersection-commit": return [record.receiver, ...completionRoots(record.after)];
     case "consume-iter": case "consume-hinted": case "consume-next": case "consume-truth": case "consume-stored": case "consume-byte": return [record.receiver, record.result, ...completionRoots(record.after)];
     case "contains-result": case "search-iter": case "search-next": case "search-equal": case "search-truth": return [record.receiver, record.key, ...completionRoots(record.after)];
     case "view-compare-size": return [record.receiver, record.other, ...completionRoots(record.after)];
