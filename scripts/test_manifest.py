@@ -236,6 +236,8 @@ def checks(costs_path=None):
             '--templatelib', '--target', target, '--report', f'build/templatelib-{target}-report.json', seconds=10)
         add(f'annotationlib-{target}', suite, 'python', 'runtime/check_library_profiles.py',
             '--annotationlib', '--target', target, '--report', f'build/annotationlib-{target}-report.json', seconds=10)
+        add(f'math-real-{target}', suite, 'python', 'runtime/check_library_profiles.py',
+            '--math-real', '--target', target, '--report', f'build/math-real-{target}-report.json', seconds=10)
         add(f'spatial-ui-live-{target}', suite, 'python', 'runtime/check_classes.py', '--target', target,
             '--corpus', 'tests/fixtures/interpreter/spatial-ui-live.json',
             '--report', f'build/spatial-ui-live-{target}-report.json', seconds=15)

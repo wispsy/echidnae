@@ -3,7 +3,7 @@ import {textFormatting} from "./text-formatting.mjs";
 import {isRendererAllowlist, rendererHtmlToken, rendererMatch, rendererPattern, rendererUrlHostInfo, rendererUrlSplit} from "./renderer-text.mjs";
 import {stableSorting} from "./sorting.mjs";
 import {lazyIteration} from "./lazy-iteration.mjs";
-import {addCompensated, totalCompensated} from "./numeric.mjs";
+import {addCompensated, reprReal, totalCompensated} from "./numeric.mjs";
 import {dynamicEvaluator} from "./dynamic-evaluation.mjs";
 import {dynamicCompiler} from "./dynamic-source.mjs";
 import {isPythonIdentifier} from "./source-identifiers.mjs";
@@ -38,6 +38,30 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   const evaluator = dynamicEvaluator({state, values, classes, allocate, enter, bind, loadName, classModule, compiler, python});
   const importer = dynamicImporter({state, moduleContext, values, classes, builtinLookup, python, hard});
   const userProtocol = value => classes.protocolObject(value);
+  const mathRealResult = (name, real, site, after) => {
+    if (name === "isfinite") return valueTask(Number.isFinite(real), site, after);
+    if (real < 0) python("ValueError", "expected a nonnegative input, got " + reprReal(real, charge));
+    return valueTask(values.float(Math.sqrt(real)), site, after);
+  };
+  const mathRealCall = (name, receiver, site, after, depth) => {
+    const payload = classes.payload(receiver);
+    if (values.isFloat(payload)) return mathRealResult(name, values.number(payload), site, after);
+    if (userProtocol(receiver)) {
+      charge(1);
+      const receiverType = classes.typeOf(receiver).name;
+      for (const slot of ["__float__", "__index__"]) {
+        const plan = classes.special(receiver, slot);
+        if (!plan) continue;
+        const finish = continuation("math-real-result", {name, slot, receiverType, after});
+        return plan.kind === "value" ? callTask(plan.value, [], [], [], site, finish, depth) :
+          callTask(plan.callable, plan.args, [], [], site,
+            continuation("invoke", {args: [], keywords: [], keywordValues: [], after: finish, depth}), depth);
+      }
+    }
+    if (typeof payload === "bigint" || typeof payload === "boolean")
+      return mathRealResult(name, values.number(payload), site, after);
+    python("TypeError", "must be real number, not " + classes.typeOf(receiver).name);
+  };
   const nonSubscriptable = value => python("TypeError", "'" + classes.typeOf(value).name + "' object is not subscriptable");
   const requireAsyncIterator = (value, forLoop) => {
     if (value instanceof AsyncGeneratorValue) return;
@@ -2995,6 +3019,16 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     }
     if (completion?.kind === "float-format-result")
       return valueTask(values.formatFloat(value, completion.spec, "float"), site, completion.after);
+    if (completion?.kind === "math-real-result") {
+      const {name, slot, receiverType, after} = completion;
+      const payload = classes.payload(value);
+      const resultType = classes.typeOf(value).name;
+      if (slot === "__float__" && !values.isFloat(payload))
+        python("TypeError", receiverType + ".__float__ returned non-float (type " + resultType + ")");
+      if (slot === "__index__" && typeof payload !== "bigint" && typeof payload !== "boolean")
+        python("TypeError", "__index__ returned non-int (type " + resultType + ")");
+      return mathRealResult(name, values.number(payload), site, after);
+    }
     if (["numeric-result","numeric-index"].includes(completion?.kind)) {
       const {name,args,position,slot,after,depth} = completion;
       if (completion.kind === "numeric-result") {
@@ -4806,6 +4840,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           const nativeOwner = callable.nativeOwner instanceof BuiltinValue ? callable.nativeOwner.name : callable.name.split(".")[0];
           const nativeName = callable.nativeKey ?? callable.name.slice(callable.name.indexOf(".") + 1);
+          if (nativeOwner === "math" && ["sqrt", "isfinite"].includes(nativeName)) {
+            const label = callable.name + "() ";
+            if (keywords.length) python("TypeError", label + "takes no keyword arguments");
+            if (args.length !== 1) python("TypeError", label + "takes exactly one argument (" + args.length + " given)");
+            task = mathRealCall(nativeName, args[0], site, completion, depth); continue;
+          }
           if (Object.hasOwn(ASYNC_FUNCTION_METHODS, nativeOwner) && ASYNC_FUNCTION_METHODS[nativeOwner].includes(nativeName)) {
             if (nativeKind === "wrapper_descriptor" && keywords.length)
               python("TypeError", "wrapper " + nativeName + "() takes no keyword arguments");

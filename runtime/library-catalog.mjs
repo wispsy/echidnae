@@ -92,6 +92,27 @@ export const LIBRARY_CATALOG = {
       }
     ]
   },
+  "math-real/1": {
+    "fingerprint": "d923b2c3f0ce77196e3ebe3532188e71e8b339b378b084259146cf3e7405c182",
+    "id": "math-real/1",
+    "modules": [
+      {
+        "imports": [],
+        "name": "math",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/math-real.py",
+          "sha256": "bfa516efc09f59fd8eaa191007cfbb467cc9cf6191abcc9d1c24795ee1bae46c",
+          "size_bytes": 149
+        }
+      }
+    ]
+  },
   "operator/1": {
     "fingerprint": "8fae1499faa7ae0fe071de23902082c4a7c979cdc71990d877ca537e941cae40",
     "id": "operator/1",

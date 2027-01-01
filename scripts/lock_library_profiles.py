@@ -26,6 +26,10 @@ def catalog():
             {'name': 'operator', 'package': False, 'imports': [],
              'source': descriptor('library/operator.py'), 'notice': notice},
         ]},
+        {'id': 'math-real/1', 'modules': [
+            {'name': 'math', 'package': False, 'imports': [],
+             'source': descriptor('library/math-real.py'), 'notice': notice},
+        ]},
         {'id': 'coroutine-origin/1', 'language_profile': 'classes-source/1', 'modules': [
             {'name': 'sys', 'package': False, 'imports': [],
              'source': descriptor('library/sys.py'), 'notice': notice},

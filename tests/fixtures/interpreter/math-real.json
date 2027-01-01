@@ -1,0 +1,172 @@
+{
+  "schema_version": 1,
+  "suite": "math-real/1",
+  "reference_version": "3.14.7",
+  "cases": [
+    {
+      "id": "sqrt-finite-and-negative-zero",
+      "source": "from math import sqrt\nprint(sqrt(9), sqrt(True), sqrt(2), sqrt(-0.0), sqrt(5e-324))\nprint(sqrt(1e300), sqrt(10 ** 300))\n",
+      "stdout": "3.0 1.0 1.4142135623730951 -0.0 2.2227587494850775e-162\n1e+150 1e+150\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "finiteness-and-nonfinite-roots",
+      "source": "import math\nfor x in (True, -0.0, 10 ** 300, float('inf'), float('-inf'), float('nan')):\n    print(math.isfinite(x))\nprint(math.sqrt(float('inf')), math.sqrt(float('nan')))\n",
+      "stdout": "True\nTrue\nTrue\nFalse\nFalse\nFalse\ninf nan\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "sqrt-negative-input",
+      "source": "from math import sqrt\nsqrt(-1)\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "ValueError",
+      "error_message": "expected a nonnegative input, got -1.0"
+    },
+    {
+      "id": "sqrt-negative-infinity",
+      "source": "from math import sqrt\nsqrt(float('-inf'))\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "ValueError",
+      "error_message": "expected a nonnegative input, got -inf"
+    },
+    {
+      "id": "sqrt-large-negative-input",
+      "source": "from math import sqrt\nsqrt(-1e300)\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "ValueError",
+      "error_message": "expected a nonnegative input, got -1e+300"
+    },
+    {
+      "id": "sqrt-integer-overflow",
+      "source": "from math import sqrt\nsqrt(10 ** 400)\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "OverflowError",
+      "error_message": "int too large to convert to float"
+    },
+    {
+      "id": "sqrt-string-argument",
+      "source": "from math import sqrt\nsqrt('4')\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "TypeError",
+      "error_message": "must be real number, not str"
+    },
+    {
+      "id": "sqrt-complex-argument",
+      "source": "from math import sqrt\nsqrt(4j)\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "TypeError",
+      "error_message": "must be real number, not complex"
+    },
+    {
+      "id": "sqrt-missing-argument",
+      "source": "from math import sqrt\nsqrt()\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "TypeError",
+      "error_message": "math.sqrt() takes exactly one argument (0 given)"
+    },
+    {
+      "id": "sqrt-extra-argument",
+      "source": "from math import sqrt\nsqrt(4, 9)\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "TypeError",
+      "error_message": "math.sqrt() takes exactly one argument (2 given)"
+    },
+    {
+      "id": "sqrt-keyword-argument",
+      "source": "from math import sqrt\nsqrt(x=4)\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "TypeError",
+      "error_message": "math.sqrt() takes no keyword arguments"
+    },
+    {
+      "id": "finiteness-integer-overflow",
+      "source": "from math import isfinite\nisfinite(10 ** 400)\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "OverflowError",
+      "error_message": "int too large to convert to float"
+    },
+    {
+      "id": "finiteness-keyword-argument",
+      "source": "from math import isfinite\nisfinite(x=4)\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "TypeError",
+      "error_message": "math.isfinite() takes no keyword arguments"
+    },
+    {
+      "id": "sqrt-owned-real-conversion",
+      "source": "from math import sqrt, isfinite\nclass Both:\n    def __float__(self):\n        print('float hook')\n        return 16.0\n    def __index__(self):\n        raise RuntimeError('wrong hook')\nclass Indexed:\n    def __index__(self):\n        print('index hook')\n        return 25\nclass FloatSubtype(float):\n    def __float__(self):\n        raise RuntimeError('wrong hook')\nclass IntSubtype(int):\n    def __float__(self):\n        return 36.0\nprint(sqrt(Both()), isfinite(Indexed()), sqrt(Indexed()))\nprint(sqrt(FloatSubtype(4.0)), sqrt(IntSubtype(4)))\n",
+      "stdout": "float hook\nindex hook\nindex hook\n4.0 True 5.0\n2.0 6.0\n"
+    },
+    {
+      "id": "sqrt-invalid-float-hook-result",
+      "source": "from math import sqrt\nclass Invalid:\n    def __float__(self):\n        return 4\nsqrt(Invalid())\n",
+      "stdout": "",
+      "error_type": "TypeError",
+      "error_message": "Invalid.__float__ returned non-float (type int)"
+    },
+    {
+      "id": "finiteness-invalid-index-hook-result",
+      "source": "from math import isfinite\nclass Invalid:\n    def __index__(self):\n        return 4.0\nisfinite(Invalid())\n",
+      "stdout": "",
+      "error_type": "TypeError",
+      "error_message": "__index__ returned non-int (type float)"
+    },
+    {
+      "id": "sqrt-failing-hook",
+      "source": "from math import sqrt\nclass Bad:\n    def __float__(self):\n        raise LookupError('inside conversion')\n    def __index__(self):\n        return 4\nsqrt(Bad())\n",
+      "stdout": "",
+      "error_type": "LookupError",
+      "error_message": "inside conversion"
+    }
+  ]
+}

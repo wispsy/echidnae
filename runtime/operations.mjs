@@ -410,6 +410,7 @@ export function completion(kind, fields = {}) {
       depthCheck(record.depth); break;
     case "format-result": record = {kind, receiver: fields.receiver, slot: fields.slot, after}; break;
     case "float-format-result": record = {kind, spec: fields.spec, after}; break;
+    case "math-real-result": record = {kind, name: fields.name, slot: fields.slot, receiverType: fields.receiverType, after}; break;
     case "template-repr":
       record = {kind, receiver: fields.receiver, first: fields.first ?? null, depth: fields.depth, after};
       depthCheck(record.depth); break;
@@ -629,6 +630,7 @@ function visit(record) {
     case "proxy-repr": case "relay": case "subclass-result": case "protocol-result": case "optional-truth": case "format-result": case "index-result": case "item-result": return [record.receiver, ...completionRoots(record.after)];
     case "native-method-compare": return [record.receiver, record.other, ...completionRoots(record.after)];
     case "float-format-result": return [record.spec, ...completionRoots(record.after)];
+    case "math-real-result": return completionRoots(record.after);
     case "property-diagnostic": return [record.receiver, record.target, record.name, record.qualification, record.renderedName, ...completionRoots(record.after)];
     case "abstract-lookup": case "abstract-truth":
     case "hash-result": case "vars-result": case "property-name": case "dir-result": case "dir-iter": case "dir-sort":
