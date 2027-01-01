@@ -27,7 +27,9 @@
     "LA631",
     "LA634",
     "LA637",
-    "LA638"
+    "LA638",
+    "LA640",
+    "LA641"
   ],
   "cases": [
     {
@@ -626,6 +628,36 @@
       "stage": "LA638",
       "source": "class Pause:\n    def __await__(self):\n        return (yield 'next item')\n\nclass Stream:\n    def __aiter__(self):\n        return self\n    async def __anext__(self):\n        value = await Pause()\n        if value is None: raise StopAsyncIteration\n        return value\n\nasync def work(item):\n    return {item: item + 1 async for item in Stream()}, item\n\njob = work(40)\nprint(job.send(None))\nframe = job.cr_frame\nproxy = frame.f_locals\nprint('first', 'item' in proxy)\nprint(job.send(7))\nprint('second', proxy['item'])\ntry: job.send(None)\nexcept StopIteration as done: print(done.value)\nprint('closed', proxy['item'], job.cr_frame is None)\n",
       "stdout": "next item\nfirst False\nnext item\nsecond 7\n({7: 8}, 40)\nclosed 40 True\n"
+    },
+    {
+      "id": "async-coroutine-type-field-descriptors",
+      "stage": "LA640",
+      "source": "class Pause:\n    def __await__(self):\n        yield 'parked'\n\nasync def work():\n    await Pause()\n\njob = work()\nowner = type(job)\nframe = owner.__dict__['cr_frame']\norigin = owner.__dict__['cr_origin']\nprint(owner is job.__class__, owner.__doc__ is None, dir(owner) == dir(job))\nprint(owner.cr_frame is frame, type(frame).__name__, frame.__objclass__ is owner, frame.__name__)\nprint(origin is owner.cr_origin, type(origin).__name__, origin.__get__(job, owner) is None)\nprint(frame.__get__(None, owner) is frame, frame.__get__(job, owner) is job.cr_frame)\nprint(job.send(None))\nprint(owner.cr_await.__get__(job, owner) is job.cr_await, owner.cr_suspended.__get__(job, owner))\nfor field in (frame, origin):\n    try: field.__set__(job, None)\n    except AttributeError as error: print(str(error))\njob.close()\nprint(frame.__get__(job, owner) is None)\n",
+      "stdout": "True True True\nTrue getset_descriptor True cr_frame\nTrue member_descriptor True\nTrue True\nparked\nTrue True\nattribute 'cr_frame' of 'coroutine' objects is not writable\nreadonly attribute\nTrue\n"
+    },
+    {
+      "id": "async-generator-type-field-descriptors",
+      "stage": "LA640",
+      "source": "class Label(str): pass\n\nasync def items():\n    yield 7\n\ngen = items()\nowner = type(gen)\nname = owner.__dict__['__name__']\nrunning = owner.__dict__['ag_running']\nframe = gen.ag_frame\nprint(owner is gen.__class__, owner.__doc__ is None, dir(owner) == dir(gen))\nprint(type(running).__name__, running.__objclass__ is owner, running.__get__(gen, owner))\nprint(owner.ag_frame.__get__(gen, owner) is frame, owner.ag_code.__get__(gen, owner) is frame.f_code)\nlabel = Label('renamed')\nname.__set__(gen, label)\nprint(name.__get__(gen, owner) is label, gen.__name__ is label)\ntry: name.__delete__(gen)\nexcept TypeError as error: print(str(error))\ntry: owner.ag_frame.__get__(label, owner)\nexcept TypeError as error: print(str(error))\ntry: next(gen.aclose())\nexcept StopIteration: pass\nprint(owner.ag_frame.__get__(gen, owner) is None)\n",
+      "stdout": "True True True\nmember_descriptor True False\nTrue True\nTrue True\n__name__ must be set to a string object\ndescriptor 'ag_frame' for 'async_generator' objects doesn't apply to a 'Label' object\nTrue\n"
+    },
+    {
+      "id": "async-coroutine-type-method-descriptors",
+      "stage": "LA641",
+      "source": "class Pause:\n    def __await__(self):\n        try: return (yield 'parked')\n        except LookupError as error:\n            print('caught', str(error))\n            return 7\n\nasync def work():\n    return await Pause()\n\njob = work()\nowner = type(job)\nawait_method = owner.__dict__['__await__']\nsend = owner.send.__get__(job, owner)\nprint(type(await_method).__name__, await_method.__objclass__ is owner)\nprint(type(job.__await__).__name__, job.__await__.__self__ is job, job.__await__.__qualname__)\nprint(type(send).__name__, send.__self__ is job, send.__name__, send.__qualname__, send == job.send)\nprint(type(await_method(job)).__name__)\nprint(send(None))\ntry: owner.throw(job, LookupError('via descriptor'))\nexcept StopIteration as done: print(done.value)\nprint(owner.close(job), job.cr_frame is None)\n",
+      "stdout": "wrapper_descriptor True\nmethod-wrapper True coroutine.__await__\nbuiltin_function_or_method True send coroutine.send True\ncoroutine_wrapper\nparked\ncaught via descriptor\n7\nNone True\n"
+    },
+    {
+      "id": "async-generator-type-method-descriptors",
+      "stage": "LA641",
+      "source": "async def items():\n    try:\n        value = yield 7\n        yield value\n    except ValueError:\n        yield 9\n    finally:\n        print('cleanup')\n\ngen = items()\nowner = type(gen)\nprint(type(owner.__anext__).__name__, type(gen.__anext__).__name__, owner.__aiter__(gen) is gen)\nstep = owner.__anext__.__get__(gen)\nprint(step.__self__ is gen, step.__qualname__)\nfor operation in (step(), owner.asend, owner.athrow):\n    if operation is owner.asend: operation = operation(gen, 8)\n    elif operation is owner.athrow: operation = operation(gen, ValueError('via descriptor'))\n    try: next(operation)\n    except StopIteration as done: print(done.value)\ntry: next(owner.aclose(gen))\nexcept StopIteration: pass\nprint(owner.ag_frame.__get__(gen) is None)\n",
+      "stdout": "wrapper_descriptor method-wrapper True\nTrue async_generator.__anext__\n7\n8\n9\ncleanup\nTrue\n"
+    },
+    {
+      "id": "async-coroutine-type-method-descriptor-errors",
+      "stage": "LA641",
+      "source": "async def work():\n    return 7\n\njob = work()\nowner = type(job)\nfor operation, args in ((owner.send, ()), (owner.send, (1,)),\n                        (owner.__await__, (1,)), (owner.send, (job,)),\n                        (owner.throw, (job,)), (owner.close, (job, 1))):\n    try: operation(*args)\n    except TypeError as error: print(str(error))\nfor operation in (owner.send, owner.__await__):\n    try: operation(job, value=None)\n    except TypeError as error: print(str(error))\nowner.close(job)\n",
+      "stdout": "unbound method coroutine.send() needs an argument\ndescriptor 'send' for 'coroutine' objects doesn't apply to a 'int' object\ndescriptor '__await__' requires a 'coroutine' object but received a 'int'\ncoroutine.send() takes exactly one argument (0 given)\nthrow expected at least 1 argument, got 0\ncoroutine.close() takes no arguments (1 given)\ncoroutine.send() takes no keyword arguments\nwrapper __await__() takes no keyword arguments\n"
     }
   ]
 }

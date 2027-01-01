@@ -514,6 +514,18 @@
       "type_case": "type-list_reverseiterator",
       "instance_case": "instance-list_reverseiterator",
       "stage": "LA203"
+    },
+    {
+      "type": "async_generator",
+      "stage": "LA640",
+      "type_case": "type-async_generator",
+      "instance_case": "instance-async_generator"
+    },
+    {
+      "type": "coroutine",
+      "stage": "LA640",
+      "type_case": "type-coroutine",
+      "instance_case": "instance-coroutine"
     }
   ],
   "source_layouts": {

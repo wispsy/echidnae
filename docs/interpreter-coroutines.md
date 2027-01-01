@@ -95,7 +95,7 @@ generator await delegates retain their identity while parked. A frame viewed
 before execution keeps its identity and locals through suspension and close.
 The generator releases its frame reference at close. `__name__` and
 `__qualname__` accept strings, including string subclasses, and preserve their
-identity. Native type descriptor reflection is outside this instance contract.
+identity.
 
 Native coroutine instances expose `cr_code`, `cr_frame`, `cr_running`,
 `cr_suspended`, `cr_await` and the default `cr_origin` of `None`, plus
@@ -110,6 +110,14 @@ remain visible and writable across await boundaries. The innermost target
 shadows enclosing bindings until that comprehension exits. Closing a parked
 coroutine unwinds the active scopes and restores the enclosing locals.
 Origin tracking remains separately scoped.
+
+The native `coroutine` and `async_generator` types expose their ordered
+namespaces and stored descriptors. Reading a state descriptor gives the
+same value as instance access. Writable name descriptors preserve the
+assigned string object. Binding or calling the supported driving methods
+through their type descriptors uses the same owned execution and
+one-exception throw paths as instance calls. Native finalizers, native
+layout size queries and generic type subscription have separate gates.
 
 The two-argument `anext(iterator, default)` calls `__anext__` immediately.
 Awaiting its wrapper drives an owned native coroutine and returns the same
