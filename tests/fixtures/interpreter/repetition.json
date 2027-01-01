@@ -1115,12 +1115,10 @@
       "error_type": "TypeError"
     },
     {
-      "id": "bytearray-inplace-deferred",
-      "stage": "Future",
+      "id": "bytearray-inplace-repeat",
+      "stage": "R3",
       "source": "a=bytearray(b\"x\")\na*=2\nprint(len(a))\n",
-      "stdout": "2\n",
-      "owner": "#117",
-      "boundary": "Bytearray resizing through in-place repetition."
+      "stdout": "2\n"
     }
   ]
 }
