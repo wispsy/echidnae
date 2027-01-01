@@ -126,7 +126,9 @@ tuple argument, and retries a missing lookup before caching an unpacked
 tuple default. A required leading TypeVar can precede a TypeVarTuple,
 which can either take a lazy unpacked tuple default or be followed by one
 required TypeVar. Subscriptions preserve the argument order and raw cache
-keys for empty and populated packs. Broader mixes and unpacked alias
+keys for empty and populated packs. Fresh npm and offline wheel checks
+replay argument order, alias construction and lazy default retry.
+Broader mixes and unpacked alias
 arguments remain under [#125](https://github.com/wispsy/echidnae/issues/125).
 
 Ordinary generic classes use a declaration scope for their bases, body and

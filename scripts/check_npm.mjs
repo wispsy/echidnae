@@ -149,6 +149,8 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
   assert.ok(paramSpecClass, "Installed ParamSpec class fixture is missing");
   const tuplePackClass = annotationCorpus.cases.find(item => item.id === "installed-typevartuple-class");
   assert.ok(tuplePackClass, "Installed TypeVarTuple class fixture is missing");
+  const mixedClassPacks = annotationCorpus.cases.filter(item => item.id.startsWith("mixed-typevartuple-class-"));
+  assert.ok(mixedClassPacks.length, "Installed mixed TypeVarTuple class fixtures are missing");
   const variadicOutput = "7 True\nTrue True\nFalse ['Items', 'Signature']\nTrue True\ntuple[int] True\n"
     + "P.args P.kwargs\nTrue True\nTrue False False\n" + "*tuple[int, str] True True\nTrue\n"
     + "tuple[int, bool, str] True\nTrue True\n" + nestedVariadic.stdout;
@@ -332,7 +334,8 @@ for (const languageProfile of ['core-source/1', 'classes-source/1']) {
       [${JSON.stringify(genericClassSource)}, ${JSON.stringify(genericClassOutput)}],
       [${JSON.stringify(variadicSource)}, ${JSON.stringify(variadicOutput)}],
       [${JSON.stringify(paramSpecClass.source)}, ${JSON.stringify(paramSpecClass.stdout)}],
-      [${JSON.stringify(tuplePackClass.source)}, ${JSON.stringify(tuplePackClass.stdout)}]);
+      [${JSON.stringify(tuplePackClass.source)}, ${JSON.stringify(tuplePackClass.stdout)}],
+      ...${JSON.stringify(mixedClassPacks.map(({source, stdout}) => [source, stdout]))});
   for (const [source, expected] of reports) {
     const compiled = await compileProfileSource(source, {
       languageProfile, profile: templateProfile, libraries: loadLibraries(templateProfile)

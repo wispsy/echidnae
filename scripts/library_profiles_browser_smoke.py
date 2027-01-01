@@ -185,8 +185,9 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
         case = next(case for case in corpus['cases'] if case['id'] == case_id)
         program, expected = case['source'], case['stdout']
         if paramspec_class:
-            tuple_pack = next(case for case in corpus['cases'] if case['id'] == 'installed-typevartuple-class')
-            offline_examples[tuple_pack['id']] = (tuple_pack['source'], tuple_pack['stdout'])
+            offline_examples.update((case['id'], (case['source'], case['stdout'])) for case in corpus['cases']
+                                    if case['id'] == 'installed-typevartuple-class' or
+                                    case['id'].startswith('mixed-typevartuple-class-'))
         assert subprocess.check_output([sys.executable, '-I', '-X', 'utf8', '-c', program],
                                        text=True, encoding='utf-8', timeout=5) == expected
     elif templates:
