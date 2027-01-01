@@ -221,7 +221,7 @@
     },
     {
       "path": "runtime/class-values.mjs",
-      "site": "if ([\"tb_frame\", \"tb_lasti\"].includes(name)) this.fail(\"UnsupportedOperationError\", \"Traceback frames without source and CPython instruction offsets remain under #124.\", \"UNSUPPORTED\");",
+      "site": "if ([\"tb_frame\", \"tb_lasti\", \"tb_lineno\"].includes(name)) this.fail(\"UnsupportedOperationError\", \"Traceback frames without source and CPython instruction offsets remain under #124.\", \"UNSUPPORTED\");",
       "owner": "#124",
       "boundary": "Traceback frame metadata without source and CPython instruction offsets"
     },
@@ -1094,12 +1094,6 @@
       "site": "if (!fn.coroutine) this.fail(\"Await requires a coroutine source scope.\", value, \"UNSUPPORTED\");",
       "owner": "#34",
       "boundary": "Await opcode emission is limited to the owned async source scope."
-    },
-    {
-      "path": "runtime/operation-runtime.mjs",
-      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Multi-argument anext_awaitable.throw requires a separate stage.\");",
-      "owner": "#34",
-      "boundary": "Direct wrapper throw accepts one exception. Deprecated multi-argument normalization remains separate."
     },
     {
       "path": "runtime/operation-runtime.mjs",
