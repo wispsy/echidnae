@@ -138,7 +138,8 @@ test('binary growth limits are checked before repetition and count allocation', 
   assert.throws(() => values.binaryCount(-(10n ** 100n)), {name: 'OverflowError'});
   for (const [source, options, limits, code] of [
     ['bytes(range(256))\n', {maxWork: 500}, undefined, 'BUDGET'],
-    ['bytes(65536)\n', {}, {maxBytes: 12000}, 'OOM']
+    ['bytes(65536)\n', {}, {maxBytes: 12000}, 'OOM'],
+    ['a=bytearray(b"xy"); a*=40000\n', {}, undefined, 'BUDGET']
   ]) {
     const result = await run(source, options, limits); assert.equal(result.error.code, code); closed(result);
   }
@@ -177,9 +178,34 @@ test('bytes user length hints refuse before hooks while bytearray ignores them',
   assert.equal(bytearray.ok, true, JSON.stringify(bytearray.error)); assert.equal(bytearray.stdout, 'iter\n1\n'); closed(bytearray);
 });
 
-test('deferred bytearray slice mutation reaches its explicit boundary', async () => {
-  const result = await run('a=bytearray(b"abc"); a[1:]=b"d"\n');
-  assert.equal(result.error.code, 'UNSUPPORTED'); closed(result);
+test('bytearray slices resize, snapshot aliases and write through live views', async () => {
+  const result = await run('a=bytearray(b"abcd"); a[2:1]=b"xy"; a[:1]=a; del a[::-3]\n' +
+    'v=memoryview(a); a[::2]=v[::2]; a[::-2]=(88, 89, 90, 87); print(bytes(v))\n' +
+    'try: del a[0:0:2]\nexcept BufferError: print("exported")\n');
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, "b'WxZdYyX'\nexported\n"); closed(result);
+});
+
+test('bytearray extension stages owned iteration before mutation', async () => {
+  const result = await run('a=bytearray(b"ab"); v=memoryview(a)\n' +
+    'def source():\n print("started"); yield 88\n print("finished")\n' +
+    'try: a.extend(source())\nexcept BufferError: print(bytes(v))\n' +
+    'v.release(); a.extend(source()); print(a)\n' +
+    'try: a.extend(iter((89, 256)))\nexcept ValueError: print(a)\n');
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, "started\nfinished\nb'ab'\nstarted\nfinished\nbytearray(b'abX')\nbytearray(b'abX')\n");
+  closed(result);
+});
+
+test('bytearray slice replacement commits only after general iteration and bound replay', async () => {
+  const result = await run('a=bytearray(b"abc")\n' +
+    'class Key:\n def __index__(self): print("key"); return 1\n' +
+    'def source():\n print("started"); yield 88; a.append(100); yield 89\n' +
+    'a[Key():]=source(); print(a)\n' +
+    'try: a[Key():]=iter((89, 256))\nexcept ValueError: print(a)\n');
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, "key\nstarted\nkey\nbytearray(b'aXY')\nkey\nbytearray(b'aXY')\n");
+  closed(result);
 });
 
 test('logical views keep one buffer edge and slices match signed sequence selection', () => {

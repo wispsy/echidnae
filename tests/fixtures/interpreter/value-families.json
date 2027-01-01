@@ -864,14 +864,14 @@
       "stdout": ""
     },
     {
-      "id": "future-set-update",
-      "stage": "Future",
-      "source": "s=set(); s.update([1])\n",
+      "id": "set-update-basic",
+      "stage": "V1",
+      "source": "s=set(); print(s.update([1], (2,)), sorted(s))\n",
       "profiles": [
         "core-source/1",
         "classes-source/1"
       ],
-      "stdout": ""
+      "stdout": "None [1, 2]\n"
     },
     {
       "id": "future-user-set-algebra",
@@ -880,10 +880,10 @@
       "stdout": ""
     },
     {
-      "id": "future-bytearray-resize",
-      "stage": "Future",
-      "source": "a=bytearray(b\"abc\"); a[1:]=b\"d\"\n",
-      "stdout": ""
+      "id": "bytearray-slice-basic-resize",
+      "stage": "V2",
+      "source": "a=bytearray(b\"abc\"); a[1:]=b\"d\"; print(a)\n",
+      "stdout": "bytearray(b'ad')\n"
     },
     {
       "id": "future-codec-policy",
@@ -916,13 +916,9 @@
       "stdout": ""
     },
     {
-      "id": "future-view-context",
-      "stage": "Future",
+      "id": "view-context-basic",
+      "stage": "V3",
       "source": "with memoryview(b\"a\") as a: print(a[0])\n",
-      "profiles": [
-        "core-source/1",
-        "classes-source/1"
-      ],
       "stdout": "97\n"
     },
     {
@@ -1071,8 +1067,8 @@
       "stdout": "iter\nlen\n1\n"
     },
     {
-      "id": "future-bytearray-inplace",
-      "stage": "Future",
+      "id": "bytearray-inplace-concat-basic",
+      "stage": "V2",
       "source": "a=bytearray(b\"a\"); b=a; a+=b\"b\"; print(b==b\"ab\")\n",
       "profiles": [
         "core-source/1",
@@ -1081,14 +1077,14 @@
       "stdout": "True\n"
     },
     {
-      "id": "future-bytearray-delete",
-      "stage": "Future",
-      "source": "a=bytearray(b\"ab\"); del a[0]\n",
+      "id": "bytearray-delete-basic",
+      "stage": "V2",
+      "source": "a=bytearray(b\"ab\"); del a[0]; print(a)\n",
       "profiles": [
         "core-source/1",
         "classes-source/1"
       ],
-      "stdout": ""
+      "stdout": "bytearray(b'b')\n"
     },
     {
       "id": "view-owner-lifetime",
@@ -1237,10 +1233,10 @@
       "stdout": "97\n98\nTrue\n"
     },
     {
-      "id": "future-view-slice-assignment",
-      "stage": "Future",
-      "source": "a=memoryview(bytearray(b\"abc\")); a[:]=b\"def\"\n",
-      "stdout": ""
+      "id": "view-slice-write-basic",
+      "stage": "V3",
+      "source": "a=memoryview(bytearray(b\"abc\")); a[:]=b\"def\"; print(a.tobytes())\n",
+      "stdout": "b'def'\n"
     },
     {
       "id": "future-view-order-option",
@@ -1476,6 +1472,354 @@
         "core-source/1",
         "classes-source/1"
       ]
+    },
+    {
+      "id": "bytearray-slice-signed-selection-and-native-methods",
+      "stage": "V2",
+      "source": "value = bytearray(b'abcdef')\nalias = value\nvalue[3:1] = b'XY'\nvalue[1:4] = (48, 49)\nvalue[1:6:2] = [65, 66, 67]\nbytearray.__setitem__(value, slice(None, None, -2), b'1234')\nbytearray.__delitem__(value, slice(5, None, -3))\ndel value[99:100]\nprint(value, value is alias)\nvalue[:] = value\nvalue[3:3] = value\nprint(value)\ndel value[::-1]\nprint(value)\n",
+      "stdout": "bytearray(b'4AB21') True\nbytearray(b'4AB4AB2121')\nbytearray(b'')\n"
+    },
+    {
+      "id": "bytearray-slice-exports-and-errors",
+      "stage": "V3",
+      "source": "value = bytearray(b'abcdef')\nparent = memoryview(value)\nchild = parent[1::2]\nparent.release()\nvalue[::-2] = child\nprint(bytes(value), list(child))\nfor key, source in ((slice(None), b''), (slice(0, 0, 2), b''), (slice(None, None, 2), b'a')):\n    try:\n        value[key] = source\n    except (BufferError, ValueError) as error:\n        print(type(error).__name__, str(error))\ntry:\n    del value[0:0:-1]\nexcept BufferError:\n    print('exported')\ndel value[0:0]\nchild.release()\ntry:\n    value[::0] = b''\nexcept ValueError as error:\n    print(str(error))\ntry:\n    value[:] = 12\nexcept TypeError as error:\n    print(str(error))\ntry:\n    value[:] = [1, 256]\nexcept ValueError as error:\n    print(str(error))\nvalue[::2] = b''\nprint(value)\n",
+      "stdout": "b'afcdeb' [102, 100, 98]\nBufferError Existing exports of data: object cannot be re-sized\nBufferError Existing exports of data: object cannot be re-sized\nValueError attempt to assign bytes of size 1 to extended slice of size 3\nexported\nslice step cannot be zero\ncan assign only bytes, buffers, or iterables of ints in range(0, 256)\nbyte must be in range(0, 256)\nbytearray(b'fdb')\n"
+    },
+    {
+      "id": "bytearray-slice-replays-owned-bounds-after-conversion",
+      "stage": "V3",
+      "source": "events = []\nvalue = bytearray(b'abcd')\nclass Bound:\n    def __init__(self, name, offset):\n        self.name = name\n        self.offset = offset\n    def __index__(self):\n        events.append(self.name)\n        return self.offset\nclass Byte:\n    def __index__(self):\n        value.append(101)\n        events.append('byte')\n        return 90\nkey = slice(Bound('start', 1), Bound('stop', 9), Bound('step', 1))\nvalue[key] = [Byte()]\nprint(value, events)\nevents.clear()\nvalue[key] = bytearray(b'XY')\nprint(value, events)\nevents.clear()\nvalue[key] = value\nprint(value, events)\nevents.clear()\nvalue[key] = memoryview(b'123')[::-1]\nprint(value, events)\n",
+      "stdout": "bytearray(b'aZ') ['step', 'start', 'stop', 'byte', 'step', 'start', 'stop']\nbytearray(b'aXY') ['step', 'start', 'stop']\nbytearray(b'aaXY') ['step', 'start', 'stop', 'step', 'start', 'stop']\nbytearray(b'a321') ['step', 'start', 'stop', 'step', 'start', 'stop']\n"
+    },
+    {
+      "id": "bytearray-slice-installed-report",
+      "stage": "V3",
+      "source": "class Packet(bytearray):\n    pass\nclass Bound:\n    def __index__(self):\n        return 1\ndata = Packet(b'abcd')\noriginal = memoryview(data)\ndata[Bound():] = original[1:][::-1]\nprint(bytes(original), repr(data))\ntry:\n    del data[::2]\nexcept BufferError:\n    print('guarded')\noriginal.release()\ndel data[::-2]\nbytearray.__setitem__(data, slice(1, 1), (88, 89))\nprint(bytes(data), isinstance(data, Packet))\n",
+      "stdout": "b'adcb' Packet(b'adcb')\nguarded\nb'aXYc' True\n"
+    },
+    {
+      "id": "bytearray-extend-general-native-iterators",
+      "stage": "V2",
+      "source": "data = bytearray(b'ab')\nprint(data.extend(range(65, 68)), data)\nprint(data.extend(iter(data)), data)\ndata.extend({70: None, 71: None})\ndata.extend(reversed((72, 73)))\nprint(data)\nfor source in ('str', 1, None, [None], range(2**70), iter(range(2**70))):\n    try:\n        data.extend(source)\n    except TypeError as error:\n        print('TypeError', str(error), data)\n    except OverflowError as error:\n        print('OverflowError', str(error), data)\n",
+      "stdout": "None bytearray(b'abABC')\nNone bytearray(b'abABCabABC')\nbytearray(b'abABCabABCFGIH')\nTypeError expected iterable of integers; got: 'str' bytearray(b'abABCabABCFGIH')\nTypeError can't extend bytearray with int bytearray(b'abABCabABCFGIH')\nTypeError can't extend bytearray with NoneType bytearray(b'abABCabABCFGIH')\nTypeError 'NoneType' object cannot be interpreted as an integer bytearray(b'abABCabABCFGIH')\nOverflowError Python int too large to convert to C ssize_t bytearray(b'abABCabABCFGIH')\nOverflowError Python int too large to convert to C ssize_t bytearray(b'abABCabABCFGIH')\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "bytearray-extend-general-hint-order-and-indexed-fallback",
+      "stage": "V2",
+      "source": "data = bytearray(b'ab')\nclass Hinted:\n    def __iter__(self):\n        print('iter')\n        return iter([67, 68])\n    def __len__(self):\n        print('len')\n        raise TypeError('use hint')\n    def __length_hint__(self):\n        print('hint')\n        return 100000\nclass Indexed:\n    def __getitem__(self, index):\n        print('indexed', index)\n        if index == 2:\n            raise IndexError\n        return index + 69\n    def __len__(self):\n        print('indexed len')\n        return 2\nclass ListSource(list):\n    def __iter__(self):\n        print('list iter')\n        return iter([71])\nclass TextSource(str):\n    def __iter__(self):\n        print('str iter')\n        return iter([72])\nfor source in (Hinted(), Indexed(), ListSource([1]), TextSource('override')):\n    print(data.extend(source), bytes(data))\n",
+      "stdout": "iter\nlen\nhint\nNone b'abCD'\nindexed len\nindexed 0\nindexed 1\nindexed 2\nNone b'abCDEF'\nlist iter\nNone b'abCDEFG'\nstr iter\nNone b'abCDEFGH'\n"
+    },
+    {
+      "id": "bytearray-extend-general-iterator-failures",
+      "stage": "V2",
+      "source": "data = bytearray(b'ab')\nclass Broken:\n    def __init__(self, error):\n        self.error = error\n    def __iter__(self):\n        raise self.error\nclass NotIterator:\n    def __iter__(self):\n        return []\nclass BadHint:\n    def __iter__(self):\n        return iter([9])\n    def __length_hint__(self):\n        return -1\nclass IndexErrorValue:\n    def __index__(self):\n        raise StopIteration('index')\ndef broken_generator():\n    yield 88\n    raise ValueError('later')\nfor src in (Broken(TypeError('custom')), Broken(ValueError('custom')), Broken(StopIteration('custom')),\n            NotIterator(), BadHint(), iter((88, IndexErrorValue())), broken_generator(), iter((89, 256))):\n    try:\n        data.extend(src)\n    except (ValueError, TypeError, StopIteration) as error:\n        print(type(error).__name__, str(error), error.__context__, bytes(data))\n",
+      "stdout": "TypeError can't extend bytearray with Broken None b'ab'\nValueError custom None b'ab'\nStopIteration custom None b'ab'\nTypeError can't extend bytearray with NotIterator None b'ab'\nValueError __length_hint__() should return >= 0 None b'ab'\nStopIteration index None b'ab'\nValueError later None b'ab'\nValueError byte must be in range(0, 256) None b'ab'\n"
+    },
+    {
+      "id": "bytearray-extend-general-installed-report",
+      "stage": "V3",
+      "source": "data = bytearray(b'ab')\nviews = []\nclass Byte:\n    def __index__(self):\n        return 88\ndef source(keep_view):\n    yield Byte()\n    if keep_view:\n        data.append(99)\n        views.append(memoryview(data))\n    yield 89\ntry:\n    data.extend(source(True))\nexcept BufferError:\n    print('guarded', bytes(views[0]))\nviews[0].release()\nprint(data.extend(source(False)), bytes(data))\nview = memoryview(data)\nprint(data.extend(iter(())), bytes(view))\nview.release()\n",
+      "stdout": "guarded b'abc'\nNone b'abcXY'\nNone b'abcXY'\n"
+    },
+    {
+      "id": "bytearray-slice-general-protocol-and-replayed-selection",
+      "stage": "V2",
+      "source": "state = bytearray(b'abcdef')\nevents = []\nclass Start:\n    def __index__(self):\n        events.append('start')\n        return len(state) - 3\nclass Sequence:\n    def __getitem__(self, index):\n        events.append(index)\n        if index == 2:\n            raise IndexError\n        if index == 0:\n            state.append(103)\n        return 88 + index\n    def __len__(self):\n        raise AssertionError('unexpected length hint')\nstate[Start():] = Sequence()\nprint(bytes(state), events)\nstate[:0] = (i + 65 for i in range(3))\nstate[5:1:-2] = iter((75, 76))\nprint(bytes(state))\nstate[::2] = iter(())\nprint(bytes(state))\n",
+      "stdout": "b'abcdXY' ['start', 0, 1, 2, 'start']\nb'ABCLbKdXY'\nb'BLKX'\n"
+    },
+    {
+      "id": "bytearray-slice-general-rejects-numbers-and-propagates-errors",
+      "stage": "V2",
+      "source": "state = bytearray(b'abc')\nclass Number:\n    def __int__(self):\n        raise AssertionError('unexpected numeric conversion')\n    def __iter__(self):\n        raise AssertionError('unexpected iteration')\nclass NumberSlot:\n    __float__ = None\n    def __iter__(self):\n        raise AssertionError('unexpected iteration')\nclass Broken:\n    def __iter__(self):\n        raise TypeError('acquisition')\nclass Byte:\n    def __index__(self):\n        raise StopIteration('byte conversion')\nclass WrongByte:\n    def __index__(self):\n        return 'x'\nclass NoByte:\n    __index__ = None\ndef late_fault():\n    yield 65\n    raise TypeError('later')\nfor source in (Number(), NumberSlot(), 1j, Broken(), None, iter((65, 'a')), iter((65, 256)),\n               iter((65, Byte())), iter((65, WrongByte())), iter((65, NoByte())), late_fault()):\n    try:\n        state[1:] = source\n    except (TypeError, ValueError, StopIteration) as error:\n        print(type(error).__name__, str(error), error.__context__, bytes(state))\n",
+      "stdout": "TypeError can assign only bytes, buffers, or iterables of ints in range(0, 256) None b'abc'\nTypeError can assign only bytes, buffers, or iterables of ints in range(0, 256) None b'abc'\nTypeError can assign only bytes, buffers, or iterables of ints in range(0, 256) None b'abc'\nTypeError cannot convert 'Broken' object to bytearray None b'abc'\nTypeError cannot convert 'NoneType' object to bytearray None b'abc'\nTypeError 'str' object cannot be interpreted as an integer None b'abc'\nValueError byte must be in range(0, 256) None b'abc'\nStopIteration byte conversion None b'abc'\nTypeError __index__ returned non-int (type str) None b'abc'\nTypeError 'NoneType' object is not callable None b'abc'\nTypeError later None b'abc'\n"
+    },
+    {
+      "id": "bytearray-slice-general-installed-report",
+      "stage": "V3",
+      "source": "data = bytearray(b'abc')\nexports = []\ndef source(retain):\n    yield 88\n    if retain:\n        exports.append(memoryview(data))\n    yield 89\ntry:\n    data[1:2] = source(True)\nexcept BufferError:\n    print('guarded', bytes(exports[0]))\ndata[1:] = source(False)\nprint(bytes(exports[0]))\nexports[0].release()\ndata[:1] = source(False)\nprint(bytes(data))\n",
+      "stdout": "guarded b'abc'\nb'aXY'\nb'XYXY'\n"
+    },
+    {
+      "id": "bytearray-delete-bounds-export-and-alias",
+      "stage": "V3",
+      "source": "data = bytearray(b'abcde')\nalias = data\ndel data[True]\ndel data[-1]\nprint(alias, alias is data)\nview = memoryview(alias)\nfor index in (0, -1, -20, 2**65, 'bad', None):\n    try:\n        del data[index]\n    except (BufferError, IndexError, TypeError) as error:\n        print(str(error), bytes(view))\nview.release()\ndel data[-3]\nprint(alias)\nliteral = b'x'\ntry:\n    del literal[0]\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "bytearray(b'acd') True\nExisting exports of data: object cannot be re-sized b'acd'\nExisting exports of data: object cannot be re-sized b'acd'\nbytearray index out of range b'acd'\ncannot fit 'int' into an index-sized integer b'acd'\nbytearray indices must be integers or slices, not str b'acd'\nbytearray indices must be integers or slices, not NoneType b'acd'\nbytearray(b'cd')\n'bytes' object doesn't support item deletion\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "bytearray-delete-owned-key-types",
+      "stage": "V2",
+      "source": "class Packet(bytearray):\n    def __delitem__(self, key):\n        print('override')\n        bytearray.__delitem__(self, key)\nclass Number(int):\n    def __index__(self):\n        raise AssertionError('integer subtype uses native payload')\nclass Missing:\n    pass\nclass NoIndex:\n    __index__ = None\nclass Bad:\n    def __index__(self):\n        return 'bad'\nclass Wide:\n    def __index__(self):\n        return 2**100\ndata = Packet(b'abcd')\ndel data[Number(1)]\nprint(data)\nfor key in (Missing(), NoIndex(), Bad(), Wide()):\n    try:\n        bytearray.__delitem__(data, key)\n    except (TypeError, IndexError) as error:\n        print(str(error), bytes(data))\n",
+      "stdout": "override\nPacket(b'acd')\nbytearray indices must be integers or slices, not Missing b'acd'\n'NoneType' object is not callable b'acd'\n__index__ returned non-int (type str) b'acd'\ncannot fit 'Wide' into an index-sized integer b'acd'\n"
+    },
+    {
+      "id": "bytearray-delete-installed-report",
+      "stage": "V3",
+      "source": "data = bytearray(b'abc')\nviews = []\nclass Key:\n    def __init__(self, hold):\n        self.hold = hold\n    def __index__(self):\n        data.append(88)\n        if self.hold:\n            views.append(memoryview(data))\n        return -2\ntry:\n    del data[Key(True)]\nexcept BufferError:\n    print('guarded', bytes(views[0]))\nviews[0].release()\ndel data[Key(False)]\nprint(bytes(data))\n",
+      "stdout": "guarded b'abcX'\nb'abcX'\n"
+    },
+    {
+      "id": "view-slice-write-strided-aliases-and-zero-length",
+      "stage": "V3",
+      "source": "data = bytearray(b'abcdefgh')\nview = memoryview(data)\nview[::-1] = view\nprint(bytes(view))\nview[::2] = view[7:0:-2]\nprint(bytes(view))\nchild = view[1::2]\nview.release()\nchild[::-1] = bytearray(b'WXYZ')\nchild[2:2] = b''\nprint(bytes(data), bytes(child))\nchild.release()\nprint(bytes(data))\n",
+      "stdout": "b'hgfedcba'\nb'agceecga'\nb'aZcYeXgW' b'ZYXW'\nb'aZcYeXgW'\n"
+    },
+    {
+      "id": "view-slice-write-error-priority-and-unwind",
+      "stage": "V3",
+      "source": "data = bytearray(b'abcd')\nview = memoryview(data)\nsource = memoryview(b'Y')\nclass Bound:\n    def __index__(self):\n        print('bound')\n        return 0\ntry:\n    view[Bound():] = [1]\nexcept TypeError as error:\n    print(str(error))\ntry:\n    view.toreadonly()[Bound():] = source\nexcept TypeError as error:\n    print(str(error))\ntry:\n    del view[Bound():]\nexcept TypeError as error:\n    print(str(error))\ntry:\n    view[Bound():] = source\nexcept ValueError as error:\n    print(str(error), bytes(data))\nsource.release()\ntry:\n    view[Bound():] = source\nexcept ValueError as error:\n    print(str(error))\nprint(bytes(view))\n",
+      "stdout": "a bytes-like object is required, not 'list'\ncannot modify read-only memory\ncannot delete memory\nbound\nmemoryview assignment: lvalue and rvalue have different structures b'abcd'\noperation forbidden on released memoryview object\nb'abcd'\n"
+    },
+    {
+      "id": "view-slice-write-retains-source-export-through-reentrant-bounds",
+      "stage": "V3",
+      "source": "data = bytearray(b'abc')\nsrc = bytearray(b'xyz')\nview = memoryview(data)\nsource = memoryview(src)\nclass Bound:\n    def __index__(self):\n        try:\n            source.release()\n        except BufferError as error:\n            print(str(error))\n        src[1] = 88\n        return 0\nview[Bound():] = source\nprint(bytes(view))\nsource.release()\nclass Resizer:\n    def __index__(self):\n        src.append(89)\n        return 0\ntry:\n    view[Resizer():] = src\nexcept BufferError as error:\n    print(str(error), bytes(view))\nsrc.append(90)\nprint(bytes(src))\n",
+      "stdout": "memoryview has 1 exported buffer\nb'xXz'\nExisting exports of data: object cannot be re-sized b'xXz'\nb'xXzZ'\n"
+    },
+    {
+      "id": "view-slice-write-installed-report",
+      "stage": "V3",
+      "source": "source = bytearray(b'abcd')\ntarget = bytearray(b'WXYZ')\nview = memoryview(target)\nclass Start:\n    def __index__(self):\n        source[0] = 90\n        return 0\nview[Start():] = source\nprint(bytes(view))\nview[::-1] = view\nprint(bytes(target))\nview.release()\nsource.append(33)\nprint(bytes(source))\n",
+      "stdout": "b'Zbcd'\nb'dcbZ'\nb'Zbcd!'\n"
+    },
+    {
+      "id": "set-update-variadic-native-and-partial-failure",
+      "stage": "V1",
+      "source": "target = {1}\nalias = target\nprint(target.update(), target.update(target, frozenset([2]), {3: 0}, range(4, 6)), sorted(alias))\ntry:\n    target.update([6], iter((7, [])), [8])\nexcept TypeError as error:\n    print(str(error), sorted(target))\ntry:\n    target.update(None)\nexcept TypeError as error:\n    print(str(error))\ntry:\n    target.update(source=[8])\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "None None [1, 2, 3, 4, 5]\ncannot use 'list' as a set element (unhashable type: 'list') [1, 2, 3, 4, 5, 6, 7]\n'NoneType' object is not iterable\nset.update() takes no keyword arguments\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "set-update-cached-hashes-and-native-subclasses",
+      "stage": "V1",
+      "source": "events = []\nclass Key:\n    def __hash__(self):\n        events.append('hash')\n        return 45\nclass NativeSet(set):\n    def __iter__(self):\n        events.append('set override')\n        yield 90\nclass NativeDict(dict):\n    def __iter__(self):\n        events.append('dict override')\n        yield 91\nkey = Key()\nsource = NativeSet([key])\nmapping = {key: None}\nevents.clear()\ntarget = set()\nset.update(target, source, mapping, target, NativeDict({77: 0}))\nprint(events, len(target), 91 in target, 90 in target, 77 in target)\nprint(key in target, events)\n",
+      "stdout": "['dict override'] 2 True False False\nTrue ['dict override', 'hash']\n"
+    },
+    {
+      "id": "set-update-owns-hash-errors-and-comparison-separately",
+      "stage": "V1",
+      "source": "class HashError:\n    def __hash__(self):\n        raise TypeError('hash body')\nclass HashDerived(TypeError):\n    pass\nclass InheritedHashError:\n    def __hash__(self):\n        raise HashDerived('derived body')\nclass Colliding:\n    def __hash__(self):\n        return 0\n    def __eq__(self, other):\n        raise TypeError('comparison body')\nfor target, value in ((set(), HashError()), (set(), InheritedHashError()), ({Colliding()}, 0)):\n    try:\n        target.update([value])\n    except TypeError as error:\n        print(type(error).__name__, str(error), error.__context__, len(target))\nclass Missing:\n    pass\nclass Disabled:\n    __iter__ = None\nclass BadIterator:\n    def __iter__(self):\n        return []\nfor source in (Missing(), Disabled(), BadIterator()):\n    try:\n        set().update(source)\n    except TypeError as error:\n        print(str(error))\n",
+      "stdout": "TypeError cannot use 'HashError' as a set element (hash body) None 0\nHashDerived derived body None 0\nTypeError comparison body None 1\n'Missing' object is not iterable\n'Disabled' object is not iterable\niter() returned non-iterator of type 'list'\n"
+    },
+    {
+      "id": "set-update-installed-report",
+      "stage": "V1",
+      "source": "target = {1}\ndef source():\n    yield 5\n    yield 7\n    raise ValueError('later')\ntry:\n    target.update((2, 3), source(), [9])\nexcept ValueError as error:\n    print(str(error), sorted(target))\ntarget.update({11: None}, target)\nprint(sorted(target))\n",
+      "stdout": "later [1, 2, 3, 5, 7]\n[1, 2, 3, 5, 7, 11]\n"
+    },
+    {
+      "id": "set-union-basic",
+      "stage": "V1",
+      "source": "s = {1}\nprint(sorted(s.union([2], {3})), sorted(s))\n",
+      "stdout": "[1, 2, 3] [1]\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "set-union-fresh-results-and-failures",
+      "stage": "V1",
+      "source": "target = {1}\nfrozen = frozenset([1, 2])\ncreated = target.union()\nfrozen_created = frozen.union()\nprint(created is target, frozen_created is frozen, sorted(created), sorted(frozen_created))\ncreated.add(3)\nprint(sorted(target), sorted(frozen.union([4], {5: 0}, range(6, 8))))\ntry:\n    target.union([8], [[]])\nexcept TypeError as error:\n    print(str(error), sorted(target))\ntry:\n    frozen.union(source=[5])\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "False False [1] [1, 2]\n[1] [1, 2, 4, 5, 6, 7]\ncannot use 'list' as a set element (unhashable type: 'list') [1]\nfrozenset.union() takes no keyword arguments\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "set-union-base-families-and-cached-hashes",
+      "stage": "V1",
+      "source": "events = []\nclass Key:\n    def __hash__(self):\n        events.append('hash')\n        return 42\nclass Mutable(set):\n    def __iter__(self):\n        events.append('mutable iter')\n        yield 77\nclass Frozen(frozenset):\n    def __iter__(self):\n        events.append('frozen iter')\n        yield 88\nkey = Key()\ntarget = Mutable([key])\nfrozen = Frozen([1])\nsources = {key: None}\nevents.clear()\nresult = set.union(target, sources, frozen)\nimmutable = frozenset.union(frozen, target)\nprint(type(result).__name__, type(immutable).__name__, events)\nprint(len(result), len(immutable), 77 in result, 88 in immutable)\nprint(key in result, key in immutable, events)\n",
+      "stdout": "set frozenset []\n2 2 False False\nTrue True ['hash', 'hash']\n"
+    },
+    {
+      "id": "set-union-installed-report",
+      "stage": "V1",
+      "source": "target = {1, 2}\ndef source():\n    yield 3\n    target.clear()\n    yield 4\nresult = target.union(source(), {5: 0})\nprint(sorted(target), sorted(result))\nfrozen = frozenset([6])\nresult = frozen.union(result, [7])\nprint(isinstance(result, frozenset), sorted(result), sorted(frozen))\n",
+      "stdout": "[] [1, 2, 3, 4, 5]\nTrue [1, 2, 3, 4, 5, 6, 7] [6]\n"
+    },
+    {
+      "id": "set-isdisjoint-basic",
+      "stage": "V1",
+      "source": "s = {1, 2}\nprint(s.isdisjoint([3]), s.isdisjoint(range(2)), frozenset().isdisjoint(s), s.isdisjoint(s))\n",
+      "stdout": "True False True False\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "set-isdisjoint-finite-native-and-argument-errors",
+      "stage": "V1",
+      "source": "s = set(range(40))\nprint(s.isdisjoint(set(range(40, 80))), s.isdisjoint(frozenset(range(30, 70))), s.isdisjoint({39: None}))\nfor other in (None, [[]], [{7}]):\n    try:\n        s.isdisjoint(other)\n    except TypeError as error:\n        print(str(error))\ntry:\n    s.isdisjoint()\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "True False False\n'NoneType' object is not iterable\ncannot use 'list' as a set element (unhashable type: 'list')\ncannot use 'set' as a set element (unhashable type: 'set')\nset.isdisjoint() takes exactly one argument (0 given)\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "set-isdisjoint-native-size-order-and-subclass-dispatch",
+      "stage": "V1",
+      "source": "events = []\nclass Key:\n    def __init__(self, name):\n        self.name = name\n    def __hash__(self):\n        events.append('hash')\n        return 17\n    def __eq__(self, other):\n        if isinstance(other, Key):\n            events.append(self.name + other.name)\n        return self is other\nclass Child(set):\n    def __iter__(self):\n        events.append('iter')\n        return iter([100])\na = Key('a')\nb = Key('b')\nleft = {a}\nright = frozenset([b])\nbigger = {a, 2}\nchild = Child([a])\nevents.clear()\nprint(left.isdisjoint(right), events)\nevents.clear()\nprint(right.isdisjoint(bigger), events)\nevents.clear()\nprint(left.isdisjoint(child), child.isdisjoint(child), events)\n",
+      "stdout": "True ['ab']\nTrue ['ab']\nTrue False ['iter']\n"
+    },
+    {
+      "id": "set-isdisjoint-installed-report",
+      "stage": "V1",
+      "source": "target = {1, 2}\ndef source(hit):\n    yield 9\n    if hit:\n        yield 2\n        raise AssertionError('iterator consumed past a match')\n    yield 7\nprint(target.isdisjoint(source(True)), sorted(target))\nprint(frozenset([3]).isdisjoint(source(False)))\n",
+      "stdout": "False [1, 2]\nTrue\n"
+    },
+    {
+      "id": "set-issuperset-basic",
+      "stage": "V1",
+      "source": "s = {1, 2}\nprint(s.issuperset([1, 1]), s.issuperset(range(2)), frozenset(s).issuperset({2}), s.issuperset(s))\n",
+      "stdout": "True False True True\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "set-issubset-basic",
+      "stage": "V1",
+      "source": "s = {1, 2}\nprint(s.issubset([2, 2, 1, 3]), s.issubset([1, 1]), frozenset().issubset(s), s.issubset(s))\n",
+      "stdout": "True False True True\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "set-containment-native-and-cardinality",
+      "stage": "V1",
+      "source": "left = set(range(40))\nright = frozenset(range(80))\nprint(left.issubset(right), right.issuperset(left), right.issubset(left), left.issuperset(right))\nprint(left.issubset(list(range(50))), right.issuperset(iter(range(40))))\nprint(left.issubset(range(1,41)), left.issuperset(range(41)))\nfor other in (None, [[]], [[1]]):\n    try:\n        print(set().issubset(other))\n    except TypeError as error:\n        print(str(error))\n    try:\n        print(set().issuperset(other))\n    except TypeError as error:\n        print(str(error))\n",
+      "stdout": "True True False False\nTrue True\nFalse False\n'NoneType' object is not iterable\n'NoneType' object is not iterable\nunhashable type: 'list'\ncannot use 'list' as a set element (unhashable type: 'list')\nunhashable type: 'list'\ncannot use 'list' as a set element (unhashable type: 'list')\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "set-containment-exact-and-native-subclass-hashes",
+      "stage": "V1",
+      "source": "events = []\nclass Key:\n    def __hash__(self):\n        events.append('hash')\n        return 11\nclass Child(set):\n    def __iter__(self):\n        events.append('unexpected iteration')\n        return iter([88])\nclass Frozen(frozenset):\n    def __iter__(self):\n        events.append('unexpected iteration')\n        return iter([99])\nkey = Key()\nsmall = Child([key])\nlarge = Frozen([1, key])\nevents.clear()\nprint(set.issubset(small, large), large.issuperset(small), small.issuperset(large), events)\nprint(small.issubset(small), large.issuperset(large), events)\n",
+      "stdout": "True True False []\nTrue True []\n"
+    },
+    {
+      "id": "set-containment-short-circuit-and-empty-receiver",
+      "stage": "V1",
+      "source": "events = []\ndef visible(values):\n    events.append('start')\n    for item in values:\n        events.append(item)\n        yield item\n    events.append('end')\nprint({1, 2}.issubset(visible([9, 1, 1, 2, 10])), events)\nevents.clear()\nprint({1, 2}.issuperset(visible([1, 3, 4])), events)\nevents.clear()\nprint(set().issubset(visible([1, 2])), events)\nevents.clear()\nprint(set().issuperset(visible([1, 2])), events)\nevents.clear()\nprint({1, 2}.issubset(visible([1, 1, 1])), events)\n",
+      "stdout": "True ['start', 9, 1, 1, 2]\nFalse ['start', 1, 3]\nTrue ['start', 1, 2, 'end']\nFalse ['start', 1]\nFalse ['start', 1, 1, 1, 'end']\n"
+    },
+    {
+      "id": "set-containment-installed-report",
+      "stage": "V1",
+      "source": "def source(items):\n    for item in items:\n        yield item\n    raise AssertionError('iterator consumed after answer')\nprint(frozenset([1, 2]).issubset(source([0, 1, 1, 2])))\nprint({1, 2}.issuperset(source([1, 2, 9])))\nprint({1, 2}.issubset([2, 2]))\n",
+      "stdout": "True\nFalse\nFalse\n"
+    },
+    {
+      "id": "set-intersection-basic",
+      "stage": "V1",
+      "source": "s = {1, 2, 3}\nprint(sorted(s.intersection([2, 3, 4], {3, 4, 5})), sorted(s), sorted(frozenset(s).intersection(range(2))))\n",
+      "stdout": "[3] [1, 2, 3] [1]\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "set-intersection-update-basic",
+      "stage": "V1",
+      "source": "s = {1, 2, 3}\na = s\nprint(s.intersection_update((2, 3), {3, 4}), a is s, sorted(a))\n",
+      "stdout": "None True [3]\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "set-intersection-native-and-staged-failure",
+      "stage": "V1",
+      "source": "s = set(range(45))\nf = frozenset(range(35, 75))\nprint(len(s.intersection(f)), len(f.intersection(s)), f.intersection() is f)\ndata = {1, 2}\nalias = data\nbefore = iter(data)\ndata.intersection_update([1, 2], data)\nprint(sorted(before), sorted(alias))\ntry:\n    data.intersection_update([1], [2, []])\nexcept TypeError as error:\n    print(str(error), sorted(data))\nbefore = iter(data)\ndata.intersection_update([2])\nprint(data is alias, sorted(alias))\ntry:\n    next(before)\nexcept RuntimeError as error:\n    print(str(error))\ndata.update([3, 4])\nprint(sorted(data))\n",
+      "stdout": "10 10 False\n[1, 2] [1, 2]\nunhashable type: 'list' [1, 2]\nTrue [2]\nSet changed size during iteration\n[2, 3, 4]\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "set-intersection-equal-key-representatives",
+      "stage": "V1",
+      "source": "events = []\nclass Key:\n    def __init__(self, name):\n        self.name = name\n    def __hash__(self):\n        events.append('hash')\n        return 50\n    def __eq__(self, other):\n        if isinstance(other, Key):\n            events.append(self.name + other.name)\n            return True\n        return False\nclass Child(set):\n    def __iter__(self):\n        raise AssertionError('native input should supply stored keys')\nfirst = Key('a')\nsecond = Key('b')\nleft = {first}\nright = Child([second])\nevents.clear()\nprint(next(iter(left.intersection(right))) is second, events)\nevents.clear()\nprint(next(iter(left.intersection([second]))) is second, events)\nevents.clear()\nprint(next(iter(left.intersection(right.union([3])))) is first, events)\nevents.clear()\nset.intersection_update(left, [second])\nprint(next(iter(left)) is second, events)\n",
+      "stdout": "True ['ab']\nTrue ['hash', 'ab']\nTrue ['ba']\nTrue ['hash', 'ab']\n"
+    },
+    {
+      "id": "set-intersection-installed-report",
+      "stage": "V1",
+      "source": "target = {1, 2}\ndef source():\n    target.add(3)\n    yield 3\n    yield 2\nresult = target.intersection(source())\nprint(sorted(target), sorted(result))\nfrozen = frozenset([2, 3])\nresult = frozen.intersection(source(), (3, 4))\nprint(type(result).__name__, sorted(result))\nprint(target.intersection_update(source(), [3]), sorted(target))\n",
+      "stdout": "[1, 2, 3] [2, 3]\nfrozenset [3]\nNone [3]\n"
+    },
+    {
+      "id": "bytearray-inplace-alias-and-export-guards",
+      "stage": "V3",
+      "source": "data = bytearray(b'ab')\nalias = data\nview = memoryview(data)\ndata += b''\ndata *= True\nprint(data is alias, bytes(view))\ntry:\n    data += b'c'\nexcept BufferError as error:\n    print(str(error))\ntry:\n    data *= False\nexcept BufferError as error:\n    print(str(error))\ntry:\n    data *= 2**100\nexcept OverflowError as error:\n    print(str(error))\nview.release()\ntry:\n    data += data\nexcept BufferError as error:\n    print(str(error))\ndata += bytearray(data)\ndata += memoryview(b'0123')[1:3]\ndata *= 2\nprint(alias)\ndata *= -4\nview = memoryview(data)\ndata *= 10\nprint(data is alias, bytes(view))\nview.release()\n",
+      "stdout": "True b'ab'\nExisting exports of data: object cannot be re-sized\nExisting exports of data: object cannot be re-sized\ncannot fit 'int' into an index-sized integer\nExisting exports of data: object cannot be re-sized\nbytearray(b'abab12abab12')\nTrue b''\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "bytearray-inplace-descriptors-and-reflected-dispatch",
+      "stage": "V3",
+      "source": "class Packet(bytearray):\n    pass\nclass Reflected:\n    def __radd__(self, other):\n        return 41\n    def __rmul__(self, other):\n        return 42\n    def __index__(self):\n        return 2\npacket = Packet(b'ab')\nprint(bytearray.__iadd__(packet, b'c') is packet, bytearray.__imul__(packet, Reflected()) is packet, packet)\nvalue = bytearray(b'ab')\nvalue += Reflected()\nprint(value)\nvalue = bytearray(b'ab')\nvalue *= Reflected()\nprint(value)\nfor operand in (None, [], memoryview(b'ab')[::-1]):\n    try:\n        bytearray.__iadd__(packet, operand)\n    except TypeError as error:\n        print(str(error))\nreleased = memoryview(b'ab')\nreleased.release()\ntry:\n    bytearray.__iadd__(packet, released)\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "True True Packet(b'abcabc')\n41\n42\ncan't concat NoneType to Packet\ncan't concat list to Packet\ncan't concat memoryview to Packet\ncan't concat memoryview to Packet\n"
+    },
+    {
+      "id": "bytearray-inplace-installed-report",
+      "stage": "V3",
+      "source": "data = bytearray(b'ab')\nviews = []\nclass Count:\n    def __init__(self, export):\n        self.export = export\n    def __index__(self):\n        data.append(89)\n        if self.export:\n            views.append(memoryview(data))\n        return 2\ntry:\n    data *= Count(True)\nexcept BufferError:\n    print('guarded', bytes(views[0]))\nviews[0].release()\nalias = data\ndata *= Count(False)\ndata += memoryview(b'ABC')[1:]\nprint(bytes(data), data is alias)\n",
+      "stdout": "guarded b'abY'\nb'abYYabYYBC' True\n"
+    },
+    {
+      "id": "bytearray-extend-released-and-empty-strided-views",
+      "stage": "V3",
+      "source": "data = bytearray(b'ab')\nreleased = memoryview(b'xy')\nreleased.release()\nfor source in (released, memoryview(b'xy')[0:0:2], memoryview(b'xy')[0:0:-1]):\n    try:\n        data.extend(source)\n    except TypeError as error:\n        print(str(error))\nprint(data.extend(memoryview(b'xy')[:0]), data.extend(memoryview(b'xy')[::2]), data)\n",
+      "stdout": "can't set bytearray slice from memoryview\ncan't set bytearray slice from memoryview\ncan't set bytearray slice from memoryview\nNone None bytearray(b'abx')\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "view-context-exception-and-child-lifetime",
+      "stage": "V3",
+      "source": "data = bytearray(b'abcd')\nowner = memoryview(data)\ntry:\n    with owner as active:\n        child = active[::2]\n        active[1] = 88\n        raise ValueError('owned body')\nexcept ValueError as error:\n    print(str(error), bytes(child))\ntry:\n    owner.tolist()\nexcept ValueError as error:\n    print(str(error))\ntry:\n    data.append(33)\nexcept BufferError:\n    print('child holds export')\nchild.release()\ndata.append(33)\nprint(data)\n",
+      "stdout": "owned body b'ac'\noperation forbidden on released memoryview object\nchild holds export\nbytearray(b'aXcd!')\n"
+    },
+    {
+      "id": "view-context-native-methods",
+      "stage": "V3",
+      "source": "view = memoryview(b'ab')\nprint(memoryview.__enter__(view) is view, view.__enter__() is view)\ntry:\n    view.__enter__(1)\nexcept TypeError as error:\n    print(str(error))\nprint(memoryview.__exit__(view, None, None, None), view.__exit__())\ntry:\n    view.__enter__()\nexcept ValueError as error:\n    print(str(error))\n",
+      "stdout": "True True\nmemoryview.__enter__() takes no arguments (1 given)\nNone None\noperation forbidden on released memoryview object\n"
+    },
+    {
+      "id": "view-context-installed-report",
+      "stage": "V3",
+      "source": "data = bytearray(b'ab')\nwith memoryview(data) as view:\n    child = view[:1]\n    view[0] = 88\nprint(bytes(child))\nchild.release()\ndata.extend(b'!')\nprint(bytes(data))\n",
+      "stdout": "b'X'\nb'Xb!'\n"
     }
   ]
 }
