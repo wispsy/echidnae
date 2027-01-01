@@ -12,7 +12,7 @@ V1/V2/V3 are implemented; Future cases retain explicit refusals.
 | Stage | Adopted surface |
 | --- | --- |
 | V1 | `set()` / `frozenset()` with zero or one positional iterable, set displays including starred expansion, length/truth/iteration/membership/equality, primitive subset ordering and `\| & ^ -` algebra. `add`, `discard`, `remove`, `clear`, `copy`; frozen sets are immutable and hashable when their element hashes belong to the adopted primitive families. |
-| V2 | ASCII bytes literals including raw/adjacent literals and byte escapes; `bytes` / `bytearray` from no argument, a nonnegative integer, an adopted iterable of byte integers, another binary value, or text plus an explicit encoding. Integer iteration/indexing, slicing, membership, equality/order, concatenation/repetition, bytearray scalar assignment, append and pop; `decode`, text `encode` and binary repr/str. |
+| V2 | ASCII bytes literals including raw/adjacent literals and byte escapes; `bytes` / `bytearray` from no argument, a nonnegative integer, an adopted iterable of byte integers, another binary value, or text plus an explicit encoding. Integer iteration/indexing, slicing, membership, equality/order, concatenation/repetition, bytearray scalar assignment, append, pop, clear and reverse; `decode`, text `encode` and binary repr/str. |
 | V3 | One-dimensional unsigned-byte `memoryview` over owned bytes/bytearray or another live view. Integer indexing/iteration, strided slicing, scalar writes through mutable aliases, equality, readonly hashing, `release`, `tobytes`, `tolist`, `toreadonly` and finite metadata (`obj`, `readonly`, `format`, `itemsize`, `ndim`, `nbytes`, `shape`, `strides`, `suboffsets`, contiguity flags). |
 | Future | Set comprehensions, broader set methods, set-algebra callbacks, recursive frozen-set hashing containing user objects, additional bytearray resizing and slice mutation, non-strict codec policies, additional codecs, buffer casts/formats/dimensions, context-manager views and native buffers remain separate slices. |
 
@@ -54,6 +54,9 @@ Readonly views over mutable bytearrays remain unhashable, matching the owner.
 conversion in classes-source/1. A length change requires every live
 memoryview export, including child views, to be released or collected.
 Argument conversion and range validation precede the resize guard.
+`clear()` checks that same guard for a nonempty bytearray. `reverse()`
+keeps the length fixed, so writable, readonly, and strided child views
+observe the reordered bytes through the existing owner.
 
 ## Verification
 

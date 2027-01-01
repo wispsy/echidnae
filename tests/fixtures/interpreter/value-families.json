@@ -1330,6 +1330,32 @@
       "stage": "V3",
       "source": "data = bytearray(b'ab')\nviews = []\nclass ExportDuringIndex:\n    def __index__(self):\n        views.append(memoryview(data))\n        return 1\ntry:\n    data.pop(ExportDuringIndex())\nexcept BufferError as error:\n    print(str(error))\nprint(bytes(data), list(views[0]))\nviews[0].release()\nprint(data.pop(1))\n",
       "stdout": "Existing exports of data: object cannot be re-sized\nb'ab' [97, 98]\n98\n"
+    },
+    {
+      "id": "bytearray-clear-reverse-aliases",
+      "stage": "V3",
+      "source": "data = bytearray(b'abcde')\nalias = data\nview = memoryview(data)\nreadonly = view.toreadonly()\nchild = view[::2]\nprint(data.reverse(), data is alias, list(view), list(readonly), list(child))\ntry:\n    data.clear()\nexcept BufferError as error:\n    print(str(error))\nview.release()\nreadonly.release()\ntry:\n    data.clear()\nexcept BufferError as error:\n    print(str(error))\nchild.release()\nprint(data.clear(), alias)\nempty = memoryview(data)\nprint(data.clear(), data.reverse(), len(empty))\n",
+      "stdout": "None True [101, 100, 99, 98, 97] [101, 100, 99, 98, 97] [101, 99, 97]\nExisting exports of data: object cannot be re-sized\nExisting exports of data: object cannot be re-sized\nNone bytearray(b'')\nNone None 0\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "bytearray-clear-reverse-native-descriptors",
+      "stage": "V2",
+      "source": "class Packet(bytearray):\n    pass\noriginal = Packet(b'abc')\nclear = vars(bytearray)['clear']\nreverse = vars(bytearray)['reverse']\nprint(reverse.__get__(original, Packet)(), bytes(original))\nprint(clear(original), bytes(original), type(original) is Packet)\nfor action in (lambda: reverse(original, True), lambda: clear(original, x=1)):\n    try:\n        action()\n    except TypeError as error:\n        print(str(error))\n",
+      "stdout": "None b'cba'\nNone b'' True\nbytearray.reverse() takes no arguments (1 given)\nbytearray.clear() takes no keyword arguments\n"
+    },
+    {
+      "id": "bytearray-clear-reverse-observed-by-iterator",
+      "stage": "V2",
+      "source": "data = bytearray(b'abc')\niterator = iter(data)\nprint(next(iterator), data.reverse(), next(iterator), next(iterator))\niterator = iter(data)\nprint(data.clear(), list(iterator))\n",
+      "stdout": "97 None 98 97\nNone []\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
     }
   ]
 }

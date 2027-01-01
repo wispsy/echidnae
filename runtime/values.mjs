@@ -883,9 +883,22 @@ export class ValueRuntime {
     value.items.splice(position, 1);
     return result;
   }
+  clearBytes(value) {
+    if (!value.items.length) return null;
+    this.checkBufferResize(value);
+    this.charge(value.items.length);
+    this.resize(value, 64, []);
+    value.items.length = 0;
+    return null;
+  }
+  reverseBytes(value) {
+    this.charge(value.items.length + 1);
+    value.items.reverse();
+    return null;
+  }
   binaryMethod(value, name) {
-    if (name === "decode" || value.mutable && ["append", "pop"].includes(name)) return;
-    if (value.mutable && ["extend", "insert", "remove", "clear", "reverse", "resize"].includes(name) ||
+    if (name === "decode" || value.mutable && ["append", "pop", "clear", "reverse"].includes(name)) return;
+    if (value.mutable && ["extend", "insert", "remove", "resize"].includes(name) ||
         ["hex", "fromhex", "join", "split", "replace", "strip", "find", "count", "index", "startswith", "endswith"].includes(name))
       this.fail("UnsupportedOperationError", "This binary method requires a later value stage.", "UNSUPPORTED");
     this.fail("AttributeError", "Binary value has no attribute '" + name + "'");

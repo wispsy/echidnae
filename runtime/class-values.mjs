@@ -8,7 +8,7 @@ import {isPythonIdentifier} from "./source-identifiers.mjs";
 export const NATIVE_SUBCLASS_BASES = Object.freeze(["int", "float", "complex", "str", "bytes", "tuple", "frozenset", "list", "dict", "set", "bytearray", "property", "staticmethod", "classmethod", "module", "super", ...EXCEPTION_BASES]);
 export const CONTAINER_METHODS = Object.freeze({
   list: Object.freeze(["copy", "clear", "reverse", "insert", "pop", "count", "index", "extend", "remove", "sort"]),
-  bytearray: Object.freeze(["append", "pop"]),
+  bytearray: Object.freeze(["append", "pop", "clear", "reverse"]),
   tuple: Object.freeze(["count", "index"]),
   dict: Object.freeze(["get", "setdefault", "pop", "keys", "values", "items", "copy", "clear", "popitem", "update"]),
   str: Object.freeze(["strip", "lstrip", "rstrip", "find", "replace", "split", "join", "format", "format_map", "startswith", "endswith"]),
