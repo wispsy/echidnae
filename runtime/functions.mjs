@@ -568,22 +568,39 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     if (frame.reflector) { frame.reflector.keys = null; frame.reflector.keyVersion = -1; }
   };
   const attachInlineFrame = frame => {
-    if (!inlineFrame(frame) || !frame.parent) return;
+    if (!inlineFrame(frame) || !frame.parent || frame.inlineParent) return;
     frame.inlineParent = visibleFrame(frame.parent);
     frame.inlineParent.inlineFrames.push(frame);
     invalidateFrame(frame.inlineParent);
   };
+  const inactiveFrameView = (frame, suspended) => {
+    // A retained reflection holds visible cells without owning the delegates
+    // or control stack of the suspended execution.
+    const inlineFrames = suspended ? frame.inlineFrames.map(({fn, locals, closure, currentSite}) =>
+      ({fn, locals, closure, currentSite})) : [];
+    return {fn: frame.fn, pool: frame.pool, index: frame.index, callable: frame.callable,
+      locals: frame.locals, closure: frame.closure, namespaceOrder: frame.namespaceOrder,
+      namespaceEnvironment: frame.namespaceEnvironment, dynamicNamespace: frame.dynamicNamespace,
+      currentSite: frame.currentSite, inlineFrames, inlineVersion: frame.inlineVersion, active: false};
+  };
   const frameScope = (frame, roots) => {
     const leave = memory.enter(roots, {charge, fail: hard});
-    return () => {
-      if (frame.inlineParent) {
-        const parent = frame.inlineParent;
-        parent.inlineFrames = parent.inlineFrames.filter(item => item !== frame); invalidateFrame(parent);
-        frame.inlineParent = null;
+    return (suspended = false) => {
+      if (!suspended) {
+        if (frame.inlineParent) {
+          const parent = frame.inlineParent;
+          parent.inlineFrames = parent.inlineFrames.filter(item => item !== frame);
+          invalidateFrame(parent);
+          frame.inlineParent = null;
+        }
+        // A hard unwind can discard an owner before resuming its parked scopes.
+        if (frame.inlineFrames.length) {
+          for (const inline of frame.inlineFrames) inline.inlineParent = null;
+          frame.inlineFrames.length = 0;
+          invalidateFrame(frame);
+        }
       }
-      if (frame.reflector) frame.reflector.raw = {fn: frame.fn, pool: frame.pool, index: frame.index, callable: frame.callable,
-        locals: frame.locals, closure: frame.closure, namespaceOrder: frame.namespaceOrder, namespaceEnvironment: frame.namespaceEnvironment, dynamicNamespace: frame.dynamicNamespace,
-        currentSite: frame.currentSite, inlineFrames: [], inlineVersion: frame.inlineVersion, active: false};
+      if (frame.reflector) frame.reflector.raw = inactiveFrameView(frame, suspended);
       leave();
     };
   };
@@ -619,7 +636,8 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     frame = visibleFrame(frame);
     if (frame.reflector) return frame.reflector;
     const back = frame.parent ? reflectFrame(frame.parent) : null; state.temporaries.push(back);
-    const value = allocate(FrameValue, frame, back); state.temporaries.push(value); frame.reflector = value;
+    const raw = frame.active ? frame : inactiveFrameView(frame, true);
+    const value = allocate(FrameValue, raw, back); state.temporaries.push(value); frame.reflector = value;
     return value;
   };
   const generatorFrame = generator => {
@@ -679,7 +697,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     for (const task of frame.tasks) if (task.type === "try" && !task.previousOwned) task.previous = null;
     generator.status = status; generator.frame = frame;
     frame.active = false; frame.parent = null; if (frame.reflector) frame.reflector.back = null;
-    frame.leave(); frame.leave = null; state.frames.pop();
+    frame.leave(true); frame.leave = null; state.frames.pop();
     return completion;
   };
   const finishAsyncStep = completion => {

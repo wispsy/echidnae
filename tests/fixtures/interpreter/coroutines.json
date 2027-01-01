@@ -26,7 +26,8 @@
     "LA628",
     "LA631",
     "LA634",
-    "LA637"
+    "LA637",
+    "LA638"
   ],
   "cases": [
     {
@@ -607,6 +608,24 @@
       "stage": "LA637",
       "source": "async def work(value):\n    print('unexpected entry')\n    return value\n\njob = work([7])\nframe = job.cr_frame\ntry: job.cr_frame = None\nexcept AttributeError as error: print(str(error))\ntry: del job.cr_frame\nexcept AttributeError as error: print(str(error))\njob.close()\nprint(job.cr_frame is None, frame.f_back is None, frame.f_locals['value'])\n",
       "stdout": "attribute 'cr_frame' of 'coroutine' objects is not writable\nattribute 'cr_frame' of 'coroutine' objects is not writable\nTrue True [7]\n"
+    },
+    {
+      "id": "async-coroutine-frame-parked-comprehension-locals",
+      "stage": "LA638",
+      "source": "class Pause:\n    def __await__(self):\n        return (yield 'parked')\n\nasync def work(item):\n    result = [[(await Pause()) + item + outer for item in (2,)] for outer in (3,)]\n    return result, item\n\njob = work(40)\nframe = job.cr_frame\nproxy = frame.f_locals\nprint('fresh', proxy['item'], 'outer' in proxy)\nprint(job.send(None))\nprint('parked', job.cr_frame is frame, frame.f_back is None, proxy['item'], proxy['outer'],\n      frame.f_lineno, '.0' in proxy)\nproxy['item'] = 20\nproxy['outer'] = 30\ntry: job.send(4)\nexcept StopIteration as done: print(done.value)\nprint('closed', job.cr_frame is None, proxy['item'], 'outer' in proxy)\n",
+      "stdout": "fresh 40 False\nparked\nparked True True 2 3 6 False\n([[54]], 40)\nclosed True 40 False\n"
+    },
+    {
+      "id": "async-coroutine-frame-parked-comprehension-close",
+      "stage": "LA638",
+      "source": "class Pause:\n    def __await__(self):\n        try:\n            yield 'parked'\n        finally:\n            print('delegate cleanup', frame.f_locals['item'][0])\n\nasync def work(item):\n    try: return {await Pause() for item in ([7],)}\n    finally: print('owner cleanup', item[0])\n\njob = work([40])\nprint(job.send(None))\nframe = job.cr_frame\nproxy = frame.f_locals\nprint(proxy['item'])\nproxy['item'] = [8]\njob.close()\nprint(job.cr_frame is None, proxy['item'])\n",
+      "stdout": "parked\n[7]\ndelegate cleanup 8\nowner cleanup 40\nTrue [40]\n"
+    },
+    {
+      "id": "async-coroutine-frame-async-comprehension-between-items",
+      "stage": "LA638",
+      "source": "class Pause:\n    def __await__(self):\n        return (yield 'next item')\n\nclass Stream:\n    def __aiter__(self):\n        return self\n    async def __anext__(self):\n        value = await Pause()\n        if value is None: raise StopAsyncIteration\n        return value\n\nasync def work(item):\n    return {item: item + 1 async for item in Stream()}, item\n\njob = work(40)\nprint(job.send(None))\nframe = job.cr_frame\nproxy = frame.f_locals\nprint('first', 'item' in proxy)\nprint(job.send(7))\nprint('second', proxy['item'])\ntry: job.send(None)\nexcept StopIteration as done: print(done.value)\nprint('closed', proxy['item'], job.cr_frame is None)\n",
+      "stdout": "next item\nfirst False\nnext item\nsecond 7\n({7: 8}, 40)\nclosed 40 True\n"
     }
   ]
 }

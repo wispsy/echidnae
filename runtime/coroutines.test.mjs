@@ -124,6 +124,21 @@ test('parked comprehension cancellation releases its partial result and active a
   for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(result.closed[key], 0, key);
 });
 
+test('cancelling a reflected comprehension after resumption drops its parked roots', async () => {
+  const fixture = corpus.cases.find(item => item.id === 'async-coroutine-frame-parked-comprehension-locals');
+  const source = fixture.source.replace("return (yield 'parked')",
+    "result = yield 'parked'; print('resumed await'); return result");
+  const stopped = "fresh 40 False\nparked\nparked True True 2 3 6 False\nresumed await\n";
+  const result = await runExecutionRequest({
+    modules: [{name: 'app', package: false, imports: [], source, notice: 'Reflected coroutine cancellation fixture'}],
+    compileOptions: {languageProfile}, parked: true, collectAtPark: true, cancelAfter: stopped,
+  });
+  assert.equal(result.stdout, stopped);
+  assert.equal(result.error?.code, 'CANCELLED');
+  assert.ok(result.boundaries > 1);
+  for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(result.closed[key], 0, key);
+});
+
 test('parked async for cancellation releases the iterator and pending next coroutine', async () => {
   const fixture = corpus.cases.find(item => item.id === 'async-for-suspended-next-close');
   const source = fixture.source.replace("return (yield 'paused')", "print('waiting for next')\n            return (yield 'paused')");
