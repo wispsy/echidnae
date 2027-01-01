@@ -90,13 +90,14 @@ operand reaches the suspended delegate's `throw` method unchanged. If the
 delegate lacks `throw`, invalid operands raise `TypeError` at the driving
 call and leave the generator suspended. An async-generator step that
 rejects an operand becomes exhausted and clears its running flag.
-The two- and three-argument forms of generator, coroutine and coroutine
-await iterator `throw` preserve the original arguments through delegation.
-Local normalization accepts an optional owned traceback and calls exception
-constructors with the reference argument shape. A delegated `GeneratorExit`
-closes the delegate before local normalization. Legacy async-generator step
-and direct `anext` wrapper arities, warning emission and abandonment
-finalization have separate acceptance.
+The two- and three-argument forms of generator, coroutine, coroutine await
+iterator and async-generator step `throw` preserve the original arguments
+through delegation. Local normalization accepts an optional owned traceback
+and calls exception constructors with the reference argument shape. A
+delegated `GeneratorExit` closes the delegate before local normalization.
+Async-generator `athrow` retains its arguments until driven, including
+the arity check. Warning emission and abandonment finalization have
+separate acceptance.
 
 An async generator instance exposes `ag_running`, `ag_suspended`, `ag_await`,
 `ag_frame` and `ag_code` from the owned execution. Native coroutine and
@@ -153,11 +154,12 @@ original exception type. Generator iterators can run cleanup on abandonment
 and remain outside this slice, along with host scheduling.
 
 The default wrapper exposes bound `__await__`, `__iter__`, `__next__`,
-`send`, single-exception `throw` and `close`. Its iterator is itself.
-Direct driving converts exhaustion into `StopIteration` with the original
-fallback as its value. The same wrapper works through `iter`, `next`, a
-`for` loop, and list or tuple construction. Unbound method metadata and
-deprecated multi-argument throw forms remain separate.
+`send`, `throw` and `close`. Its iterator is itself. The wrapper forwards
+the full `throw` argument list to the native coroutine or the reacquired
+owned iterator. Native methods validate their own arity. Direct driving
+converts exhaustion into `StopIteration` with the original fallback object.
+The same wrapper works through `iter`, `next`, a `for` loop, and list or
+tuple construction. Unbound method metadata remains separately scoped.
 
 Owned async context managers are also covered in `classes-source/1`.
 The driver resolves the exit method first, awaits entry and exit, and passes
