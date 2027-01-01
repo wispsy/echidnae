@@ -1917,11 +1917,16 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (current.kind === "dict-update-pair-iter" && isException(value, "TypeError"))
         return valueTask(null, site, continuation("dict-update-pair-invalid", current));
       if (current.kind === "consume-iter" && isException(value, "TypeError")) {
+        if (current.after?.kind === "set-update-source" && !userProtocol(current.receiver) &&
+            value.message === "Value is not iterable in this stage.")
+          return unaryTask("set-update-invalid-source", current.receiver, site, current.after.after);
         if (current.after?.kind === "bytearray-extend")
           return unaryTask("bytearray-extend-invalid", current.receiver, site, current.after.after);
         if (current.after?.kind === "bytearray-slice-source")
           return unaryTask("bytearray-slice-invalid", current.receiver, site, current.after.after);
       }
+      if (current.kind === "set-update-hash" && value.name === "TypeError" && !value.type)
+        return valueTask(value, site, continuation("set-update-invalid-key", {receiver: current.key, after: current.after}));
       if (current.kind === "text-join-iter" && isException(value, "TypeError"))
         return valueTask(null, site, continuation("text-join-invalid", {after: current.after}));
       if (current.kind === "match-class" && isException(value, "AttributeError")) {
@@ -3028,14 +3033,23 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (completion.name === "list" && value !== true) values.markListGrowth(completion.result);
       return consumeNext(completion.name, completion.receiver, completion.result, site, completion.after, completion.depth);
     }
+    if (completion?.kind === "set-update-source") return setUpdateSources(value, completion.parts, completion.position, site, completion.after, completion.depth);
+    if (completion?.kind === "set-update-hash")
+      return dictionaryTask(completion.receiver, completion.key, site, completion.after, completion.depth, "set", null, value);
+    if (completion?.kind === "set-update-invalid-key")
+      python("TypeError", "cannot use '" + classes.typeOf(completion.receiver).name + "' as a set element (" + value.message + ")");
     if (completion?.kind === "consume-next") {
       const {name, receiver, result, after, depth} = completion;
       state.temporaries.push(value);
       if (["list", "tuple", "syntax-details"].includes(name)) {
         values.append(result, value); return consumeNext(name, receiver, result, site, after, depth);
       }
-      if (values.isSet(result)) return dictionaryTask(result.storage, value, site,
-        continuation("consume-stored", completion), depth, "set", null);
+      if (values.isSet(result)) {
+        const stored = continuation("consume-stored", completion);
+        return after?.kind === "set-update-source" ?
+          unaryTask("hash", value, site, continuation("set-update-hash", {receiver: result.storage, key: value, depth, after: stored}), depth) :
+          dictionaryTask(result.storage, value, site, stored, depth, "set", null);
+      }
       if (values.isBinary(result)) return unaryTask("index", value, site, continuation("consume-byte", completion), depth);
       return unaryTask("truth", value, site, continuation("consume-truth", {name, receiver, result, after, depth}), depth);
     }
@@ -3224,8 +3238,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return value === completion.expectedMember ? viewScanNext(completion, site) :
         valueTask(!completion.exhausted, site, completion.after);
     if (completion?.kind === "iter-result") {
-      if (!(values.isIterator(value) || userProtocol(value) && classes.hasSlot(classes.checkingType(value), "__next__")))
-        python("TypeError", "__iter__ returned a non-iterator");
+      if (!(values.isIterator(value) || userProtocol(value) && classes.hasSlot(classes.checkingType(value), "__next__"))) {
+        const update = completion.after?.kind === "consume-iter" && completion.after.after?.kind === "set-update-source";
+        python("TypeError", update ? "iter() returned non-iterator of type '" + classes.typeOf(value).name + "'" :
+          "__iter__ returned a non-iterator");
+      }
       return valueTask(value, site, completion.after);
     }
     if (completion?.kind === "reverse-bound") {
@@ -3578,6 +3595,19 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return unaryTask("iter", source, site, continuation("view-set-iter", {result, source, operation, after, depth}), depth);
     }
     return viewSetCachedNext({result, source, storage, position: 0, size: storage.entries.length, operation, after, depth}, site);
+  };
+  const setUpdateSources = (result, parts, position, site, after, depth) => {
+    state.temporaries.push(result, ...parts);
+    for (; position < parts.length; position++) {
+      charge(1);
+      const source = parts[position], payload = classes.payload(source);
+      if (payload === result) continue;
+      const next = continuation("set-update-source", {parts, position: position + 1, depth, after});
+      if (values.isSet(payload) || values.isDict(source))
+        return updateViewSet(result, source, "set", false, site, next, depth);
+      return consumeTask("set-update", source, site, next, depth, result);
+    }
+    return valueTask(null, site, after);
   };
   const viewSetCachedNext = (record, site) => {
     const {result, storage, position, size, depth, after} = record;
@@ -4531,6 +4561,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               continue;
             }
           }
+          if (operation === "set-update-invalid-source")
+            python("TypeError", "'" + classes.typeOf(value).name + "' object is not iterable");
           if (operation === "bytearray-extend-invalid")
             python("TypeError", "can't extend bytearray with " + classes.typeOf(value).name);
           if (operation === "bytearray-slice-invalid")
@@ -4597,7 +4629,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             charge(1);
             if (++depth > maxDepth) python("RecursionError", "maximum implicit iteration dispatch depth exceeded");
             if (operation === "iter-indexed") {
-              if (!classes.lookup(classes.checkingType(value), "__getitem__").found) python("TypeError", "Instance is not iterable");
+              if (!classes.lookup(classes.checkingType(value), "__getitem__").found) {
+                if (completion?.kind === "consume-iter" && completion.after?.kind === "set-update-source")
+                  python("TypeError", "'" + classes.typeOf(value).name + "' object is not iterable");
+                python("TypeError", "Instance is not iterable");
+              }
               task = deliver(allocate(ProtocolIteratorValue, "indexed", value), completion, site); continue;
             }
             const slot = operation === "iter" ? "__iter__" : "__next__";
@@ -4613,6 +4649,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               if (operation === "next") python("TypeError", "Instance is not an iterator");
               task = unaryTask("iter-indexed", value, site, completion, depth); continue;
             }
+            if (operation === "iter" && plan.kind === "value" && plan.value === null &&
+                completion?.kind === "consume-iter" && completion.after?.kind === "set-update-source")
+              python("TypeError", "'" + classes.typeOf(value).name + "' object is not iterable");
             const finish = continuation(operation === "iter" ? "iter-result" : "relay", {receiver: value, after: completion});
             task = plan.kind === "value" ? callTask(plan.value, [], [], [], site, finish, depth) :
               callTask(plan.callable, plan.args, [], [], site, continuation("invoke", {args: [], keywords: [], keywordValues: [], after: finish, depth, fallback}), depth);
@@ -4983,6 +5022,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           const nativeOwner = callable.nativeOwner instanceof BuiltinValue ? callable.nativeOwner.name : callable.name.split(".")[0];
           const nativeName = callable.nativeKey ?? callable.name.slice(callable.name.indexOf(".") + 1);
+          if (nativeOwner === "set" && nativeName === "update") {
+            if (keywords.length) python("TypeError", "set.update() takes no keyword arguments");
+            task = setUpdateSources(classes.payload(args[0]), args.slice(1), 0, site, completion, depth); continue;
+          }
           if (nativeOwner === "math" && ["sqrt", "isfinite", "floor", "ceil"].includes(nativeName)) {
             const label = callable.name + "() ";
             if (keywords.length) python("TypeError", label + "takes no keyword arguments");
@@ -6333,6 +6376,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           if (callable instanceof ValueMethod && values.isSet(callable.receiver)) {
             const receiver = callable.receiver, name = callable.name;
+            if (name === "update") {
+              if (keywords.length) python("TypeError", "set.update() takes no keyword arguments");
+              task = setUpdateSources(receiver, args, 0, site, completion, depth); continue;
+            }
             if (keywords.length || args.length !== (["add", "discard", "remove"].includes(name) ? 1 : 0))
               python("TypeError", name + "() received invalid arguments");
             if (name === "copy" || name === "clear") {

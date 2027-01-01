@@ -338,6 +338,14 @@ export function completion(kind, fields = {}) {
       record = {kind, receiver: fields.receiver, source: fields.source ?? null, hinted: fields.hinted === true, iterator: fields.iterator ?? null, after}; break;
     case "hint-length": case "hint-bound": case "hint-call": case "hint-value": case "hint-indexed":
       record = {kind, receiver: fields.receiver, depth: fields.depth, after}; depthCheck(record.depth); break;
+    case "set-update-source":
+      record = {kind, parts: operands(fields.parts), position: fields.position, depth: fields.depth, after};
+      depthCheck(record.depth);
+      if (!Number.isSafeInteger(record.position) || record.position < 1 || record.position > record.parts.length)
+        throw new TypeError("Invalid set update position.");
+      break;
+    case "set-update-hash": record = {kind, receiver: fields.receiver, key: fields.key, depth: fields.depth, after}; depthCheck(record.depth); break;
+    case "set-update-invalid-key": record = {kind, receiver: fields.receiver, after}; break;
     case "consume-iter": case "consume-hinted": case "consume-next": case "consume-truth": case "consume-stored": case "consume-byte":
       record = {kind, name: consumerName(fields.name), receiver: fields.receiver, result: fields.result ?? null, hinted: fields.hinted === true, depth: fields.depth, after};
       depthCheck(record.depth); break;
@@ -695,6 +703,9 @@ function visit(record) {
       return [record.receiver, record.mapping, record.keys, record.key, record.item, record.hash, ...completionRoots(record.after)];
     case "call-star-iter": case "call-star-hinted": case "call-star-next": return [record.receiver, ...(record.source === null ? [] : [record.source]), record.iterator, ...completionRoots(record.after)];
     case "hint-length": case "hint-bound": case "hint-call": case "hint-value": case "hint-indexed": return [record.receiver, ...completionRoots(record.after)];
+    case "set-update-source": return [...record.parts, ...completionRoots(record.after)];
+    case "set-update-hash": return [record.receiver, record.key, ...completionRoots(record.after)];
+    case "set-update-invalid-key": return [record.receiver, ...completionRoots(record.after)];
     case "consume-iter": case "consume-hinted": case "consume-next": case "consume-truth": case "consume-stored": case "consume-byte": return [record.receiver, record.result, ...completionRoots(record.after)];
     case "contains-result": case "search-iter": case "search-next": case "search-equal": case "search-truth": return [record.receiver, record.key, ...completionRoots(record.after)];
     case "view-compare-size": return [record.receiver, record.other, ...completionRoots(record.after)];
