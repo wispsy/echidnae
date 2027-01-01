@@ -76,7 +76,8 @@
     "LA510",
     "LA511",
     "LA512",
-    "LA573"
+    "LA573",
+    "LA564"
   ],
   "cases": [
     {
@@ -1022,12 +1023,10 @@
       "stdout": "1\nTrue True\n"
     },
     {
-      "id": "exception-generator-throw-delegated-class-deferred",
-      "stage": "Future",
+      "id": "exception-generator-throw-delegated-class",
+      "stage": "LA564",
       "source": "class Error(ValueError): pass\ndef inner():\n    try: yield 1\n    except Error: yield 2\ndef outer():\n    yield from inner()\ng = outer()\nprint(next(g), g.throw(Error))\n",
-      "stdout": "1 2\n",
-      "owner": "#120",
-      "boundary": "Delegated user-class throws require raw argument forwarding before normalization"
+      "stdout": "1 2\n"
     },
     {
       "id": "exception-generator-throw-renormalization-deferred",
