@@ -169,11 +169,43 @@
     },
     {
       "id": "async-builtins-anext-default-custom-awaitable",
-      "stage": "AsyncNextCustom",
+      "stage": "LA594",
       "owner": "#34",
       "boundary": "Custom awaitables require repeated iterator acquisition in the default wrapper.",
       "source": "class Turn:\n    def __await__(self):\n        print('await lookup')\n        return iter([1])\nclass Stream:\n    def __anext__(self):\n        return Turn()\nasync def read():\n    return await anext(Stream(), 'fallback')\n\ncoroutine = read()\nprint(coroutine.send(None))\nprint(coroutine.send(None))\ntry: coroutine.close()\nexcept AttributeError as error: print(error.args[0])\n",
       "stdout": "await lookup\n1\nawait lookup\n1\nawait lookup\n'list_iterator' object has no attribute 'close'\n"
+    },
+    {
+      "id": "async-builtins-anext-default-custom-sends",
+      "stage": "LA594",
+      "owner": "#34",
+      "boundary": "The default wrapper must reacquire the iterator on each operation.",
+      "source": "class End(StopAsyncIteration):\n    pass\nclass Steps:\n    def __iter__(self):\n        return self\n    def __next__(self):\n        print('first next')\n        return 'pause'\n    def send(self, value):\n        print('forward send', value)\n        raise End('end send')\n    def throw(self, error):\n        print('forward throw', type(error).__name__)\n        raise End('end throw')\n    def close(self):\n        print('forward close')\n        return 'ignored'\n\nclass Awaitable:\n    def __await__(self):\n        print('acquire')\n        return Steps()\nclass Stream:\n    def __anext__(self):\n        return Awaitable()\n\nasync def read(fallback):\n    return await anext(Stream(), fallback)\n\nfor mode in ('send', 'throw', 'close'):\n    token = []\n    coroutine = read(token)\n    print(mode, coroutine.send(None))\n    try:\n        if mode == 'send': coroutine.send('reply')\n        elif mode == 'throw': coroutine.throw(LookupError())\n        else: print(coroutine.close() is None)\n    except StopIteration as done:\n        print(done.value is token)\n",
+      "stdout": "acquire\nfirst next\nsend pause\nacquire\nforward send reply\nTrue\nacquire\nfirst next\nthrow pause\nacquire\nforward throw LookupError\nTrue\nacquire\nfirst next\nclose pause\nacquire\nforward close\nTrue\n"
+    },
+    {
+      "id": "async-builtins-anext-default-custom-acquisition-fails",
+      "stage": "LA594",
+      "owner": "#34",
+      "boundary": "The default wrapper must reacquire the iterator on each operation.",
+      "source": "class End(StopAsyncIteration):\n    pass\nclass AcquisitionError:\n    def __await__(self):\n        raise End('during acquisition')\nclass NonIterator:\n    def __await__(self):\n        return 7\nclass Stream:\n    def __init__(self, selection):\n        self.selection = selection\n    def __anext__(self):\n        return self.selection\n\nasync def read(selection):\n    return await anext(Stream(selection), 'fallback')\n\nfor sample in (AcquisitionError(), NonIterator()):\n    try: read(sample).send(None)\n    except Exception as error:\n        print(type(error).__name__, error.args[0])\n",
+      "stdout": "End during acquisition\nTypeError __await__() returned non-iterator of type 'int'\n"
+    },
+    {
+      "id": "async-builtins-anext-default-custom-missing-method",
+      "stage": "LA594",
+      "owner": "#34",
+      "boundary": "The default wrapper must reacquire the iterator on each operation.",
+      "source": "class Awaitable:\n    def __await__(self):\n        return iter([17])\nclass Stream:\n    def __anext__(self):\n        return Awaitable()\n\nasync def read():\n    return await anext(Stream(), 'fallback')\n\nfor mode in ('send', 'throw', 'close'):\n    coroutine = read()\n    print(coroutine.send(None))\n    try:\n        if mode == 'send': coroutine.send('reply')\n        elif mode == 'throw': coroutine.throw(LookupError())\n        else: coroutine.close()\n    except AttributeError as error:\n        print(error.args[0])\n",
+      "stdout": "17\n'list_iterator' object has no attribute 'send'\n17\n'list_iterator' object has no attribute 'throw'\n17\n'list_iterator' object has no attribute 'close'\n"
+    },
+    {
+      "id": "async-builtins-anext-default-generator-finalization",
+      "stage": "AsyncNextGenerator",
+      "owner": "#34",
+      "boundary": "Abandonment can run a generator iterator\u2019s finalizer on each wrapper operation.",
+      "source": "class Awaitable:\n    def __await__(self):\n        try: yield 'first'\n        finally: print('iterator finalized')\nclass Stream:\n    def __anext__(self):\n        return Awaitable()\n\nasync def read():\n    return await anext(Stream(), 'fallback')\n\ncoroutine = read()\nprint(coroutine.send(None))\nprint(coroutine.close())\n",
+      "stdout": "iterator finalized\nfirst\nNone\n"
     }
   ]
 }
