@@ -707,8 +707,10 @@ fields and the native message text. Nested groups, regular exception matching,
 and note and traceback storage use the existing owned exception machinery.
 
 Native `derive` constructs a new group using the original message and the
-selected children. `split` and `subgroup` match one exception type or a flat
-tuple, preserving leaf order and identity. An already-matching group is reused.
+selected children. `split` and `subgroup` accept an exception type, a flat tuple
+of exception types, or a callable predicate. Predicates test each group before
+its descendants in child order. A truthy result reuses the entire branch.
+Predicate calls and truth conversion run through the owned machine.
 New partitions preserve traceback, cause and context identity and copy list
 or tuple notes into independent lists. The partition walk shares the execution
 work and depth budgets. Packed npm and the installed offline console replay
@@ -729,5 +731,5 @@ raises of selected subgroups accumulate in handler order before the projected
 group. The partition and projection walks share the execution work and depth
 budgets. Packed npm and the offline wheel replay the adopted cases.
 
-Subclass construction, other child and note sequences, predicate callbacks,
-and representation after malformed args replacement remain under #124.
+Subclass construction and derivation, other child and note sequences, and
+representation after malformed args replacement remain under #124.
