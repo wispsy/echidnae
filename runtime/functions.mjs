@@ -317,6 +317,9 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     if (["_get_coroutine_origin_tracking_depth", "_set_coroutine_origin_tracking_depth"].includes(name) &&
         moduleContext?.libraryProfile === "coroutine-origin/1" &&
         frame.pool.module?.name === "sys" && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name.slice(1))};
+    if (["_math_sqrt", "_math_isfinite", "_math_floor", "_math_ceil"].includes(name) && moduleContext?.libraryProfile === "math-real/1" &&
+        frame.pool.module?.name === "math" && frame.pool.module.pool === frame.pool)
+      return {value: nativeBuiltin("math." + name.slice("_math_".length))};
     if (["_annotationlib_get", "_annotationlib_globals", "_annotationlib_builtin"].includes(name) &&
         ["annotationlib/1", "spatial-ui-renderer/1"].includes(moduleContext?.libraryProfile) &&
         frame.pool.module?.name === "annotationlib" && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};

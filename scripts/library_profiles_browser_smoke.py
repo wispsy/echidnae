@@ -105,13 +105,14 @@ def observe_ordinary_layout(page, program):
     return {'id': program['id'], 'outcome': outcome, 'status': status, 'stdout': output}
 
 
-def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False, annotations=False, annotationlib=False,
+def smoke(channel=None, *, pattern_abcs=False, colorsys=False, math_real=False, templatelib=False, annotations=False, annotationlib=False,
           spatial_records=False, spatial_live=False, spatial_live_case=None, spatial_layout=False, renderer_text=False, variadic_forwarding=False,
           renderer_stage=None, layout_programs=None, paramspec_class=False, require_installed=False):
     if require_installed:
         assert not Path(echidnae.python.__file__).resolve().is_relative_to(ROOT)
     profile = 'pattern-abcs/1' if pattern_abcs else 'operator/1'
-    language = {'language_profile': 'classes-source/1'} if pattern_abcs or annotations or annotationlib or spatial_records or spatial_live or spatial_layout or renderer_text or variadic_forwarding or paramspec_class else {}
+    language = {'language_profile': 'classes-source/1'} if (pattern_abcs or math_real or annotations or annotationlib or
+                spatial_records or spatial_live or spatial_layout or renderer_text or variadic_forwarding or paramspec_class) else {}
     templates = templatelib or annotations or variadic_forwarding or paramspec_class
     missing = 'from collections.abc import Mapping' if pattern_abcs else 'import operator'
     program = None
@@ -137,6 +138,14 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
                 assert subprocess.check_output([sys.executable, '-I', '-X', 'utf8', '-c', source],
                                                text=True, encoding='utf-8', timeout=5) == stdout
                 offline_examples[case['id'].removeprefix('installed-')] = (source, stdout)
+    elif math_real:
+        assert sys.version_info[:3] == (3, 14, 7)
+        profile, missing = 'math-real/1', 'from math import sqrt'
+        corpus = json.loads((ROOT / 'tests/fixtures/interpreter/math-real.json').read_bytes())
+        case = next(case for case in corpus['cases'] if case['id'] == 'installed-math-real-report')
+        program, expected = case['source'], case['stdout']
+        assert subprocess.check_output([sys.executable, '-I', '-X', 'utf8', '-c', program],
+                                       text=True, encoding='utf-8', timeout=5) == expected
     elif pattern_abcs:
         assert sys.version_info[:3] == (3, 14, 7)
         corpus = json.loads((ROOT / 'tests/fixtures/interpreter/pattern-abcs.json').read_bytes())
@@ -302,6 +311,7 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
                                              'installed-variadic-alias-forwarding' if variadic_forwarding else
                                              'installed-annotation-report' if annotations else 'installed-template-report'),
                             'colorsys-hsv/1': 'installed-colorsys-palette',
+                            'math-real/1': 'installed-math-real-report',
                             'annotationlib/1': 'installed-annotation-formats',
                             'pattern-abcs/1': 'installed-abc-eligibility-report',
                             'spatial-ui-layout/1': 'installed-layout-graph',
@@ -320,6 +330,10 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
                         refused(full_page, missing + '\nrgb_to_hsv(0.0, -0.5, -1.0)', 'ZeroDivisionError:')
                         assert 'sources/colorsys.py:' in full_page.locator('#diagnostic').inner_text()
                         checks.append('selected-colorsys-api-and-source-failure')
+                    if math_real:
+                        refused(full_page, 'from math import sin', 'ImportError:')
+                        refused(full_page, missing + '\nsqrt(-1)', 'ValueError: expected a nonnegative input, got -1.0')
+                        checks.append('selected-math-api-and-domain-failure')
                     if templates:
                         refused(full_page, 'from string import capwords', 'ImportError:')
                         refused(full_page, missing + '\nTemplate(1)', 'TypeError:')
@@ -333,7 +347,30 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, templatelib=False
                         run(full_page, program, expected)
                     else:
                         run(full_page, 'from operator import mul\nprint(mul(6,7))', '42\n')
-                    full_page.click('#stop')
+                    if math_real:
+                        full_page.fill('#input', """from math import sqrt
+class Parked:
+    def __float__(self):
+        print('converting')
+        while True:
+            pass
+sqrt(Parked())
+""")
+                        full_page.evaluate("""() => {
+                          const result = document.querySelector('#result');
+                          const observer = new MutationObserver(() => {
+                            if (!result.textContent.includes('converting')) return;
+                            observer.disconnect();
+                            document.querySelector('#stop').click();
+                          });
+                          observer.observe(result, {childList: true, characterData: true, subtree: true});
+                        }""")
+                        full_page.click('#run')
+                        full_page.wait_for_function("()=>document.querySelector('#status').textContent==='Stopped'")
+                        assert full_page.locator('#result').inner_text() == 'converting\n'
+                        checks.append('installed-math-conversion-cancelled-offline')
+                    else:
+                        full_page.click('#stop')
                     full_page.click('#restart')
                     ready(full_page)
                     if program is not None:
@@ -420,6 +457,7 @@ if __name__ == '__main__':
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument('--pattern-abcs', action='store_true')
     selection.add_argument('--colorsys', action='store_true')
+    selection.add_argument('--math-real', action='store_true')
     selection.add_argument('--templatelib', action='store_true')
     selection.add_argument('--paramspec-class', action='store_true')
     selection.add_argument('--variadic-forwarding', action='store_true')
@@ -442,7 +480,7 @@ if __name__ == '__main__':
         parser.error('--renderer-stage requires --renderer-text or --spatial-records')
     if args.layout_programs and not args.spatial_layout:
         parser.error('--layout-programs requires --spatial-layout')
-    report = smoke(args.channel, pattern_abcs=args.pattern_abcs, colorsys=args.colorsys, templatelib=args.templatelib,
+    report = smoke(args.channel, pattern_abcs=args.pattern_abcs, colorsys=args.colorsys, math_real=args.math_real, templatelib=args.templatelib,
                    annotations=args.annotations, annotationlib=args.annotationlib, spatial_records=args.spatial_records,
                    spatial_live=args.spatial_live, spatial_live_case=args.spatial_live_case, spatial_layout=args.spatial_layout,
                    renderer_text=args.renderer_text, renderer_stage=args.renderer_stage, variadic_forwarding=args.variadic_forwarding,

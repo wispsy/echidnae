@@ -1,0 +1,294 @@
+{
+  "schema_version": 1,
+  "suite": "math-real/1",
+  "reference_version": "3.14.7",
+  "cases": [
+    {
+      "id": "sqrt-finite-and-negative-zero",
+      "source": "from math import sqrt\nprint(sqrt(9), sqrt(True), sqrt(2), sqrt(-0.0), sqrt(5e-324))\nprint(sqrt(1e300), sqrt(10 ** 300))\n",
+      "stdout": "3.0 1.0 1.4142135623730951 -0.0 2.2227587494850775e-162\n1e+150 1e+150\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "finiteness-and-nonfinite-roots",
+      "source": "import math\nfor x in (True, -0.0, 10 ** 300, float('inf'), float('-inf'), float('nan')):\n    print(math.isfinite(x))\nprint(math.sqrt(float('inf')), math.sqrt(float('nan')))\n",
+      "stdout": "True\nTrue\nTrue\nFalse\nFalse\nFalse\ninf nan\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "sqrt-negative-input",
+      "source": "from math import sqrt\nsqrt(-1)\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "ValueError",
+      "error_message": "expected a nonnegative input, got -1.0"
+    },
+    {
+      "id": "sqrt-negative-infinity",
+      "source": "from math import sqrt\nsqrt(float('-inf'))\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "ValueError",
+      "error_message": "expected a nonnegative input, got -inf"
+    },
+    {
+      "id": "sqrt-large-negative-input",
+      "source": "from math import sqrt\nsqrt(-1e300)\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "ValueError",
+      "error_message": "expected a nonnegative input, got -1e+300"
+    },
+    {
+      "id": "sqrt-integer-overflow",
+      "source": "from math import sqrt\nsqrt(10 ** 400)\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "OverflowError",
+      "error_message": "int too large to convert to float"
+    },
+    {
+      "id": "sqrt-string-argument",
+      "source": "from math import sqrt\nsqrt('4')\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "TypeError",
+      "error_message": "must be real number, not str"
+    },
+    {
+      "id": "sqrt-complex-argument",
+      "source": "from math import sqrt\nsqrt(4j)\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "TypeError",
+      "error_message": "must be real number, not complex"
+    },
+    {
+      "id": "sqrt-missing-argument",
+      "source": "from math import sqrt\nsqrt()\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "TypeError",
+      "error_message": "math.sqrt() takes exactly one argument (0 given)"
+    },
+    {
+      "id": "sqrt-extra-argument",
+      "source": "from math import sqrt\nsqrt(4, 9)\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "TypeError",
+      "error_message": "math.sqrt() takes exactly one argument (2 given)"
+    },
+    {
+      "id": "sqrt-keyword-argument",
+      "source": "from math import sqrt\nsqrt(x=4)\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "TypeError",
+      "error_message": "math.sqrt() takes no keyword arguments"
+    },
+    {
+      "id": "finiteness-integer-overflow",
+      "source": "from math import isfinite\nisfinite(10 ** 400)\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "OverflowError",
+      "error_message": "int too large to convert to float"
+    },
+    {
+      "id": "finiteness-keyword-argument",
+      "source": "from math import isfinite\nisfinite(x=4)\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "TypeError",
+      "error_message": "math.isfinite() takes no keyword arguments"
+    },
+    {
+      "id": "sqrt-owned-real-conversion",
+      "source": "from math import sqrt, isfinite\nclass Both:\n    def __float__(self):\n        print('float hook')\n        return 16.0\n    def __index__(self):\n        raise RuntimeError('wrong hook')\nclass Indexed:\n    def __index__(self):\n        print('index hook')\n        return 25\nclass FloatSubtype(float):\n    def __float__(self):\n        raise RuntimeError('wrong hook')\nclass IntSubtype(int):\n    def __float__(self):\n        return 36.0\nprint(sqrt(Both()), isfinite(Indexed()), sqrt(Indexed()))\nprint(sqrt(FloatSubtype(4.0)), sqrt(IntSubtype(4)))\n",
+      "stdout": "float hook\nindex hook\nindex hook\n4.0 True 5.0\n2.0 6.0\n"
+    },
+    {
+      "id": "sqrt-invalid-float-hook-result",
+      "source": "from math import sqrt\nclass Invalid:\n    def __float__(self):\n        return 4\nsqrt(Invalid())\n",
+      "stdout": "",
+      "error_type": "TypeError",
+      "error_message": "Invalid.__float__ returned non-float (type int)"
+    },
+    {
+      "id": "finiteness-invalid-index-hook-result",
+      "source": "from math import isfinite\nclass Invalid:\n    def __index__(self):\n        return 4.0\nisfinite(Invalid())\n",
+      "stdout": "",
+      "error_type": "TypeError",
+      "error_message": "__index__ returned non-int (type float)"
+    },
+    {
+      "id": "sqrt-failing-hook",
+      "source": "from math import sqrt\nclass Bad:\n    def __float__(self):\n        raise LookupError('inside conversion')\n    def __index__(self):\n        return 4\nsqrt(Bad())\n",
+      "stdout": "",
+      "error_type": "LookupError",
+      "error_message": "inside conversion"
+    },
+    {
+      "id": "floor-ceil-finite-and-exact-integers",
+      "source": "from math import floor, ceil\nfor x in (-1.25, 1.25, -0.0, 5e-324, -5e-324):\n    print(floor(x), ceil(x))\nhuge = 10 ** 400\nprint(floor(huge) is huge, ceil(-huge) == -huge, floor(True), ceil(False))\nprint(floor(1e300) == ceil(1e300), floor(9007199254740993), ceil(9007199254740993))\n",
+      "stdout": "-2 -1\n1 2\n0 0\n0 1\n-1 0\nTrue True 1 0\nTrue 9007199254740993 9007199254740993\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "floor-infinity",
+      "source": "from math import floor\nfloor(float('inf'))\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "OverflowError",
+      "error_message": "cannot convert float infinity to integer"
+    },
+    {
+      "id": "ceil-negative-infinity",
+      "source": "from math import ceil\nceil(float('-inf'))\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "OverflowError",
+      "error_message": "cannot convert float infinity to integer"
+    },
+    {
+      "id": "ceil-nan",
+      "source": "from math import ceil\nceil(float('nan'))\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "ValueError",
+      "error_message": "cannot convert float NaN to integer"
+    },
+    {
+      "id": "floor-string",
+      "source": "from math import floor\nfloor('4')\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "TypeError",
+      "error_message": "must be real number, not str"
+    },
+    {
+      "id": "floor-missing",
+      "source": "from math import floor\nfloor()\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "TypeError",
+      "error_message": "math.floor() takes exactly one argument (0 given)"
+    },
+    {
+      "id": "ceil-extra",
+      "source": "from math import ceil\nceil(1, 2)\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "TypeError",
+      "error_message": "math.ceil() takes exactly one argument (2 given)"
+    },
+    {
+      "id": "floor-keyword",
+      "source": "from math import floor\nfloor(x=4)\n",
+      "stdout": "",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "error_type": "TypeError",
+      "error_message": "math.floor() takes no keyword arguments"
+    },
+    {
+      "id": "rounding-slot-dispatch",
+      "source": "from math import floor, ceil\nmarker = []\nclass Rounding:\n    def __floor__(self):\n        return marker\n    def __ceil__(self):\n        return None\n    def __float__(self):\n        raise RuntimeError('wrong hook')\nclass Floored(float):\n    def __floor__(self):\n        return 'overridden float floor'\nclass IndexOnly:\n    def __index__(self):\n        return 9\nclass FloatOnly:\n    def __float__(self):\n        return -2.25\nclass Integral(int):\n    def __float__(self):\n        raise RuntimeError('wrong hook')\nhuge = 10 ** 400\nprint(floor(Rounding()) is marker, ceil(Rounding()) is None)\nprint(floor(Floored(2.5)), ceil(Floored(2.5)))\nprint(floor(FloatOnly()), ceil(FloatOnly()), ceil(IndexOnly()))\nprint(floor(Integral(huge)) == huge, type(ceil(Integral(huge))) is int)\nprint(type(ceil(True)) is int, (1).__ceil__(), float.__floor__(-1.25))\n",
+      "stdout": "True True\noverridden float floor 3\n-3 -2 9\nTrue True\nTrue 1 -2\n"
+    },
+    {
+      "id": "rounding-descriptor-and-instance-shadow",
+      "source": "from math import floor\nclass RoundingHook:\n    def __get__(self, obj, owner):\n        print('bind', type(obj).__name__, owner.__name__)\n        return lambda: 'from descriptor'\nclass Number:\n    __floor__ = RoundingHook()\nn = Number()\nn.__floor__ = lambda: 'instance value'\nprint(n.__floor__(), floor(n))\n",
+      "stdout": "bind Number Number\ninstance value from descriptor\n"
+    },
+    {
+      "id": "rounding-none-slot",
+      "source": "from math import ceil\nclass Number:\n    __ceil__ = None\n    def __float__(self):\n        return 2.5\nceil(Number())\n",
+      "stdout": "",
+      "error_type": "TypeError",
+      "error_message": "'NoneType' object is not callable"
+    },
+    {
+      "id": "rounding-special-method-raised-error",
+      "source": "from math import ceil\nclass Number:\n    def __ceil__(self):\n        raise ValueError('inside rounding')\n    def __float__(self):\n        return 2.5\nceil(Number())\n",
+      "stdout": "",
+      "error_type": "ValueError",
+      "error_message": "inside rounding"
+    },
+    {
+      "id": "sqrt-none-float-slot",
+      "source": "from math import sqrt\nclass Number:\n    __float__ = None\n    def __index__(self):\n        return 16\nsqrt(Number())\n",
+      "stdout": "",
+      "error_type": "TypeError",
+      "error_message": "'NoneType' object is not callable"
+    },
+    {
+      "id": "installed-math-real-report",
+      "source": "from math import ceil, floor, isfinite, sqrt\nclass Measurement:\n    def __float__(self):\n        return 6.25\nclass Bounds:\n    def __floor__(self):\n        return -3\n    def __ceil__(self):\n        return 7\nm = Measurement()\nprint(sqrt(m), isfinite(m), floor(m), ceil(m))\nprint(floor(Bounds()), ceil(Bounds()), sqrt(-0.0), isfinite(float('nan')))\n",
+      "stdout": "2.5 True 6 7\n-3 7 -0.0 False\n"
+    }
+  ]
+}
