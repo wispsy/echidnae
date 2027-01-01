@@ -923,15 +923,24 @@ export class ValueRuntime {
     return null;
   }
   clearBytes(value) { return this.resizeBytes(value, 0n); }
+  extendBytes(value, items, offset = 0, count = items.length) {
+    if (!count) return null;
+    this.checkBufferResize(value);
+    const start = value.items.length;
+    this.limit(start + count <= VALUE_LIMITS.text, "Binary length budget exceeded.");
+    this.charge(count);
+    this.resize(value, 64 + start + count, []);
+    for (let index = 0; index < count; index++) value.items[start + index] = items[offset + index];
+    return null;
+  }
   reverseBytes(value) {
     this.charge(value.items.length + 1);
     value.items.reverse();
     return null;
   }
   binaryMethod(value, name) {
-    if (name === "decode" || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove"].includes(name)) return;
-    if (value.mutable && name === "extend" ||
-        ["hex", "fromhex", "join", "split", "replace", "strip", "find", "count", "index", "startswith", "endswith"].includes(name))
+    if (name === "decode" || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
+    if (["hex", "fromhex", "join", "split", "replace", "strip", "find", "count", "index", "startswith", "endswith"].includes(name))
       this.fail("UnsupportedOperationError", "This binary method requires a later value stage.", "UNSUPPORTED");
     this.fail("AttributeError", "Binary value has no attribute '" + name + "'");
   }
