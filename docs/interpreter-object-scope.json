@@ -1121,6 +1121,12 @@
     },
     {
       "path": "runtime/operation-runtime.mjs",
+      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Exception group construction currently requires an exact list or tuple of exceptions.\");",
+      "owner": "#124",
+      "boundary": "Native group constructors support exact list and tuple children. Sequence subtypes and callback-bearing sequence construction remain under the group API contract."
+    },
+    {
+      "path": "runtime/operation-runtime.mjs",
       "site": "if (receiver.points.some(point => point > 127)) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Non-ASCII str.lower requires a separate text stage.\");",
       "owner": "#116",
       "boundary": "Table rendering uses ASCII boolean text case conversion."

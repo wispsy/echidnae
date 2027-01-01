@@ -11,7 +11,7 @@ import {NATIVE_SUBCLASS_BASES, CONTAINER_METHODS, CONTAINER_METHOD_NAMES} from "
 import {ARITHMETIC_SLOTS, ORDERING_SLOTS, CLASS_PROTOCOL_NAMES, NATIVE_PROTOCOL_KEYS, allowsClassSpecial} from "./class-policy.mjs";
 import {VALUE_LIMITS, REAL_FORMAT_PRESENTATIONS, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES, syntaxLocationSuffix} from "./values.mjs";
 import {RegistryError} from "./module-registry.mjs";
-import {ModuleValue, FrameValue, FrameLocalsValue, Environment, SOURCE_BUILTINS, environmentCell, GeneratorValue, CoroutineValue, SuspendedFunctionValue, FunctionValue, CallArguments, Cell, CodeValue, SuperValue, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, NamespaceLookupRequest, InstanceValue, BoundMethodValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
+import {ModuleValue, FrameValue, FrameLocalsValue, Environment, SOURCE_BUILTINS, environmentCell, GeneratorValue, CoroutineValue, SuspendedFunctionValue, FunctionValue, CallArguments, Cell, CodeValue, SuperValue, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_GROUP_TYPES, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, NamespaceLookupRequest, InstanceValue, BoundMethodValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
 import {completion as continuation, completionRoots, callTask, constructTask, unaryTask, valueTask, itemTask, attributeTask, instanceTask, subclassTask, sliceTask, containsTask, compareTask, dictionaryTask, dictionaryBuildTask, namespaceCreateTask, hierarchyTask, arithmeticTask, numericTask, consumeTask, operationRoots} from "./operations.mjs";
 
 export class Raised { constructor(value) { this.value = value; } }
@@ -195,7 +195,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (operation === "__set__" && count !== 2) python("TypeError", "__set__ expected 2 arguments, got " + count);
     if (operation === "__delete__" && count !== 1) python("TypeError", "expected 1 argument, got " + count);
   };
-  const exceptionDisplay = value => value instanceof ExceptionValue && (value.name === "KeyError" || ["UnicodeTranslateError", "UnicodeEncodeError", "UnicodeDecodeError"].includes(value.name) || value.nativeFields?.has("msg") || value.args.length > 1 ||
+  const exceptionDisplay = value => value instanceof ExceptionValue && (value.name === "KeyError" || EXCEPTION_GROUP_TYPES.includes(value.name) || ["UnicodeTranslateError", "UnicodeEncodeError", "UnicodeDecodeError"].includes(value.name) || value.nativeFields?.has("msg") || value.args.length > 1 ||
     value.args.length === 1 && !(value.args[0] === null || ["bigint", "boolean"].includes(typeof value.args[0]) || value.args[0] instanceof StringValue));
   const genericHash = value => value === null ? values.pythonHash(null) : typeof value === "boolean" || typeof value === "bigint" ? values.objectId(value) : values.identityHash(value);
   const methodCompare = (receiver, other, invert, site, after, depth) => {
@@ -360,6 +360,43 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     }
     return value;
   };
+  const makeExceptionGroup = (name, args, keywords) => {
+    if (args.length !== 2)
+      python("TypeError", "BaseExceptionGroup.__new__() takes exactly 2 arguments (" + args.length + " given)");
+    const [label, children] = args, rawLabel = classes.payload(label);
+    if (!(rawLabel instanceof StringValue))
+      python("TypeError", "BaseExceptionGroup.__new__() argument 1 must be str, not " + classes.typeOf(label).name);
+    const tuple = values.isTuple(children);
+    if (!tuple && !values.isList(children)) {
+      const raw = classes.payload(children);
+      if (raw instanceof StringValue || values.isBinary(raw) || values.isRange(raw) ||
+          values.isList(raw) || values.isTuple(raw) || classes.hasSlot(classes.typeOf(children), "__getitem__"))
+        hard("UNSUPPORTED", "UnsupportedOperationError", "Exception group construction currently requires an exact list or tuple of exceptions.");
+      python("TypeError", "second argument (exceptions) must be a sequence");
+    }
+    const {items} = children;
+    if (!items.length) python("ValueError", "second argument (exceptions) must be a non-empty sequence");
+    let onlyOrdinary = true;
+    for (const [index, item] of items.entries()) {
+      charge(1);
+      if (!(item instanceof ExceptionValue))
+        python("ValueError", "Item " + index + " of second argument (exceptions) is not an exception");
+      onlyOrdinary = onlyOrdinary && isException(item, "Exception");
+    }
+    if (!onlyOrdinary && name === "ExceptionGroup") python("TypeError", "Cannot nest BaseExceptions in an ExceptionGroup");
+    const kind = onlyOrdinary ? "ExceptionGroup" : "BaseExceptionGroup";
+    if (keywords.length) python("TypeError", kind + "() takes no keyword arguments");
+    const exceptions = tuple ? children : values.tuple(items);
+    state.temporaries.push(exceptions);
+    const display = values.text(rawLabel) + " (" + items.length + " sub-exception" + (items.length === 1 ? "" : "s") + ")";
+    const group = allocate(ExceptionValue, kind, args, display);
+    state.temporaries.push(group);
+    mutate(group, () => {
+      group.nativeFields.set("message", label); group.nativeFields.set("exceptions", exceptions);
+      return () => { group.nativeFields.set("message", null); group.nativeFields.set("exceptions", null); };
+    });
+    return group;
+  };
   const initializeException = (receiver, args, keywords, keywordValues, owner) => {
     const importing = ["ImportError", "ModuleNotFoundError"].includes(owner);
     const fields = ["NameError", "UnboundLocalError"].includes(owner) ? ["name"] : owner === "AttributeError" ? ["name", "obj"] : importing ? ["name", "path", "name_from"] : null;
@@ -369,7 +406,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       const hadValue = Object.hasOwn(receiver, "stopValue");
       if (receiver.name === "StopIteration") receiver.stopValue = owner === "StopIteration" ? args[0] ?? null : classes.exceptionValue(receiver);
       receiver.args = args; receiver.argsTuple = undefined; receiver.messageArgs = false;
-      const first = args[0]; receiver.message = args.length === 1 && (first === null || ["bigint", "boolean"].includes(typeof first) || first instanceof StringValue) ? display(first) : "";
+      if (!EXCEPTION_GROUP_TYPES.includes(receiver.name)) {
+        const first = args[0]; receiver.message = args.length === 1 && (first === null || ["bigint", "boolean"].includes(typeof first) || first instanceof StringValue) ? display(first) : "";
+      }
       return () => { [receiver.args, receiver.argsTuple, receiver.message, receiver.messageArgs, receiver.stopValue] = before; if (!hadValue) delete receiver.stopValue; };
     });
     // Structured initializers replace args before validating keywords. On a
@@ -450,6 +489,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   };
   const exceptionString = (value, site, after, depth, owner = "BaseException") => {
     if (++depth > maxDepth) python("RecursionError", "maximum exception formatting depth exceeded");
+    if (EXCEPTION_GROUP_TYPES.includes(owner))
+      return valueTask(values.string(Array.from(value.message, char => char.codePointAt(0))), site, after);
     if (owner === "ImportError" && !value.nativeFieldBoundaries?.has("msg")) {
       const message = value.nativeFields.get("msg");
       if (message instanceof StringValue) return valueTask(message, site, after);
@@ -722,6 +763,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   };
   const builtin = (callable, args, keywords) => {
     count("builtin:" + callable.name);
+    if (EXCEPTION_GROUP_TYPES.includes(callable.name))
+      return makeExceptionGroup(callable.name, args.slice(0, args.length - keywords.length), keywords);
     if (["NameError", "UnboundLocalError", "AttributeError", "ImportError", "ModuleNotFoundError", "StopIteration"].includes(callable.name) && state.frames.at(-1).pool.code.version >= 4) {
       const positional = args.slice(0, args.length - keywords.length), keywordValues = args.slice(positional.length);
       const value = makeException(callable.name, positional); state.temporaries.push(value);
@@ -2036,7 +2079,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         if (receiver.name === "StopIteration") receiver.stopValue = classes.exceptionValue(receiver);
         receiver.args = value.items; receiver.argsTuple = value; receiver.messageArgs = false;
         const first = value.items[0];
-        receiver.message = value.items.length === 1 && (first === null || ["bigint", "boolean"].includes(typeof first) || first instanceof StringValue) ? display(first) : "";
+        if (!EXCEPTION_GROUP_TYPES.includes(receiver.name))
+          receiver.message = value.items.length === 1 && (first === null || ["bigint", "boolean"].includes(typeof first) || first instanceof StringValue) ? display(first) : "";
         return () => { [receiver.args, receiver.argsTuple, receiver.message, receiver.stopValue, receiver.messageArgs] = before; if (!hadValue) delete receiver.stopValue; };
       });
       return valueTask(null, site, completion.after);
@@ -4297,6 +4341,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (nativeName === "__new__") {
               const type = args[0];
               if (!classes.isType(type) || !classes.subclass(type, classes.builtin(nativeOwner))) python("TypeError", nativeOwner + ".__new__ requires a subtype receiver");
+              if (type instanceof BuiltinValue && EXCEPTION_GROUP_TYPES.includes(type.name)) {
+                if (nativeOwner !== "BaseExceptionGroup")
+                  python("TypeError", nativeOwner + ".__new__(" + type.name + ") is not safe, use " + type.name + ".__new__()");
+                task = valueTask(makeExceptionGroup(type.name, args.slice(1), []), site, completion); continue;
+              }
               const bases = classes.mro(type).filter(base => base instanceof BuiltinValue && EXCEPTION_BASES.includes(base.name));
               let solid = type instanceof ClassValue ? type.storage.solid : type;
               while (solid instanceof ClassValue && !solid.root) { charge(1); solid = solid.storage.baseSolid; }

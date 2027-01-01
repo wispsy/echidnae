@@ -122,6 +122,9 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
   const generatorCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/generators.json"), "utf8"));
   const delegatedThrows = generatorCorpus.cases.filter(item => item.stage === "LA564");
   assert.ok(delegatedThrows.length, "Installed delegated throw fixtures are missing");
+  const groupCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/exception-groups.json"), "utf8"));
+  const exceptionGroups = groupCorpus.cases.filter(item => groupCorpus.implemented_stages.includes(item.stage));
+  assert.ok(exceptionGroups.length, "Installed exception group fixtures are missing");
   const syntaxCases = [
     "fstring-diagnostic-installed-report",
     "fstring-diagnostic-grammar-installed-report",
@@ -277,7 +280,7 @@ for (const languageProfile of ['core-source/1', 'classes-source/1']) {
   assert.equal(nativeViews.stdout, ${JSON.stringify(nativeViewCase.stdout)});
   for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(nativeViews.closed[key], 0, key);
 }
-for (const {id, source, stdout, error_type, error_frames, profiles = ['classes-source/1']} of ${JSON.stringify([frameCase, ...patternCases, ...formattingCases, ...syntaxCases, ...asyncIteration, ...delegatedThrows])}) {
+for (const {id, source, stdout, error_type, error_frames, profiles = ['classes-source/1']} of ${JSON.stringify([frameCase, ...patternCases, ...formattingCases, ...syntaxCases, ...asyncIteration, ...delegatedThrows, ...exceptionGroups])}) {
   for (const languageProfile of profiles) {
     const observation = await runSourceRequest({
       modules: [{name:'app', package:false, imports:[], notice:'Installed source fixture', source}],

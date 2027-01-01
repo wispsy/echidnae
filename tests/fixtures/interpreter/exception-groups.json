@@ -3,11 +3,13 @@
   "suite": "interpreter-exception-groups/1",
   "profile": "classes-source/1",
   "reference_version": "3.14.7",
-  "implemented_stages": [],
+  "implemented_stages": [
+    "LA567"
+  ],
   "cases": [
     {
       "id": "group-constructor-shape",
-      "stage": "GroupAPI",
+      "stage": "LA567",
       "owner": "#124",
       "boundary": "The native group stores an immutable child tuple and selects a compatible base type.",
       "source": "leaf = ValueError(\"leaf\")\noriginal = [leaf]\ngroup = BaseExceptionGroup(\"group\", original)\noriginal.clear()\nprint(type(group).__name__, group.message, group.exceptions[0] is leaf, type(group.exceptions).__name__)\nprint(type(BaseExceptionGroup(\"mixed\", [leaf, KeyboardInterrupt()])).__name__)\nfor children in ([], [7], [KeyboardInterrupt()]):\n    try: ExceptionGroup(\"bad\", children)\n    except Exception as error: print(type(error).__name__)\n",
@@ -85,6 +87,24 @@
       "source": "try:\n    raise ExceptionGroup(\"group\", [ValueError()])\nexcept* ExceptionGroup:\n    print(\"unexpected\")\n",
       "stdout": "",
       "error_type": "TypeError"
+    },
+    {
+      "id": "native-group-shape-and-hierarchy",
+      "stage": "LA567",
+      "source": "class Label(str):\n    pass\n\nlabel = Label('nested')\nleaf = ValueError('leaf')\nitems = [leaf]\ngroup = BaseExceptionGroup(label, items)\nitems.clear()\nprint(type(group) is ExceptionGroup, group.message is label, group.exceptions[0] is leaf)\nprint(group.args[0] is label, group.args[1] is items, type(group.exceptions) is tuple)\nmixed = BaseExceptionGroup('outer', (group, KeyboardInterrupt()))\nprint(type(mixed) is BaseExceptionGroup, mixed.exceptions[0] is group)\nprint(mixed.exceptions is mixed.args[1], str(group), str(mixed))\nprint(ExceptionGroup.__base__ is BaseExceptionGroup)\nprint(ExceptionGroup.__bases__ == (BaseExceptionGroup, Exception))\nprint(ExceptionGroup.__mro__ == (ExceptionGroup, BaseExceptionGroup, Exception, BaseException, object))\nprint(isinstance(group, Exception), isinstance(mixed, Exception), issubclass(ExceptionGroup, BaseExceptionGroup))\n",
+      "stdout": "True True True\nTrue True True\nTrue True\nTrue nested (1 sub-exception) outer (2 sub-exceptions)\nTrue\nTrue\nTrue\nTrue False True\n"
+    },
+    {
+      "id": "native-group-constructor-errors",
+      "stage": "LA567",
+      "source": "for constructor, args in (\n    (ExceptionGroup, ()),\n    (BaseExceptionGroup, ('message',)),\n    (ExceptionGroup, ('message', [ValueError()], None)),\n    (ExceptionGroup, (7, 8)),\n    (BaseExceptionGroup, ('message', 7)),\n    (ExceptionGroup, ('message', [])),\n    (ExceptionGroup, ('message', [None])),\n    (ExceptionGroup, ('message', [KeyboardInterrupt(), 7])),\n    (ExceptionGroup, ('message', [KeyboardInterrupt()])),\n):\n    try:\n        constructor(*args)\n    except Exception as error:\n        print(type(error).__name__, str(error))\ntry:\n    ExceptionGroup('message', [ValueError()], extra=True)\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "TypeError BaseExceptionGroup.__new__() takes exactly 2 arguments (0 given)\nTypeError BaseExceptionGroup.__new__() takes exactly 2 arguments (1 given)\nTypeError BaseExceptionGroup.__new__() takes exactly 2 arguments (3 given)\nTypeError BaseExceptionGroup.__new__() argument 1 must be str, not int\nTypeError second argument (exceptions) must be a sequence\nValueError second argument (exceptions) must be a non-empty sequence\nValueError Item 0 of second argument (exceptions) is not an exception\nValueError Item 1 of second argument (exceptions) is not an exception\nTypeError Cannot nest BaseExceptions in an ExceptionGroup\nExceptionGroup() takes no keyword arguments\n"
+    },
+    {
+      "id": "native-group-fields-and-ordinary-handlers",
+      "stage": "LA567",
+      "source": "leaf = TypeError('leaf')\nchildren = (leaf,)\ngroup = ExceptionGroup('selected', children)\nfor name in ('message', 'exceptions'):\n    try:\n        setattr(group, name, None)\n    except AttributeError as error:\n        print(str(error))\ngroup.args = ('decoupled',)\nprint(group.args, group.message, group.exceptions is children, str(group))\ngroup.add_note('keep note')\ntry:\n    raise group\nexcept Exception as error:\n    print(error is group, error.__notes__, error.__traceback__ is not None)\n\nmixed = BaseExceptionGroup('mixed', [GeneratorExit()])\ntry:\n    raise mixed\nexcept Exception:\n    print('wrong')\nexcept BaseExceptionGroup as error:\n    print(error is mixed, isinstance(error.exceptions[0], GeneratorExit))\n",
+      "stdout": "readonly attribute\nreadonly attribute\n('decoupled',) selected True selected (1 sub-exception)\nTrue ['keep note'] True\nTrue True\n"
     }
   ]
 }
