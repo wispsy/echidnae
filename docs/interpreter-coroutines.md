@@ -91,6 +91,12 @@ The generator releases its frame reference at close. `__name__` and
 `__qualname__` accept strings, including string subclasses, and preserve their
 identity. Native type descriptor reflection is outside this instance contract.
 
+Native coroutine instances expose `cr_code`, `cr_running`, `cr_suspended`,
+`cr_await` and the default `cr_origin` of `None`, plus writable names. The
+await field preserves the source delegate through nested eager comprehensions
+and preserves the original wrapper for nested default-bearing `anext` calls.
+Coroutine frame reflection and origin tracking remain separately scoped.
+
 The two-argument `anext(iterator, default)` calls `__anext__` immediately.
 Awaiting its wrapper drives an owned native coroutine and returns the same
 default object on `StopAsyncIteration`. Normal results and other exceptions
