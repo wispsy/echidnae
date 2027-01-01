@@ -1,6 +1,6 @@
 import {ARITHMETIC_SLOTS, NATIVE_PROTOCOL_KEYS, ORDERING_SLOTS} from "./class-policy.mjs";
 import {verifyFunctions} from "./function-bytecode.mjs";
-import {GeneratorValue, CoroutineValue, AnextAwaitableValue, SuspendedFunctionValue, FrameValue, FrameLocalsValue, Cell, Environment, environmentCell, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_GROUP_TYPES, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
+import {GeneratorValue, CoroutineValue, AnextAwaitableValue, SuspendedFunctionValue, FrameValue, FrameLocalsValue, Cell, Environment, environmentCell, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_GROUP_TYPES, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, ProtocolIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
 import {ClassRuntime, CONTAINER_METHODS, CONTAINER_METHOD_NAMES} from "./class-values.mjs";
 import {ValueRuntime, valueLayout, IteratorValue, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, GENERIC_ALIAS_ORIGINS, TEMPLATE_TYPE_NAMES, diagnosticStringRepr, syntaxLocationSuffix} from "./values.mjs";
 import {MemoryArena} from "./memory.mjs";
@@ -179,6 +179,18 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     return value;
   };
   const python = (name, message, args = null, codec = null, attribute = null, syntax = false) => { throw new Raised(exception(name, message, args, codec, attribute, syntax)); };
+  const raiseInvalidAsyncForAwait = (awaitable, cause, synthetic) => {
+    state.temporaries.push(awaitable, cause);
+    const error = exception("TypeError", "'async for' received an invalid object from __anext__: " + classes.typeOf(awaitable).name);
+    state.temporaries.push(error);
+    if (synthetic) mutate(cause, () => { cause.context = error.context; return () => { cause.context = null; }; });
+    mutate(error, () => {
+      const previous = error.context;
+      error.cause = error.context = cause; error.suppressContext = true;
+      return () => { delete error.cause; error.context = previous; delete error.suppressContext; };
+    });
+    throw new Raised(error);
+  };
   const nameError = (message, key) => {
     const error = exception("NameError", message); state.temporaries.push(error);
     const name = values.namespaceName(key);
@@ -647,11 +659,11 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     settle({kind: "normal", value: null});
     return null;
   };
-  const {dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, matchSequence, matchMappingShape, matchMapping, matchClass, resolveClassBases, prepareClass, splitStar, mergeStar, importStatement} = operationRuntime({state, memory, values, classes,
+  const {dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, matchSequence, matchMappingShape, matchMapping, matchClass, resolveClassBases, prepareClass, splitStar, mergeStar, anextAwaitStep, innermostAnext, importStatement} = operationRuntime({state, memory, values, classes,
     moduleContext, maxDepth, allocate, mutate, python, nameError, addTrace, registryException, hard, charge, enter, bind, block, store, onOutput,
     setCell, load, loadName, builtinLookup, reflectFrame, generatorFrame, visibleFrame, classNamespace, classFallback, classModule, beginClass, enterClass, classQualification, classFirstline, classEnd, handlerType, raiseException, settle: signal => settle(signal), resumeGenerator: (...args) => resumeGenerator(...args), yieldGenerator: value => yieldGenerator(value),
     delegateResult: (...args) => delegateResult(...args), injectDelegateThrow: value => injectDelegateThrow(value), withResult,
-    awaitForItem: (value, site) => startAwait(value, site, "async-for-item"), starPartitioned, starMerged, exceptionTraceback});
+    awaitForItem: (value, site) => startAwait(value, site, "async-for-item"), raiseInvalidAsyncForAwait, starPartitioned, starMerged, exceptionTraceback});
   const leaveGenerator = (frame, status) => {
     const generator = frame.generator, completion = frame.completion;
     state.temporaries.push(generator, ...completionRoots(completion));
@@ -675,7 +687,8 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     dispatch(deliver(value, completion, site));
   };
   const delegateMethod = (iterator, name) => {
-    if (iterator instanceof GeneratorValue) return {kind: "value", value: allocate(ValueMethod, iterator, name)};
+    if (iterator instanceof GeneratorValue || iterator instanceof AnextAwaitableValue)
+      return {kind: "value", value: allocate(ValueMethod, iterator, name)};
     if (userProtocol(iterator)) return classes.read(iterator, name);
     python("AttributeError", "Delegate has no attribute '" + name + "'");
   };
@@ -715,8 +728,13 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       value : allocate(ExceptionValue, "GeneratorExit", [], "");
     const finish = continuation(mode === "close" ? "delegate-close" : "delegate-next",
       {receiver: frame.generator, defaulted: task.defaulted});
+    if (task.defaulted && task.iterator === null) {
+      dispatch(anextAwaitStep(task.defaulted.awaitable, mode, value, site, finish));
+      return;
+    }
     if (task.iterator instanceof CoroutineValue) {
-      resumeGenerator(task.iterator, mode, mode === "close" ? null : value, site, finish);
+      const pending = resumeGenerator(task.iterator, mode, mode === "close" ? null : value, site, finish);
+      if (pending) dispatch(pending);
       return;
     }
     if (mode === "send" && value === null) { dispatch(unaryTask("next", task.iterator, site, finish)); return; }
@@ -734,14 +752,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
   };
   const delegateResult = (kind, value, site) => {
     const frame = state.frames.at(-1), task = frame.tasks.at(-1);
-    if (kind === "delegate-await") {
-      if (value instanceof CoroutineValue) python("TypeError", "__await__() returned a coroutine");
-      if (!values.isIterator(value) && !(value instanceof LazyIteratorValue) &&
-          !(userProtocol(value) && classes.hasSlot(classes.checkingType(value), "__next__"))) {
-        python("TypeError", "__await__() returned non-iterator of type '" + classes.typeOf(value).name + "'");
-      }
-    }
-    if (kind === "delegate-iter" || kind === "delegate-await") { task.iterator = value; delegateAdvance("send", null); }
+    if (kind === "delegate-iter") { task.iterator = value; delegateAdvance("send", null); }
     else if (kind === "delegate-next") yieldGenerator(value);
     else if (kind === "delegate-close") injectDelegateThrow(task.closing);
     else {
@@ -753,34 +764,23 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
   };
   const startAwait = (value, site, after = null) => {
     const frame = state.frames.at(-1);
-    let defaulted;
-    while (value instanceof AnextAwaitableValue) {
-      charge(1);
-      defaulted = value;
-      value = value.awaitable;
-    }
+    const defaulted = value instanceof AnextAwaitableValue ? innermostAnext(value) : null;
+    if (defaulted !== null) value = defaulted.awaitable;
     frame.tasks.push({type: "delegate", iterator: null, site, after, defaulted});
     if (value instanceof CoroutineValue) {
       delegateResult("delegate-iter", value, site);
       return;
     }
+    if (defaulted) {
+      delegateAdvance("send", null);
+      return;
+    }
     const plan = userProtocol(value) ? classes.special(value, "__await__") : null;
-    if (defaulted && plan)
-      hard("UNSUPPORTED", "UnsupportedOperationError", "A default-bearing anext with a custom awaitable requires owned iterator reacquisition.");
     if (!plan) {
       const type = classes.typeOf(value).name;
       if (after === "async-for-item") {
         const cause = allocate(ExceptionValue, "TypeError", null, "'" + type + "' object can't be awaited");
-        state.temporaries.push(cause);
-        const error = exception("TypeError", "'async for' received an invalid object from __anext__: " + type);
-        state.temporaries.push(error);
-        mutate(cause, () => { cause.context = error.context; return () => { cause.context = null; }; });
-        mutate(error, () => {
-          const previous = error.context;
-          error.cause = error.context = cause; error.suppressContext = true;
-          return () => { delete error.cause; error.context = previous; delete error.suppressContext; };
-        });
-        throw new Raised(error);
+        raiseInvalidAsyncForAwait(value, cause, true);
       }
       if (after) {
         const method = after === "with-entered" ? "__aenter__" : "__aexit__";
@@ -788,7 +788,8 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       }
       python("TypeError", "'" + type + "' object can't be awaited");
     }
-    const finish = continuation("delegate-await", {receiver: frame.generator});
+    const finish = continuation("delegate-await", {receiver: frame.generator,
+      asyncForValue: after === "async-for-item" ? value : undefined});
     if (plan.kind === "value") call(plan.value, [], [], [], site, finish);
     else call(plan.callable, plan.args, [], [], site,
       continuation("invoke", {args: [], keywords: [], keywordValues: [], after: finish, depth: 0}));
@@ -796,8 +797,6 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
   const resumeGenerator = (generator, mode, value, site, completion, directThrow = false) => {
     const classThrow = mode === "throw" && (value instanceof ClassValue || nativeExceptionGroupClass(value)) && exceptionClass(value);
     const delegatedClassThrow = classThrow && generator.status === "suspended" && generator.frame.tasks.at(-1).type === "delegate";
-    if (delegatedClassThrow && generator instanceof CoroutineValue)
-      hard("UNSUPPORTED", "UnsupportedOperationError", "Delegated coroutine throw of a user exception class remains under #34");
     if (classThrow && !delegatedClassThrow) {
       return callTask(value, [], [], [], site, continuation("generator-throw-normalize", {
         receiver: generator, type: value, after: completion,
@@ -942,7 +941,8 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
             task.owned = true; task.phase = "body"; task.iterator = signal.value;
             dispatch(unaryTask("next", task.iterator, task.site, continuation("for-next"))); return;
           }
-          if (task.phase === "iterable" && (signal.value instanceof GeneratorValue || userProtocol(signal.value) || signal.value instanceof ProtocolIteratorValue)) {
+          if (task.phase === "iterable" && (signal.value instanceof GeneratorValue || signal.value instanceof AnextAwaitableValue ||
+              userProtocol(signal.value) || signal.value instanceof ProtocolIteratorValue)) {
             task.owned = true; task.phase = "acquire";
             dispatch(unaryTask("iter", signal.value, task.site, continuation("for-iter"))); return;
           }
