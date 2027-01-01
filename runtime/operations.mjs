@@ -419,6 +419,7 @@ export function completion(kind, fields = {}) {
       depthCheck(record.depth);
       if (record.parts.length !== 3) throw new TypeError("Invalid bytearray slice.");
       break;
+    case "bytearray-delete-index": record = {kind, receiver: fields.receiver, keyType: fields.keyType, after}; break;
     case "bytearray-extend": record = {kind, receiver: fields.receiver, after}; break;
     case "bytearray-insert-index":
       record = {kind, receiver: fields.receiver, item: fields.item, depth: fields.depth, after}; depthCheck(record.depth); break;
@@ -644,7 +645,7 @@ function visit(record) {
     case "math-bound-slot": case "math-real-result": case "random-index": return completionRoots(record.after);
     case "bytearray-index": return [record.receiver, record.index, ...completionRoots(record.after)];
     case "bytearray-slice-source": return [record.receiver, ...record.parts, ...completionRoots(record.after)];
-    case "bytearray-extend": return [record.receiver, ...completionRoots(record.after)];
+    case "bytearray-delete-index": case "bytearray-extend": return [record.receiver, ...completionRoots(record.after)];
     case "bytearray-insert-index": return [record.receiver, record.item, ...completionRoots(record.after)];
     case "property-diagnostic": return [record.receiver, record.target, record.name, record.qualification, record.renderedName, ...completionRoots(record.after)];
     case "abstract-lookup": case "abstract-truth":

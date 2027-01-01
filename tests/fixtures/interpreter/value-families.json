@@ -1081,14 +1081,14 @@
       "stdout": "True\n"
     },
     {
-      "id": "future-bytearray-delete",
-      "stage": "Future",
-      "source": "a=bytearray(b\"ab\"); del a[0]\n",
+      "id": "bytearray-delete-basic",
+      "stage": "V2",
+      "source": "a=bytearray(b\"ab\"); del a[0]; print(a)\n",
       "profiles": [
         "core-source/1",
         "classes-source/1"
       ],
-      "stdout": ""
+      "stdout": "bytearray(b'b')\n"
     },
     {
       "id": "view-owner-lifetime",

@@ -20,7 +20,7 @@ export class Raised { constructor(value) { this.value = value; } }
 const NATIVE_COMPARISONS = Object.freeze({__eq__: "equal", __ne__: "not-equal",
   ...Object.fromEntries(Object.entries(ORDERING_SLOTS).map(([op, slots]) => [slots[0], op]))});
 const MATCH_SELF_TYPES = new Set(["bool", "bytearray", "bytes", "dict", "float", "frozenset", "int", "list", "set", "str", "tuple"]);
-const EXACT_INDEX_COMPLETIONS = new Set(["coroutine-origin-depth", "traceback-constructor", "random-index", "bytearray-index", "bytearray-insert-index"]);
+const EXACT_INDEX_COMPLETIONS = new Set(["coroutine-origin-depth", "traceback-constructor", "random-index", "bytearray-index", "bytearray-insert-index", "bytearray-delete-index"]);
 const exactIndexError = completion => completion?.kind === "text-affix-bound" ||
   EXACT_INDEX_COMPLETIONS.has(completion?.kind) || completion?.kind === "consume-byte" &&
   ["bytearray-extend", "bytearray-slice-source"].includes(completion.after?.kind);
@@ -3057,6 +3057,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return cIndexTask(completion.item, site, continuation("bytearray-index",
         {receiver: completion.receiver, name: "insert", index: value, after: completion.after}), completion.depth);
     }
+    if (completion?.kind === "bytearray-delete-index")
+      return valueTask(values.deleteByte(completion.receiver, value, completion.keyType), site, completion.after);
     if (completion?.kind === "bytearray-slice-source")
       return sliceTask(completion.receiver, completion.parts, site, completion.after, completion.depth, "set", value);
     if (completion?.kind === "bytearray-extend")
@@ -4479,6 +4481,13 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               continuation("invoke", {args, keywords: [], keywordValues: [], after: finish, depth}), depth);
           } else if (values.isSlice(key) && (operation === "get" ? values.isSequence(receiver) : values.isList(receiver) || values.isView(receiver) || values.isBinary(receiver))) {
             task = sliceTask(receiver, [key.start, key.stop, key.step], site, completion, depth, operation, item);
+          } else if (operation === "delete" && values.isBinary(receiver) && userProtocol(key)) {
+            if (!receiver.mutable) python("TypeError", "'bytes' object does not support item deletion");
+            const type = classes.typeOf(key);
+            if (typeof classes.payload(key) !== "bigint" && !classes.hasSlot(type, "__index__"))
+              python("TypeError", "bytearray indices must be integers or slices, not " + type.name);
+            task = unaryTask("index", key, site,
+              continuation("bytearray-delete-index", {receiver, keyType: type.name, after: completion}), depth);
           } else if (userProtocol(key) && values.isSequence(receiver)) {
             task = unaryTask("index", key, site, continuation("index-key", {receiver, key, after: completion, depth, operation, item}), depth);
           } else if (operation === "set" && (values.isBinary(receiver) && receiver.mutable || values.isView(receiver) && !receiver.readonly) && userProtocol(item)) {
