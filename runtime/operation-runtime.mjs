@@ -65,8 +65,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     unaryTask("async-for-await-failure", cause, site, continuation("async-for-await-failure", {awaitable, synthetic}));
   const driveAsyncGenerator = (step, mode, value, site, after) => {
     const generator = step.generator, directClose = mode === "close", fresh = step.status === "created";
-    if (directClose && step.status !== "running") { step.status = "closed"; return valueTask(null, site, after); }
-    if (step.status === "closed") python("RuntimeError", "cannot reuse already awaited " + (step.closing ? "aclose()/athrow()" : "__anext__()/asend()"));
+    if (step.status === "closed") {
+      if (directClose) return valueTask(null, site, after);
+      python("RuntimeError", "cannot reuse already awaited " + (step.closing ? "aclose()/athrow()" : "__anext__()/asend()"));
+    }
     if (fresh && generator.runningAsync) {
       step.status = "closed";
       python("RuntimeError", (step.closing ? "aclose" : "anext") + "(): asynchronous generator is already running");
@@ -74,8 +76,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (generator.status === "running") python("ValueError", "async generator already executing");
     if (generator.status === "closed") {
       step.status = "closed";
+      if (directClose) return valueTask(null, site, after);
       python(step.closing ? "StopIteration" : "StopAsyncIteration", "", []);
     }
+    if (fresh && mode === "send" && value === null) value = step.initialValue;
     if (value !== null && fresh && step.closing) python("RuntimeError", "can't send non-None value to a just-started coroutine");
     if (value !== null && generator.status === "created") {
       step.status = "closed";
@@ -5790,8 +5794,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           if (callable instanceof ValueMethod && callable.receiver instanceof AsyncGeneratorValue) {
             const {name, receiver} = callable;
-            if (args.length || keywords.length) python("TypeError", "async_generator." + name + "() takes no arguments");
-            task = deliver(name === "__aiter__" ? receiver : allocate(AsyncGeneratorAwaitableValue, receiver, name === "aclose"), completion, site);
+            if (keywords.length) python("TypeError", "async_generator." + name + "() takes no keyword arguments");
+            if (name === "asend" && args.length !== 1)
+              python("TypeError", "async_generator.asend() takes exactly one argument (" + args.length + " given)");
+            if (name !== "asend" && args.length)
+              python("TypeError", name === "aclose" ? "async_generator.aclose() takes no arguments (" + args.length + " given)" : "expected 0 arguments, got " + args.length);
+            task = deliver(name === "__aiter__" ? receiver : allocate(AsyncGeneratorAwaitableValue, receiver, name === "aclose", args[0] ?? null), completion, site);
             continue;
           }
           if (callable instanceof ValueMethod && callable.receiver instanceof AsyncGeneratorAwaitableValue) {

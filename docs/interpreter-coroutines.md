@@ -69,8 +69,12 @@ and `__anext__()` creates a one-use awaitable for the next item. Ordinary
 `await` inside the generator can suspend that step before an item is yielded.
 The generator rejects a second running step. Exhaustion raises
 `StopAsyncIteration` from next, including through `anext` and `async for`.
-Explicit `aclose()` drives `finally` suites and can await their cleanup.
-`asend`, `athrow`, throw into the step awaitable, async generator reflection
+`asend(value)` creates a one-use awaitable that supplies a value to the
+suspended yield expression. An explicit non-None first send to the awaitable
+overrides the captured value. `aclose()` drives `finally` suites and can await
+their cleanup. Direct `close()` on a next or send awaitable also closes its
+generator, including before the step first runs. `athrow`, throw into the step
+awaitable, async generator reflection
 and abandonment finalization have separate acceptance.
 
 The two-argument `anext(iterator, default)` calls `__anext__` immediately.

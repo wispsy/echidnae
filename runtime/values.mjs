@@ -2713,7 +2713,7 @@ const vmLayouts = new Map([
   [IteratorValue.prototype, value => value.dictionaryKind !== undefined ? {bytes: value.owner === undefined ? 96 : 104,
     children: value.value === null ? [] : value.owner === undefined ? [value.value] : [value.value, value.owner]} : value.value?.namespace ? {bytes: 80, children: [value.value]} : value.value instanceof RangeValue ? {bytes: 80, children: [value.value, value.index]} : {bytes: 64, children: [value.value]}],
   [AnextAwaitableValue.prototype, value => ({bytes: 48, children: [value.awaitable, value.fallback]})],
-  [AsyncGeneratorAwaitableValue.prototype, value => ({bytes: 48, children: [value.generator]})],
+  [AsyncGeneratorAwaitableValue.prototype, value => ({bytes: 56, children: [value.generator, value.initialValue]})],
   [SuspendedFunctionValue.prototype, value => ({bytes: 152 + 8 * ([value.reflector, value.identityName, value.identityQualname].filter(item => item != null).length) + 48 * (value.frame?.tasks.length ?? 0) + 32 * (value.frame?.locals.size ?? value.bindings.size) + 8 * (value.frame?.tasks.reduce((sum, task) => sum + (task.stack?.length ?? 0), 0) ?? 0), children: generatorRoots(value)})],
   [FrameValue.prototype, value => ({bytes: 128 + 8 * (value.locals.size + value.closure.size + (value.keys === null ? 0 : 1) + (value.extras === null ? 0 : 1)) + (value.nameKeys === null ? 0 : 8 + [...value.nameKeys.keys()].reduce((sum, name) => sum + 32 + 2 * name.length, 0)),
     children: [value.pool, value.callable, value.back, ...value.locals.values(), ...value.closure.values(), value.keys, value.extras, ...(value.nameKeys?.values() ?? []), ...(value.raw.namespaceEnvironment ? [value.raw.namespaceEnvironment] : [])]})],
