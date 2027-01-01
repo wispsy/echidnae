@@ -1732,6 +1732,48 @@
       "stage": "V1",
       "source": "def source(items):\n    for item in items:\n        yield item\n    raise AssertionError('iterator consumed after answer')\nprint(frozenset([1, 2]).issubset(source([0, 1, 1, 2])))\nprint({1, 2}.issuperset(source([1, 2, 9])))\nprint({1, 2}.issubset([2, 2]))\n",
       "stdout": "True\nFalse\nFalse\n"
+    },
+    {
+      "id": "set-intersection-basic",
+      "stage": "V1",
+      "source": "s = {1, 2, 3}\nprint(sorted(s.intersection([2, 3, 4], {3, 4, 5})), sorted(s), sorted(frozenset(s).intersection(range(2))))\n",
+      "stdout": "[3] [1, 2, 3] [1]\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "set-intersection-update-basic",
+      "stage": "V1",
+      "source": "s = {1, 2, 3}\na = s\nprint(s.intersection_update((2, 3), {3, 4}), a is s, sorted(a))\n",
+      "stdout": "None True [3]\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "set-intersection-native-and-staged-failure",
+      "stage": "V1",
+      "source": "s = set(range(45))\nf = frozenset(range(35, 75))\nprint(len(s.intersection(f)), len(f.intersection(s)), f.intersection() is f)\ndata = {1, 2}\nalias = data\nbefore = iter(data)\ndata.intersection_update([1, 2], data)\nprint(sorted(before), sorted(alias))\ntry:\n    data.intersection_update([1], [2, []])\nexcept TypeError as error:\n    print(str(error), sorted(data))\nbefore = iter(data)\ndata.intersection_update([2])\nprint(data is alias, sorted(alias))\ntry:\n    next(before)\nexcept RuntimeError as error:\n    print(str(error))\ndata.update([3, 4])\nprint(sorted(data))\n",
+      "stdout": "10 10 False\n[1, 2] [1, 2]\nunhashable type: 'list' [1, 2]\nTrue [2]\nSet changed size during iteration\n[2, 3, 4]\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "set-intersection-equal-key-representatives",
+      "stage": "V1",
+      "source": "events = []\nclass Key:\n    def __init__(self, name):\n        self.name = name\n    def __hash__(self):\n        events.append('hash')\n        return 50\n    def __eq__(self, other):\n        if isinstance(other, Key):\n            events.append(self.name + other.name)\n            return True\n        return False\nclass Child(set):\n    def __iter__(self):\n        raise AssertionError('native input should supply stored keys')\nfirst = Key('a')\nsecond = Key('b')\nleft = {first}\nright = Child([second])\nevents.clear()\nprint(next(iter(left.intersection(right))) is second, events)\nevents.clear()\nprint(next(iter(left.intersection([second]))) is second, events)\nevents.clear()\nprint(next(iter(left.intersection(right.union([3])))) is first, events)\nevents.clear()\nset.intersection_update(left, [second])\nprint(next(iter(left)) is second, events)\n",
+      "stdout": "True ['ab']\nTrue ['hash', 'ab']\nTrue ['ba']\nTrue ['hash', 'ab']\n"
+    },
+    {
+      "id": "set-intersection-installed-report",
+      "stage": "V1",
+      "source": "target = {1, 2}\ndef source():\n    target.add(3)\n    yield 3\n    yield 2\nresult = target.intersection(source())\nprint(sorted(target), sorted(result))\nfrozen = frozenset([2, 3])\nresult = frozen.intersection(source(), (3, 4))\nprint(type(result).__name__, sorted(result))\nprint(target.intersection_update(source(), [3]), sorted(target))\n",
+      "stdout": "[1, 2, 3] [2, 3]\nfrozenset [3]\nNone [3]\n"
     }
   ]
 }

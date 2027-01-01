@@ -46,7 +46,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   const userProtocol = value => classes.protocolObject(value);
   const viewSliceBound = record => record?.kind === "slice-index" &&
     record.operation === "set" && values.isView(record.receiver);
-  const setSourceAcquisition = record => ["set-scan-iter", "set-subset-iter"].includes(record?.kind) ||
+  const setSourceAcquisition = record => ["set-scan-iter", "set-match-iter"].includes(record?.kind) ||
     record?.kind === "consume-iter" && record.after?.kind === "set-update-source";
   const mathSlotCall = (callable, site, after, depth) => {
     if (!classes.callable(callable))
@@ -2058,8 +2058,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (current.kind === "next-default") return valueTask(current.default, site, current.after);
       if (current.kind === "for-next") return valueTask(null, site, continuation("for-exhausted"));
       if (current.kind === "set-scan-next") return valueTask(true, site, current.after);
-      if (current.kind === "set-subset-next")
-        return valueTask(current.matches.entries.length === current.receiver.entries.length, site, current.after);
+      if (current.kind === "set-match-next") return setMatchFinish(current, site);
       if (current.kind === "search-next") return valueTask(false, site, current.after);
       if (current.kind === "view-set-next") return valueTask(current.result, site, current.after);
       if (current.kind === "view-intersection-next") return valueTask(current.result, site, current.after);
@@ -3044,22 +3043,26 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (completion?.kind === "set-update-source") return setUpdateSources(value, completion.parts, completion.position, site, completion.after, completion.depth);
     if (completion?.kind === "set-key-hash")
       return dictionaryTask(completion.receiver, completion.key, site, completion.after, completion.depth, completion.operation, null, value);
-    if (completion?.kind === "set-subset-iter") {
+    if (completion?.kind === "set-match-iter") {
       state.temporaries.push(value);
-      return setSubsetNext({...completion, iterator: value, matches: values.dict([])}, site);
+      return setMatchNext({...completion, iterator: value, matches: values.dict([])}, site);
     }
-    if (completion?.kind === "set-subset-next") return unaryTask("hash", value, site,
-      continuation("set-subset-hash", {...completion, key: value}), completion.depth);
-    if (completion?.kind === "set-subset-hash")
+    if (completion?.kind === "set-match-next") return unaryTask("hash", value, site,
+      continuation("set-match-hash", {...completion, key: value}), completion.depth);
+    if (completion?.kind === "set-match-hash")
       return dictionaryTask(completion.receiver, completion.key, site,
-        continuation("set-subset-probed", {...completion, hash: value}), completion.depth, "contains", null, value);
-    if (completion?.kind === "set-subset-probed")
+        continuation("set-match-probed", {...completion, hash: value}), completion.depth, "contains", null, value);
+    if (completion?.kind === "set-match-probed")
       return value ? dictionaryTask(completion.matches, completion.key, site,
-        continuation("set-subset-stored", {...completion, key: null, hash: null}), completion.depth, "set", null, completion.hash) :
-        setSubsetNext(completion, site);
-    if (completion?.kind === "set-subset-stored")
+        continuation("set-match-stored", {...completion, key: null, hash: null}), completion.depth, "set", null, completion.hash) :
+        setMatchNext(completion, site);
+    if (completion?.kind === "set-match-stored")
       return completion.matches.entries.length === completion.receiver.entries.length ?
-        valueTask(true, site, completion.after) : setSubsetNext(completion, site);
+        setMatchFinish(completion, site) : setMatchNext(completion, site);
+    if (completion?.kind === "set-intersection-source")
+      return intersectSetSources(value, completion.parts, completion.position, site, completion.after, completion.depth);
+    if (completion?.kind === "set-intersection-commit")
+      return valueTask(values.replaceSetContents(completion.receiver, value), site, completion.after);
     if (completion?.kind === "set-scan-iter") return setScanNext({...completion, iterator: value}, site);
     if (completion?.kind === "set-scan-next")
       return unaryTask("hash", value, site, continuation("set-key-hash", {
@@ -3656,7 +3659,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const native = containment ? classes.payload(other) : other;
     if (!values.isSet(native)) {
       const record = {receiver: receiver.storage, source: other, expected: containment, depth, after};
-      return unaryTask("iter", other, site, continuation(subset ? "set-subset-iter" : "set-scan-iter", record), depth);
+      return unaryTask("iter", other, site, continuation(subset ? "set-match-iter" : "set-scan-iter", record), depth);
     }
     const left = receiver.storage, right = native.storage;
     const scanLeft = subset || !containment && left.entries.length < right.entries.length;
@@ -3666,9 +3669,52 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (fast !== null) return valueTask(fast, site, after);
     return setScanNext({receiver: target, storage, position: 0, size: storage.entries.length, expected: containment, depth, after}, site);
   };
-  const setSubsetNext = (record, site) => {
+  const namedSetIntersection = (name, receiver, sources, keywords, site, after, depth) => {
+    const update = name === "intersection_update";
+    if (keywords.length) python("TypeError", values.typeName(receiver) + "." + name + "() takes no keyword arguments");
+    if (!sources.length) {
+      if (update) return valueTask(null, site, after);
+      const copy = values.copySet(receiver, false);
+      return valueTask(receiver.frozen ? values.newSet(true, copy.storage) : copy, site, after);
+    }
+    const finish = update ? continuation("set-intersection-commit", {receiver, after}) : after;
+    return intersectSetSources(receiver, sources, 0, site, finish, depth);
+  };
+  const intersectSetSources = (receiver, parts, position, site, after, depth) => {
+    if (position === parts.length) return valueTask(receiver, site, after);
+    state.temporaries.push(receiver, ...parts);
+    const source = parts[position], native = classes.payload(source);
+    const next = continuation("set-intersection-source", {parts, position: position + 1, depth, after});
+    if (!values.isSet(native)) return unaryTask("iter", source, site, continuation("set-match-iter",
+      {receiver: receiver.storage, source, frozen: receiver.frozen, depth, after: next}), depth);
+    if (receiver === native) {
+      const copy = values.copySet(receiver, false);
+      return valueTask(receiver.frozen ? values.newSet(true, copy.storage) : copy, site, next);
+    }
+    const left = receiver.storage, right = native.storage;
+    const fast = values.combineExactViews(left, right, false, "bit-and");
+    if (fast !== null) return valueTask(receiver.frozen ? values.newSet(true, fast.storage) : fast, site, next);
+    const [storage, target] = left.entries.length < right.entries.length ? [left, right] : [right, left];
+    return setMatchNext({receiver: target, storage, position: 0, size: storage.entries.length, matches: values.dict([]),
+      frozen: receiver.frozen, depth, after: next}, site);
+  };
+  const setMatchFinish = (record, site) => {
+    const {receiver, matches, frozen, after} = record;
+    const value = frozen === null ? matches.entries.length === receiver.entries.length : values.newSet(frozen, matches);
+    return valueTask(value, site, after);
+  };
+  const setMatchNext = (record, site) => {
+    const {receiver, storage, position, size, depth, after} = record;
+    if (storage) {
+      if (storage.entries.length !== size) python("RuntimeError", "Set changed size during iteration");
+      const entry = storage.entries[values.dictionaryPosition(storage, position)];
+      if (!entry) return setMatchFinish(record, site);
+      const hash = values.dictionaryEntryHash(entry);
+      const next = continuation("set-match-probed", {...record, position: entry.position + 1, key: entry.key, hash});
+      return dictionaryTask(receiver, entry.key, site, next, depth, "contains", null, hash);
+    }
     const task = unaryTask("next", record.iterator, site,
-      continuation("set-subset-next", {...record, key: null, hash: null}), record.depth);
+      continuation("set-match-next", {...record, key: null, hash: null}), record.depth);
     state.temporaries = operationRoots(task);
     return task;
   };
@@ -5100,6 +5146,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           if (["set", "frozenset"].includes(nativeOwner) && ["isdisjoint", "issuperset", "issubset"].includes(nativeName)) {
             task = namedSetScan(nativeName, args[0], args.slice(1), keywords, site, completion, depth); continue;
           }
+          if (["set", "frozenset"].includes(nativeOwner) && nativeName === "intersection" ||
+              nativeOwner === "set" && nativeName === "intersection_update") {
+            task = namedSetIntersection(nativeName, classes.payload(args[0]), args.slice(1), keywords, site, completion, depth); continue;
+          }
           if (nativeOwner === "set" && ["update", "union"].includes(nativeName) || nativeOwner === "frozenset" && nativeName === "union") {
             task = namedSetMerge(nativeName, classes.payload(args[0]), args.slice(1), keywords, site, completion, depth); continue;
           }
@@ -6455,6 +6505,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             const receiver = callable.receiver, name = callable.name;
             if (["isdisjoint", "issuperset", "issubset"].includes(name)) {
               task = namedSetScan(name, receiver, args, keywords, site, completion, depth); continue;
+            }
+            if (["intersection", "intersection_update"].includes(name)) {
+              task = namedSetIntersection(name, receiver, args, keywords, site, completion, depth); continue;
             }
             if (["update", "union"].includes(name)) {
               task = namedSetMerge(name, receiver, args, keywords, site, completion, depth); continue;
