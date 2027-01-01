@@ -30,6 +30,12 @@ sends resume an owned await iterator. A completed coroutine cannot resume.
 with `--target node` or `--target browser`, each with `--parked` for forced
 collection at execution boundaries.
 
+Each native coroutine `__await__()` call creates a distinct iterator over the
+same coroutine. It supports `next`, `send`, single-exception `throw`, and
+`close`, and can be returned by a custom `__await__` or driven with `yield from`.
+The wrapper implements the iterator protocol. The underlying coroutine owns
+completion and reuse across all its wrappers.
+
 Owned async iterators can drive an `async for` loop through type-level
 `__aiter__` and `__anext__` lookup. The driver awaits each next result and
 ends the loop normally when that operation raises `StopAsyncIteration`.
@@ -44,6 +50,59 @@ checks cover one positional argument to `aiter` and `anext`. The former checks
 the result of `__aiter__`. The latter returns the `__anext__` result intact, so
 an owned coroutine remains pending until the caller advances it.
 
+List, set and dictionary comprehensions inside an async function may await in
+their elements, filters and iterables. The first iterable is evaluated in the
+enclosing scope. Subsequent clauses and nested comprehensions preserve their
+own iteration bindings and suspend on the same owned execution path. The
+reference cases cover evaluation order, retained results, closing a suspended
+await and the source coroutine's traceback and exception handlers. Eager
+displays also accept `async for` clauses mixed with ordinary clauses. The first
+iterator is acquired before entering the comprehension's iteration bindings.
+Async clauses share the async-for protocol, including awaiting next results,
+unpacking the target and ending on `StopAsyncIteration` from the next operation.
+Generator expressions with `async for` clauses produce owned async generators.
+The first iterator is acquired immediately and the body executes on the first
+next operation. Await inside the body of a generator expression in an async
+function also produces an async generator. When the only await is in the
+first iterable, the expression produces a synchronous generator after that
+iterable resolves. A nested eager async comprehension can make the enclosing
+generator expression async. Explicit await in a generator expression parsed
+outside an async function remains a source boundary.
+
+An `async def` body containing `yield` creates an async generator. Its call
+binds arguments without entering the body. `__aiter__()` returns the generator,
+and `__anext__()` creates a one-use awaitable for the next item. Ordinary
+`await` inside the generator can suspend that step before an item is yielded.
+The generator rejects a second running step. Exhaustion raises
+`StopAsyncIteration` from next, including through `anext` and `async for`.
+`asend(value)` creates a one-use awaitable that supplies a value to the
+suspended yield expression. An explicit non-None first send to the awaitable
+overrides the captured value. `aclose()` drives `finally` suites and can await
+their cleanup. Direct `close()` on a next or send awaitable also closes its
+generator, including before the step first runs. The single-exception
+`athrow(error)` accepts an exception instance or class. User exception
+constructors run as owned calls, and constructor failures enter the
+generator's exception handler. If that handler first suspends on await, later
+sends to the athrow awaitable follow the reference continuation and exhaustion
+behavior. Single-exception `throw(error)` on a step can forward through its
+pending await or inject from an enclosing coroutine. Legacy throw arities,
+malformed pending throw operands and abandonment finalization have separate
+acceptance.
+
+An async generator instance exposes `ag_running`, `ag_suspended`, `ag_await`,
+`ag_frame` and `ag_code` from the owned execution. Native coroutine and
+generator await delegates retain their identity while parked. A frame viewed
+before execution keeps its identity and locals through suspension and close.
+The generator releases its frame reference at close. `__name__` and
+`__qualname__` accept strings, including string subclasses, and preserve their
+identity. Native type descriptor reflection is outside this instance contract.
+
+Native coroutine instances expose `cr_code`, `cr_running`, `cr_suspended`,
+`cr_await` and the default `cr_origin` of `None`, plus writable names. The
+await field preserves the source delegate through nested eager comprehensions
+and preserves the original wrapper for nested default-bearing `anext` calls.
+Coroutine frame reflection and origin tracking remain separately scoped.
+
 The two-argument `anext(iterator, default)` calls `__anext__` immediately.
 Awaiting its wrapper drives an owned native coroutine and returns the same
 default object on `StopAsyncIteration`. Normal results and other exceptions
@@ -57,8 +116,7 @@ A custom default awaitable reacquires its supported iterator through
 `__await__` on each send, throw and close. Exhaustion while operating the
 iterator returns the default. Acquisition failures propagate with their
 original exception type. Generator iterators can run cleanup on abandonment
-and remain outside this slice, along with async generators and
-comprehensions and host scheduling.
+and remain outside this slice, along with host scheduling.
 
 The default wrapper exposes bound `__await__`, `__iter__`, `__next__`,
 `send`, single-exception `throw` and `close`. Its iterator is itself.

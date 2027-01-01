@@ -117,9 +117,9 @@
     },
     {
       "corpus": "tests/fixtures/interpreter/generators.json",
-      "case": "async-generator",
+      "case": "async-generator-core-boundary",
       "owner": "#34",
-      "boundary": "Async generators."
+      "boundary": "Native async generators require classes-source/1."
     },
     {
       "corpus": "tests/fixtures/interpreter/generators.json",
@@ -707,12 +707,6 @@
     },
     {
       "path": "runtime/source-parser.mjs",
-      "site": "if (this.coroutineBody) this.unsupported(\"Async generators require a separate stage.\", start);",
-      "owner": "#34",
-      "boundary": "Async generator suspension and protocol operations remain deferred."
-    },
-    {
-      "path": "runtime/source-parser.mjs",
       "site": "if (star && !this.classes) this.unsupported(\"Exception group handlers require classes-source/1.\", clause);",
       "owner": "#124",
       "boundary": "Single starred exception clauses belong to classes-source/1."
@@ -725,9 +719,9 @@
     },
     {
       "path": "runtime/source-parser.mjs",
-      "site": "if (this.at(\"async\")) this.unsupported(\"Async comprehensions require a separate stage.\");",
+      "site": "if (asynchronous && !this.classes) this.unsupported(\"Async comprehensions require classes-source/1.\", this.previous);",
       "owner": "#34",
-      "boundary": "Async syntax/protocols; mixed context forms also retain #121."
+      "boundary": "The core profile excludes async comprehension syntax."
     },
     {
       "path": "runtime/source-tokens.mjs",
@@ -1103,9 +1097,9 @@
     },
     {
       "path": "runtime/source-compiler.mjs",
-      "site": "if (!fn.coroutine) this.fail(\"Await in an implicit generator needs the async comprehension stage.\", value, \"UNSUPPORTED\");",
+      "site": "if (!fn.coroutine) this.fail(\"Await requires a coroutine source scope.\", value, \"UNSUPPORTED\");",
       "owner": "#34",
-      "boundary": "Await in generator-expression bodies needs the async comprehension stage."
+      "boundary": "Await opcode emission is limited to the owned async source scope."
     },
     {
       "path": "runtime/operation-runtime.mjs",
@@ -1142,6 +1136,30 @@
       "site": "if (receiver.points.some(point => point > 127)) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Non-ASCII str.lower requires a separate text stage.\");",
       "owner": "#116",
       "boundary": "Table rendering uses ASCII boolean text case conversion."
+    },
+    {
+      "path": "runtime/operation-runtime.mjs",
+      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Async generator athrow requires one exception argument.\");",
+      "owner": "#34",
+      "boundary": "The supported athrow form takes a single exception class or instance."
+    },
+    {
+      "path": "runtime/operation-runtime.mjs",
+      "site": "if (name === \"throw\" && args.length > 1) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Multi-argument async generator awaitable throw requires a separate stage.\");",
+      "owner": "#34",
+      "boundary": "Async generator awaitable throw accepts a single exception."
+    },
+    {
+      "path": "runtime/operation-runtime.mjs",
+      "site": "if (directThrow && step.status === \"running\") hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Throw into a pending async generator awaitable requires an exception.\");",
+      "owner": "#34",
+      "boundary": "Malformed exception operands are not forwarded into a pending async generator await delegate."
+    },
+    {
+      "path": "runtime/operation-runtime.mjs",
+      "site": "if (name === \"throw\" && args.length > 1) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Multi-argument coroutine await iterator throw requires a separate stage.\");",
+      "owner": "#34",
+      "boundary": "Coroutine await iterator throw accepts a single exception."
     }
   ],
   "native_tables": {

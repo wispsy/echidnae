@@ -161,6 +161,10 @@ class Compiler {
     };
     const visit = value => {
       this.charge(value);
+      if (node.coroutine && value.kind === "Yield") {
+        if (value.delegate) this.bindingError("Delegated yield in an async function.", value, "'yield from' inside async function");
+        scope.asyncGenerator = true;
+      }
       if (value.kind === "Declaration") {
         for (const key of value.names) {
           const global = value.declaration === "global";
@@ -407,22 +411,30 @@ class Compiler {
         Object.values(value).forEach(iterableWalrus);
       };
       node.clauses.forEach(clause => iterableWalrus(clause.iterable));
-      const forbidden = (child, defaults = false) => {
+      let coroutine = node.clauses.some(clause => clause.asynchronous);
+      const inspect = (child, inside) => {
         if (!child || typeof child !== "object") return;
+        if (inside && child.kind === "Await") coroutine = true;
         if (child.kind === "Lambda") {
           // Defaults run in the containing comprehension; only the body has
           // the lambda's independent binding scope.
           for (const group of Object.values(child.params)) for (const param of group)
-            if (param.value) forbidden(param.value, true);
+            if (param.value) inspect(param.value, inside);
           return;
         }
         if (child.kind === "Yield") this.fail("Yield and assignment expressions in comprehension defaults require a separate scope stage.", child);
         if (child.kind === "NamedExpression") {
           walrusTargets.add(child.name);
         }
-        Object.values(child).forEach(value => forbidden(value, defaults));
+        Object.values(child).forEach(value => inspect(value, inside));
       };
-      forbidden(node);
+      inspect(node.element, true);
+      inspect(node.key, true);
+      for (const [index, clause] of node.clauses.entries()) {
+        inspect(clause.iterable, index !== 0);
+        inspect(clause.target, true);
+        inspect(clause.filters, true);
+      }
       const make = (kind, fields = {}) => ({kind, span: node.span, ...fields});
       const name = key => make("Name", {name: key});
       const parameter = "@source:" + this.tempSerial++, result = "@source:" + this.tempSerial++;
@@ -434,13 +446,15 @@ class Compiler {
         const clause = node.clauses[index];
         for (const test of clause.filters.toReversed()) body = [make("If", {test, body, otherwise: []})];
         body = [make("For", {target: clause.target, iterable: index ? clause.iterable : name(parameter),
-          acquired: index === 0, body, otherwise: []})];
+          acquired: index === 0, asynchronous: clause.asynchronous, body, otherwise: []})];
       }
       if (node.form !== "generator") body = [make("Assign", {targets: [name(result)], value: make(node.form === "dict" ? "Dict" : node.form === "set" ? "Set" : "List", node.form === "dict" ? {entries: []} : {items: []})}),
         ...body, make("Return", {value: name(result)})];
       const callable = make("Lambda", {walrusTargets: [...walrusTargets], comprehensionTargets: [...comprehensionTargets], name: {list: "<listcomp>", dict: "<dictcomp>", set: "<setcomp>", generator: "<genexpr>"}[node.form],
+        ...(coroutine ? {coroutine: true} : {}),
         params: {posonly: [{name: parameter, value: null, span: node.span}], positional: [], kwonly: [], vararg: [], kwarg: []}, body});
-      return make("ComprehensionCall", {callable, iterable: node.clauses[0].iterable});
+      const call = make("ComprehensionCall", {callable, iterable: node.clauses[0].iterable, asynchronous: node.clauses[0].asynchronous});
+      return coroutine && node.form !== "generator" ? make("Await", {value: call, displaySpan: node.displaySpan}) : call;
     };
     return lower(root);
   }
@@ -734,15 +748,21 @@ class Compiler {
           if (value.spec) expr(value.spec);
           emit(value, value.spec ? "format-with-spec" : "format-value");
         }
-        else if (value.kind === "Yield") { value.value ? expr(value.value) : pushNone(value); emit(value, value.delegate ? "yield-from" : "yield"); }
+        else if (value.kind === "Yield") {
+          value.value ? expr(value.value) : pushNone(value);
+          emit(value, scope.asyncGenerator ? "async-yield" : value.delegate ? "yield-from" : "yield");
+        }
         else if (value.kind === "Await") {
-          if (!fn.coroutine) this.fail("Await in an implicit generator needs the async comprehension stage.", value, "UNSUPPORTED");
+          if (!fn.coroutine && value.displaySpan)
+            this.bindingError("Async comprehension outside async function.", value,
+              "asynchronous comprehension outside of an asynchronous function", {span: value.displaySpan});
+          if (!fn.coroutine) this.fail("Await requires a coroutine source scope.", value, "UNSUPPORTED");
           expr(value.value); emit(value, "await");
         }
         else if (value.kind === "NamedExpression") { expr(value.value); emit(value, "dup"); emit(value, "store", value.name); }
         else if (value.kind === "Lambda") makeFunction(value);
         else if (value.kind === "ComprehensionCall") {
-          makeFunction(value.callable); expr(value.iterable); emit(value, "iter");
+          makeFunction(value.callable); expr(value.iterable); emit(value, value.asynchronous ? "async-iter" : "iter");
           if (this.classes && value.callable.name !== "<genexpr>") {
             if (!this.namespaceEvents.has(scope.index)) this.namespaceEvents.set(scope.index, new Map());
             const events = this.namespaceEvents.get(scope.index);
@@ -1057,7 +1077,10 @@ class Compiler {
           expr(value.value);
           emit(value, value.key ? "dict-insert" : value.form === "set" ? "set-insert" : "list-push"); emit(value, "pop");
         }
-        else if (value.kind === "Return") { value.value ? expr(value.value) : pushNone(value); emit(value, "return"); }
+        else if (value.kind === "Return") {
+          if (scope.asyncGenerator && value.value) this.bindingError("Value returned from an async generator.", value, "'return' with value in async generator");
+          value.value ? expr(value.value) : pushNone(value); emit(value, "return");
+        }
         else if (value.kind === "Raise") {
           if (value.value) { expr(value.value); if (value.cause) expr(value.cause); emit(value, value.cause ? "raise-from" : "raise"); }
           else emit(value, "reraise");
@@ -1099,7 +1122,7 @@ class Compiler {
         }
         else if (value.kind === "While") emit(value, "while", makeBlock([value.test], true), makeBlock(value.body), makeBlock(value.otherwise));
         else if (value.kind === "For") {
-          const op = value.asynchronous ? "async-for" : value.acquired ? "for-iterator" : "for";
+          const op = value.asynchronous ? (value.acquired ? "async-for-iterator" : "async-for") : value.acquired ? "for-iterator" : "for";
           if (value.target.kind === "Name") emit(value, op, value.target.name, makeBlock([value.iterable], true), makeBlock(value.body), makeBlock(value.otherwise));
           else {
             const item = this.temporary(scope, value.target), span = value.target.span;
@@ -1183,7 +1206,7 @@ class Compiler {
           if (["load", "store", "delete"].includes(op)) remember(arg);
           else if (op === "if") { visitBlock(arg); visitBlock(extra); }
           else if (op === "while") { visitBlock(arg); visitBlock(extra); visitBlock(other); }
-          else if (["for", "for-iterator", "async-for"].includes(op)) {
+          else if (["for", "for-iterator", "async-for", "async-for-iterator"].includes(op)) {
             visitBlock(extra); remember(arg); visitBlock(other); visitBlock(final);
           } else if (op === "with") {
             if (arg !== null) remember(arg);
@@ -1233,7 +1256,7 @@ class Compiler {
           if (["load", "store", "delete"].includes(op)) remember(arg);
           else if (op === "if") { visitBlock(owner, arg); visitBlock(owner, extra); }
           else if (op === "while") { visitBlock(owner, arg); visitBlock(owner, extra); visitBlock(owner, other); }
-          else if (["for", "for-iterator", "async-for"].includes(op)) {
+          else if (["for", "for-iterator", "async-for", "async-for-iterator"].includes(op)) {
             visitBlock(owner, extra); remember(arg); visitBlock(owner, other); visitBlock(owner, final);
           } else if (op === "with") {
             if (arg !== null) remember(arg);

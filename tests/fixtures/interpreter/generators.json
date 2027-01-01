@@ -8,7 +8,8 @@
     "G2",
     "O68",
     "O74",
-    "LA564"
+    "LA564",
+    "LA612"
   ],
   "cases": [
     {
@@ -257,15 +258,23 @@
     },
     {
       "id": "async-generator",
+      "stage": "LA612",
+      "source": "async def g():\n yield 1\nprint(callable(g))\n",
+      "stdout": "True\n",
+      "profiles": [
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "async-generator-core-boundary",
       "stage": "Future",
       "source": "async def g():\n yield 1\nprint(callable(g))\n",
       "stdout": "True\n",
       "profiles": [
-        "classes-source/1",
         "core-source/1"
       ],
       "owner": "#34",
-      "boundary": "Async generators."
+      "boundary": "Native async generators require classes-source/1."
     },
     {
       "id": "generator-reflection",
