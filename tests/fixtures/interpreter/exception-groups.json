@@ -221,6 +221,30 @@
       "boundary": "Native group predicate callbacks require the owned selector stage.",
       "source": "first, second, third = ValueError('first'), TypeError('second'), NameError('third')\nroot = ExceptionGroup('root', [ExceptionGroup('early', [first, second]), third])\n\ndef choose(error):\n    return isinstance(error, ValueError)\n\nmatched, rest = root.split(choose)\nprint(matched.exceptions[0].message, matched.exceptions[0].exceptions[0] is first)\nprint(rest.exceptions[0].exceptions[0] is second, rest.exceptions[1] is third)\n",
       "stdout": "early True\nTrue True\n"
+    },
+    {
+      "id": "group-subclass-native-layout",
+      "stage": "LA582",
+      "owner": "#124",
+      "boundary": "Exception group subclasses require native layout and allocation.",
+      "source": "class UserBase(BaseExceptionGroup):\n    pass\nclass UserGroup(ExceptionGroup):\n    pass\nclass Mixed(BaseExceptionGroup, Exception):\n    pass\n\nleaf, terminal = ValueError('leaf'), KeyboardInterrupt('terminal')\nchildren = (leaf,)\nbase = UserBase('base', children)\nordinary = UserGroup('ordinary', children)\nmixed = Mixed('mixed', children)\nprint(type(base) is UserBase, type(ordinary) is UserGroup, type(mixed) is Mixed)\nprint(base.exceptions is children, ordinary.args[1] is children, isinstance(base, Exception))\nprint(type(base.derive(children)) is ExceptionGroup, type(mixed.derive(children)) is ExceptionGroup)\nprint(type(UserBase('terminal', [terminal]).derive([terminal])) is BaseExceptionGroup)\nprint(Mixed.__mro__ == (Mixed, BaseExceptionGroup, Exception, BaseException, object))\nfor cls in (UserGroup, Mixed):\n    try: cls('invalid', [terminal])\n    except TypeError as error: print(error.args[0])\n",
+      "stdout": "True True True\nTrue True False\nTrue True\nTrue\nTrue\nCannot nest BaseExceptions in 'UserGroup'\nCannot nest BaseExceptions in 'Mixed'\n"
+    },
+    {
+      "id": "group-subclass-owned-constructor",
+      "stage": "LA582",
+      "owner": "#124",
+      "boundary": "Exception group subclasses require native layout and allocation.",
+      "source": "class Tagged(ExceptionGroup):\n    def __new__(cls, text, children, tag):\n        self = super().__new__(cls, text, children)\n        self.tag = tag\n        return self\n\n    def __init__(self, text, children, tag):\n        self.initialized = self.exceptions[0]\n\nleaf = ValueError('leaf')\nchildren = [leaf]\ngroup = Tagged('tagged', children, 'label')\nchildren.clear()\nprint(type(group) is Tagged, group.tag, group.initialized is leaf)\nprint(group.args[1] is children, group.exceptions[0] is leaf)\nprint(str(group), repr(group))\nfor name in ('message', 'exceptions'):\n    try: setattr(group, name, None)\n    except AttributeError as error: print(error.args[0])\ngroup.args = ('changed',)\nprint(group.message, group.exceptions[0] is leaf, group.args)\ntry: raise group\nexcept ExceptionGroup as error:\n    print(error is group, error.__traceback__ is not None)\n",
+      "stdout": "True label True\nTrue True\ntagged (1 sub-exception) Tagged('tagged', [ValueError('leaf')])\nreadonly attribute\nreadonly attribute\ntagged True ('changed',)\nTrue True\n"
+    },
+    {
+      "id": "group-subclass-new-errors",
+      "stage": "LA582",
+      "owner": "#124",
+      "boundary": "Exception group subclasses require native layout and allocation.",
+      "source": "class Child(ExceptionGroup):\n    pass\n\nfor call in (lambda: Child('one', [ValueError()], extra=True),\n             lambda: Child('none', []),\n             lambda: Child(2, [ValueError()]),\n             lambda: BaseException.__new__(Child, 'unsafe', [ValueError()])):\n    try: call()\n    except Exception as error: print(type(error).__name__, error.args[0])\n\nleaf = ValueError('leaf')\nresult = BaseExceptionGroup.__new__(Child, 'direct', [leaf])\nprint(type(result) is Child, result.exceptions[0] is leaf)\n",
+      "stdout": "TypeError Child() takes no keyword arguments\nValueError second argument (exceptions) must be a non-empty sequence\nTypeError BaseExceptionGroup.__new__() argument 1 must be str, not int\nTypeError BaseException.__new__(Child) is not safe, use Child.__new__()\nTrue True\n"
     }
   ]
 }
