@@ -976,6 +976,24 @@
       "profiles": [
         "classes-source/1"
       ]
+    },
+    {
+      "id": "mixed-typevartuple-class-argument-keys",
+      "stage": "LA549",
+      "source": "class Route[Head, *Path, Tail]:\n    def __init__(self, value):\n        self.value = value\n\nempty = Route[int, str]\none = Route[int, bool, str]\nmany = Route[int, bool, bytes, str]\nnested = Route[int, (), str]\nprint(empty.__args__ == (int, str), one.__args__ == (int, bool, str))\nprint(many.__args__ == (int, bool, bytes, str), nested.__args__ == (int, (), str))\nprint(empty.__origin__ is Route, many.__parameters__ == ())\nprint(empty is Route[int, str], empty is one, Route[int, None].__args__ == (int, type(None)))\ninstance = many('payload')\nprint(type(instance) is Route, instance.value, instance.__orig_class__ is many)\nfor args in ((), (int,)):\n    try:\n        Route[args]\n    except TypeError as error:\n        print(str(error).split('; ')[1])\n",
+      "stdout": "True True\nTrue True\nTrue True\nTrue False True\nTrue payload True\nactual 0, expected at least 1\nactual 1, expected at least 2\n",
+      "profiles": [
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "mixed-typevartuple-class-lazy-default",
+      "stage": "LA549",
+      "source": "calls = []\ndef load():\n    calls.append('load')\n    return Later\n\nclass Route[Head, *Path = *load()]:\n    pass\n\nprint(Route[int, ()].__args__ == (int, ()), calls)\ntry:\n    Route[int]\nexcept NameError as error:\n    print(error.name, calls)\nLater = tuple[bool, str]\nfirst = Route[int]\nLater = tuple[bytes]\nsame_args = Route[int, bool, str]\nprint(first.__args__ == (int, bool, str), calls)\nprint(first is Route[int], first is Route[int,], first is same_args, first == same_args)\nprint(Route[int,].__args__ == first.__args__, calls)\n",
+      "stdout": "True []\nLater ['load']\nTrue ['load', 'load']\nTrue False False True\nTrue ['load', 'load']\n",
+      "profiles": [
+        "classes-source/1"
+      ]
     }
   ]
 }
