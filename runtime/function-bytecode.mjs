@@ -194,6 +194,9 @@ export function verifyFunctions(program) {
           if (!integer(arg, 128 - attributes.length)) fail("Invalid class pattern operand count.");
         }
         else if (classes && ["match-mapping-keys", "match-mapping-rest", "async-iter"].includes(op)) {}
+        else if (classes && op === "async-yield") {
+          if (!fn.coroutine) fail("Async yield requires async function bytecode.");
+        }
         else if (modern && ["yield", "yield-from", "await", "list-push", "list-extend", "list-to-tuple", "dict-merge", "dict-insert", "set-insert", "set-extend"].includes(op)) {
           if (op === "await" && !fn.coroutine) fail("Await requires coroutine bytecode.");
           if (["yield", "yield-from"].includes(op)) {
@@ -287,7 +290,7 @@ export function verifyFunctions(program) {
           ["build-string", "build-template"].includes(op) ? arg : op === "build-interpolation" ? 4 :
           ["make-generic-type-alias", "annotation-forward-alias"].includes(op) ? 2 :
           op === "make-type-var" ? Number(!!(extra & 3)) + Number(!!(extra & 4)) :
-          UNARY.has(op) || ["async-iter", "unpack-type-default", "unpack-type-parameter", "make-generic-base", "make-type-alias", "capture-annotation-namespace", "install-annotations", "check-annotation-format", "format-value", "convert-value", "match-sequence", "match-mapping-shape", "yield", "yield-from", "await", "attribute-get", "attribute-delete", "module-get", "import-from", "store", "display", "pop", "dup", "if", "with", "async-with", "jump-if-false", "return", "raise"].includes(op) ? 1 : 0;
+          UNARY.has(op) || ["async-iter", "async-yield", "unpack-type-default", "unpack-type-parameter", "make-generic-base", "make-type-alias", "capture-annotation-namespace", "install-annotations", "check-annotation-format", "format-value", "convert-value", "match-sequence", "match-mapping-shape", "yield", "yield-from", "await", "attribute-get", "attribute-delete", "module-get", "import-from", "store", "display", "pop", "dup", "if", "with", "async-with", "jump-if-false", "return", "raise"].includes(op) ? 1 : 0;
         if (before < needs) fail("Reachable function stack underflow.");
         if (["end", "return", "raise", "raise-from", "reraise", "break", "continue"].includes(op)) {
           if (before !== (op === "end" ? Number(block.kind === "expression") : needs)) fail("Block completion requires an exact stack height.");
@@ -346,7 +349,8 @@ export function verifyFunctions(program) {
     };
     control(fn.body, false);
     if (reached.size !== blocks.length) fail("Function contains an unreferenced block.");
-    return Object.freeze({name: fn.name, qualname: fn.qualname, params: Object.freeze(params), locals, free, body: fn.body, blocks: Object.freeze(blocks), ...(classes ? {kind} : {}), ...(fn.coroutine ? {coroutine: true} : {}), ...Object.fromEntries(scopeFields.map(key => [key, key === "globals" ? globals : nonlocals])), ...(namespace ? {namespace} : {}), ...(namespaceCells ? {namespaceCells} : {}), ...(docFields.length ? {doc: fn.doc} : {}), ...(annotationStrings ? {annotationStrings} : {}), ...(staticAttributes ? {staticAttributes} : {}), ...(Object.hasOwn(fn, "firstLine") ? {firstLine: fn.firstLine} : {})});
+    const asyncGenerator = fn.coroutine && blocks.some(block => block.instructions.some(([op]) => op === "async-yield"));
+    return Object.freeze({name: fn.name, qualname: fn.qualname, params: Object.freeze(params), locals, free, body: fn.body, blocks: Object.freeze(blocks), ...(classes ? {kind} : {}), ...(fn.coroutine ? {coroutine: true} : {}), ...(asyncGenerator ? {asyncGenerator: true} : {}), ...Object.fromEntries(scopeFields.map(key => [key, key === "globals" ? globals : nonlocals])), ...(namespace ? {namespace} : {}), ...(namespaceCells ? {namespaceCells} : {}), ...(docFields.length ? {doc: fn.doc} : {}), ...(annotationStrings ? {annotationStrings} : {}), ...(staticAttributes ? {staticAttributes} : {}), ...(Object.hasOwn(fn, "firstLine") ? {firstLine: fn.firstLine} : {})});
   });
   for (const fn of functions) if (fn.namespace) {
     const group = new Set([fn]);
