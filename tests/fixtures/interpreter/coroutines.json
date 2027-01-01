@@ -11,7 +11,8 @@
     "LA561",
     "LA591",
     "LA594",
-    "LA597"
+    "LA597",
+    "LA600"
   ],
   "cases": [
     {
@@ -240,6 +241,18 @@
       "boundary": "Direct anext awaitable methods require the owned wrapper protocol.",
       "source": "class Turn:\n    def __await__(self):\n        yield 'wait'\nclass Stream:\n    async def __anext__(self):\n        await Turn()\n        raise StopAsyncIteration\n\npending = anext(Stream(), 'inner')\nfor item in pending.__iter__():\n    print('for', item)\nprint(list(anext(Stream(), 'list')))\nprint(tuple(anext(Stream(), 'tuple')))\n\nclass Wrapper:\n    def __await__(self):\n        return anext(Stream(), 'inside')\nclass Outer:\n    def __anext__(self):\n        return Wrapper()\n\nasync def drive():\n    pending = anext(Outer(), 'outside')\n    return await pending.__await__()\n\njob = drive()\nprint(job.send(None))\nprint(job.send(None))\njob.close()\n",
       "stdout": "for wait\n['wait']\n('wait',)\nwait\nwait\n"
+    },
+    {
+      "id": "async-for-invalid-custom-await-iterator",
+      "stage": "LA600",
+      "source": "class Invalid:\n    def __await__(self):\n        return 7\nclass InvalidCoroutine:\n    async def __await__(self):\n        pass\nclass Stream:\n    def __init__(self, result):\n        self.result = result\n    def __aiter__(self):\n        return self\n    def __anext__(self):\n        return self.result\nasync def read(source):\n    async for item in source:\n        print('unexpected item')\n    else:\n        print('unexpected else')\nfor result in (Invalid(), InvalidCoroutine()):\n    try: read(Stream(result)).send(None)\n    except TypeError as outer:\n        cause = outer.__cause__\n        print(outer.args[0])\n        print(cause.args[0])\n        print(outer.__context__ is cause, outer.__suppress_context__, cause.__traceback__ is None)\n",
+      "stdout": "'async for' received an invalid object from __anext__: Invalid\n__await__() returned non-iterator of type 'int'\nTrue True True\n'async for' received an invalid object from __anext__: InvalidCoroutine\n__await__() returned a coroutine\nTrue True True\n"
+    },
+    {
+      "id": "async-with-invalid-custom-await-iterator",
+      "stage": "LA600",
+      "source": "class Invalid:\n    def __await__(self): return 7\nclass Manager:\n    async def __aenter__(self): return self\n    def __aexit__(self, kind, error, trace): return Invalid()\n\nbody = LookupError('body')\nasync def use():\n    async with Manager(): raise body\n\ntry: use().send(None)\nexcept TypeError as error:\n    print(error.args[0])\n    print(error.__cause__ is None, error.__context__ is body, error.__suppress_context__)\n",
+      "stdout": "__await__() returned non-iterator of type 'int'\nTrue True False\n"
     }
   ]
 }
