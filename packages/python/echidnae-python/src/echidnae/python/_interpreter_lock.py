@@ -1,6 +1,6 @@
 """Known source-console assets, canonical LF bytes; refresh with scripts/lock_interpreter.py."""
 
-ENGINE_FINGERPRINT = '0f2550e2fd954f2430e998344655971078f5e2f43a3e1e1cbaea9bdce8208ee4'
+ENGINE_FINGERPRINT = 'a3f191576b4de31f92532ac7732a99f1dc285c951bcf580b8dca7121f4f71631'
 ENGINE_FILES = (
     ('browser-protocol.mjs', 12885, 'a80e231ccb8b28d55a554eb405a16709ed384300cd01ccf5cbb16249946ca819'),
     ('bytecode.mjs', 6836, 'e76fabeea879bc1da8016283f7e74df5974479666b100199c2d3c31a53b8ecf4'),
@@ -11,11 +11,11 @@ ENGINE_FILES = (
     ('dynamic-source.mjs', 7550, 'aed9367c9b981e547ce78dd461de1cc30ffeb39648eb24f51a5b19ab2a4b457d'),
     ('function-bytecode.mjs', 32865, '56fb5bf4ecdf034ecee58d2bd94331901ab57d10fd9ec514989a725da16b7971'),
     ('function-objects.mjs', 16497, '5dba331f66e7f5bfd3d19ec0283e513d40fdf827ed5093a5ddacebb5b0a440fb'),
-    ('functions.mjs', 142773, '4dbcc414bae494af1d7e7165b21c2b72d0ed72b10a7c91202358c64f9d456f7f'),
+    ('functions.mjs', 143067, '3a252b8f1f47e9bb62c1afc9f3c5f80de620ba1bc3a5f11d0ac0e3b667100342'),
     ('interpreter-host.mjs', 7318, '4afadfd987000afa6221ee73dcd64e9c00a2d13c4324718248d396302a39296d'),
     ('interpreter-worker.mjs', 9246, 'c3d8f7b923a04f95d486979530413eea9d86c3e7b504bd1e6ec7e1a2249a7b56'),
     ('lazy-iteration.mjs', 6946, 'd418ea65c1f0ac8a171b560f18b5d341fc2a4c16c410cdd91ada6699d3e5d748'),
-    ('library-catalog.mjs', 29233, 'f052342ebc36efa44402d45044099e746575fe7b9984bf2b88ff325d91e78736'),
+    ('library-catalog.mjs', 29918, '494313fcb0229960a69e7ae090e9d29a8e617577ac8db54c83459e9b39ed49dc'),
     ('library-selection.mjs', 4081, '3846ff120ec0214643009167d9a16fbfd3110e820949c80b4eb47cd84198e58a'),
     ('licenses/CPYTHON.txt', 13804, 'b0e25a78cffb43f4d92de8b61ccfa1f1f98ecbc22330b54b5251e7b6ba010231'),
     ('licenses/POCKET-PYTHON.txt', 1066, '30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85'),
@@ -26,8 +26,9 @@ ENGINE_FILES = (
     ('module-session.mjs', 12883, 'b7b7859d18ecfee53cc79fbb3eb92820eabe0ad67ea97f5d317d5c59bd0619f1'),
     ('native-namespaces.mjs', 231295, '474f7433e44f53cf85a5bc8d97615e9bb67369342c465a9c2d8404e45e9c756c'),
     ('numeric.mjs', 20301, '31bd6f8a327fe9fa4140db11902cccecea7845a253573a1f64adbcd916e6d793'),
-    ('operation-runtime.mjs', 495740, '5b2a5c3319be5360b8ed69d608085830767bbe2cc310fbf6a1776ae7a435af89'),
-    ('operations.mjs', 80705, '18501b72b48ecd8a2315bf6c57cd7bba4c127200b66a723738dc87dbc5217bf4'),
+    ('operation-runtime.mjs', 498318, '5156bfd1fe3ea1162c22c89a150aaddd3cc032cd6127ed86c7bfcc3e2926e9a0'),
+    ('operations.mjs', 80782, 'c0a3f2a5afc69cff4fdf0b94cdc6756c4793f2e2b6704daf502c8d0ef1f9c28f'),
+    ('random-state.mjs', 3346, '578fd5e26e6ccced49228c5061c351970caa56105fe970d01050562c068db267'),
     ('renderer-text.mjs', 9425, '9fd905c5dcec2592ff4dbd405001058acb8fe3e8d54d51916974d76c9f05d1ac'),
     ('sorting.mjs', 6221, '4ada6a8eed99eec1d71d438fb0d344a0debbdf0dc8fdeb610ec595b894f6339e'),
     ('source-compiler.mjs', 84733, '11d62e9c4fac23201f46a1dd5d374ffd1f99b0e0f94a099be312b055af64db0b'),
@@ -37,7 +38,7 @@ ENGINE_FILES = (
     ('source-tokens.mjs', 29439, '8b3346a159b8ddbf4f39ca495c6d55dcc3da72fa3a57e4fa6900fc55971bbdd9'),
     ('string-printability.mjs', 13287, '355a086a142e06822eff821dd0ac6a2ca70c4e06f4ec659236dc3cea1ddd639f'),
     ('text-formatting.mjs', 10500, '4ee9173ad1ff68418c2adeb7bfae1e59f3d67c1aea735fb9a1095302ba2d69ba'),
-    ('values.mjs', 175922, '239ea3d8c91bca03a980358c79b609777d1c46c82b2ee15273ab2de0f49d432f'),
+    ('values.mjs', 176072, 'f3266d1da444acfd6eaf17349495c8b219f582a6b33a072a4f2a014a2bef28e5'),
     ('vm.mjs', 6080, '796eaac2848ee7aa2d740797eb2afbdb3e577918866a88a9f25e5adbc55e985d'),
 )
 ENGINE_IMPORTS = (
@@ -110,6 +111,7 @@ ENGINE_IMPORTS = (
     ('operation-runtime.mjs', 'module-registry.mjs'),
     ('operation-runtime.mjs', 'numeric.mjs'),
     ('operation-runtime.mjs', 'operations.mjs'),
+    ('operation-runtime.mjs', 'random-state.mjs'),
     ('operation-runtime.mjs', 'renderer-text.mjs'),
     ('operation-runtime.mjs', 'sorting.mjs'),
     ('operation-runtime.mjs', 'source-identifiers.mjs'),
@@ -135,6 +137,7 @@ ENGINE_IMPORTS = (
     ('text-formatting.mjs', 'values.mjs'),
     ('values.mjs', 'function-objects.mjs'),
     ('values.mjs', 'numeric.mjs'),
+    ('values.mjs', 'random-state.mjs'),
     ('values.mjs', 'string-printability.mjs'),
     ('vm.mjs', 'bytecode.mjs'),
     ('vm.mjs', 'memory.mjs'),

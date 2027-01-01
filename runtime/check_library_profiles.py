@@ -39,6 +39,9 @@ def check_inspection_library(target, channel, name):
         'json-basic': ((
             ('json', False, 'library/json-basic.py', 'licenses/POCKET-PYTHON.txt'),
         ), 'from json import dumps'),
+        'random-seeded': ((
+            ('random', False, 'library/random-seeded.py', 'licenses/MT19937.txt'),
+        ), 'from random import Random'),
     }[name]
     raw = (PROJECT / 'tests/fixtures/interpreter' / f'{name}.json').read_bytes()
     corpus = json.loads(raw)
@@ -251,6 +254,7 @@ if __name__ == '__main__':
     selection.add_argument('--annotationlib', action='store_const', dest='inspection', const='annotationlib')
     selection.add_argument('--math-real', action='store_const', dest='inspection', const='math-real')
     selection.add_argument('--json-basic', action='store_const', dest='inspection', const='json-basic')
+    selection.add_argument('--random-seeded', action='store_const', dest='inspection', const='random-seeded')
     args = parser.parse_args()
     if args.inspection:
         report = check_inspection_library(args.target, args.channel, args.inspection)

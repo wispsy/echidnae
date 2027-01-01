@@ -4,6 +4,7 @@ import {isRendererAllowlist, rendererHtmlToken, rendererMatch, rendererPattern, 
 import {stableSorting} from "./sorting.mjs";
 import {lazyIteration} from "./lazy-iteration.mjs";
 import {addCompensated, reprReal, totalCompensated} from "./numeric.mjs";
+import {SeededRandomState} from "./random-state.mjs";
 import {dynamicEvaluator} from "./dynamic-evaluation.mjs";
 import {dynamicCompiler} from "./dynamic-source.mjs";
 import {isPythonIdentifier} from "./source-identifiers.mjs";
@@ -2085,7 +2086,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       } else if (completion.kind === "subclass-result") value = completion.receiver;
       else if (completion.kind === "item-result") value = null;
       else if (completion.kind === "index-result") {
-        const type = ["text-affix-bound", "coroutine-origin-depth", "traceback-constructor"].includes(completion.after?.kind) ? classes.typeOf(value).name : null;
+        const type = ["text-affix-bound", "coroutine-origin-depth", "traceback-constructor", "random-index"].includes(completion.after?.kind) ? classes.typeOf(value).name : null;
         value = classes.payload(value);
         if (typeof value !== "bigint" && typeof value !== "boolean")
           python("TypeError", type === null ? "__index__ returned a non-integer value" : "__index__ returned non-int (type " + type + ")");
@@ -3044,6 +3045,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return valueTask(values.formatFloat(value, completion.spec, "float"), site, completion.after);
     if (completion?.kind === "math-bound-slot")
       return mathSlotCall(value, site, completion.after, completion.depth);
+    if (completion?.kind === "random-index") return valueTask(value, site, completion.after);
     if (completion?.kind === "math-real-result") {
       const {name, slot, receiverType, after} = completion;
       const payload = classes.payload(value);
@@ -4547,7 +4549,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           if (operation === "index") {
             const indexError = completion?.kind === "text-affix-bound" ?
               "slice indices must be integers or None or have an __index__ method" :
-              ["coroutine-origin-depth", "traceback-constructor"].includes(completion?.kind) ?
+              ["coroutine-origin-depth", "traceback-constructor", "random-index"].includes(completion?.kind) ?
                 "'" + classes.typeOf(value).name + "' object cannot be interpreted as an integer" : null;
             if (!userProtocol(value)) {
               if (typeof value !== "bigint" && typeof value !== "boolean") python("TypeError", indexError ?? "An integer index is required");
@@ -4753,6 +4755,44 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (args.length !== 2 || keywords.length || !(args[0] instanceof StringValue) || typeof args[1] !== "boolean")
               python("TypeError", "JSON quoting requires text and an ASCII flag");
             task = valueTask(values.jsonQuote(args[0], args[1]), site, completion); continue;
+          }
+          if (callable.name === "_random_seed_state") {
+            const seed = classes.payload(args[0]);
+            if (args.length !== 1 || keywords.length || typeof seed !== "bigint" && typeof seed !== "boolean")
+              python("NotImplementedError", "The selected random profile requires an explicit integer seed");
+            const generator = SeededRandomState.create(BigInt(seed), memory, charge);
+            task = valueTask(generator, site, completion); continue;
+          }
+          if (callable.name === "_random_index") {
+            if (args.length !== 1 || keywords.length) python("TypeError", "An integer argument is required");
+            task = cIndexTask(args[0], site, continuation("random-index", {after: completion}), depth); continue;
+          }
+          if (["_random_real_draw", "_random_bit_draw"].includes(callable.name)) {
+            const generator = args[0];
+            const bits = callable.name === "_random_bit_draw";
+            if (args.length !== (bits ? 2 : 1) || keywords.length || !(generator instanceof SeededRandomState))
+              python("TypeError", "A seeded random state is required");
+            let result;
+            if (bits) {
+              const size = args[1];
+              if (typeof size !== "bigint") python("TypeError", "An integer bit count is required");
+              if (size < 0n) python("ValueError", "Cannot convert negative int");
+              if (size > 4096n) python("OverflowError", "The selected random profile supports at most 4096 bits");
+              if (size === 0n) { task = valueTask(values.int(0n), site, completion); continue; }
+              const words = Math.ceil(Number(size) / 32);
+              charge(words * words);
+              result = generator.draw(words, memory, charge, output => {
+                const excess = BigInt(32 * words) - size;
+                let integer = BigInt(output[words - 1]) >> excess;
+                for (let index = words - 2; index >= 0; index--)
+                  integer = (integer << 32n) | BigInt(output[index]);
+                return values.int(integer);
+              });
+            } else {
+              result = generator.draw(2, memory, charge, ([high, low]) =>
+                values.float(((high >>> 5) * 67108864 + (low >>> 6)) / 9007199254740992));
+            }
+            task = valueTask(result, site, completion); continue;
           }
           if (["_renderer_re_validate", "_renderer_re_match"].includes(callable.name)) {
             const match = callable.name === "_renderer_re_match";

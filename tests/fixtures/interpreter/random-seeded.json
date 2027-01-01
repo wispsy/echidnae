@@ -1,0 +1,127 @@
+{
+  "schema_version": 1,
+  "suite": "random-seeded/1",
+  "reference_version": "3.14.7",
+  "cases": [
+    {
+      "id": "random-integer-seed-sign-and-size",
+      "source": "from random import Random\nfor seed in (0, 1, -1, True, 2**160 + 2**63 + 3, -2**160 - 2**63 - 3):\n    generator = Random(seed)\n    print(generator.random(), generator.random())\n",
+      "stdout": "0.8444218515250481 0.7579544029403025\n0.13436424411240122 0.8474337369372327\n0.13436424411240122 0.8474337369372327\n0.13436424411240122 0.8474337369372327\n0.3273401443249232 0.03576970205283514\n0.3273401443249232 0.03576970205283514\n"
+    },
+    {
+      "id": "random-interleaved-instances-and-reseed",
+      "source": "from random import Random\nleft = Random(19)\nright = Random(x=19)\nother = Random(20)\nfirst = left.random()\nprint(first == right.random(), first == other.random())\nprint(left.random() == right.random(), left.random() == right.random())\nprint(left.seed(a=19, version=1), left.random() == first)\n",
+      "stdout": "True False\nTrue True\nNone True\n"
+    },
+    {
+      "id": "random-negative-int-subclass-seed",
+      "source": "from random import Random\nclass IntegerSeed(int):\n    def __abs__(self):\n        raise RuntimeError('wrong seed conversion')\nprint(Random(IntegerSeed(-54321)).random(), Random(54321).random())\n",
+      "stdout": "0.48866987066258627 0.48866987066258627\n"
+    },
+    {
+      "id": "random-across-state-block-boundary",
+      "source": "from random import Random\ngenerator = Random(123)\nfor index in range(314):\n    draw = generator.random()\n    if index >= 310:\n        print(index, draw)\n",
+      "stdout": "310 0.5604854687225679\n311 0.3900868227859483\n312 0.9836708374629459\n313 0.4969333772990141\n"
+    },
+    {
+      "id": "bits-zero-small-and-multiword",
+      "source": "from random import Random\nr = Random(77)\nprint(r.getrandbits(0))\nfor width in (1, 31, 32, 33, 64, 65, 129):\n    print(width, r.getrandbits(width))\nprint(r.random())\n",
+      "stdout": "0\n1 1\n31 542730241\n32 1399756255\n33 847458566\n64 15173477523195493042\n65 2122529256390898223\n129 680462184597014913047796659172634437411\n0.23781052340173314\n"
+    },
+    {
+      "id": "range-forms-large-bounds-and-shared-state",
+      "source": "from random import Random\nr = Random(8675309)\nprint(r.randrange(9), r.randrange(2, 20), r.randrange(2, 20, 3))\nprint(r.randrange(9, -20, -4), r.randrange(-7, step=1, stop=5))\nprint(r.randrange(2**90, 2**91, 3), r.choice(('red', 'green', 'blue')))\nprint(r.getrandbits(47), r.random())\n",
+      "stdout": "6 8 14\n-7 3\n1328614649116554994786489255 red\n86373370554130 0.9656882725246729\n"
+    },
+    {
+      "id": "choice-keeps-identity-and-indexable-protocol",
+      "source": "from random import Random\nclass Sequence:\n    def __init__(self, items):\n        self.items = items\n    def __len__(self):\n        print('len')\n        return len(self.items)\n    def __getitem__(self, index):\n        print('get', index)\n        return self.items[index]\nr = Random(42)\na = []\nb = []\nvalue = r.choice(Sequence((a, b)))\nprint(value is a, value is b)\nprint(r.choice('\ud83d\ude00xy'))\n",
+      "stdout": "len\nlen\nget 0\nTrue False\n\ud83d\ude00\n"
+    },
+    {
+      "id": "range-and-bits-owned-index-hooks",
+      "source": "from random import Random\nclass Number:\n    def __init__(self, value):\n        self.value = value\n    def __index__(self):\n        print('index', self.value)\n        return self.value\nr = Random(42)\nprint(r.getrandbits(Number(8)))\nprint(r.randrange(Number(1), Number(20), Number(3)))\n",
+      "stdout": "index 8\n163\nindex 1\nindex 20\nindex 3\n1\n"
+    },
+    {
+      "id": "bits-negative",
+      "source": "from random import Random\nr = Random(42)\nr.getrandbits(-1)\n",
+      "stdout": "",
+      "error_type": "ValueError",
+      "error_message": "Cannot convert negative int"
+    },
+    {
+      "id": "bits-noninteger",
+      "source": "from random import Random\nr = Random(42)\nr.getrandbits(1.5)\n",
+      "stdout": "",
+      "error_type": "TypeError",
+      "error_message": "'float' object cannot be interpreted as an integer"
+    },
+    {
+      "id": "range-zero-step",
+      "source": "from random import Random\nr = Random(42)\nr.randrange(1, 3, 0)\n",
+      "stdout": "",
+      "error_type": "ValueError",
+      "error_message": "zero step for randrange()"
+    },
+    {
+      "id": "range-empty-single",
+      "source": "from random import Random\nr = Random(42)\nr.randrange(0)\n",
+      "stdout": "",
+      "error_type": "ValueError",
+      "error_message": "empty range for randrange()"
+    },
+    {
+      "id": "range-empty-positive",
+      "source": "from random import Random\nr = Random(42)\nr.randrange(2, -3)\n",
+      "stdout": "",
+      "error_type": "ValueError",
+      "error_message": "empty range in randrange(2, -3)"
+    },
+    {
+      "id": "range-empty-negative-step",
+      "source": "from random import Random\nr = Random(42)\nr.randrange(2, 5, -3)\n",
+      "stdout": "",
+      "error_type": "ValueError",
+      "error_message": "empty range in randrange(2, 5, -3)"
+    },
+    {
+      "id": "range-integer-required",
+      "source": "from random import Random\nr = Random(42)\nr.randrange(2.5)\n",
+      "stdout": "",
+      "error_type": "TypeError",
+      "error_message": "'float' object cannot be interpreted as an integer"
+    },
+    {
+      "id": "range-missing-stop",
+      "source": "from random import Random\nr = Random(42)\nr.randrange(12, step=3)\n",
+      "stdout": "",
+      "error_type": "TypeError",
+      "error_message": "Missing a non-None stop argument"
+    },
+    {
+      "id": "choice-empty",
+      "source": "from random import Random\nr = Random(42)\nr.choice([])\n",
+      "stdout": "",
+      "error_type": "IndexError",
+      "error_message": "Cannot choose from an empty sequence"
+    },
+    {
+      "id": "range-errors-preserve-draw-sequence",
+      "source": "from random import Random\nr = Random(42)\nbefore = Random(42)\nfor action in (lambda: r.getrandbits(0), lambda: r.randrange(0), lambda: r.choice([])):\n    try:\n        action()\n    except (ValueError, IndexError):\n        pass\nprint(r.random() == before.random())\n",
+      "stdout": "True\n"
+    },
+    {
+      "id": "bits-invalid-owned-index",
+      "source": "from random import Random\nclass Number:\n    def __index__(self):\n        return '3'\nRandom(42).getrandbits(Number())\n",
+      "stdout": "",
+      "error_type": "TypeError",
+      "error_message": "__index__ returned non-int (type str)"
+    },
+    {
+      "id": "installed-random-seeded-report",
+      "source": "from random import Random\ndraw = Random(42)\nitems = ['first', 'second', 'third']\ndef report():\n    print(draw.random(), draw.randrange(0, 17, 3), draw.choice(items))\n    print(draw.getrandbits(37), draw.choice('x\ud83d\ude00y'))\nreport()\ndraw.seed(42)\nreport()\n",
+      "stdout": "0.6394267984578837 0 third\n31246013015 x\n0.6394267984578837 0 third\n31246013015 x\n"
+    }
+  ]
+}

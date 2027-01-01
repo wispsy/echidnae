@@ -2359,8 +2359,8 @@
     {
       "id": "selected-library-apis",
       "status": "partial",
-      "scope": "core-only/1 has no library modules. operator/1 includes add, sub, mul, floordiv, mod, eq, lt, neg, not_, truth and getitem. colorsys-hsv/1 includes rgb_to_hsv and hsv_to_rgb from CPython 3.14.7. templatelib/1 exposes the selected Template, Interpolation and convert APIs. math-real/1 exposes sqrt, isfinite, floor and ceil with selected real-number and rounding hooks. json-basic/1 exposes bounded dumps and text loads with positioned JSONDecodeError diagnostics.",
-      "gaps": "Other colorsys and math APIs, JSON binary input and customization, and seeded random APIs require qualification. collections/itertools/functools/dataclasses/typing remain later API-selection decisions.",
+      "scope": "core-only/1 has no library modules. operator/1 includes add, sub, mul, floordiv, mod, eq, lt, neg, not_, truth and getitem. colorsys-hsv/1 includes rgb_to_hsv and hsv_to_rgb from CPython 3.14.7. templatelib/1 exposes the selected Template, Interpolation and convert APIs. math-real/1 exposes sqrt, isfinite, floor and ceil with selected real-number and rounding hooks. json-basic/1 exposes bounded dumps and text loads with positioned JSONDecodeError diagnostics. random-seeded/1 exposes integer-seeded Random with random, getrandbits, randrange and choice.",
+      "gaps": "Other colorsys and math APIs, JSON binary input and customization, and broader random APIs require qualification. collections/itertools/functools/dataclasses/typing remain later API-selection decisions.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -2373,7 +2373,8 @@
       "evidence": [
         "tests/fixtures/interpreter/modules.json:small-operator-profile",
         "tests/fixtures/interpreter/math-real.json:installed-math-real-report",
-        "tests/fixtures/interpreter/json-basic.json:installed-json-basic-report"
+        "tests/fixtures/interpreter/json-basic.json:installed-json-basic-report",
+        "tests/fixtures/interpreter/random-seeded.json:installed-random-seeded-report"
       ]
     },
     {
