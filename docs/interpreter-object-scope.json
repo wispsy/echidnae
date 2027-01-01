@@ -1121,6 +1121,12 @@
     },
     {
       "path": "runtime/operation-runtime.mjs",
+      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Exception group subclass partitions require owned derivation.\");",
+      "owner": "#124",
+      "boundary": "Native subgroup reconstruction requires the subclass derive continuation before partial branches can use a subclass."
+    },
+    {
+      "path": "runtime/operation-runtime.mjs",
       "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Exception group construction currently requires an exact list or tuple of exceptions.\");",
       "owner": "#124",
       "boundary": "Native group constructors support exact list and tuple children. Sequence subtypes and callback-bearing sequence construction remain under the group API contract."

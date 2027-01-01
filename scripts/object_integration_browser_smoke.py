@@ -137,6 +137,15 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                 '    return isinstance(error, ValueError)',
                             )
                             stop_restart(predicate, busy, marker, '', 'group-predicate-offline-stop-restart')
+                            subclass = next(case for case in selected_cases
+                                            if case['id'] == 'group-subclass-owned-constructor')
+                            marker = 'group subclass initializer active'
+                            busy = subclass['source'].replace(
+                                '        self.initialized = self.exceptions[0]',
+                                f"        self.initialized = self.exceptions[0]\n        print('{marker}')\n"
+                                '        while True: pass',
+                            )
+                            stop_restart(subclass, busy, marker, '', 'group-subclass-offline-stop-restart')
                         return {'schema_version': 1, 'suite': f'interpreter-{checkpoint}-offline/1',
                                 'installed_distribution_required': require_installed, 'package_origin': str(package),
                                 'corpus_sha256': hashlib.sha256(corpus_path.read_bytes()).hexdigest(),
