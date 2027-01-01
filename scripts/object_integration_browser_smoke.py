@@ -346,6 +346,15 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                             )
                             stop_restart(malformed_throw, busy, marker, 'pending\n',
                                          'malformed-async-throw-offline-stop-restart')
+                            legacy_throw = next(case for case in selected_cases
+                                                if case['id'] == 'async-coroutine-legacy-delegated-throw-packet')
+                            marker = 'legacy throw delegate active'
+                            busy = legacy_throw['source'].replace(
+                                "        print('legacy packet', len(args), args[0] is first, args[1] is second, args[2] is third)",
+                                f"        print('{marker}')\n        while True: pass",
+                            )
+                            stop_restart(legacy_throw, busy, marker, 'pending\n',
+                                         'legacy-delegated-throw-offline-stop-restart')
                         return {'schema_version': 1, 'suite': f'interpreter-{checkpoint}-offline/1',
                                 'installed_distribution_required': require_installed, 'package_origin': str(package),
                                 'corpus_sha256': hashlib.sha256(corpus_path.read_bytes()).hexdigest(),

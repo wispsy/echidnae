@@ -90,7 +90,13 @@ operand reaches the suspended delegate's `throw` method unchanged. If the
 delegate lacks `throw`, invalid operands raise `TypeError` at the driving
 call and leave the generator suspended. An async-generator step that
 rejects an operand becomes exhausted and clears its running flag.
-Legacy throw arities and abandonment finalization have separate acceptance.
+The two- and three-argument forms of generator, coroutine and coroutine
+await iterator `throw` preserve the original arguments through delegation.
+Local normalization accepts an optional owned traceback and calls exception
+constructors with the reference argument shape. A delegated `GeneratorExit`
+closes the delegate before local normalization. Legacy async-generator step
+and direct `anext` wrapper arities, warning emission and abandonment
+finalization have separate acceptance.
 
 An async generator instance exposes `ag_running`, `ag_suspended`, `ag_await`,
 `ag_frame` and `ag_code` from the owned execution. Native coroutine and
