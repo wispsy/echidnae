@@ -675,6 +675,20 @@ Replacing a chain link changes the frame order exported by the installed
 console and preserves stored notes. CPython instruction offsets remain a
 separate qualification.
 
+A native traceback constructor accepts an owned source frame, an optional
+next node, and integer instruction and line fields. Positional and keyword
+arguments share CPython's validation order, including owned numeric index
+callbacks. Constructed nodes preserve explicit fields and frame identity
+through descriptor access, relinking, and exception attachment. A negative
+instruction offset with line `-1` selects the code's first line.
+
+Diagnostic export uses the supplied positive line. With a negative
+instruction offset CPython's traceback formatter uses that line too.
+CPython may choose a different position from its code table for a
+nonnegative offset. Deriving a line from such an offset when
+`tb_lineno=-1`, and supplying offsets for ordinary source tracebacks,
+remain outside the source-position contract.
+
 The offline console includes up to four visible predecessor summaries.
 Each carries up to eight source frames and four text notes. An explicit
 cause takes priority over an unsuppressed context. The runtime walks the

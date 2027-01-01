@@ -221,7 +221,7 @@
     },
     {
       "path": "runtime/class-values.mjs",
-      "site": "if ([\"tb_frame\", \"tb_lasti\"].includes(name)) this.fail(\"UnsupportedOperationError\", \"Traceback frames without source and CPython instruction offsets remain under #124.\", \"UNSUPPORTED\");",
+      "site": "if ([\"tb_frame\", \"tb_lasti\", \"tb_lineno\"].includes(name)) this.fail(\"UnsupportedOperationError\", \"Traceback frames without source and CPython instruction offsets remain under #124.\", \"UNSUPPORTED\");",
       "owner": "#124",
       "boundary": "Traceback frame metadata without source and CPython instruction offsets"
     },
