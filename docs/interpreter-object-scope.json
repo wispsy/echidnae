@@ -1121,9 +1121,9 @@
     },
     {
       "path": "runtime/operation-runtime.mjs",
-      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Exception group subclass partitions require owned derivation.\");",
+      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Exception group subclass starred handlers require owned derivation.\");",
       "owner": "#124",
-      "boundary": "Native subgroup reconstruction requires the subclass derive continuation before partial branches can use a subclass."
+      "boundary": "Starred handlers use bounded native partitioning until clause selection and reraised projection can call subclass derive."
     },
     {
       "path": "runtime/operation-runtime.mjs",
