@@ -180,6 +180,17 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                 "            return (yield 'waiting')",
                             )
                             stop_restart(defaulted, busy, marker, '', 'anext-default-offline-stop-restart')
+                            custom = next(case for case in selected_cases
+                                          if case['id'] == 'async-builtins-anext-default-custom-awaitable')
+                            marker = 'anext iterator reacquisition active'
+                            busy = custom['source'].replace(
+                                "        print('await lookup')",
+                                "        self.calls = getattr(self, 'calls', 0) + 1\n"
+                                f"        if self.calls == 2:\n            print('{marker}')\n            while True: pass\n"
+                                "        print('await lookup')",
+                            )
+                            stop_restart(custom, busy, marker, 'await lookup\n1\n',
+                                         'anext-reacquisition-offline-stop-restart')
                         return {'schema_version': 1, 'suite': f'interpreter-{checkpoint}-offline/1',
                                 'installed_distribution_required': require_installed, 'package_origin': str(package),
                                 'corpus_sha256': hashlib.sha256(corpus_path.read_bytes()).hexdigest(),

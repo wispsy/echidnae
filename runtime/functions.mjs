@@ -1,6 +1,6 @@
 import {ARITHMETIC_SLOTS, NATIVE_PROTOCOL_KEYS, ORDERING_SLOTS} from "./class-policy.mjs";
 import {verifyFunctions} from "./function-bytecode.mjs";
-import {GeneratorValue, CoroutineValue, AnextAwaitableValue, SuspendedFunctionValue, FrameValue, FrameLocalsValue, Cell, Environment, environmentCell, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_GROUP_TYPES, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
+import {GeneratorValue, CoroutineValue, AnextAwaitableValue, SuspendedFunctionValue, FrameValue, FrameLocalsValue, Cell, Environment, environmentCell, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_GROUP_TYPES, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, ProtocolIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
 import {ClassRuntime, CONTAINER_METHODS, CONTAINER_METHOD_NAMES} from "./class-values.mjs";
 import {ValueRuntime, valueLayout, IteratorValue, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, GENERIC_ALIAS_ORIGINS, TEMPLATE_TYPE_NAMES, diagnosticStringRepr, syntaxLocationSuffix} from "./values.mjs";
 import {MemoryArena} from "./memory.mjs";
@@ -647,7 +647,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     settle({kind: "normal", value: null});
     return null;
   };
-  const {dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, matchSequence, matchMappingShape, matchMapping, matchClass, resolveClassBases, prepareClass, splitStar, mergeStar, importStatement} = operationRuntime({state, memory, values, classes,
+  const {dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, matchSequence, matchMappingShape, matchMapping, matchClass, resolveClassBases, prepareClass, splitStar, mergeStar, requireAwaitIterator, anextAwaitStep, importStatement} = operationRuntime({state, memory, values, classes,
     moduleContext, maxDepth, allocate, mutate, python, nameError, addTrace, registryException, hard, charge, enter, bind, block, store, onOutput,
     setCell, load, loadName, builtinLookup, reflectFrame, generatorFrame, visibleFrame, classNamespace, classFallback, classModule, beginClass, enterClass, classQualification, classFirstline, classEnd, handlerType, raiseException, settle: signal => settle(signal), resumeGenerator: (...args) => resumeGenerator(...args), yieldGenerator: value => yieldGenerator(value),
     delegateResult: (...args) => delegateResult(...args), injectDelegateThrow: value => injectDelegateThrow(value), withResult,
@@ -715,6 +715,10 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       value : allocate(ExceptionValue, "GeneratorExit", [], "");
     const finish = continuation(mode === "close" ? "delegate-close" : "delegate-next",
       {receiver: frame.generator, defaulted: task.defaulted});
+    if (task.defaulted && task.iterator === null) {
+      dispatch(anextAwaitStep(task.defaulted.awaitable, mode, value, site, finish));
+      return;
+    }
     if (task.iterator instanceof CoroutineValue) {
       resumeGenerator(task.iterator, mode, mode === "close" ? null : value, site, finish);
       return;
@@ -734,13 +738,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
   };
   const delegateResult = (kind, value, site) => {
     const frame = state.frames.at(-1), task = frame.tasks.at(-1);
-    if (kind === "delegate-await") {
-      if (value instanceof CoroutineValue) python("TypeError", "__await__() returned a coroutine");
-      if (!values.isIterator(value) && !(value instanceof LazyIteratorValue) &&
-          !(userProtocol(value) && classes.hasSlot(classes.checkingType(value), "__next__"))) {
-        python("TypeError", "__await__() returned non-iterator of type '" + classes.typeOf(value).name + "'");
-      }
-    }
+    if (kind === "delegate-await") requireAwaitIterator(value);
     if (kind === "delegate-iter" || kind === "delegate-await") { task.iterator = value; delegateAdvance("send", null); }
     else if (kind === "delegate-next") yieldGenerator(value);
     else if (kind === "delegate-close") injectDelegateThrow(task.closing);
@@ -764,9 +762,11 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       delegateResult("delegate-iter", value, site);
       return;
     }
+    if (defaulted) {
+      delegateAdvance("send", null);
+      return;
+    }
     const plan = userProtocol(value) ? classes.special(value, "__await__") : null;
-    if (defaulted && plan)
-      hard("UNSUPPORTED", "UnsupportedOperationError", "A default-bearing anext with a custom awaitable requires owned iterator reacquisition.");
     if (!plan) {
       const type = classes.typeOf(value).name;
       if (after === "async-for-item") {

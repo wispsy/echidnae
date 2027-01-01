@@ -45,6 +45,20 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       python("TypeError", forLoop ? "'async for' received an object from __aiter__ that does not implement __anext__: " + type.name :
         "aiter() returned not an async iterator of type '" + type.name + "'");
   };
+  const requireAwaitIterator = value => {
+    if (value instanceof CoroutineValue) python("TypeError", "__await__() returned a coroutine");
+    if (!values.isIterator(value) && !(value instanceof LazyIteratorValue) &&
+        !(userProtocol(value) && classes.hasSlot(classes.checkingType(value), "__next__")))
+      python("TypeError", "__await__() returned non-iterator of type '" + classes.typeOf(value).name + "'");
+  };
+  const anextAwaitStep = (awaitable, mode, argument, site, after) => {
+    const plan = userProtocol(awaitable) ? classes.special(awaitable, "__await__") : null;
+    if (!plan) python("TypeError", "'" + classes.typeOf(awaitable).name + "' object can't be awaited");
+    const finish = continuation("anext-await-iterator", {mode, argument, after});
+    return plan.kind === "value" ? callTask(plan.value, [], [], [], site, finish) :
+      callTask(plan.callable, plan.args, [], [], site,
+        continuation("invoke", {args: [], keywords: [], keywordValues: [], depth: 0, after: finish}));
+  };
   const sourceDisplay = () => state.frames.at(-1)?.pool.code.version >= 4;
   const containerDisplay = value => sourceDisplay() &&
     (values.representationKind(value) !== null || protocolProxyOwner(value) !== null);
@@ -1774,6 +1788,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         const result = values.list([]); state.temporaries.push(result);
         return attributeTask(current.receiver, "__notes__", site, continuation("exception-note-store", {...current, result}), current.depth, "set", null, null, result);
       }
+      if (current.kind === "anext-await-iterator") return null;
       if (current.kind === "delegate-bind" && value.name === "AttributeError") return unaryTask("delegate-raise", current.receiver, site);
       if (current.kind.startsWith("call-map-")) {
         if (current.mode === "dict-update") continue;
@@ -2571,6 +2586,17 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (completion?.kind === "delegate-bind") return callTask(value, completion.args, [], [], site, completion.after);
     if (completion?.kind === "anext-default")
       return valueTask(allocate(AnextAwaitableValue, value, completion.fallback), site, completion.after);
+    if (completion?.kind === "anext-await-iterator") {
+      if (value instanceof GeneratorValue || value instanceof AnextAwaitableValue)
+        hard("UNSUPPORTED", "UnsupportedOperationError", "Generator and nested wrapper iterators need a separate anext ownership stage.");
+      requireAwaitIterator(value);
+      const {mode, argument, after} = completion;
+      if (mode === "send" && argument === null) return unaryTask("next", value, site, after);
+      if (!userProtocol(value))
+        python("AttributeError", "'" + classes.typeOf(value).name + "' object has no attribute '" + mode + "'");
+      const args = mode === "close" ? [] : [argument];
+      return attributeTask(value, mode, site, continuation("invoke", {args, keywords: [], keywordValues: [], depth: 0, after}));
+    }
     if (completion?.kind.startsWith("delegate-")) return delegateResult(completion.kind, value, site);
     count("deliver:" + (completion?.kind ?? "stack"));
     if (completion?.kind === "display-insert") return valueTask(completion.receiver, site, completion.after);
@@ -6157,5 +6183,5 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   };
   const call = (callable, args, keywords, keywordValues, site, completion = null) =>
     dispatch(callTask(callable, args, keywords, keywordValues, site, completion));
-  return Object.freeze({dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, matchSequence, matchMappingShape, matchMapping, matchClass, resolveClassBases, prepareClass, splitStar, mergeStar, importStatement: importer.statement});
+  return Object.freeze({dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, matchSequence, matchMappingShape, matchMapping, matchClass, resolveClassBases, prepareClass, splitStar, mergeStar, requireAwaitIterator, anextAwaitStep, importStatement: importer.statement});
 }
