@@ -179,6 +179,18 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     return value;
   };
   const python = (name, message, args = null, codec = null, attribute = null, syntax = false) => { throw new Raised(exception(name, message, args, codec, attribute, syntax)); };
+  const raiseInvalidAsyncForAwait = (awaitable, cause, synthetic) => {
+    state.temporaries.push(awaitable, cause);
+    const error = exception("TypeError", "'async for' received an invalid object from __anext__: " + classes.typeOf(awaitable).name);
+    state.temporaries.push(error);
+    if (synthetic) mutate(cause, () => { cause.context = error.context; return () => { cause.context = null; }; });
+    mutate(error, () => {
+      const previous = error.context;
+      error.cause = error.context = cause; error.suppressContext = true;
+      return () => { delete error.cause; error.context = previous; delete error.suppressContext; };
+    });
+    throw new Raised(error);
+  };
   const nameError = (message, key) => {
     const error = exception("NameError", message); state.temporaries.push(error);
     const name = values.namespaceName(key);
@@ -647,11 +659,11 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     settle({kind: "normal", value: null});
     return null;
   };
-  const {dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, matchSequence, matchMappingShape, matchMapping, matchClass, resolveClassBases, prepareClass, splitStar, mergeStar, requireAwaitIterator, anextAwaitStep, innermostAnext, importStatement} = operationRuntime({state, memory, values, classes,
+  const {dispatch, call, deliver, notifyNext, recover, attributeFailure, argumentOwner, appendArgument, appendKeyword, expandArguments, keywordArgument, expandMapping, finishArguments, expandDisplay, expandUnpack, matchSequence, matchMappingShape, matchMapping, matchClass, resolveClassBases, prepareClass, splitStar, mergeStar, anextAwaitStep, innermostAnext, importStatement} = operationRuntime({state, memory, values, classes,
     moduleContext, maxDepth, allocate, mutate, python, nameError, addTrace, registryException, hard, charge, enter, bind, block, store, onOutput,
     setCell, load, loadName, builtinLookup, reflectFrame, generatorFrame, visibleFrame, classNamespace, classFallback, classModule, beginClass, enterClass, classQualification, classFirstline, classEnd, handlerType, raiseException, settle: signal => settle(signal), resumeGenerator: (...args) => resumeGenerator(...args), yieldGenerator: value => yieldGenerator(value),
     delegateResult: (...args) => delegateResult(...args), injectDelegateThrow: value => injectDelegateThrow(value), withResult,
-    awaitForItem: (value, site) => startAwait(value, site, "async-for-item"), starPartitioned, starMerged, exceptionTraceback});
+    awaitForItem: (value, site) => startAwait(value, site, "async-for-item"), raiseInvalidAsyncForAwait, starPartitioned, starMerged, exceptionTraceback});
   const leaveGenerator = (frame, status) => {
     const generator = frame.generator, completion = frame.completion;
     state.temporaries.push(generator, ...completionRoots(completion));
@@ -739,8 +751,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
   };
   const delegateResult = (kind, value, site) => {
     const frame = state.frames.at(-1), task = frame.tasks.at(-1);
-    if (kind === "delegate-await") requireAwaitIterator(value);
-    if (kind === "delegate-iter" || kind === "delegate-await") { task.iterator = value; delegateAdvance("send", null); }
+    if (kind === "delegate-iter") { task.iterator = value; delegateAdvance("send", null); }
     else if (kind === "delegate-next") yieldGenerator(value);
     else if (kind === "delegate-close") injectDelegateThrow(task.closing);
     else {
@@ -768,16 +779,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       const type = classes.typeOf(value).name;
       if (after === "async-for-item") {
         const cause = allocate(ExceptionValue, "TypeError", null, "'" + type + "' object can't be awaited");
-        state.temporaries.push(cause);
-        const error = exception("TypeError", "'async for' received an invalid object from __anext__: " + type);
-        state.temporaries.push(error);
-        mutate(cause, () => { cause.context = error.context; return () => { cause.context = null; }; });
-        mutate(error, () => {
-          const previous = error.context;
-          error.cause = error.context = cause; error.suppressContext = true;
-          return () => { delete error.cause; error.context = previous; delete error.suppressContext; };
-        });
-        throw new Raised(error);
+        raiseInvalidAsyncForAwait(value, cause, true);
       }
       if (after) {
         const method = after === "with-entered" ? "__aenter__" : "__aexit__";
@@ -785,7 +787,8 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       }
       python("TypeError", "'" + type + "' object can't be awaited");
     }
-    const finish = continuation("delegate-await", {receiver: frame.generator});
+    const finish = continuation("delegate-await", {receiver: frame.generator,
+      asyncForValue: after === "async-for-item" ? value : undefined});
     if (plan.kind === "value") call(plan.value, [], [], [], site, finish);
     else call(plan.callable, plan.args, [], [], site,
       continuation("invoke", {args: [], keywords: [], keywordValues: [], after: finish, depth: 0}));

@@ -35,7 +35,9 @@ Owned async iterators can drive an `async for` loop through type-level
 ends the loop normally when that operation raises `StopAsyncIteration`.
 The reference cases cover target unpacking, break, continue, loop else,
 protocol errors for missing hooks and non-awaitable results, and a suspended
-next operation resumed or closed by its caller. Fresh npm replays these
+next operation resumed or closed by its caller. Failure to acquire an await iterator is reported as an async-for TypeError
+with the original error as its cause. Failures while driving an acquired
+iterator retain their original exception type. Fresh npm replays these
 cases. The installed offline console also stops during an active next
 operation, restarts and runs the same iteration again. The same installed
 checks cover one positional argument to `aiter` and `anext`. The former checks
