@@ -284,6 +284,11 @@
       "stdout": "",
       "error_type": "TypeError",
       "error_message": "'NoneType' object is not callable"
+    },
+    {
+      "id": "installed-math-real-report",
+      "source": "from math import ceil, floor, isfinite, sqrt\nclass Measurement:\n    def __float__(self):\n        return 6.25\nclass Bounds:\n    def __floor__(self):\n        return -3\n    def __ceil__(self):\n        return 7\nm = Measurement()\nprint(sqrt(m), isfinite(m), floor(m), ceil(m))\nprint(floor(Bounds()), ceil(Bounds()), sqrt(-0.0), isfinite(float('nan')))\n",
+      "stdout": "2.5 True 6 7\n-3 7 -0.0 False\n"
     }
   ]
 }

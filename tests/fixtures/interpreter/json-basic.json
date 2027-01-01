@@ -1,0 +1,208 @@
+{
+  "schema_version": 1,
+  "suite": "json-basic/1",
+  "reference_version": "3.14.7",
+  "cases": [
+    {
+      "id": "dumps-default-and-compact",
+      "source": "from json import dumps\nvalue = {'title': 'A\ud83d\ude00\u00e9', 'items': (None, True, False, 9007199254740993, -0.0, 1.5)}\nprint(dumps(value))\nprint(dumps(value, ensure_ascii=False, separators=(',', ':')))\nprint(dumps(obj=[5e-324, -8e220]))\n",
+      "stdout": "{\"title\": \"A\\ud83d\\ude00\\u00e9\", \"items\": [null, true, false, 9007199254740993, -0.0, 1.5]}\n{\"title\":\"A\ud83d\ude00\u00e9\",\"items\":[null,true,false,9007199254740993,-0.0,1.5]}\n[5e-324, -8e+220]\n"
+    },
+    {
+      "id": "dumps-ascii-control-del-and-surrogates",
+      "source": "from json import dumps\nvalue = \"a\\x00\\x1f\\x7f\\b\\t\\n\\f\\r\\\\\\\"\\u2028\\u2029\\ud800\ud83d\ude00\\ud83d\\ude00\"\nprint(dumps(value))\nprint(ascii(dumps(value, ensure_ascii=False)))\n",
+      "stdout": "\"a\\u0000\\u001f\\u007f\\b\\t\\n\\f\\r\\\\\\\"\\u2028\\u2029\\ud800\\ud83d\\ude00\\ud83d\\ude00\"\n'\"a\\\\u0000\\\\u001f\\x7f\\\\b\\\\t\\\\n\\\\f\\\\r\\\\\\\\\\\\\"\\u2028\\u2029\\ud800\\U0001f600\\ud83d\\ude00\"'\n"
+    },
+    {
+      "id": "dumps-scalar-dict-keys-and-skipping",
+      "source": "from json import dumps\nprint(dumps({5: 'i', None: 'n', False: 'f', 2.5: 'd'}))\nprint(dumps({(1, 2): 'tuple', 'kept': 'value'}, skipkeys=True))\nprint(dumps({'z': 2, 'a': 1, 'M': 3}, sort_keys=True, separators=[';', '=']))\n",
+      "stdout": "{\"5\": \"i\", \"null\": \"n\", \"false\": \"f\", \"2.5\": \"d\"}\n{\"kept\": \"value\"}\n{\"M\"=3;\"a\"=1;\"z\"=2}\n"
+    },
+    {
+      "id": "dumps-shared-container-and-special-floats",
+      "source": "from json import dumps\nvalues = [float('-inf'), float('inf'), float('nan')]\nprint(dumps([values, values], check_circular=False))\nprint(dumps({float('inf'): 4}))\n",
+      "stdout": "[[-Infinity, Infinity, NaN], [-Infinity, Infinity, NaN]]\n{\"Infinity\": 4}\n"
+    },
+    {
+      "id": "dumps-disallow-nan-value",
+      "source": "from json import dumps\ndumps([float('nan')], allow_nan=False)\n",
+      "stdout": "",
+      "error_type": "ValueError",
+      "error_message": "Out of range float values are not JSON compliant: nan"
+    },
+    {
+      "id": "dumps-disallow-infinite-key",
+      "source": "from json import dumps\ndumps({float('-inf'): True}, allow_nan=False)\n",
+      "stdout": "",
+      "error_type": "ValueError",
+      "error_message": "Out of range float values are not JSON compliant: -inf"
+    },
+    {
+      "id": "dumps-unsupported-value-error",
+      "source": "from json import dumps\ndumps(b'bytes')\n",
+      "stdout": "",
+      "error_type": "TypeError",
+      "error_message": "Object of type bytes is not JSON serializable"
+    },
+    {
+      "id": "dumps-unsupported-dict-key-error",
+      "source": "from json import dumps\ndumps({(1,): 4})\n",
+      "stdout": "",
+      "error_type": "TypeError",
+      "error_message": "keys must be str, int, float, bool or None, not tuple"
+    },
+    {
+      "id": "dumps-circular-array",
+      "source": "from json import dumps\nvalue = []\nvalue.append(value)\ndumps(value)\n",
+      "stdout": "",
+      "error_type": "ValueError",
+      "error_message": "Circular reference detected"
+    },
+    {
+      "id": "dumps-circular-mixed-containers",
+      "source": "from json import dumps\nvalue = {'data': []}\nvalue['data'].append(value)\ndumps(value)\n",
+      "stdout": "",
+      "error_type": "ValueError",
+      "error_message": "Circular reference detected"
+    },
+    {
+      "id": "loads-nested-values-and-ordered-duplicate-keys",
+      "source": "from json import loads\nvalue = loads(' {\"z\": [true, false, null, -2.5e+0, 9007199254740993], \"x\": {}, \"z\": [1, 2]} ')\nprint(list(value), value['z'], value['x'])\nprint(loads('[-0,-0.0,1e+2,4.94e-324,1e400,NaN,Infinity,-Infinity]'))\nprint(loads('[[],{},true,false,null,901,{\"z\":[1e-99]}]'))\n",
+      "stdout": "['z', 'x'] [1, 2] {}\n[0, -0.0, 100.0, 5e-324, inf, nan, inf, -inf]\n[[], {}, True, False, None, 901, {'z': [1e-99]}]\n"
+    },
+    {
+      "id": "loads-trailing-comma-array",
+      "source": "from json import loads\nloads('[1, ]')\n",
+      "stdout": "",
+      "error_type": "JSONDecodeError",
+      "error_message": "Illegal trailing comma before end of array: line 1 column 3 (char 2)"
+    },
+    {
+      "id": "loads-trailing-comma-object",
+      "source": "from json import loads\nloads('{\"a\":1, }')\n",
+      "stdout": "",
+      "error_type": "JSONDecodeError",
+      "error_message": "Illegal trailing comma before end of object: line 1 column 7 (char 6)"
+    },
+    {
+      "id": "loads-invalid-key-type",
+      "source": "from json import loads\nloads('{12:3}')\n",
+      "stdout": "",
+      "error_type": "JSONDecodeError",
+      "error_message": "Expecting property name enclosed in double quotes: line 1 column 2 (char 1)"
+    },
+    {
+      "id": "loads-missing-colon",
+      "source": "from json import loads\nloads('{\"a\" 1}')\n",
+      "stdout": "",
+      "error_type": "JSONDecodeError",
+      "error_message": "Expecting ':' delimiter: line 1 column 6 (char 5)"
+    },
+    {
+      "id": "loads-unfinished-array",
+      "source": "from json import loads\nloads('[1, ')\n",
+      "stdout": "",
+      "error_type": "JSONDecodeError",
+      "error_message": "Expecting value: line 1 column 5 (char 4)"
+    },
+    {
+      "id": "loads-unfinished-object",
+      "source": "from json import loads\nloads('{\"a\": 1, ')\n",
+      "stdout": "",
+      "error_type": "JSONDecodeError",
+      "error_message": "Expecting property name enclosed in double quotes: line 1 column 10 (char 9)"
+    },
+    {
+      "id": "loads-invalid-backslash",
+      "source": "from json import loads\nloads('\"a\\\\z\"')\n",
+      "stdout": "",
+      "error_type": "JSONDecodeError",
+      "error_message": "Invalid \\escape: line 1 column 3 (char 2)"
+    },
+    {
+      "id": "loads-invalid-hex-escape",
+      "source": "from json import loads\nloads('\"\\\\ud800\\\\uZZZZ\"')\n",
+      "stdout": "",
+      "error_type": "JSONDecodeError",
+      "error_message": "Invalid \\uXXXX escape: line 1 column 9 (char 8)"
+    },
+    {
+      "id": "loads-unterminated-string",
+      "source": "from json import loads\nloads('\"abc\\\\')\n",
+      "stdout": "",
+      "error_type": "JSONDecodeError",
+      "error_message": "Unterminated string starting at: line 1 column 1 (char 0)"
+    },
+    {
+      "id": "loads-raw-control-character",
+      "source": "from json import loads\nloads('\"bad\\ntext\"')\n",
+      "stdout": "",
+      "error_type": "JSONDecodeError",
+      "error_message": "Invalid control character at: line 1 column 5 (char 4)"
+    },
+    {
+      "id": "loads-extra-data-leading-zero",
+      "source": "from json import loads\nloads('01')\n",
+      "stdout": "",
+      "error_type": "JSONDecodeError",
+      "error_message": "Extra data: line 1 column 2 (char 1)"
+    },
+    {
+      "id": "loads-extra-data-malformed-exponent",
+      "source": "from json import loads\nloads('1e+')\n",
+      "stdout": "",
+      "error_type": "JSONDecodeError",
+      "error_message": "Extra data: line 1 column 2 (char 1)"
+    },
+    {
+      "id": "loads-extra-data-after-root",
+      "source": "from json import loads\nloads('[] {}')\n",
+      "stdout": "",
+      "error_type": "JSONDecodeError",
+      "error_message": "Extra data: line 1 column 4 (char 3)"
+    },
+    {
+      "id": "loads-unrecognized-root",
+      "source": "from json import loads\nloads('-x')\n",
+      "stdout": "",
+      "error_type": "JSONDecodeError",
+      "error_message": "Expecting value: line 1 column 1 (char 0)"
+    },
+    {
+      "id": "loads-unexpected-bom",
+      "source": "from json import loads\nloads('\\ufeff[]')\n",
+      "stdout": "",
+      "error_type": "JSONDecodeError",
+      "error_message": "Unexpected UTF-8 BOM (decode using utf-8-sig): line 1 column 1 (char 0)"
+    },
+    {
+      "id": "loads-empty-document",
+      "source": "from json import loads\nloads(' \\t\\n')\n",
+      "stdout": "",
+      "error_type": "JSONDecodeError",
+      "error_message": "Expecting value: line 2 column 1 (char 3)"
+    },
+    {
+      "id": "loads-invalid-input-type",
+      "source": "from json import loads\nloads(17)\n",
+      "stdout": "",
+      "error_type": "TypeError",
+      "error_message": "the JSON object must be str, bytes or bytearray, not int"
+    },
+    {
+      "id": "loads-string-escapes-and-surrogate-pairs",
+      "source": "from json import loads\nprint(ascii(loads(r'\"A\\b\\t\\n\\f\\r\\/\\\\\\\"\\u001f\\uD83D\\uDE00\\uD82C\"')))\nprint(ascii(loads(r'\"\\ud83d\\u1234\\udfff\"')))\nprint(ascii(loads('\"\ud83d\ude00\u00e9\\ud83d\\ude00\"')))\n",
+      "stdout": "'A\\x08\\t\\n\\x0c\\r/\\\\\"\\x1f\\U0001f600\\ud82c'\n'\\ud83d\\u1234\\udfff'\n'\\U0001f600\\xe9\\ud83d\\ude00'\n"
+    },
+    {
+      "id": "loads-error-fields-after-non-bmp-and-newline",
+      "source": "from json import JSONDecodeError, loads\nsource = '{\\n  \"\ud83d\ude00\": [1 2]}'\ntry:\n    loads(source)\nexcept JSONDecodeError as error:\n    print(isinstance(error, ValueError), error.doc is source)\n    print(error.msg, error.pos, error.lineno, error.colno)\n    print(error.args[0])\n",
+      "stdout": "True True\nExpecting ',' delimiter 12 2 11\nExpecting ',' delimiter: line 2 column 11 (char 12)\n"
+    },
+    {
+      "id": "installed-json-basic-report",
+      "source": "from json import dumps, loads, JSONDecodeError\nsource = r'{\"a\":[9007199254740993,true,null,-0.0,\"\\ud83d\\ude00\"],\"z\":{\"n\":1}}'\nvalue = loads(source)\nprint(dumps(value, separators=(',', ':')))\nprint(dumps(value, ensure_ascii=False))\nprint(loads(dumps(value)) == value)\ntry:\n    loads('[\"\ud83d\ude00\",]')\nexcept JSONDecodeError as error:\n    print(error.msg, error.pos, error.lineno, error.colno)\n",
+      "stdout": "{\"a\":[9007199254740993,true,null,-0.0,\"\\ud83d\\ude00\"],\"z\":{\"n\":1}}\n{\"a\": [9007199254740993, true, null, -0.0, \"\ud83d\ude00\"], \"z\": {\"n\": 1}}\nTrue\nIllegal trailing comma before end of array 4 1 5\n"
+    }
+  ]
+}

@@ -30,6 +30,14 @@ def catalog():
             {'name': 'math', 'package': False, 'imports': [],
              'source': descriptor('library/math-real.py'), 'notice': notice},
         ]},
+        {'id': 'json-basic/1', 'language_profile': 'classes-source/1', 'modules': [
+            {'name': 'json', 'package': False, 'imports': [],
+             'source': descriptor('library/json-basic.py'), 'notice': notice},
+        ]},
+        {'id': 'random-seeded/1', 'language_profile': 'classes-source/1', 'modules': [
+            {'name': 'random', 'package': False, 'imports': [],
+             'source': descriptor('library/random-seeded.py'), 'notice': descriptor('licenses/MT19937.txt')},
+        ]},
         {'id': 'coroutine-origin/1', 'language_profile': 'classes-source/1', 'modules': [
             {'name': 'sys', 'package': False, 'imports': [],
              'source': descriptor('library/sys.py'), 'notice': notice},
