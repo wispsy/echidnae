@@ -105,13 +105,14 @@ def observe_ordinary_layout(page, program):
     return {'id': program['id'], 'outcome': outcome, 'status': status, 'stdout': output}
 
 
-def smoke(channel=None, *, pattern_abcs=False, colorsys=False, math_real=False, json_basic=False, templatelib=False, annotations=False, annotationlib=False,
+def smoke(channel=None, *, pattern_abcs=False, colorsys=False, math_real=False, json_basic=False, random_seeded=False,
+          templatelib=False, annotations=False, annotationlib=False,
           spatial_records=False, spatial_live=False, spatial_live_case=None, spatial_layout=False, renderer_text=False, variadic_forwarding=False,
           renderer_stage=None, layout_programs=None, paramspec_class=False, require_installed=False):
     if require_installed:
         assert not Path(echidnae.python.__file__).resolve().is_relative_to(ROOT)
     profile = 'pattern-abcs/1' if pattern_abcs else 'operator/1'
-    language = {'language_profile': 'classes-source/1'} if (pattern_abcs or math_real or json_basic or annotations or annotationlib or
+    language = {'language_profile': 'classes-source/1'} if (pattern_abcs or math_real or json_basic or random_seeded or annotations or annotationlib or
                 spatial_records or spatial_live or spatial_layout or renderer_text or variadic_forwarding or paramspec_class) else {}
     templates = templatelib or annotations or variadic_forwarding or paramspec_class
     missing = 'from collections.abc import Mapping' if pattern_abcs else 'import operator'
@@ -138,11 +139,12 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, math_real=False, 
                 assert subprocess.check_output([sys.executable, '-I', '-X', 'utf8', '-c', source],
                                                text=True, encoding='utf-8', timeout=5) == stdout
                 offline_examples[case['id'].removeprefix('installed-')] = (source, stdout)
-    elif math_real or json_basic:
+    elif math_real or json_basic or random_seeded:
         assert sys.version_info[:3] == (3, 14, 7)
-        suite = 'math-real' if math_real else 'json-basic'
+        suite, missing = (('math-real', 'from math import sqrt') if math_real else
+                          ('json-basic', 'from json import loads') if json_basic else
+                          ('random-seeded', 'from random import Random'))
         profile = suite + '/1'
-        missing = 'from math import sqrt' if math_real else 'from json import loads'
         corpus = json.loads((ROOT / 'tests/fixtures/interpreter' / (suite + '.json')).read_bytes())
         case = next(case for case in corpus['cases'] if case['id'] == f'installed-{suite}-report')
         program, expected = case['source'], case['stdout']
@@ -315,6 +317,7 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, math_real=False, 
                             'colorsys-hsv/1': 'installed-colorsys-palette',
                             'math-real/1': 'installed-math-real-report',
                             'json-basic/1': 'installed-json-basic-report',
+                            'random-seeded/1': 'installed-random-seeded-report',
                             'annotationlib/1': 'installed-annotation-formats',
                             'pattern-abcs/1': 'installed-abc-eligibility-report',
                             'spatial-ui-layout/1': 'installed-layout-graph',
@@ -342,6 +345,10 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, math_real=False, 
                         refused(full_page, missing + "\nloads('[1,]')",
                                 'JSONDecodeError: Illegal trailing comma before end of array: line 1 column 3 (char 2)')
                         checks.append('selected-json-api-and-position-diagnostics')
+                    if random_seeded:
+                        refused(full_page, 'from random import SystemRandom', 'ImportError:')
+                        refused(full_page, missing + '\nRandom()', 'NotImplementedError: The selected random profile requires an explicit integer seed')
+                        checks.append('selected-random-api-and-explicit-seed')
                     if templates:
                         refused(full_page, 'from string import capwords', 'ImportError:')
                         refused(full_page, missing + '\nTemplate(1)', 'TypeError:')
@@ -355,18 +362,34 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, math_real=False, 
                         run(full_page, program, expected)
                     else:
                         run(full_page, 'from operator import mul\nprint(mul(6,7))', '42\n')
-                    if math_real or json_basic:
-                        marker = 'converting' if math_real else 'decoding'
-                        busy = """from math import sqrt
+                    if math_real or json_basic or random_seeded:
+                        if math_real:
+                            marker = 'converting'
+                            busy = """from math import sqrt
 class Parked:
     def __float__(self):
         print('converting')
         while True:
             pass
 sqrt(Parked())
-""" if math_real else """from json import loads
+"""
+                        elif json_basic:
+                            marker = 'decoding'
+                            busy = """from json import loads
 print('decoding')
 loads('[' + '0,' * 1022 + '0]')
+"""
+                        else:
+                            marker = 'choosing'
+                            busy = """from random import Random
+class Parked:
+    def __len__(self):
+        return 3
+    def __getitem__(self, index):
+        print('choosing')
+        while True:
+            pass
+Random(42).choice(Parked())
 """
                         full_page.fill('#input', busy)
                         full_page.evaluate("""marker => {
@@ -472,6 +495,7 @@ if __name__ == '__main__':
     selection.add_argument('--colorsys', action='store_true')
     selection.add_argument('--math-real', action='store_true')
     selection.add_argument('--json-basic', action='store_true')
+    selection.add_argument('--random-seeded', action='store_true')
     selection.add_argument('--templatelib', action='store_true')
     selection.add_argument('--paramspec-class', action='store_true')
     selection.add_argument('--variadic-forwarding', action='store_true')
@@ -495,7 +519,7 @@ if __name__ == '__main__':
     if args.layout_programs and not args.spatial_layout:
         parser.error('--layout-programs requires --spatial-layout')
     report = smoke(args.channel, pattern_abcs=args.pattern_abcs, colorsys=args.colorsys, math_real=args.math_real,
-                   json_basic=args.json_basic, templatelib=args.templatelib,
+                   json_basic=args.json_basic, random_seeded=args.random_seeded, templatelib=args.templatelib,
                    annotations=args.annotations, annotationlib=args.annotationlib, spatial_records=args.spatial_records,
                    spatial_live=args.spatial_live, spatial_live_case=args.spatial_live_case, spatial_layout=args.spatial_layout,
                    renderer_text=args.renderer_text, renderer_stage=args.renderer_stage, variadic_forwarding=args.variadic_forwarding,

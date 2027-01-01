@@ -12,9 +12,9 @@ V1/V2/V3 are implemented; Future cases retain explicit refusals.
 | Stage | Adopted surface |
 | --- | --- |
 | V1 | `set()` / `frozenset()` with zero or one positional iterable, set displays including starred expansion, length/truth/iteration/membership/equality, primitive subset ordering and `\| & ^ -` algebra. `add`, `discard`, `remove`, `clear`, `copy`; frozen sets are immutable and hashable when their element hashes belong to the adopted primitive families. |
-| V2 | ASCII bytes literals including raw/adjacent literals and byte escapes; `bytes` / `bytearray` from no argument, a nonnegative integer, an adopted iterable of byte integers, another binary value, or text plus an explicit encoding. Integer iteration/indexing, slicing, membership, equality/order, concatenation/repetition, bytearray scalar assignment; `decode`, text `encode` and binary repr/str. |
+| V2 | ASCII bytes literals including raw/adjacent literals and byte escapes; `bytes` / `bytearray` from no argument, a nonnegative integer, an adopted iterable of byte integers, another binary value, or text plus an explicit encoding. Integer iteration/indexing, slicing, membership, equality/order, concatenation/repetition, bytearray scalar assignment, append, pop, clear and reverse; `decode`, text `encode` and binary repr/str. |
 | V3 | One-dimensional unsigned-byte `memoryview` over owned bytes/bytearray or another live view. Integer indexing/iteration, strided slicing, scalar writes through mutable aliases, equality, readonly hashing, `release`, `tobytes`, `tolist`, `toreadonly` and finite metadata (`obj`, `readonly`, `format`, `itemsize`, `ndim`, `nbytes`, `shape`, `strides`, `suboffsets`, contiguity flags). |
-| Future | Set comprehensions, broader set methods, set-algebra callbacks, recursive frozen-set hashing containing user objects, bytearray resizing and slice mutation, non-strict codec policies, additional codecs, buffer casts/formats/dimensions, context-manager views and native buffers remain separate slices. |
+| Future | Set comprehensions, broader set methods, set-algebra callbacks, recursive frozen-set hashing containing user objects, additional bytearray resizing and slice mutation, non-strict codec policies, additional codecs, buffer casts/formats/dimensions, context-manager views and native buffers remain separate slices. |
 
 Construction, set membership and selected set mutations use the existing owned
 iterator/hash/equality dispatch for user objects in classes-source/1. Byte
@@ -49,6 +49,23 @@ alias that buffer and survive release of a parent view. Release is idempotent;
 subsequent data operations on that view raise ValueError. Equality retains self identity and returns false against other values; a previously cached readonly hash remains available. Mutable-byte resizing remains
 explicitly unadopted, so this stage makes no exported-buffer resizing claim.
 Readonly views over mutable bytearrays remain unhashable, matching the owner.
+
+`bytearray.append(item, /)` and `pop(index=-1, /)` support owned index
+conversion in classes-source/1. A length change requires every live
+memoryview export, including child views, to be released or collected.
+Argument conversion and range validation precede the resize guard.
+`clear()` checks that same guard for a nonempty bytearray. `reverse()`
+keeps the length fixed, so writable, readonly, and strided child views
+observe the reordered bytes through the existing owner.
+`resize(size, /)` accepts an owned index, fills newly grown bytes with
+zero, and leaves equal-length buffers accessible through live exports.
+`insert(index, item, /)` clamps the position after both owned conversions.
+`remove(item, /)` removes the first matching byte. The shared export
+guard runs after conversion and lookup succeed.
+`copy()` returns independent mutable storage. `extend(source, /)`
+accepts owned binary values, contiguous logical views, and exact lists
+and tuples of bytes. Iterable conversion through the selected lists and
+tuples completes before extending the destination.
 
 ## Verification
 
@@ -92,7 +109,7 @@ or device-compatibility claim.
 
 Build the composed example with `python -m examples.interpreter_values`, adding
 `--core` for primitive keys. Remaining set methods/algebra callbacks, user bytes
-length hints, bytearray resizing, buffer slice mutation/casts/formats, non-strict
+length hints, additional bytearray resizing, buffer slice mutation/casts/formats, non-strict
 codecs and native buffers remain unfinished. INT-VALUES-01 stays open for these
 continuing APIs; generators, object/exception protocols, formatting and libraries
 retain their own established tasks.
@@ -102,3 +119,12 @@ arguments through LA-38–LA-43; see [the exception contract](interpreter-except
 Decoder snapshots preserve exact bytes content after mutable-input changes.
 The one-byte CPython bytes-cache identity difference is explicitly recorded
 under #117, outside successful differential counts.
+
+The installed npm and offline wheel checks exercise the selected
+bytearray mutation methods with live child views. The offline console
+stops during pop and resize index conversion while an export is live,
+then restarts and replays the resize guard.
+
+Native bytearray display uses the actual subclass name and the bytearray
+quote-escaping rules. Bound and unbound native `__repr__` and `__str__`
+agree for the selected layouts. Ordinary calls honor an owned override.
