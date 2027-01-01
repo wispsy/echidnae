@@ -175,6 +175,13 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
   const annotationlibCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/annotationlib.json"), "utf8"));
   const annotationlibCases = annotationlibCorpus.cases.filter(item => item.id.startsWith("installed-"));
   assert.ok(annotationlibCases.length, "Installed annotation fixtures are missing");
+  const mathCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/math-real.json"), "utf8"));
+  const mathCases = ["sqrt-finite-and-negative-zero", "floor-ceil-finite-and-exact-integers",
+    "installed-math-real-report", "sqrt-negative-input", "ceil-nan"].map(id => {
+    const fixture = mathCorpus.cases.find(item => item.id === id);
+    assert.ok(fixture, "Installed math fixture is missing: " + id);
+    return fixture;
+  });
   const containersCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/practical-containers.json"), "utf8"));
   const nativeViewCase = containersCorpus.cases.find(item => item.id === "dict-view-large-live-native");
   assert.ok(nativeViewCase, "Installed native view fixture is missing");
@@ -318,6 +325,24 @@ const abcProfile = 'pattern-abcs/1';
 const libraryAsset = path => readFileSync(new URL('lib/' + path, import.meta.resolve('@echidnae/python')), 'utf8');
 const loadLibraries = profile => libraryProfile(profile).modules.map(({name, package: package_, imports, source, notice}) =>
   ({name, package: package_, imports, source: libraryAsset(source.path), notice: libraryAsset(notice.path)}));
+const mathProfile = 'math-real/1', mathLibraries = loadLibraries(mathProfile);
+for (const fixture of ${JSON.stringify(mathCases)}) {
+  for (const languageProfile of fixture.profiles ?? ['classes-source/1']) {
+    const {registry} = await compileProfileSource(fixture.source, {
+      languageProfile, profile: mathProfile, libraries: mathLibraries
+    });
+    const session = new ModuleSession(registry);
+    let output = '';
+    const run = () => session.run({}, text => { output += text; });
+    try {
+      if (fixture.error_type) assert.throws(run, {name: fixture.error_type, message: fixture.error_message}, fixture.id);
+      else run();
+      assert.equal(output, fixture.stdout, fixture.id);
+    } finally { session.close(); registry.close(); }
+    for (const key of ['bytes', 'objects', 'roots', 'frames', 'external'])
+      assert.equal(session.stats()[key], 0, fixture.id + ': ' + key);
+  }
+}
 const originProfile = ${JSON.stringify(originCorpus.library_profile)};
 const originLibraries = loadLibraries(originProfile);
 for (const {id, source, stdout} of ${JSON.stringify(originCases)}) {

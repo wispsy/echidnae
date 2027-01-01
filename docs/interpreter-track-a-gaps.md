@@ -48,6 +48,12 @@ The CPython 3.14.7 corpus checks signed zero, subnormal and large values,
 NaN, infinity, integer conversion overflow, and positional diagnostics.
 The selected module has no imports or host capabilities.
 
+For an offline console, select `--library-profile math-real/1` with
+`echidnae-python interpreter-web`. The npm installation supplies the
+same reviewed module and notice to `compileProfileSource`. The installed
+checks replay the four functions and stop the offline console during an
+owned number conversion before restarting it.
+
 ## A2 exceptions and formatting
 
 | Area | Next bounded acceptance | Owner |

@@ -83,6 +83,8 @@ complex specifications, and owned formatting hooks in `classes-source/1`.
 The repository's [RGB/HSV profile](https://github.com/wispsy/echidnae/blob/main/docs/interpreter-track-a-gaps.md#a-rgb-and-hsv-workload)
 uses `compileProfileSource` with the reviewed CPython source and notice for
 `colorsys.rgb_to_hsv` and `colorsys.hsv_to_rgb`.
+The [real-number math profile](https://github.com/wispsy/echidnae/blob/main/docs/interpreter-track-a-gaps.md#a4-real-number-math-profile)
+selects `math.sqrt`, `math.isfinite`, `math.floor` and `math.ceil`.
 The [template profile](https://github.com/wispsy/echidnae/blob/main/docs/interpreter-templates.md)
 adds structured t-strings and an optional `templatelib/1` selection for
 `Template`, `Interpolation` and `convert`.

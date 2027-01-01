@@ -257,6 +257,8 @@ def checks(costs_path=None):
         '--pattern-abcs', '--report', 'build/pattern-abc-console-browser-report.json', seconds=30)
     add('colorsys-console-browser', 'browser-integration', 'python', 'scripts/library_profiles_browser_smoke.py',
         '--colorsys', '--report', 'build/colorsys-console-browser-report.json', seconds=30)
+    add('math-real-console-browser', 'browser-integration', 'python', 'scripts/library_profiles_browser_smoke.py',
+        '--math-real', '--report', 'build/math-real-console-browser-report.json', seconds=30)
     add('templatelib-console-browser', 'browser-integration', 'python', 'scripts/library_profiles_browser_smoke.py',
         '--templatelib', '--report', 'build/templatelib-console-browser-report.json', seconds=30)
     add('annotations-console-browser', 'browser-integration', 'python', 'scripts/library_profiles_browser_smoke.py',
