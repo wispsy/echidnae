@@ -1000,6 +1000,7 @@ export class ClassRuntime {
     if (receiver instanceof CoroutineValue) {
       if (name === "__class__") return value(this.builtin("coroutine"));
       if (name === "cr_code") return value(this.codeObject(receiver.pool, receiver.index));
+      if (name === "cr_frame") return {kind: "call", callable: this.builtin("generator-frame"), args: [receiver]};
       if (name === "cr_running") return value(receiver.status === "running");
       if (name === "cr_suspended") return value(receiver.status === "suspended");
       if (name === "cr_await") return value(this.suspendedAwait(receiver));
@@ -1296,7 +1297,7 @@ export class ClassRuntime {
     }
     if (receiver instanceof CoroutineValue) {
       if (name === "cr_origin") this.fail("AttributeError", "readonly attribute");
-      if (["cr_suspended", "cr_running", "cr_await", "cr_code"].includes(name))
+      if (["cr_suspended", "cr_running", "cr_await", "cr_code", "cr_frame"].includes(name))
         this.fail("AttributeError", "attribute '" + name + "' of 'coroutine' objects is not writable");
     }
     if (receiver instanceof GeneratorValue)
