@@ -519,6 +519,24 @@
       "stage": "LA625",
       "source": "class Pause:\n    def __await__(self):\n        try: yield 'closing'\n        except ValueError as error: print('cleanup handled', str(error))\n\nasync def source():\n    try: yield 1\n    finally: await Pause()\n\ngen = source()\ntry: next(anext(gen))\nexcept StopIteration as ready: print(ready.value)\nstep = gen.aclose()\nprint(next(step))\ntry: step.throw(ValueError('during close'))\nexcept StopIteration as closed: print('closed', closed.args)\ntry: next(anext(gen))\nexcept StopAsyncIteration: print('exhausted')\n",
       "stdout": "1\nclosing\ncleanup handled during close\nclosed ()\nexhausted\n"
+    },
+    {
+      "id": "async-generator-reflection-frame-lifecycle",
+      "stage": "LA628",
+      "source": "class Pause:\n    def __await__(self):\n        return (yield 'wait')\n\nasync def sample(value):\n    print('running', gen.ag_running, gen.ag_suspended, gen.ag_await is None, gen.ag_frame is frame)\n    value = await Pause()\n    yield value\n\ngen = sample(4)\nframe = gen.ag_frame\ncode = gen.ag_code\nprint('fresh', gen.__name__, gen.__qualname__, code.co_name, code.co_flags & 512 != 0,\n      frame.f_code is code, frame.f_back is None, frame.f_locals['value'])\nframe.f_locals['value'] = 6\nstep = anext(gen)\nprint(next(step))\nprint('awaiting', gen.ag_running, gen.ag_suspended, type(gen.ag_await).__name__,\n      gen.ag_frame is frame, frame.f_back is None, frame.f_locals['value'])\ntry: step.send(7)\nexcept StopIteration as item: print(item.value)\nprint('yielded', gen.ag_running, gen.ag_suspended, gen.ag_await is None,\n      gen.ag_frame is frame, frame.f_locals['value'])\ntry: next(gen.aclose())\nexcept StopIteration: pass\nprint('closed', gen.ag_running, gen.ag_suspended, gen.ag_await is None,\n      gen.ag_frame is None, gen.ag_code is code, frame.f_back is None, frame.f_locals['value'])\n",
+      "stdout": "fresh sample sample sample True True True 4\nrunning True False True True\nwait\nawaiting True True generator True True 6\n7\nyielded False True True True 7\nclosed False False True True True True 7\n"
+    },
+    {
+      "id": "async-generator-reflection-native-await-identity",
+      "stage": "LA628",
+      "source": "class Pause:\n    def __await__(self):\n        return (yield 'parked')\n\nasync def leaf():\n    return await Pause()\n\nasync def source(child):\n    yield await child\n\nchild = leaf()\ngen = source(child)\npending = anext(gen)\nprint(next(pending))\nprint(gen.ag_await is child, gen.ag_await is gen.ag_await)\nframe = gen.ag_frame\nprint(frame.f_locals['child'] is child, frame.f_back is None)\ntry: pending.send(8)\nexcept StopIteration as done: print(done.value)\nprint(gen.ag_await is None, gen.ag_frame is frame)\ntry: next(gen.aclose())\nexcept StopIteration: pass\n",
+      "stdout": "parked\nTrue True\nTrue True\n8\nTrue True\n"
+    },
+    {
+      "id": "async-generator-reflection-name-mutation",
+      "stage": "LA628",
+      "source": "class Label(str): pass\n\nasync def sample():\n    yield 1\n\ngen = sample()\nshort, long = Label('short'), Label('long')\ngen.__name__, gen.__qualname__ = short, long\nprint(gen.__name__ is short, gen.__qualname__ is long, gen.ag_code.co_name, sample.__name__)\nfor name in ('__name__', '__qualname__', 'ag_running', 'ag_suspended', 'ag_await', 'ag_frame', 'ag_code'):\n    try: setattr(gen, name, 1)\n    except (AttributeError, TypeError) as error: print(type(error).__name__, str(error))\ntry: del gen.__name__\nexcept TypeError as error: print(str(error))\ntry: next(gen.aclose())\nexcept StopIteration: pass\nprint(gen.__name__ is short, gen.__qualname__ is long)\n",
+      "stdout": "True True sample sample\nTypeError __name__ must be set to a string object\nTypeError __qualname__ must be set to a string object\nAttributeError readonly attribute\nAttributeError attribute 'ag_suspended' of 'async_generator' objects is not writable\nAttributeError attribute 'ag_await' of 'async_generator' objects is not writable\nAttributeError attribute 'ag_frame' of 'async_generator' objects is not writable\nAttributeError attribute 'ag_code' of 'async_generator' objects is not writable\n__name__ must be set to a string object\nTrue True\n"
     }
   ]
 }
