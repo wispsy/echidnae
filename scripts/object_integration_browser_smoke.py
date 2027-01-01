@@ -96,7 +96,7 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                         'bytearray-index-callback-', 'bytearray-composed-installed-',
                                         'bytearray-repr-', 'bytearray-display-', 'bytearray-resize-',
                                         'bytearray-insert-remove-', 'bytearray-copy-', 'bytearray-extend-',
-                                        'bytearray-slice-', 'bytearray-delete-')
+                                        'bytearray-slice-', 'bytearray-delete-', 'view-slice-write-')
                         selected_cases = [case for case in corpus['cases'] if case['stage'] in corpus['implemented_stages']
                                           and (exception_groups or coroutine_origins or traceback_construction or case['id'].startswith(prefixes))]
                         assert selected_cases, f'Missing {feature} fixtures.'
@@ -215,6 +215,13 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                 f"        print('{marker}')\n        while True: pass\n        return -2",
                             )
                             stop_restart(deleted, busy, marker, '', 'bytearray-delete-offline-stop-restart')
+                            view_write = next(case for case in selected_cases if case['id'] == 'view-slice-write-installed-report')
+                            marker = 'memoryview slice write with a borrowed source'
+                            busy = view_write['source'].replace(
+                                '        return 0',
+                                f"        print('{marker}')\n        while True: pass\n        return 0",
+                            )
+                            stop_restart(view_write, busy, marker, '', 'view-slice-write-offline-stop-restart')
                         if exception_groups:
                             predicate = next(case for case in selected_cases
                                              if case['id'] == 'native-group-predicate-later-callback')
