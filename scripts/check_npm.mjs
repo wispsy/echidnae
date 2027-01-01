@@ -111,6 +111,7 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
     return item;
   });
   const syntaxCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/syntax-errors.json"), "utf8"));
+  const constructedTracebacks = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/traceback-construction.json"), "utf8")).cases;
   const tracebackCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/traceback-chains.json"), "utf8"));
   const tracebackMessages = tracebackCorpus.cases.filter(item => item.stage === "LA552");
   assert.ok(tracebackMessages.length, "Installed native traceback chain fixtures are missing");
@@ -119,6 +120,9 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
     coroutineCorpus.implemented_stages.includes(item.stage) &&
     ["async-for-", "async-builtins-", "async-comprehension-", "async-generator-", "async-coroutine-"].some(prefix => item.id.startsWith(prefix)));
   assert.ok(asyncIteration.length, "Installed async iteration fixtures are missing");
+  const originCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/coroutine-origins.json"), "utf8"));
+  const originCases = originCorpus.cases.filter(item => originCorpus.implemented_stages.includes(item.stage));
+  assert.ok(originCases.length, "Installed coroutine origin fixtures are missing");
   const generatorCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/generators.json"), "utf8"));
   const delegatedThrows = generatorCorpus.cases.filter(item => item.stage === "LA564");
   assert.ok(delegatedThrows.length, "Installed delegated throw fixtures are missing");
@@ -280,7 +284,7 @@ for (const languageProfile of ['core-source/1', 'classes-source/1']) {
   assert.equal(nativeViews.stdout, ${JSON.stringify(nativeViewCase.stdout)});
   for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(nativeViews.closed[key], 0, key);
 }
-for (const {id, source, stdout, error_type, error_frames, profiles = ['classes-source/1']} of ${JSON.stringify([frameCase, ...patternCases, ...formattingCases, ...syntaxCases, ...asyncIteration, ...delegatedThrows, ...exceptionGroups])}) {
+for (const {id, source, stdout, error_type, error_frames, expected_notes, profiles = ['classes-source/1']} of ${JSON.stringify([frameCase, ...patternCases, ...formattingCases, ...syntaxCases, ...constructedTracebacks, ...asyncIteration, ...delegatedThrows, ...exceptionGroups])}) {
   for (const languageProfile of profiles) {
     const observation = await runSourceRequest({
       modules: [{name:'app', package:false, imports:[], notice:'Installed source fixture', source}],
@@ -290,6 +294,7 @@ for (const {id, source, stdout, error_type, error_frames, profiles = ['classes-s
     assert.equal(observation.ok, !error_type, label + ': ' + JSON.stringify(observation.error));
     assert.equal(observation.stdout, stdout, label);
     if (error_type) assert.equal(observation.error.type, error_type, label);
+    if (expected_notes) assert.deepEqual(observation.error.notes, expected_notes, label);
     if (error_frames) assert.deepEqual(observation.error.traceback.map(frame =>
       ({function: frame.function, line: frame.location.span[0]})), error_frames, label);
     for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(observation.closed[key], 0, label + ': ' + key);
@@ -313,6 +318,19 @@ const abcProfile = 'pattern-abcs/1';
 const libraryAsset = path => readFileSync(new URL('lib/' + path, import.meta.resolve('@echidnae/python')), 'utf8');
 const loadLibraries = profile => libraryProfile(profile).modules.map(({name, package: package_, imports, source, notice}) =>
   ({name, package: package_, imports, source: libraryAsset(source.path), notice: libraryAsset(notice.path)}));
+const originProfile = ${JSON.stringify(originCorpus.library_profile)};
+const originLibraries = loadLibraries(originProfile);
+for (const {id, source, stdout} of ${JSON.stringify(originCases)}) {
+  const {registry} = await compileProfileSource(source, {
+    languageProfile: 'classes-source/1', profile: originProfile, libraries: originLibraries
+  });
+  const session = new ModuleSession(registry);
+  let output = '';
+  try { session.run({}, text => { output += text; }); }
+  finally { session.close(); registry.close(); }
+  assert.equal(output, stdout, id);
+  for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(session.stats()[key], 0, id + ': ' + key);
+}
 const abcOptions = {languageProfile: 'classes-source/1'};
 const abc = await compileProfileSource(${JSON.stringify(abcCase.source)}, {...abcOptions, profile: abcProfile,
   libraries: loadLibraries(abcProfile)});

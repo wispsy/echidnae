@@ -27,7 +27,15 @@
     "LA631",
     "LA634",
     "LA637",
-    "LA638"
+    "LA638",
+    "LA640",
+    "LA641",
+    "LA646",
+    "LA647",
+    "LA649",
+    "LA650",
+    "LA652",
+    "LA653"
   ],
   "cases": [
     {
@@ -626,6 +634,162 @@
       "stage": "LA638",
       "source": "class Pause:\n    def __await__(self):\n        return (yield 'next item')\n\nclass Stream:\n    def __aiter__(self):\n        return self\n    async def __anext__(self):\n        value = await Pause()\n        if value is None: raise StopAsyncIteration\n        return value\n\nasync def work(item):\n    return {item: item + 1 async for item in Stream()}, item\n\njob = work(40)\nprint(job.send(None))\nframe = job.cr_frame\nproxy = frame.f_locals\nprint('first', 'item' in proxy)\nprint(job.send(7))\nprint('second', proxy['item'])\ntry: job.send(None)\nexcept StopIteration as done: print(done.value)\nprint('closed', proxy['item'], job.cr_frame is None)\n",
       "stdout": "next item\nfirst False\nnext item\nsecond 7\n({7: 8}, 40)\nclosed 40 True\n"
+    },
+    {
+      "id": "async-coroutine-type-field-descriptors",
+      "stage": "LA640",
+      "source": "class Pause:\n    def __await__(self):\n        yield 'parked'\n\nasync def work():\n    await Pause()\n\njob = work()\nowner = type(job)\nframe = owner.__dict__['cr_frame']\norigin = owner.__dict__['cr_origin']\nprint(owner is job.__class__, owner.__doc__ is None, dir(owner) == dir(job))\nprint(owner.cr_frame is frame, type(frame).__name__, frame.__objclass__ is owner, frame.__name__)\nprint(origin is owner.cr_origin, type(origin).__name__, origin.__get__(job, owner) is None)\nprint(frame.__get__(None, owner) is frame, frame.__get__(job, owner) is job.cr_frame)\nprint(job.send(None))\nprint(owner.cr_await.__get__(job, owner) is job.cr_await, owner.cr_suspended.__get__(job, owner))\nfor field in (frame, origin):\n    try: field.__set__(job, None)\n    except AttributeError as error: print(str(error))\njob.close()\nprint(frame.__get__(job, owner) is None)\n",
+      "stdout": "True True True\nTrue getset_descriptor True cr_frame\nTrue member_descriptor True\nTrue True\nparked\nTrue True\nattribute 'cr_frame' of 'coroutine' objects is not writable\nreadonly attribute\nTrue\n"
+    },
+    {
+      "id": "async-generator-type-field-descriptors",
+      "stage": "LA640",
+      "source": "class Label(str): pass\n\nasync def items():\n    yield 7\n\ngen = items()\nowner = type(gen)\nname = owner.__dict__['__name__']\nrunning = owner.__dict__['ag_running']\nframe = gen.ag_frame\nprint(owner is gen.__class__, owner.__doc__ is None, dir(owner) == dir(gen))\nprint(type(running).__name__, running.__objclass__ is owner, running.__get__(gen, owner))\nprint(owner.ag_frame.__get__(gen, owner) is frame, owner.ag_code.__get__(gen, owner) is frame.f_code)\nlabel = Label('renamed')\nname.__set__(gen, label)\nprint(name.__get__(gen, owner) is label, gen.__name__ is label)\ntry: name.__delete__(gen)\nexcept TypeError as error: print(str(error))\ntry: owner.ag_frame.__get__(label, owner)\nexcept TypeError as error: print(str(error))\ntry: next(gen.aclose())\nexcept StopIteration: pass\nprint(owner.ag_frame.__get__(gen, owner) is None)\n",
+      "stdout": "True True True\nmember_descriptor True False\nTrue True\nTrue True\n__name__ must be set to a string object\ndescriptor 'ag_frame' for 'async_generator' objects doesn't apply to a 'Label' object\nTrue\n"
+    },
+    {
+      "id": "async-coroutine-type-method-descriptors",
+      "stage": "LA641",
+      "source": "class Pause:\n    def __await__(self):\n        try: return (yield 'parked')\n        except LookupError as error:\n            print('caught', str(error))\n            return 7\n\nasync def work():\n    return await Pause()\n\njob = work()\nowner = type(job)\nawait_method = owner.__dict__['__await__']\nsend = owner.send.__get__(job, owner)\nprint(type(await_method).__name__, await_method.__objclass__ is owner)\nprint(type(job.__await__).__name__, job.__await__.__self__ is job, job.__await__.__qualname__)\nprint(type(send).__name__, send.__self__ is job, send.__name__, send.__qualname__, send == job.send)\nprint(type(await_method(job)).__name__)\nprint(send(None))\ntry: owner.throw(job, LookupError('via descriptor'))\nexcept StopIteration as done: print(done.value)\nprint(owner.close(job), job.cr_frame is None)\n",
+      "stdout": "wrapper_descriptor True\nmethod-wrapper True coroutine.__await__\nbuiltin_function_or_method True send coroutine.send True\ncoroutine_wrapper\nparked\ncaught via descriptor\n7\nNone True\n"
+    },
+    {
+      "id": "async-generator-type-method-descriptors",
+      "stage": "LA641",
+      "source": "async def items():\n    try:\n        value = yield 7\n        yield value\n    except ValueError:\n        yield 9\n    finally:\n        print('cleanup')\n\ngen = items()\nowner = type(gen)\nprint(type(owner.__anext__).__name__, type(gen.__anext__).__name__, owner.__aiter__(gen) is gen)\nstep = owner.__anext__.__get__(gen)\nprint(step.__self__ is gen, step.__qualname__)\nfor operation in (step(), owner.asend, owner.athrow):\n    if operation is owner.asend: operation = operation(gen, 8)\n    elif operation is owner.athrow: operation = operation(gen, ValueError('via descriptor'))\n    try: next(operation)\n    except StopIteration as done: print(done.value)\ntry: next(owner.aclose(gen))\nexcept StopIteration: pass\nprint(owner.ag_frame.__get__(gen) is None)\n",
+      "stdout": "wrapper_descriptor method-wrapper True\nTrue async_generator.__anext__\n7\n8\n9\ncleanup\nTrue\n"
+    },
+    {
+      "id": "async-coroutine-type-method-descriptor-errors",
+      "stage": "LA641",
+      "source": "async def work():\n    return 7\n\njob = work()\nowner = type(job)\nfor operation, args in ((owner.send, ()), (owner.send, (1,)),\n                        (owner.__await__, (1,)), (owner.send, (job,)),\n                        (owner.throw, (job,)), (owner.close, (job, 1))):\n    try: operation(*args)\n    except TypeError as error: print(str(error))\nfor operation in (owner.send, owner.__await__):\n    try: operation(job, value=None)\n    except TypeError as error: print(str(error))\nowner.close(job)\n",
+      "stdout": "unbound method coroutine.send() needs an argument\ndescriptor 'send' for 'coroutine' objects doesn't apply to a 'int' object\ndescriptor '__await__' requires a 'coroutine' object but received a 'int'\ncoroutine.send() takes exactly one argument (0 given)\nthrow expected at least 1 argument, got 0\ncoroutine.close() takes no arguments (1 given)\ncoroutine.send() takes no keyword arguments\nwrapper __await__() takes no keyword arguments\n"
+    },
+    {
+      "id": "async-coroutine-throw-malformed-custom-delegate",
+      "stage": "LA646",
+      "source": "class Step:\n    def __await__(self): return self\n    def __iter__(self): return self\n    def __next__(self): return 'pause'\n    def throw(self, error):\n        print('delegated operand', error is token)\n        raise StopIteration(error)\n\nasync def work():\n    return await Step()\n\ntoken = []\njob = work()\nwrapper = job.__await__()\nprint(next(wrapper))\ntry: wrapper.throw(token)\nexcept StopIteration as done: print(done.value is token, job.cr_frame is None)\n\ndef sync():\n    return (yield from Step())\n\ngen = sync()\nprint(next(gen))\ntry: gen.throw(token)\nexcept StopIteration as done: print(done.value is token, gen.gi_frame is None)\n",
+      "stdout": "pause\ndelegated operand True\nTrue True\npause\ndelegated operand True\nTrue True\n"
+    },
+    {
+      "id": "async-coroutine-throw-malformed-missing-delegate",
+      "stage": "LA646",
+      "source": "class Step:\n    def __await__(self): return self\n    def __next__(self): return 'pause'\n    @property\n    def throw(self):\n        print('throw lookup')\n        raise AttributeError('missing')\n\nasync def work():\n    try:\n        await Step()\n    except TypeError:\n        print('unexpected owner injection')\n    finally:\n        print('cleanup')\n\njob = work()\nprint(job.send(None))\nframe = job.cr_frame\ntry: job.throw(object())\nexcept TypeError as error: print(str(error), job.cr_suspended, job.cr_frame is frame)\njob.close()\nprint(job.cr_frame is None)\n",
+      "stdout": "pause\nthrow lookup\nexceptions must be classes or instances deriving from BaseException, not object True True\ncleanup\nTrue\n"
+    },
+    {
+      "id": "async-coroutine-throw-malformed-native-delegate",
+      "stage": "LA646",
+      "source": "def pause():\n    try: yield 'pause'\n    finally: print('delegate cleanup')\n\nclass Pause:\n    def __await__(self):\n        return retained\n\nretained = pause()\n\nasync def work():\n    try: await Pause()\n    except TypeError as error:\n        print(str(error))\n        return 8\n\njob = work()\ntry: job.throw(1)\nexcept TypeError as error: print('fresh', str(error))\nprint(job.send(None))\ntry: job.throw(1)\nexcept StopIteration as done: print(done.value, job.cr_frame is None)\ntry: job.throw(1)\nexcept TypeError as error: print('closed', str(error))\nretained.close()\n",
+      "stdout": "fresh exceptions must be classes or instances deriving from BaseException, not int\npause\nexceptions must be classes or instances deriving from BaseException, not int\n8 True\nclosed exceptions must be classes or instances deriving from BaseException, not int\ndelegate cleanup\n"
+    },
+    {
+      "id": "async-generator-step-malformed-throw-custom-delegate",
+      "stage": "LA647",
+      "source": "class Step:\n    def __await__(self): return self\n    def __next__(self): return 'pending'\n    def throw(self, value):\n        print('async delegate operand', value is token, gen.ag_running)\n        raise StopIteration(value)\n\nasync def source():\n    try: yield await Step()\n    finally: print('generator cleanup')\n\ngen = source()\ntoken = []\npending = anext(gen)\nprint(next(pending))\ntry: pending.throw(token)\nexcept StopIteration as done: print(done.value is token, gen.ag_running)\ntry: next(pending)\nexcept RuntimeError as error: print(str(error))\ntry: next(gen.aclose())\nexcept StopIteration: pass\nprint(gen.ag_frame is None)\n",
+      "stdout": "pending\nasync delegate operand True True\nTrue False\ncannot reuse already awaited __anext__()/asend()\ngenerator cleanup\nTrue\n"
+    },
+    {
+      "id": "async-generator-step-malformed-throw-missing-delegate",
+      "stage": "LA647",
+      "source": "class Step:\n    def __await__(self): return self\n    def __next__(self): return 'pending'\n\nasync def source():\n    try: yield await Step()\n    except TypeError: print('unexpected owner injection')\n    finally: print('cleanup')\n\ngen = source()\npending = gen.asend(None)\nprint(next(pending))\nframe = gen.ag_frame\ntry: pending.throw([])\nexcept TypeError as error: print(str(error), gen.ag_running, gen.ag_frame is frame)\ntry: next(pending)\nexcept RuntimeError as error: print(str(error))\nbad = gen.athrow([])\ntry: next(bad)\nexcept TypeError as error: print(str(error), gen.ag_running, gen.ag_suspended)\ntry: next(bad)\nexcept RuntimeError as error: print(str(error))\ntry: next(gen.aclose())\nexcept StopIteration: pass\nprint(gen.ag_frame is None)\n",
+      "stdout": "pending\nexceptions must be classes or instances deriving from BaseException, not list False True\ncannot reuse already awaited __anext__()/asend()\nexceptions must be classes or instances deriving from BaseException, not list False True\ncannot reuse already awaited aclose()/athrow()\ncleanup\nTrue\n"
+    },
+    {
+      "id": "async-generator-step-malformed-throw-native-delegate",
+      "stage": "LA647",
+      "source": "def pause():\n    try: yield 'pending'\n    finally: print('delegate cleanup')\n\nretained = pause()\n\nclass Pause:\n    def __await__(self): return retained\n\nasync def source():\n    try: yield await Pause()\n    except TypeError as error:\n        print('caught', str(error))\n        yield 8\n\ngen = source()\npending = anext(gen)\nprint(next(pending))\ntry: pending.throw(None)\nexcept StopIteration as done: print(done.value, gen.ag_running)\nretained.close()\ntry: next(anext(gen))\nexcept StopAsyncIteration: print(gen.ag_frame is None)\n",
+      "stdout": "pending\ncaught exceptions must be classes or instances deriving from BaseException, not NoneType\n8 False\ndelegate cleanup\nTrue\n"
+    },
+    {
+      "id": "async-generator-step-malformed-throw-local-validation",
+      "stage": "LA647",
+      "source": "async def source():\n    yield 7\n\ngen = source()\nbad = gen.athrow([])\ntry: next(bad)\nexcept TypeError as error: print(str(error), gen.ag_running, gen.ag_suspended)\ntry: next(bad)\nexcept RuntimeError as error: print(str(error))\ntry: next(anext(gen))\nexcept StopIteration as done: print(done.value)\npending = gen.asend(None)\ntry: pending.throw([])\nexcept TypeError as error: print(str(error), gen.ag_running, gen.ag_suspended)\ntry: next(gen.aclose())\nexcept StopIteration: pass\ntry: gen.aclose().throw([])\nexcept TypeError as error: print(str(error), gen.ag_frame is None)\n",
+      "stdout": "exceptions must be classes or instances deriving from BaseException, not list False False\ncannot reuse already awaited aclose()/athrow()\n7\nexceptions must be classes or instances deriving from BaseException, not list False True\nexceptions must be classes or instances deriving from BaseException, not list True\n"
+    },
+    {
+      "id": "async-coroutine-legacy-local-throw-normalization",
+      "stage": "LA649",
+      "source": "class Chosen(Exception):\n    def __init__(self, *parts):\n        print('constructor', parts)\n        super().__init__(*parts)\n\ndef source():\n    try: yield 'started'\n    except Chosen as error: yield error\n\nfor first, value in ((Chosen, None), (Chosen, (7, 8)), (Chosen, [9])):\n    gen = source()\n    print(next(gen))\n    result = gen.throw(first, value)\n    print(result.args)\n    gen.close()\n\noriginal = Chosen('kept')\ngen = source()\nnext(gen)\nprint(gen.throw(Chosen, original, None) is original)\ngen.close()\n\nasync def work():\n    print('unexpected coroutine entry')\n\njob = work()\ntry: job.__await__().throw(Chosen, ('fresh',))\nexcept Chosen as error: print(error.args, job.cr_frame is None)\n",
+      "stdout": "started\nconstructor ()\n()\nstarted\nconstructor (7, 8)\n(7, 8)\nstarted\nconstructor ([9],)\n([9],)\nconstructor ('kept',)\nTrue\nconstructor ('fresh',)\n('fresh',) True\n"
+    },
+    {
+      "id": "async-coroutine-legacy-local-throw-traceback",
+      "stage": "LA649",
+      "source": "def original():\n    raise LookupError('origin')\n\ntry: original()\nexcept LookupError as error:\n    tail = error.__traceback__\n\ndef source():\n    try: yield 'start'\n    except ValueError as error: yield error\n\ninstance = ValueError('retained')\ngen = source()\nnext(gen)\nerror = gen.throw(instance, None, tail)\nprint(error is instance, error.__traceback__.tb_frame.f_code.co_name,\n      error.__traceback__.tb_next is tail)\ngen.close()\ngen = source()\nnext(gen)\npreserved = instance.__traceback__\nerror = gen.throw(ValueError, instance, None)\nprint(error is instance, error.__traceback__.tb_next is preserved)\ngen.close()\n",
+      "stdout": "True source True\nTrue True\n"
+    },
+    {
+      "id": "async-coroutine-legacy-local-throw-errors",
+      "stage": "LA649",
+      "source": "class Broken(Exception):\n    def __init__(self, value): raise KeyError(value)\n\ndef source():\n    try: yield 'started'\n    except KeyError as error: print('caught', error.args)\n\ngen = source()\nnext(gen)\nfor args in ((ValueError, None, 42), (ValueError(), 42, 42),\n             (ValueError(), 42, None), (int, None), (ValueError, None, None, 1)):\n    try: gen.throw(*args)\n    except TypeError as error: print(str(error), gen.gi_suspended)\ntry: gen.throw(Broken, 'constructor failure')\nexcept StopIteration: print(gen.gi_frame is None)\n",
+      "stdout": "throw() third argument must be a traceback object True\nthrow() third argument must be a traceback object True\ninstance exception may not have a separate value True\nexceptions must be classes or instances deriving from BaseException, not type True\nthrow expected at most 3 arguments, got 4 True\ncaught ('constructor failure',)\nTrue\n"
+    },
+    {
+      "id": "async-coroutine-legacy-delegated-throw-packet",
+      "stage": "LA650",
+      "source": "class Step:\n    def __await__(self): return self\n    def __iter__(self): return self\n    def __next__(self): return 'pending'\n    def throw(self, *args):\n        print('legacy packet', len(args), args[0] is first, args[1] is second, args[2] is third)\n        raise StopIteration(7)\n\nasync def outer():\n    return await Step()\n\ndef sync():\n    return (yield from Step())\n\nfirst, second, third = object(), [], {}\nfor job in (outer().__await__(), sync()):\n    print(next(job))\n    try: job.throw(first, second, third)\n    except StopIteration as done: print(done.value)\n",
+      "stdout": "pending\nlegacy packet 3 True True True\n7\npending\nlegacy packet 3 True True True\n7\n"
+    },
+    {
+      "id": "async-coroutine-legacy-delegated-throw-native",
+      "stage": "LA650",
+      "source": "class Pause:\n    def __await__(self):\n        try: yield 'pending'\n        except ValueError as error:\n            print('native caught', error.args)\n            return error\n\nasync def child():\n    return await Pause()\n\nasync def outer(inner):\n    return await inner\n\ninner = child()\njob = outer(inner)\nprint(job.send(None), job.cr_await is inner)\ntry: job.throw(ValueError, ('left', 'right'), None)\nexcept StopIteration as done: print(done.value.args, job.cr_frame is None, inner.cr_frame is None)\n",
+      "stdout": "pending True\nnative caught ('left', 'right')\n('left', 'right') True True\n"
+    },
+    {
+      "id": "async-coroutine-legacy-delegated-throw-fallback",
+      "stage": "LA650",
+      "source": "class Step:\n    def __await__(self): return self\n    def __next__(self): return 'pending'\n    @property\n    def throw(self):\n        print('lookup')\n        raise AttributeError('no method')\n\nasync def outer():\n    try: return await Step()\n    except ValueError as error:\n        print('owner caught', error.args)\n        return 8\n\njob = outer()\nprint(job.send(None))\ntry: job.throw(ValueError, None, 42)\nexcept TypeError as error: print(str(error), job.cr_suspended)\ntry: job.throw(ValueError, ('payload',))\nexcept StopIteration as done: print(done.value, job.cr_frame is None)\n",
+      "stdout": "pending\nlookup\nthrow() third argument must be a traceback object True\nlookup\nowner caught ('payload',)\n8 True\n"
+    },
+    {
+      "id": "async-coroutine-legacy-delegated-throw-exit",
+      "stage": "LA650",
+      "source": "class Step:\n    def __await__(self): return self\n    def __next__(self): return 'pending'\n    @property\n    def close(self):\n        print('close lookup')\n        raise AttributeError('no close method')\n\nasync def outer():\n    try: return await Step()\n    except GeneratorExit as error:\n        print('exit payload', error.args)\n        raise\n\njob = outer()\nprint(job.send(None))\ntry: job.throw(GeneratorExit, 'bad', 42)\nexcept TypeError as error: print(str(error), job.cr_suspended)\ntry: job.throw(GeneratorExit, 'done')\nexcept GeneratorExit as error: print(error.args, job.cr_frame is None)\n",
+      "stdout": "pending\nclose lookup\nthrow() third argument must be a traceback object True\nclose lookup\nexit payload ('done',)\n('done',) True\n"
+    },
+    {
+      "id": "async-generator-legacy-athrow-retained-traceback",
+      "stage": "LA652",
+      "source": "def original():\n    raise LookupError('origin')\n\ntry: original()\nexcept LookupError as error:\n    tail = error.__traceback__\n\nclass Chosen(Exception):\n    def __init__(self, *parts):\n        print('constructed', parts)\n        super().__init__(*parts)\n\nasync def source():\n    try: yield 'ready'\n    except Chosen as error:\n        print('traceback tail', error.__traceback__.tb_next is tail)\n        yield error.args\n\ngen = source()\ntry: next(anext(gen))\nexcept StopIteration as first: print(first.value)\nstep = gen.athrow(Chosen, (7, 8), tail)\nprint('step created', gen.ag_running)\ntry: next(step)\nexcept StopIteration as done: print(done.value, gen.ag_running)\ntry: next(gen.aclose())\nexcept StopIteration: pass\n",
+      "stdout": "ready\nstep created False\nconstructed (7, 8)\ntraceback tail True\n(7, 8) False\n"
+    },
+    {
+      "id": "async-generator-legacy-step-throw-delegation",
+      "stage": "LA652",
+      "source": "class Step:\n    def __await__(self): return self\n    def __next__(self): return 'pending'\n    def throw(self, *args):\n        print('async legacy packet', len(args), args[0] is first, args[1] is second, args[2] is third)\n        raise StopIteration(second)\n\nasync def source():\n    yield await Step()\n\nfirst, second, third = object(), [], {}\ngen = source()\npending = anext(gen)\nprint(next(pending))\ntry: pending.throw(first, second, third)\nexcept StopIteration as done: print(done.value is second, gen.ag_running)\ntry: next(pending)\nexcept RuntimeError as error: print(str(error))\ntry: next(gen.aclose())\nexcept StopIteration: pass\n",
+      "stdout": "pending\nasync legacy packet 3 True True True\nTrue False\ncannot reuse already awaited __anext__()/asend()\n"
+    },
+    {
+      "id": "async-generator-legacy-step-throw-validation",
+      "stage": "LA652",
+      "source": "async def source():\n    yield 7\n\nfor operands in ((), (ValueError, None, None, 1)):\n    gen = source()\n    pending = gen.athrow(*operands)\n    print('created', gen.ag_running)\n    try: next(pending)\n    except TypeError as error: print(str(error), gen.ag_running)\n    try: next(pending)\n    except StopIteration as done: print(done.value, gen.ag_running)\n    try: next(gen.aclose())\n    except StopIteration: pass\n\ngen = source()\nfor operands in ((), (ValueError, None, None, 1), (ValueError, None, 42)):\n    pending = anext(gen)\n    try: pending.throw(*operands)\n    except TypeError as error: print(str(error), gen.ag_running)\n    try: next(pending)\n    except RuntimeError as error: print(str(error))\ntry: next(gen.aclose())\nexcept StopIteration: pass\n",
+      "stdout": "created False\nathrow expected at least 1 argument, got 0 True\n7 False\ncreated False\nathrow expected at most 3 arguments, got 4 True\n7 False\nthrow expected at least 1 argument, got 0 False\ncannot reuse already awaited __anext__()/asend()\nthrow expected at most 3 arguments, got 4 False\ncannot reuse already awaited __anext__()/asend()\nthrow() third argument must be a traceback object False\ncannot reuse already awaited __anext__()/asend()\n"
+    },
+    {
+      "id": "async-builtins-anext-legacy-custom-throw-arity",
+      "stage": "LA653",
+      "source": "class Step:\n    def __init__(self, count):\n        self.count = count\n    def __next__(self): return 'pending'\n    def throw(self, *args):\n        print('delegate', self.count, len(args), all(arg is token for arg in args))\n        raise StopAsyncIteration\n\nclass Awaitable:\n    def __init__(self): self.count = 0\n    def __await__(self):\n        self.count += 1\n        print('acquire', self.count)\n        return Step(self.count)\n\nclass Stream:\n    def __anext__(self): return Awaitable()\n\ntoken, default = [], {}\nstep = anext(Stream(), default)\nfor count in (0, 2, 3, 4):\n    try: step.throw(*([token] * count))\n    except StopIteration as done: print(done.value is default)\ntry: step.throw(value=token)\nexcept TypeError as error: print(str(error))\n",
+      "stdout": "acquire 1\ndelegate 1 0 True\nTrue\nacquire 2\ndelegate 2 2 True\nTrue\nacquire 3\ndelegate 3 3 True\nTrue\nacquire 4\ndelegate 4 4 True\nTrue\nanext_awaitable.throw() takes no keyword arguments\n"
+    },
+    {
+      "id": "async-builtins-anext-legacy-native-throw",
+      "stage": "LA653",
+      "source": "class Stream:\n    async def __anext__(self):\n        print('unexpected native entry')\n\nclass Wrapped:\n    def __anext__(self): return inner\n\nfallback = []\ninner = anext(Stream(), fallback)\nouter = anext(Wrapped(), [])\ntry: outer.throw(StopAsyncIteration, ('exhausted',), None)\nexcept StopIteration as done: print(done.value is fallback)\nfor args in ((), (ValueError, None, 42), (ValueError, None, None, 9)):\n    try: anext(Stream(), fallback).throw(*args)\n    except TypeError as error: print(str(error))\n",
+      "stdout": "True\nthrow expected at least 1 argument, got 0\nthrow() third argument must be a traceback object\nthrow expected at most 3 arguments, got 4\n"
+    },
+    {
+      "id": "async-builtins-anext-legacy-await-forwarding",
+      "stage": "LA653",
+      "source": "class Step:\n    def __next__(self): return 'pending'\n    def throw(self, *args):\n        print('default wrapper packet', len(args), args[0] is token, args[1] is token, args[2] is token)\n        raise StopAsyncIteration\n\nclass Awaitable:\n    def __await__(self):\n        print('acquire')\n        return Step()\n\nclass Stream:\n    def __anext__(self): return Awaitable()\n\nasync def work():\n    return await anext(Stream(), fallback)\n\ntoken, fallback = [], {}\njob = work()\nprint(job.send(None))\ntry: job.throw(token, token, token)\nexcept StopIteration as done: print(done.value is fallback, job.cr_frame is None)\n",
+      "stdout": "acquire\npending\nacquire\ndefault wrapper packet 3 True True True\nTrue True\n"
+    },
+    {
+      "id": "async-builtins-anext-legacy-reacquired-native-iterator",
+      "stage": "LA653",
+      "source": "class Awaitable:\n    def __init__(self, coroutine): self.coroutine = coroutine\n    def __await__(self):\n        print('native iterator')\n        return self.coroutine.__await__()\n\nasync def leaf():\n    return 7\n\nclass Stream:\n    def __anext__(self): return Awaitable(leaf())\n\nfallback = []\nwrapper = anext(Stream(), fallback)\ntry: wrapper.throw(StopAsyncIteration, None)\nexcept StopIteration as done: print(done.value is fallback)\n",
+      "stdout": "native iterator\nTrue\n"
     }
   ]
 }
