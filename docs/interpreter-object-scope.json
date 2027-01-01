@@ -503,12 +503,6 @@
     },
     {
       "path": "runtime/operation-runtime.mjs",
-      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Buffer slice mutation requires a later value stage.\");",
-      "owner": "#117",
-      "boundary": "Expanded binary/buffer/set/codec value APIs."
-    },
-    {
-      "path": "runtime/operation-runtime.mjs",
       "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Structural dictionary mutation during key comparison requires its restart stage.\");",
       "owner": "#116",
       "boundary": "Expanded sequence APIs, length-hint consumers and dictionary restart semantics."

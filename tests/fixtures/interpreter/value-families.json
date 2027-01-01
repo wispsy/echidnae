@@ -1237,10 +1237,10 @@
       "stdout": "97\n98\nTrue\n"
     },
     {
-      "id": "future-view-slice-assignment",
-      "stage": "Future",
-      "source": "a=memoryview(bytearray(b\"abc\")); a[:]=b\"def\"\n",
-      "stdout": ""
+      "id": "view-slice-write-basic",
+      "stage": "V3",
+      "source": "a=memoryview(bytearray(b\"abc\")); a[:]=b\"def\"; print(a.tobytes())\n",
+      "stdout": "b'def'\n"
     },
     {
       "id": "future-view-order-option",
