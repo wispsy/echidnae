@@ -53,7 +53,12 @@ export class SuspendedFunctionValue {
   }
 }
 export class GeneratorValue extends SuspendedFunctionValue {}
-export class CoroutineValue extends SuspendedFunctionValue {}
+export class CoroutineValue extends SuspendedFunctionValue {
+  constructor(callable, bindings, origin = null) {
+    super(callable, bindings);
+    this.origin = origin;
+  }
+}
 export class CoroutineIteratorValue {
   constructor(coroutine) { this.coroutine = coroutine; }
 }
@@ -62,13 +67,18 @@ export class AsyncGeneratorValue extends SuspendedFunctionValue {
   runningAsync = false;
 }
 export class AsyncGeneratorAwaitableValue {
-  constructor(generator, operation, initialValue = null) {
+  constructor(generator, operation, initialValue = null, throwArgs = null) {
     this.generator = generator;
     this.operation = operation;
     this.initialValue = initialValue;
+    this.throwArgs = throwArgs;
     this.status = "created";
     this.awaited = false;
   }
+}
+export function exhaustAsyncGeneratorStep(step) {
+  step.status = "closed";
+  step.generator.runningAsync = false;
 }
 export class AnextAwaitableValue {
   constructor(awaitable, fallback) {
@@ -78,7 +88,7 @@ export class AnextAwaitableValue {
 }
 export function generatorRoots(value) {
   const frame = value.frame;
-  return [value.callable, value.reflector, ...[value.identityName, value.identityQualname].filter(item => item != null), ...(value.pool === value.callable?.pool ? [] : [value.pool]),
+  return [value.callable, value.reflector, ...[value.identityName, value.identityQualname, value.origin].filter(item => item != null), ...(value.pool === value.callable?.pool ? [] : [value.pool]),
     ...(value.closure && value.closure !== value.callable?.closure ? value.closure.values() : []), ...value.bindings.values(), ...(frame ?
     [...frame.locals.values(), frame.activeException, ...frame.tasks.flatMap(controlRoots)] : [])];
 }
