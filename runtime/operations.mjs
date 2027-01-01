@@ -817,7 +817,12 @@ export function controlRoots(task) {
     case "block": return task.stack;
     case "delegate": return [task.iterator, task.closing ?? null];
     case "with": return [task.receiver, task.exit, task.pending?.value ?? null, task.previous ?? null];
-    case "while": case "for": case "try": return [task.iterator ?? null, task.pending?.value ?? null, task.caught ?? null, task.previous ?? null];
+    case "while": case "for": case "try": {
+      const roots = [task.iterator ?? null, task.pending?.value ?? null, task.caught ?? null, task.previous ?? null];
+      if (task.starData) roots.push(task.starData.original, task.starData.remainder, task.starData.traceback,
+        task.starData.cause, task.starData.context);
+      return roots;
+    }
     default: throw new TypeError("Unknown control root owner.");
   }
 }

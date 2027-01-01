@@ -251,9 +251,11 @@ export function verifyFunctions(program) {
           if (op === "async-with" && !fn.coroutine) fail("Async with requires coroutine bytecode.");
           if (arg !== null && !writable(arg)) fail("With target requires a writable binding.");
           blockRef(extra, "statement");
-        } else if (op === "try") {
+        } else if (op === "try" || classes && op === "try-star") {
           length = 5; blockRef(arg, "statement");
           if (!Array.isArray(extra) || extra.length > 32 || (!extra.length && instruction[4] === null)) fail("Try requires handlers or finally.");
+          if (op === "try-star" && (extra.length !== 1 || !Array.isArray(extra[0]) || Array.isArray(extra[0][0])))
+            fail("Try-star requires one typed expression handler.");
           extra.forEach((handler, index) => {
             if (!Array.isArray(handler) || handler.length !== 4 || (handler[1] !== null && !writable(handler[1]))) fail("Invalid exception clause.");
             if (Array.isArray(handler[0])) {
@@ -271,7 +273,7 @@ export function verifyFunctions(program) {
         } else if (!(BINARY.has(op) || UNARY.has(op) || (classes && op === "build-slice") || ["display", "pop", "dup", "swap", "setitem", "slice", "end", "return", "raise", "reraise", "break", "continue"].includes(op))) fail("Unknown function opcode.");
         if (op === "display" && (!modern || program.mode !== "single" || functionIndex !== 0)) fail("Display requires interactive source code.");
         if (instruction.length !== length || (kind === "class" && op === "return") ||
-            (block.kind === "expression" && ["return", "break", "continue", "if", "while", "for", "for-iterator", "async-for", "try", "with", "async-with"].includes(op))) fail("Invalid operands or expression control flow.");
+            (block.kind === "expression" && ["return", "break", "continue", "if", "while", "for", "for-iterator", "async-for", "try", "try-star", "with", "async-with"].includes(op))) fail("Invalid operands or expression control flow.");
         return Object.freeze(instruction.map((value, index) => op === "try" && index === 2 ?
           Object.freeze(value.map(handler => Object.freeze([Array.isArray(handler[0]) ? Object.freeze([...handler[0]]) : handler[0], handler[1], handler[2], sourceSpan(handler[3])]))) :
           Array.isArray(value) ? Object.freeze([...value]) : value));
@@ -319,20 +321,25 @@ export function verifyFunctions(program) {
     };
     for (let id = 0; id < blocks.length; id++) visit(id, []);
     const contexts = new Set(), reached = new Set();
-    const control = (id, loop) => {
-      const key = id + ":" + loop;
+    const control = (id, loop, starred = false) => {
+      const key = id + ":" + loop + ":" + starred;
       if (contexts.has(key)) return;
       contexts.add(key); reached.add(id);
       for (const instruction of blocks[id].instructions) {
         const [op, a, b, c, d] = instruction;
         if (!loop && ["break", "continue"].includes(op)) fail("Loop control requires a containing loop body.");
-        if (op === "if") { control(a, loop); control(b, loop); }
-        if (op === "while") { control(a, loop); control(b, true); control(c, loop); }
-        if (["for", "for-iterator", "async-for"].includes(op)) { control(b, loop); control(c, true); control(d, loop); }
-        if (op === "with" || op === "async-with") control(b, loop);
-        if (op === "try") {
-          control(a, loop); for (const handler of b) { if (!Array.isArray(handler[0])) control(handler[0], loop); control(handler[2], loop); }
-          if (c !== null) control(c, loop); if (d !== null) control(d, loop);
+        if (starred && op === "return") fail("Return is not permitted in an except-star handler.");
+        if (op === "if") { control(a, loop, starred); control(b, loop, starred); }
+        if (op === "while") { control(a, loop, starred); control(b, true, starred); control(c, loop, starred); }
+        if (["for", "for-iterator", "async-for"].includes(op)) { control(b, loop, starred); control(c, true, starred); control(d, loop, starred); }
+        if (op === "with" || op === "async-with") control(b, loop, starred);
+        if (op === "try" || op === "try-star") {
+          control(a, loop, starred);
+          for (const handler of b) {
+            if (!Array.isArray(handler[0])) control(handler[0], loop, starred);
+            control(handler[2], op === "try-star" ? false : loop, starred || op === "try-star");
+          }
+          if (c !== null) control(c, loop, starred); if (d !== null) control(d, loop, starred);
         }
       }
     };

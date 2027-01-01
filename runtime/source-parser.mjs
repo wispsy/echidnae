@@ -33,7 +33,7 @@ class Parser {
     this.classes = this.languageProfile === "classes-source/1";
     this.tokens = this.lexed.tokens; this.filename = this.lexed.filename; this.index = 0;
     this.previous = this.tokens[0]; this.work = this.lexed.stats.work; this.nodes = 0; this.depth = 0;
-    this.functionDepth = 0; this.loopDepth = 0; this.coroutineBody = false; this.heights = new WeakMap();
+    this.functionDepth = 0; this.loopDepth = 0; this.coroutineBody = false; this.exceptStarLoop = null; this.heights = new WeakMap();
     this.refusal = null; this.typeExpression = false; this.grouped = new WeakSet();
     this.nativeRanges = new WeakMap(); this.groupRanges = new WeakMap();
     this.completedCompound = false;
@@ -355,11 +355,13 @@ class Parser {
     if (this.at("break") || this.at("continue")) {
       const op = this.take().value;
       const node = this.node(op === "break" ? "Break" : "Continue", start);
+      if (this.exceptStarLoop !== null && this.loopDepth <= this.exceptStarLoop) this.exceptStarControl(node);
       if (!this.loopDepth) this.controlError ??= {kind: op, token: start, node};
       return node;
     }
     if (this.eat("return")) {
       const node = this.node("Return", start, {value: this.ending() ? null : this.valueOperand(() => this.expressionList())});
+      if (this.exceptStarLoop !== null) this.exceptStarControl(node);
       if (!this.functionDepth) this.controlError ??= {kind: "return", token: start, node};
       return node;
     }
@@ -629,10 +631,10 @@ class Parser {
         throw error;
       }
     }
-    const before = [this.functionDepth, this.loopDepth, this.coroutineBody];
-    this.functionDepth++; this.loopDepth = 0; this.coroutineBody = coroutine;
+    const before = [this.functionDepth, this.loopDepth, this.coroutineBody, this.exceptStarLoop];
+    this.functionDepth++; this.loopDepth = 0; this.coroutineBody = coroutine; this.exceptStarLoop = null;
     let body;
-    try { body = this.suite(start); } finally { [this.functionDepth, this.loopDepth, this.coroutineBody] = before; }
+    try { body = this.suite(start); } finally { [this.functionDepth, this.loopDepth, this.coroutineBody, this.exceptStarLoop] = before; }
     const definition = this.node("Function", start, {name, params, body, ...(coroutine ? {coroutine} : {}),
       ...(typeParameters ? {typeParameters: typeParameters.parameters} : {}),
       ...(returns ? {returns} : {}), ...(decorators.length ? {decorators} : {})}, body.at(-1));
@@ -900,10 +902,10 @@ class Parser {
       repeated = parsed.repeated;
       this.expect(")");
     }
-    const before = [this.functionDepth, this.loopDepth, this.coroutineBody];
-    this.functionDepth = 0; this.loopDepth = 0; this.coroutineBody = false;
+    const before = [this.functionDepth, this.loopDepth, this.coroutineBody, this.exceptStarLoop];
+    this.functionDepth = 0; this.loopDepth = 0; this.coroutineBody = false; this.exceptStarLoop = null;
     let body;
-    try { body = this.suite(start); } finally { [this.functionDepth, this.loopDepth, this.coroutineBody] = before; }
+    try { body = this.suite(start); } finally { [this.functionDepth, this.loopDepth, this.coroutineBody, this.exceptStarLoop] = before; }
     const value = this.node("Class", start, {name, bases, body,
       ...(typeParameters ? {typeParameters: typeParameters.parameters} : {}),
       ...((keywords.some(item => item.name !== "metaclass") || bases.some(item => item.kind === "StarredArgument")) ? {keywords} : metaclass ? {metaclass} : {}),
@@ -1182,12 +1184,28 @@ class Parser {
     const body = this.suite(start);
     return this.node("With", start, {items, body, ...(asynchronous ? {asynchronous} : {})}, body.at(-1));
   }
+  exceptStarControl(node) {
+    const message = "'break', 'continue' and 'return' cannot appear in an except* block";
+    this.fail(message, node, "SYNTAX", undefined, this.diagnostic(message, node.span));
+  }
   attempt() {
     const start = this.expect("try"), body = this.suite(start), handlers = [];
+    let starred = false;
     while (this.eat("except")) {
       const clause = this.previous;
-      if (this.at("*")) this.unsupported("Exception groups are not adopted.");
+      const star = !!this.eat("*");
+      if (star && !this.classes) this.unsupported("Exception group handlers require classes-source/1.", clause);
+      if (handlers.length && starred !== star) {
+        const message = "cannot have both 'except' and 'except*' on the same 'try'";
+        this.fail(message, clause, "SYNTAX", undefined, this.diagnostic(message, clause.span));
+      }
+      if (star && handlers.length) this.unsupported("Multiple except* clauses require the grouped clause stage.", clause);
+      starred = star;
       const type = this.at(":") || this.kind("newline") ? null : this.expressionList();
+      if (starred && type === null) {
+        const message = "expected one or more exception types";
+        this.fail(message, this.peek(), "SYNTAX", undefined, this.diagnostic(message, this.peek().span));
+      }
       const alias = this.eat("as") ? this.name().value : null;
       if (type?.kind === "Tuple" && !this.grouped.has(type) && alias !== null) {
         let syntax;
@@ -1204,7 +1222,10 @@ class Parser {
         this.fail("Multiple handler types require parentheses with an alias.", type, "SYNTAX", undefined, syntax);
       }
       if (type === null && alias !== null) this.fail("A bare handler cannot bind an alias.", clause);
-      const handlerBody = this.suite(clause);
+      const previous = this.exceptStarLoop;
+      if (starred) this.exceptStarLoop = this.loopDepth;
+      let handlerBody;
+      try { handlerBody = this.suite(clause); } finally { this.exceptStarLoop = previous; }
       handlers.push(this.node("Handler", clause, {expression: type, alias, body: handlerBody}, handlerBody.at(-1)));
     }
     const bare = handlers.slice(0, -1).find(handler => handler.expression === null);
@@ -1225,7 +1246,7 @@ class Parser {
     }
     if (this.eat("else")) otherwise = this.suite(this.previous);
     if (this.eat("finally")) final = this.suite(this.previous);
-    return this.node("Try", start, {body, handlers, otherwise, final}, final.at(-1) || otherwise.at(-1) || handlers.at(-1) || body.at(-1));
+    return this.node("Try", start, {body, handlers, otherwise, final, ...(starred ? {starred} : {})}, final.at(-1) || otherwise.at(-1) || handlers.at(-1) || body.at(-1));
   }
   starredExpression(named = false, target = false) {
     if (this.eat("*")) {

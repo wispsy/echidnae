@@ -5,7 +5,8 @@
   "reference_version": "3.14.7",
   "implemented_stages": [
     "LA567",
-    "LA570"
+    "LA570",
+    "LA573"
   ],
   "cases": [
     {
@@ -34,7 +35,7 @@
     },
     {
       "id": "nongroup-wrap-and-propagate",
-      "stage": "ExceptStar",
+      "stage": "LA573",
       "owner": "#124",
       "boundary": "Matching a single exception wraps it transiently; an unmatched single exception keeps its identity.",
       "source": "original = ValueError(\"original\")\ntry: raise original\nexcept* ValueError as matched:\n    print(type(matched).__name__, matched.message == \"\", matched.exceptions[0] is original)\ntry:\n    try: raise original\n    except* TypeError: print(\"unexpected\")\nexcept ValueError as remaining:\n    print(remaining is original)\n",
@@ -58,7 +59,7 @@
     },
     {
       "id": "new-error-and-remainder",
-      "stage": "ExceptStar",
+      "stage": "LA573",
       "owner": "#124",
       "boundary": "A newly raised exception retains its matched context and is kept apart from the unhandled subgroup.",
       "source": "leftover = KeyError(\"remain\")\nreplacement = RuntimeError(\"new\")\ntry:\n    try: raise ExceptionGroup(\"original\", [ValueError(\"handled\"), leftover])\n    except* ValueError: raise replacement\nexcept ExceptionGroup as merged:\n    new, rest = merged.exceptions\n    print(merged.message == \"\", new is replacement)\n    print(new.__context__.message, new.__context__.exceptions[0].args[0])\n    print(rest.message, rest.exceptions[0] is leftover)\n",
@@ -74,7 +75,7 @@
     },
     {
       "id": "generator-suspended-handler",
-      "stage": "ExceptStar",
+      "stage": "LA573",
       "owner": "#124",
       "boundary": "A yielded handler preserves its subgroup and pending merge through explicit resume.",
       "source": "def work():\n    try:\n        try: raise ExceptionGroup(\"group\", [ValueError(\"handled\"), KeyError(\"rest\")])\n        except* ValueError as matched:\n            yield matched\n            print(\"resumed\", matched.exceptions[0].args[0])\n    finally:\n        print(\"finally\")\ngenerator = work()\nprint(next(generator).message)\ntry: next(generator)\nexcept ExceptionGroup as remaining:\n    print(remaining.message, remaining.exceptions[0].args[0])\n",
@@ -82,7 +83,7 @@
     },
     {
       "id": "except-star-rejects-group-matcher",
-      "stage": "ExceptStar",
+      "stage": "LA573",
       "owner": "#124",
       "boundary": "Using an exception group type as a matcher fails before the handler body.",
       "source": "try:\n    raise ExceptionGroup(\"group\", [ValueError()])\nexcept* ExceptionGroup:\n    print(\"unexpected\")\n",
@@ -132,6 +133,24 @@
       "stdout": "outer\n",
       "owner": "#124",
       "boundary": "Owned predicate callbacks require a separate subgroup stage."
+    },
+    {
+      "id": "single-star-group-remainder-and-finally",
+      "stage": "LA573",
+      "source": "hit, rest = ValueError('hit'), TypeError('rest')\ngroup = ExceptionGroup('outer', [ExceptionGroup('inner', [hit]), rest])\ntry:\n    try:\n        raise group\n    except* ValueError as selected:\n        print(selected.exceptions[0].exceptions[0] is hit)\n        try:\n            raise LookupError('probe')\n        except LookupError as probe:\n            print(probe.__context__ is selected)\n    else:\n        print('unexpected else')\n    finally:\n        print('finally')\nexcept ExceptionGroup as remainder:\n    print(remainder.message, remainder.exceptions[0] is rest)\n    print(remainder.__traceback__ is group.__traceback__)\ntry:\n    selected\nexcept NameError:\n    print('alias cleared')\ntry:\n    print('body')\nexcept* ValueError:\n    print('unexpected handler')\nelse:\n    print('else')\n",
+      "stdout": "True\nTrue\nfinally\nouter True\nTrue\nalias cleared\nbody\nelse\n"
+    },
+    {
+      "id": "single-star-reraise-and-explicit-raise",
+      "stage": "LA573",
+      "source": "hit, rest = ValueError('hit'), TypeError('rest')\ndef check(bare):\n    original = ExceptionGroup('outer', [ExceptionGroup('inner', [hit]), rest])\n    try:\n        try:\n            raise original\n        except* ValueError as match:\n            if bare:\n                raise\n            raise match\n    except ExceptionGroup as outcome:\n        if bare:\n            print(outcome.message, outcome is original, outcome.exceptions[1] is rest)\n            print(outcome.exceptions[0].exceptions[0] is hit, outcome.__traceback__ is original.__traceback__)\n        else:\n            match, remainder = outcome.exceptions\n            print(outcome.message == '', match.exceptions[0].exceptions[0] is hit, remainder.exceptions[0] is rest)\ncheck(True)\ncheck(False)\n",
+      "stdout": "outer False True\nTrue True\nTrue True True\n"
+    },
+    {
+      "id": "single-star-local-loop-control",
+      "stage": "LA573",
+      "source": "def consume():\n    try:\n        raise ValueError('one')\n    except* ValueError:\n        for item in range(3):\n            if item == 0:\n                continue\n            print(item)\n            break\n        def outside_handler():\n            return 7\n        print(outside_handler())\nconsume()\n",
+      "stdout": "1\n7\n"
     }
   ]
 }
