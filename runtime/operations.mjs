@@ -848,7 +848,7 @@ function taskRoots(task) {
 export function controlRoots(task) {
   switch (task.type) {
     case "block": return task.stack;
-    case "delegate": return task.defaulted ? [task.iterator, task.closing ?? null, task.defaulted] : [task.iterator, task.closing ?? null];
+    case "delegate": return task.defaulted ? [task.iterator, task.closing ?? null, task.defaulted, ...(task.awaitOwner ? [task.awaitOwner] : [])] : [task.iterator, task.closing ?? null];
     case "with": return [task.receiver, task.exit, task.pending?.value ?? null, task.previous ?? null];
     case "while": case "for": case "try": {
       const roots = [task.iterator ?? null, task.pending?.value ?? null, task.caught ?? null, task.previous ?? null];
