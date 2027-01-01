@@ -38,9 +38,12 @@ uv run --no-sync python scripts/run_tests.py focused browser --feature colorsys
 
 ## A4 real-number math profile
 
-Select `math-real/1` in either source profile to import `math.sqrt(x, /)`
-and `math.isfinite(x, /)`. They accept real numbers, including selected
-owned `__float__` and `__index__` conversions in classes-source/1.
+Select `math-real/1` in either source profile to import `math.sqrt(x, /)`,
+`math.isfinite(x, /)`, `math.floor(x, /)`, and `math.ceil(x, /)`.
+They accept real numbers, including selected owned `__float__` and
+`__index__` conversions in classes-source/1. Floor and ceiling preserve
+exact integers and honor owned type-level `__floor__` and `__ceil__`
+before trying real conversion.
 The CPython 3.14.7 corpus checks signed zero, subnormal and large values,
 NaN, infinity, integer conversion overflow, and positional diagnostics.
 The selected module has no imports or host capabilities.
@@ -102,7 +105,7 @@ references created by substitution, and alternate evaluation formats remain unde
 | --- | --- | --- |
 | A3 language and builtins | Remaining ordered containers, binary/set/buffer APIs, delegated generator protocol forms, and deferred annotations and generics. | Expand exact language and API cases with ownership, comparison and refusal evidence. [#116](https://github.com/wispsy/echidnae/issues/116), [#117](https://github.com/wispsy/echidnae/issues/117), [#120](https://github.com/wispsy/echidnae/issues/120), [#125](https://github.com/wispsy/echidnae/issues/125) |
 | A3 async language | Coroutines, native await, async iteration and context managers, and cancellation. | Qualify language semantics on the owned execution machine. Keep scheduling, device capabilities and application acceptance under the shared host contract. [#34](https://github.com/wispsy/echidnae/issues/34), [#601](https://github.com/wispsy/echidnae/issues/601) |
-| A4 standard library | Measure the selected `json`, remaining `math` rounding and seeded `random.Random` APIs, then select later collection, iteration and typing APIs from real workloads. | Keep a per-module API register with exact signatures, import/resource closure, diagnostics, notices and target results. [#126](https://github.com/wispsy/echidnae/issues/126) |
+| A4 standard library | Measure the selected `json` and seeded `random.Random` APIs, then select later collection, iteration and typing APIs from real workloads. | Keep a per-module API register with exact signatures, import/resource closure, diagnostics, notices and target results. [#126](https://github.com/wispsy/echidnae/issues/126) |
 | A4 packages | Probe a pinned downstream pure-Python use distinct from the standard-library palette. | Record original and reduced source, exact entry points, independent execution, offline behavior and omitted dependencies. [#128](https://github.com/wispsy/echidnae/issues/128) |
 | A5 support claim | Reconcile the full declared Python 3.14 scope, with browser host restrictions and native extension ABI recorded explicitly. | Account for supported, refused, divergent and untested cases in a versioned inventory. Evaluate release readiness against its installed-artifact and host gates. [#600](https://github.com/wispsy/echidnae/issues/600), [#36](https://github.com/wispsy/echidnae/issues/36) |
 

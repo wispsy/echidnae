@@ -1426,7 +1426,7 @@ export class ClassRuntime {
     if (owner === "bytearray" && key === "__alloc__") return "#117";
     if (key === "__length_hint__") return ["reversed", "list_reverseiterator"].includes(owner) ? "#116" : "#120";
     if (key === "__reversed__" || owner === "range" && key === "__hash__") return "#116";
-    if (["int", "float"].includes(owner) && ["__trunc__", "__floor__", "__ceil__"].includes(key)) return "#184";
+    if (["int", "float"].includes(owner) && key === "__trunc__") return "#184";
     if (["str", "bytes", "bytearray"].includes(owner) && ["__mod__", "__rmod__"].includes(key)) return "#127";
     if (["__repr__", "__str__", "__format__"].includes(key)) return "#127";
     if (["__reduce__", "__reduce_ex__", "__getstate__", "__sizeof__"].includes(key)) return "#126";
