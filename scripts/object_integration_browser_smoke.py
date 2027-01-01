@@ -21,11 +21,11 @@ ROOT = Path(__file__).resolve().parents[1]
 
 def smoke(require_installed=False, containers=False, exceptions=False, syntax_errors=False, tracebacks=False,
           traceback_descriptors=False, traceback_chains=False, *, async_iteration=False, delegated_throw=False,
-          exception_groups=False, coroutine_origins=False):
+          exception_groups=False, coroutine_origins=False, traceback_construction=False):
     package = Path(echidnae.python.__file__).resolve()
     if require_installed:
         assert not package.is_relative_to(ROOT), 'This check requires an isolated installed distribution.'
-    exceptions = exceptions or tracebacks or traceback_descriptors or traceback_chains
+    exceptions = exceptions or tracebacks or traceback_descriptors or traceback_chains or traceback_construction
     feature = 'syntax-errors' if syntax_errors else 'exceptions' if exceptions else 'practical-containers' if containers else 'object-integration'
     if traceback_chains:
         feature = 'traceback-chains'
@@ -37,6 +37,8 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
         feature = 'generators'
     if exception_groups:
         feature = 'exception-groups'
+    if traceback_construction:
+        feature = 'traceback-construction'
     corpus_path = ROOT / f'tests/fixtures/interpreter/{feature}.json'
     corpus = json.loads(corpus_path.read_bytes())
     example = (ROOT / ('examples/interpreter_generated_syntax.py' if syntax_errors else 'examples/interpreter_native_exceptions.py' if exceptions else 'examples/interpreter_containers.py' if containers else 'examples/interpreter_object_integration.py')).read_text(encoding='utf-8')
@@ -80,19 +82,24 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                     context.set_offline(True)
                     page.reload()
                     ready()
-                    if async_iteration or delegated_throw or exception_groups or coroutine_origins:
+                    if async_iteration or delegated_throw or exception_groups or coroutine_origins or traceback_construction:
                         prefixes = ('delegated-user-class-',) if delegated_throw else (
                             'async-for-', 'async-builtins-', 'async-comprehension-', 'async-generator-', 'async-coroutine-',
                         )
                         selected_cases = [case for case in corpus['cases'] if case['stage'] in corpus['implemented_stages']
-                                          and (exception_groups or coroutine_origins or case['id'].startswith(prefixes))]
+                                          and (exception_groups or coroutine_origins or traceback_construction or case['id'].startswith(prefixes))]
                         assert selected_cases, f'Missing {feature} fixtures.'
                         for case in selected_cases:
                             run(case['source'], case['stdout'], case.get('error_type'))
                             if 'error_frames' in case:
                                 expected = [f"{frame['function']} at sources/app.py:{frame['line']}"
                                             for frame in case['error_frames']]
-                                assert page.locator('#diagnostic').inner_text().splitlines() == expected, case['id']
+                                diagnostic = page.locator('#diagnostic').inner_text().splitlines()
+                                if traceback_construction:
+                                    assert all(line in diagnostic for line in expected), diagnostic
+                                    assert diagnostic[-len(case['expected_notes']):] == case['expected_notes'], diagnostic
+                                else:
+                                    assert diagnostic == expected, case['id']
                             records.append({'id': case['id'], 'status': 'pass'})
                         if exception_groups:
                             suspended = next(case for case in selected_cases
@@ -103,6 +110,13 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                 f"    except* KeyError:\n        print('{marker}')\n        while True: pass",
                             )
                             checkpoint = 'exception-groups'
+                        elif traceback_construction:
+                            suspended = next(case for case in selected_cases
+                                             if case['id'] == 'traceback-constructed-frame-and-explicit-fields')
+                            marker, preceding = 'traceback index conversion active', ''
+                            busy = (f"class Busy:\n    def __index__(self):\n        print('{marker}')\n"
+                                    "        while True: pass\n" + suspended['source'].replace('tb_lasti=24', 'tb_lasti=Busy()'))
+                            checkpoint = 'traceback-construction'
                         elif coroutine_origins:
                             suspended = next(case for case in selected_cases
                                              if case['id'] == 'coroutine-origin-inline-await-and-depth-bound')
@@ -355,6 +369,15 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                             )
                             stop_restart(legacy_throw, busy, marker, 'pending\n',
                                          'legacy-delegated-throw-offline-stop-restart')
+                            anext_throw = next(case for case in selected_cases
+                                               if case['id'] == 'async-builtins-anext-legacy-custom-throw-arity')
+                            marker = 'legacy anext throw active'
+                            busy = anext_throw['source'].replace(
+                                "        print('delegate', self.count, len(args), all(arg is token for arg in args))",
+                                f"        print('{marker}')\n        while True: pass",
+                            )
+                            stop_restart(anext_throw, busy, marker, 'acquire 1\n',
+                                         'legacy-anext-throw-offline-stop-restart')
                         return {'schema_version': 1, 'suite': f'interpreter-{checkpoint}-offline/1',
                                 'installed_distribution_required': require_installed, 'package_origin': str(package),
                                 'corpus_sha256': hashlib.sha256(corpus_path.read_bytes()).hexdigest(),
@@ -918,6 +941,7 @@ if __name__ == '__main__':
     selection.add_argument('--exceptions', action='store_true', help='Accept the ordinary and native-field exception composition slices.')
     selection.add_argument('--syntax-errors', action='store_true', help='Accept generated syntax failure composition slices.')
     selection.add_argument('--traceback-chains', action='store_true', help='Accept visible exception predecessors offline.')
+    selection.add_argument('--traceback-construction', action='store_true', help='Accept constructed tracebacks offline.')
     selection.add_argument('--traceback-descriptors', action='store_true', help='Accept selected native traceback descriptors.')
     selection.add_argument('--tracebacks', action='store_true', help='Accept selected ordinary traceback metadata and note export.')
     selection.add_argument('--async-iteration', action='store_true', help='Accept owned async iteration and stop/restart offline.')
@@ -929,7 +953,7 @@ if __name__ == '__main__':
     report = smoke(args.require_installed, args.containers, args.exceptions, args.syntax_errors, args.tracebacks,
                    args.traceback_descriptors, args.traceback_chains, async_iteration=args.async_iteration,
                    delegated_throw=args.delegated_throw, exception_groups=args.exception_groups,
-                   coroutine_origins=args.coroutine_origins)
+                   coroutine_origins=args.coroutine_origins, traceback_construction=args.traceback_construction)
     if args.report:
         args.report.parent.mkdir(parents=True, exist_ok=True)
         args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
