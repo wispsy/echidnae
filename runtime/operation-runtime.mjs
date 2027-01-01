@@ -1809,6 +1809,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         const result = values.list([]); state.temporaries.push(result);
         return attributeTask(current.receiver, "__notes__", site, continuation("exception-note-store", {...current, result}), current.depth, "set", null, null, result);
       }
+      if (current.kind === "delegate-await" && current.asyncForValue !== undefined)
+        return asyncForAwaitFailure(current.asyncForValue, value, false, site);
       if (current.kind === "anext-await-iterator") return null;
       if (current.kind === "anext-direct" && isException(value, "StopAsyncIteration"))
         return unaryTask("anext-default-exhausted", current.fallback, site, current.after);
