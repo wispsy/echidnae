@@ -73,9 +73,13 @@ The generator rejects a second running step. Exhaustion raises
 suspended yield expression. An explicit non-None first send to the awaitable
 overrides the captured value. `aclose()` drives `finally` suites and can await
 their cleanup. Direct `close()` on a next or send awaitable also closes its
-generator, including before the step first runs. `athrow`, throw into the step
-awaitable, async generator reflection
-and abandonment finalization have separate acceptance.
+generator, including before the step first runs. The single-exception
+`athrow(error)` accepts an exception instance or class. User exception
+constructors run as owned calls, and constructor failures enter the
+generator's exception handler. If that handler first suspends on await, later
+sends to the athrow awaitable follow the reference continuation and exhaustion
+behavior. Legacy athrow arities, throw into the step awaitable, async generator
+reflection and abandonment finalization have separate acceptance.
 
 The two-argument `anext(iterator, default)` calls `__anext__` immediately.
 Awaiting its wrapper drives an owned native coroutine and returns the same

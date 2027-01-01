@@ -684,8 +684,10 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     return completion;
   };
   const finishAsyncStep = completion => {
-    completion.receiver.status = "closed";
-    completion.receiver.generator.runningAsync = false;
+    const step = completion.receiver;
+    // athrow resumes as a send after its handler has first suspended on await.
+    step.status = step.operation === "throw" && step.awaited && !completion.directClose ? "ready" : "closed";
+    step.generator.runningAsync = false;
     return completion.after;
   };
   const yieldGenerator = (value, asyncItem = false) => {
@@ -697,10 +699,13 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     const mode = frame.generatorMode, site = frame.callsite;
     const completion = leaveGenerator(frame, "suspended");
     if (completion?.kind === "async-generator-step") {
-      if (!asyncItem && mode !== "close") { dispatch(deliver(value, completion.after, site)); return; }
+      if (!asyncItem && mode !== "close") {
+        completion.receiver.awaited = true;
+        dispatch(deliver(value, completion.after, site)); return;
+      }
       const after = finishAsyncStep(completion);
       state.current = {...site, instruction: frame.returnInstruction};
-      const closing = completion.directClose || completion.receiver.closing;
+      const closing = completion.directClose || completion.receiver.operation === "close";
       dispatch(unaryTask(closing ? "async-generator-ignored-close" : "async-generator-item", value, site, after));
       return;
     }
@@ -844,7 +849,10 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
         } else dispatch(deliver(null, completion, site));
         return;
       }
-      if (mode === "throw") { addTrace(value, site); throw new Raised(value); }
+      if (mode === "throw") {
+        if (completion?.kind === "async-generator-step") finishAsyncStep(completion);
+        addTrace(value, site); throw new Raised(value);
+      }
       python("StopIteration", "");
     }
     state.temporaries.push(generator, value, ...completionRoots(completion));
@@ -1093,7 +1101,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
         generator.status = "closed"; generator.frame = null; generator.callable = null; generator.closure = null; generator.bindings.clear();
         const asyncStep = frame.completion?.kind === "async-generator-step" ? frame.completion : null;
         if (asyncStep) frame.completion = finishAsyncStep(asyncStep);
-        const closing = asyncStep?.receiver.closing || asyncStep?.directClose;
+        const closing = asyncStep?.receiver.operation === "close" || asyncStep?.directClose;
         // The comprehension is inline in the source coroutine. Its return is
         // internal, while a user StopIteration must reach the source caller.
         if (signal.kind === "raise" && !frame.completion?.inline &&

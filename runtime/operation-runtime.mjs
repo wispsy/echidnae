@@ -65,29 +65,38 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     unaryTask("async-for-await-failure", cause, site, continuation("async-for-await-failure", {awaitable, synthetic}));
   const driveAsyncGenerator = (step, mode, value, site, after) => {
     const generator = step.generator, directClose = mode === "close", fresh = step.status === "created";
+    const sendStep = step.operation === "send";
     if (step.status === "closed") {
       if (directClose) return valueTask(null, site, after);
-      python("RuntimeError", "cannot reuse already awaited " + (step.closing ? "aclose()/athrow()" : "__anext__()/asend()"));
+      python("RuntimeError", "cannot reuse already awaited " + (sendStep ? "__anext__()/asend()" : "aclose()/athrow()"));
     }
-    if (fresh && generator.runningAsync) {
+    if (step.status !== "running" && generator.runningAsync) {
       step.status = "closed";
-      python("RuntimeError", (step.closing ? "aclose" : "anext") + "(): asynchronous generator is already running");
+      python("RuntimeError", (sendStep ? "anext" : "a" + step.operation) + "(): asynchronous generator is already running");
     }
     if (generator.status === "running") python("ValueError", "async generator already executing");
     if (generator.status === "closed") {
       step.status = "closed";
       if (directClose) return valueTask(null, site, after);
-      python(step.closing ? "StopIteration" : "StopAsyncIteration", "", []);
+      python(sendStep ? "StopAsyncIteration" : "StopIteration", "", []);
     }
-    if (fresh && mode === "send" && value === null) value = step.initialValue;
-    if (value !== null && fresh && step.closing) python("RuntimeError", "can't send non-None value to a just-started coroutine");
-    if (value !== null && generator.status === "created") {
+    if (fresh && sendStep && !directClose && value === null) value = step.initialValue;
+    if (value !== null && fresh && !sendStep) python("RuntimeError", "can't send non-None value to a just-started coroutine");
+    if (value !== null && sendStep && generator.status === "created") {
       step.status = "closed";
       python("TypeError", "can't send non-None value to a just-started async generator");
     }
-    const closing = fresh && step.closing;
-    const drive = directClose || closing && generator.status === "created" ? "close" : closing ? "throw" : "send";
-    const argument = drive === "throw" ? allocate(ExceptionValue, "GeneratorExit", [], "") : value;
+    let drive = directClose ? "close" : "send", argument = value;
+    if (fresh && !directClose && step.operation === "close") {
+      drive = generator.status === "created" ? "close" : "throw";
+      if (drive === "throw") argument = allocate(ExceptionValue, "GeneratorExit", [], "");
+    } else if (fresh && !directClose && step.operation === "throw") {
+      drive = "throw"; argument = step.initialValue;
+      if (!(argument instanceof ExceptionValue) && !(classes.isType(argument) && classes.subclass(argument, classes.builtin("BaseException")))) {
+        step.status = "closed";
+        python("TypeError", "exceptions must be classes or instances deriving from BaseException, not " + classes.typeOf(argument).name);
+      }
+    }
     step.status = "running"; generator.runningAsync = true;
     return resumeGenerator(generator, drive, argument, site, continuation("async-generator-step", {receiver: step, directClose, after}));
   };
@@ -3771,7 +3780,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           state.temporaries = operationRoots(task);
           const receiver = task.value, acquisition = task.operation === "async-iter" || task.operation === "aiter";
           if (receiver instanceof AsyncGeneratorValue) {
-            task = deliver(acquisition ? receiver : allocate(AsyncGeneratorAwaitableValue, receiver, false), completion, site);
+            task = deliver(acquisition ? receiver : allocate(AsyncGeneratorAwaitableValue, receiver, "send"), completion, site);
             continue;
           }
           const name = acquisition ? "__aiter__" : "__anext__";
@@ -5797,9 +5806,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (keywords.length) python("TypeError", "async_generator." + name + "() takes no keyword arguments");
             if (name === "asend" && args.length !== 1)
               python("TypeError", "async_generator.asend() takes exactly one argument (" + args.length + " given)");
-            if (name !== "asend" && args.length)
+            if (name === "athrow" && args.length !== 1)
+              hard("UNSUPPORTED", "UnsupportedOperationError", "Async generator athrow requires one exception argument.");
+            if (!["asend", "athrow"].includes(name) && args.length)
               python("TypeError", name === "aclose" ? "async_generator.aclose() takes no arguments (" + args.length + " given)" : "expected 0 arguments, got " + args.length);
-            task = deliver(name === "__aiter__" ? receiver : allocate(AsyncGeneratorAwaitableValue, receiver, name === "aclose", args[0] ?? null), completion, site);
+            const operation = name === "aclose" ? "close" : name === "athrow" ? "throw" : "send";
+            task = deliver(name === "__aiter__" ? receiver : allocate(AsyncGeneratorAwaitableValue, receiver, operation, args[0] ?? null), completion, site);
             continue;
           }
           if (callable instanceof ValueMethod && callable.receiver instanceof AsyncGeneratorAwaitableValue) {
