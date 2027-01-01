@@ -75,7 +75,7 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                     page.reload()
                     ready()
                     if async_iteration or delegated_throw or exception_groups:
-                        prefixes = ('delegated-user-class-',) if delegated_throw else ('async-for-', 'async-builtins-')
+                        prefixes = ('delegated-user-class-',) if delegated_throw else ('async-for-', 'async-builtins-', 'async-comprehension-')
                         selected_cases = [case for case in corpus['cases'] if case['stage'] in corpus['implemented_stages']
                                           and (exception_groups or case['id'].startswith(prefixes))]
                         assert selected_cases, f'Missing {feature} fixtures.'
@@ -218,6 +218,14 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                 f"        print('{marker}')\n        while True: pass",
                             )
                             stop_restart(delegated, busy, marker, 'paused\n', 'coroutine-class-throw-offline-stop-restart')
+                            comprehension = next(case for case in selected_cases
+                                                 if case['id'] == 'async-comprehension-await-suspended-close')
+                            marker = 'comprehension await active'
+                            busy = comprehension['source'].replace(
+                                "            return (yield 'pause')",
+                                f"            print('{marker}')\n            while True: pass",
+                            )
+                            stop_restart(comprehension, busy, marker, 'item 1\nitem 2\n', 'await-comprehension-offline-stop-restart')
                         return {'schema_version': 1, 'suite': f'interpreter-{checkpoint}-offline/1',
                                 'installed_distribution_required': require_installed, 'package_origin': str(package),
                                 'corpus_sha256': hashlib.sha256(corpus_path.read_bytes()).hexdigest(),

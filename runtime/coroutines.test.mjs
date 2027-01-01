@@ -65,6 +65,20 @@ job.send(None)
 });
 
 const corpus = JSON.parse(readFileSync(new URL('../tests/fixtures/interpreter/coroutines.json', import.meta.url)));
+test('parked comprehension cancellation releases its partial result and active await', async () => {
+  const fixture = corpus.cases.find(item => item.id === 'async-comprehension-await-suspended-close');
+  const source = fixture.source.replace("return (yield 'pause')", "print('comprehension await active')\n            return (yield 'pause')");
+  const output = 'item 1\nitem 2\ncomprehension await active\n';
+  const result = await runExecutionRequest({
+    modules: [{name: 'app', package: false, imports: [], source, notice: 'Awaited comprehension cancellation fixture'}],
+    compileOptions: {languageProfile}, parked: true, cancelAfter: output,
+  });
+  assert.equal(result.stdout, output);
+  assert.equal(result.error?.code, 'CANCELLED');
+  assert.ok(result.boundaries > 1);
+  for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(result.closed[key], 0, key);
+});
+
 test('parked async for cancellation releases the iterator and pending next coroutine', async () => {
   const fixture = corpus.cases.find(item => item.id === 'async-for-suspended-next-close');
   const source = fixture.source.replace("return (yield 'paused')", "print('waiting for next')\n            return (yield 'paused')");

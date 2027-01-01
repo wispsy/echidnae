@@ -296,7 +296,7 @@ export function completion(kind, fields = {}) {
     case "anext-default": case "anext-direct": record = {kind, fallback: fields.fallback, after}; break;
     case "anext-await-iterator": record = {kind, mode: fields.mode, argument: fields.argument, after}; break;
     case "delegate-next": case "delegate-close":
-      record = {kind, receiver: fields.receiver, defaulted: fields.defaulted, after}; break;
+      record = {kind, receiver: fields.receiver, defaulted: fields.defaulted, inline: fields.inline === true, after}; break;
     case "delegate-await": record = {kind, receiver: fields.receiver, asyncForValue: fields.asyncForValue, after}; break;
     case "async-for-await-failure": record = {kind, awaitable: fields.awaitable, synthetic: fields.synthetic}; break;
     case "delegate-iter": case "delegate-return":

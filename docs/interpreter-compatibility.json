@@ -1651,8 +1651,8 @@
     {
       "id": "async-language",
       "status": "partial",
-      "scope": "Classes-source/1 creates owned coroutines with deferred bodies, ordinary argument binding and closures, explicit send and close, and result and exception transport. Native coroutine delegation and a selected owned __await__ iterator preserve suspension, result values, errors and explicit close. Selected async context managers await both hooks and preserve exception suppression. Bounded async for drives owned iterators with type-level hooks, suspension and StopAsyncIteration. The aiter and one-argument anext builtins call the owned iterator protocol.",
-      "gaps": "Async generators and comprehensions, generator-based default await iterators and broader wrapper reflection, loop scheduling, coroutine reflection and awaited host capabilities have separate gates.",
+      "scope": "Classes-source/1 creates owned coroutines with deferred bodies, ordinary argument binding and closures, explicit send and close, and result and exception transport. Native coroutine delegation and a selected owned __await__ iterator preserve suspension, result values, errors and explicit close. Selected async context managers await both hooks and preserve exception suppression. Bounded async for drives owned iterators with type-level hooks, suspension and StopAsyncIteration. The aiter and one-argument anext builtins call the owned iterator protocol. Eager comprehensions inside async functions can await in elements, filters and iterables.",
+      "gaps": "Async generators, async iteration clauses inside comprehensions, generator-based default await iterators and broader wrapper reflection, loop scheduling, coroutine reflection and awaited host capabilities have separate gates.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -1674,7 +1674,10 @@
         "tests/fixtures/interpreter/coroutines.json:async-for-protocol-errors",
         "tests/fixtures/interpreter/coroutines.json:async-for-suspended-next-close",
         "tests/fixtures/interpreter/coroutines.json:async-for-invalid-custom-await-iterator",
-        "tests/fixtures/interpreter/coroutines.json:async-for-await-hook-cause"
+        "tests/fixtures/interpreter/coroutines.json:async-for-await-hook-cause",
+        "tests/fixtures/interpreter/coroutines.json:async-comprehension-await-order",
+        "tests/fixtures/interpreter/coroutines.json:async-comprehension-await-suspended-close",
+        "tests/fixtures/interpreter/coroutines.json:async-comprehension-await-traceback"
       ]
     },
     {

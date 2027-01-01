@@ -407,22 +407,30 @@ class Compiler {
         Object.values(value).forEach(iterableWalrus);
       };
       node.clauses.forEach(clause => iterableWalrus(clause.iterable));
-      const forbidden = (child, defaults = false) => {
+      let coroutine = false;
+      const inspect = (child, inside) => {
         if (!child || typeof child !== "object") return;
+        if (inside && child.kind === "Await") coroutine = true;
         if (child.kind === "Lambda") {
           // Defaults run in the containing comprehension; only the body has
           // the lambda's independent binding scope.
           for (const group of Object.values(child.params)) for (const param of group)
-            if (param.value) forbidden(param.value, true);
+            if (param.value) inspect(param.value, inside);
           return;
         }
         if (child.kind === "Yield") this.fail("Yield and assignment expressions in comprehension defaults require a separate scope stage.", child);
         if (child.kind === "NamedExpression") {
           walrusTargets.add(child.name);
         }
-        Object.values(child).forEach(value => forbidden(value, defaults));
+        Object.values(child).forEach(value => inspect(value, inside));
       };
-      forbidden(node);
+      inspect(node.element, true);
+      inspect(node.key, true);
+      for (const [index, clause] of node.clauses.entries()) {
+        inspect(clause.iterable, index !== 0);
+        inspect(clause.target, true);
+        inspect(clause.filters, true);
+      }
       const make = (kind, fields = {}) => ({kind, span: node.span, ...fields});
       const name = key => make("Name", {name: key});
       const parameter = "@source:" + this.tempSerial++, result = "@source:" + this.tempSerial++;
@@ -439,8 +447,10 @@ class Compiler {
       if (node.form !== "generator") body = [make("Assign", {targets: [name(result)], value: make(node.form === "dict" ? "Dict" : node.form === "set" ? "Set" : "List", node.form === "dict" ? {entries: []} : {items: []})}),
         ...body, make("Return", {value: name(result)})];
       const callable = make("Lambda", {walrusTargets: [...walrusTargets], comprehensionTargets: [...comprehensionTargets], name: {list: "<listcomp>", dict: "<dictcomp>", set: "<setcomp>", generator: "<genexpr>"}[node.form],
+        ...(coroutine && node.form !== "generator" ? {coroutine: true} : {}),
         params: {posonly: [{name: parameter, value: null, span: node.span}], positional: [], kwonly: [], vararg: [], kwarg: []}, body});
-      return make("ComprehensionCall", {callable, iterable: node.clauses[0].iterable});
+      const call = make("ComprehensionCall", {callable, iterable: node.clauses[0].iterable});
+      return callable.coroutine ? make("Await", {value: call}) : call;
     };
     return lower(root);
   }
