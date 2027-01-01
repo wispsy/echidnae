@@ -1,0 +1,23 @@
+{
+  "schema_version": 1,
+  "suite": "interpreter-traceback-construction/1",
+  "profile": "classes-source/1",
+  "reference_version": "3.14.7",
+  "implemented_stages": [
+    "LA655"
+  ],
+  "cases": [
+    {
+      "id": "traceback-constructed-frame-and-explicit-fields",
+      "stage": "LA655",
+      "source": "def source(marker):\n    raise ValueError('source')\n\ntry: source([7])\nexcept ValueError as error:\n    saved = error.__traceback__.tb_next\n\nowner = type(saved)\nframe = saved.tb_frame\nnode = owner(tb_next=saved, tb_frame=frame, tb_lasti=24, tb_lineno=52)\nprint(type(node) is owner, node is saved, node.tb_frame is frame, node.tb_next is saved)\nprint(node.tb_lasti, node.tb_lineno, node.tb_frame.f_locals['marker'])\nother = owner.__new__(owner, None, frame, -8, -2)\nprint(other.tb_next is None, other.tb_lasti, other.tb_lineno)\n",
+      "stdout": "True False True True\n24 52 [7]\nTrue -8 -2\n"
+    },
+    {
+      "id": "traceback-constructor-validation-order",
+      "stage": "LA655",
+      "source": "try: raise ValueError()\nexcept ValueError as error:\n    tail = error.__traceback__\n\nowner, frame = type(tail), tail.tb_frame\n\nclass Index:\n    def __init__(self, value): self.value = value\n    def __index__(self):\n        print('index', self.value)\n        return self.value\n\nfor args in ((None, None, Index(1), Index(2)), (0, frame, Index(1), Index(2)),\n             (None, frame, None, Index(2)), (None, frame, Index(1 << 31), Index(2)),\n             (None, frame, Index(1), Index(-(1 << 31) - 1)), (None, frame, Index(1))):\n    try: owner(*args)\n    except (TypeError, OverflowError) as error: print(str(error))\ntry: owner.__new__(int)\nexcept TypeError as error: print(str(error))\nnode = owner(None, frame, Index(3), Index(4))\nprint(node.tb_lasti, node.tb_lineno)\n",
+      "stdout": "traceback() argument 'tb_frame' must be frame, not None\nindex 1\nindex 2\nexpected traceback object or None, got 'int'\n'NoneType' object cannot be interpreted as an integer\nindex 2147483648\nPython int too large to convert to C int\nindex 1\nindex -2147483649\nPython int too large to convert to C int\ntraceback() missing required argument 'tb_lineno' (pos 4)\ntraceback.__new__(int): int is not a subtype of traceback\nindex 3\nindex 4\n3 4\n"
+    }
+  ]
+}
