@@ -1732,6 +1732,16 @@
       "stage": "V1",
       "source": "def source(items):\n    for item in items:\n        yield item\n    raise AssertionError('iterator consumed after answer')\nprint(frozenset([1, 2]).issubset(source([0, 1, 1, 2])))\nprint({1, 2}.issuperset(source([1, 2, 9])))\nprint({1, 2}.issubset([2, 2]))\n",
       "stdout": "True\nFalse\nFalse\n"
+    },
+    {
+      "id": "set-intersection-basic",
+      "stage": "V1",
+      "source": "s = {1, 2, 3}\nprint(sorted(s.intersection([2, 3, 4], {3, 4, 5})), sorted(s), sorted(frozenset(s).intersection(range(2))))\n",
+      "stdout": "[3] [1, 2, 3] [1]\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
     }
   ]
 }
