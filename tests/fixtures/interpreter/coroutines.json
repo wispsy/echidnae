@@ -20,7 +20,8 @@
     "LA612",
     "LA615",
     "LA618",
-    "LA619"
+    "LA619",
+    "LA622"
   ],
   "cases": [
     {
@@ -469,6 +470,30 @@
       "stage": "LA619",
       "source": "async def source():\n    item = yield 'ready'\n    yield item\n\nasync def build():\n    gen = source()\n    print(await anext(gen))\n    payload = {}\n    print(await gen.asend(payload) is payload)\n    print(await gen.aclose())\n\ntry: build().send(None)\nexcept StopIteration: pass\n",
       "stdout": "ready\nTrue\nNone\n"
+    },
+    {
+      "id": "async-generator-athrow-instance-and-await",
+      "stage": "LA622",
+      "source": "class Pause:\n    def __await__(self):\n        try:\n            return (yield 'handler waiting')\n        finally:\n            print('await cleanup')\n\nasync def source():\n    try:\n        yield 'ready'\n    except ValueError as error:\n        yield (error, await Pause())\n    finally:\n        print('source cleanup')\n\ngen = source()\ntry: next(anext(gen))\nexcept StopIteration as ready: print(ready.value)\nerror = ValueError('injected')\nstep = gen.athrow(error)\nprint(type(step).__name__, step.__await__() is step)\nprint(next(step))\ntry: next(gen.athrow(ValueError))\nexcept RuntimeError as active: print(str(active))\ntry: step.send(7)\nexcept StopIteration as result: print(result.value[0] is error, result.value[1])\ntry: next(step)\nexcept StopAsyncIteration: print('exhausted step')\ntry: next(step)\nexcept StopIteration as finished: print('finished step', finished.args)\ntry: next(step)\nexcept RuntimeError as reused: print(str(reused))\ntry: next(gen.aclose())\nexcept StopIteration: print('closed')\n",
+      "stdout": "ready\nasync_generator_athrow True\nhandler waiting\nathrow(): asynchronous generator is already running\nawait cleanup\nTrue 7\nsource cleanup\nexhausted step\nfinished step ()\ncannot reuse already awaited aclose()/athrow()\nclosed\n"
+    },
+    {
+      "id": "async-generator-athrow-class-constructor",
+      "stage": "LA622",
+      "source": "class Chosen(ValueError):\n    def __init__(self):\n        print('construct')\n        try: next(anext(gen))\n        except RuntimeError as active: print(str(active))\n        self.marker = []\n\nclass Broken(ValueError):\n    def __init__(self):\n        print('constructor fails')\n        raise LookupError('construction')\n\nasync def source():\n    try:\n        yield 'ready'\n    except Chosen as error:\n        yield type(error) is Chosen and error.marker == []\n    except LookupError as error:\n        yield str(error)\n    finally:\n        print('source cleanup')\n\nfor error in (Chosen, Broken):\n    gen = source()\n    try: next(anext(gen))\n    except StopIteration as ready: print(ready.value)\n    step = gen.athrow(error)\n    print('step created')\n    try: next(step)\n    except StopIteration as result: print(result.value)\n    try: next(anext(gen))\n    except StopAsyncIteration: print('exhausted')\n",
+      "stdout": "ready\nstep created\nconstruct\nanext(): asynchronous generator is already running\nTrue\nsource cleanup\nexhausted\nready\nstep created\nconstructor fails\nconstruction\nsource cleanup\nexhausted\n"
+    },
+    {
+      "id": "async-generator-athrow-terminal-and-arguments",
+      "stage": "LA622",
+      "source": "async def source():\n    print('body')\n    yield 3\n\ngen = source()\nerror = ValueError('early')\ntry: next(gen.athrow(error))\nexcept ValueError as caught: print(caught is error)\ntry: next(anext(gen))\nexcept StopAsyncIteration: print('already closed')\ntry: next(gen.athrow(9))\nexcept StopIteration as closed: print(closed.args)\n\ngen = source()\ntry: next(gen.athrow(9))\nexcept TypeError as invalid: print(str(invalid))\ntry: gen.athrow(type=ValueError)\nexcept TypeError as invalid: print(str(invalid))\ntry: next(anext(gen))\nexcept StopIteration as item: print(item.value)\nstep = gen.athrow(GeneratorExit)\ntry: step.send(4)\nexcept RuntimeError as invalid: print(str(invalid))\ntry: next(step)\nexcept GeneratorExit: print('exit')\n",
+      "stdout": "True\nalready closed\n()\nexceptions must be classes or instances deriving from BaseException, not int\nasync_generator.athrow() takes no keyword arguments\nbody\n3\ncan't send non-None value to a just-started coroutine\nexit\n"
+    },
+    {
+      "id": "async-generator-athrow-from-coroutine",
+      "stage": "LA622",
+      "source": "async def source():\n    try:\n        yield 'ready'\n    except KeyError as error:\n        yield error\n    finally:\n        print('cleanup')\n\nasync def consume():\n    gen = source()\n    print(await anext(gen))\n    error = KeyError('item')\n    print(await gen.athrow(error) is error)\n    await gen.aclose()\n\ntry: consume().send(None)\nexcept StopIteration: pass\n",
+      "stdout": "ready\nTrue\ncleanup\n"
     }
   ]
 }
