@@ -21,6 +21,9 @@ const NATIVE_COMPARISONS = Object.freeze({__eq__: "equal", __ne__: "not-equal",
   ...Object.fromEntries(Object.entries(ORDERING_SLOTS).map(([op, slots]) => [slots[0], op]))});
 const MATCH_SELF_TYPES = new Set(["bool", "bytearray", "bytes", "dict", "float", "frozenset", "int", "list", "set", "str", "tuple"]);
 const EXACT_INDEX_COMPLETIONS = new Set(["coroutine-origin-depth", "traceback-constructor", "random-index", "bytearray-index", "bytearray-insert-index"]);
+const exactIndexError = completion => completion?.kind === "text-affix-bound" ||
+  EXACT_INDEX_COMPLETIONS.has(completion?.kind) || completion?.kind === "consume-byte" &&
+  ["bytearray-extend", "bytearray-slice-source"].includes(completion.after?.kind);
 const NATIVE_ARITIES = Object.freeze({
   ...Object.fromEntries(["__eq__", "__ne__", "__lt__", "__le__", "__gt__", "__ge__", "__getattribute__", "__delattr__", "__getitem__", "__delitem__", "__contains__", "__delete__"].map(key => [key, [1, 1]])),
   ...Object.fromEntries(["__hash__", "__len__", "__bool__", "__iter__", "__next__", "__neg__", "__pos__", "__invert__", "__int__", "__float__", "__complex__", "__index__", "__abs__", "__bytes__", "__repr__", "__str__"].map(key => [key, [0, 0]])),
@@ -1910,8 +1913,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         return valueTask(null, site, continuation("dict-update-pairs", current));
       if (current.kind === "dict-update-pair-iter" && isException(value, "TypeError"))
         return valueTask(null, site, continuation("dict-update-pair-invalid", current));
-      if (current.kind === "consume-iter" && current.after?.kind === "bytearray-extend" && isException(value, "TypeError"))
-        return unaryTask("bytearray-extend-invalid", current.receiver, site, current.after.after);
+      if (current.kind === "consume-iter" && isException(value, "TypeError")) {
+        if (current.after?.kind === "bytearray-extend")
+          return unaryTask("bytearray-extend-invalid", current.receiver, site, current.after.after);
+        if (current.after?.kind === "bytearray-slice-source")
+          return unaryTask("bytearray-slice-invalid", current.receiver, site, current.after.after);
+      }
       if (current.kind === "text-join-iter" && isException(value, "TypeError"))
         return valueTask(null, site, continuation("text-join-invalid", {after: current.after}));
       if (current.kind === "match-class" && isException(value, "AttributeError")) {
@@ -2091,7 +2098,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       } else if (completion.kind === "subclass-result") value = completion.receiver;
       else if (completion.kind === "item-result") value = null;
       else if (completion.kind === "index-result") {
-        const exact = completion.after?.kind === "text-affix-bound" || EXACT_INDEX_COMPLETIONS.has(completion.after?.kind);
+        const exact = exactIndexError(completion.after);
         const type = exact ? classes.typeOf(value).name : null;
         value = classes.payload(value);
         if (typeof value !== "bigint" && typeof value !== "boolean")
@@ -3492,13 +3499,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         const copy = values.binaryValue(values.isView(source) ? values.viewItems(source) : source.items, true);
         return sliceTask(receiver, key, site, after, depth, "set", copy);
       }
-      if (values.isString(source) || ["bigint", "boolean"].includes(typeof source) || values.isFloat(source) ||
-          userProtocol(item) && classes.hasSlot(classes.checkingType(item), "__index__"))
+      if (["str", "int", "bool", "float", "complex"].includes(values.typeName(source)) || userProtocol(item) &&
+          ["__int__", "__float__", "__index__"].some(name => classes.hasSlot(classes.checkingType(item), name)))
         python("TypeError", "can assign only bytes, buffers, or iterables of ints in range(0, 256)");
-      if (item === source && (values.isList(source) || values.isSequenceType(source, "tuple")))
-        return consumeTask("bytearray", source, site,
-          continuation("bytearray-slice-source", {receiver, parts: key, depth, after}), depth);
-      hard("UNSUPPORTED", "UnsupportedOperationError", "This bytearray slice assignment requires a later iterable stage.");
+      return consumeTask("bytearray", item, site,
+        continuation("bytearray-slice-source", {receiver, parts: key, depth, after}), depth);
     }
     return valueTask(operation === "get" ? values.slice(receiver, ...parts) :
       values.mutateSlice(receiver, ...parts, item, operation === "delete"), site, after, depth);
@@ -4510,6 +4515,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           if (operation === "bytearray-extend-invalid")
             python("TypeError", "can't extend bytearray with " + classes.typeOf(value).name);
+          if (operation === "bytearray-slice-invalid")
+            python("TypeError", "cannot convert '" + classes.typeOf(value).name + "' object to bytearray");
           if (operation === "vars-missing") python("TypeError", "vars() argument must have a __dict__ attribute");
           if (operation === "property-name-missing") python("AttributeError", "'property' object has no attribute '__name__'");
           if (["hash", "hash-unhashable"].includes(operation)) {
@@ -4596,8 +4603,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           if (operation === "index") {
             const indexError = completion?.kind === "text-affix-bound" ?
               "slice indices must be integers or None or have an __index__ method" :
-              (EXACT_INDEX_COMPLETIONS.has(completion?.kind) ||
-               completion?.kind === "consume-byte" && completion.after?.kind === "bytearray-extend") ?
+              exactIndexError(completion) ?
                 "'" + classes.typeOf(value).name + "' object cannot be interpreted as an integer" : null;
             if (!userProtocol(value)) {
               if (typeof value !== "bigint" && typeof value !== "boolean") python("TypeError", indexError ?? "An integer index is required");
@@ -4607,6 +4613,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (++depth > maxDepth) python("RecursionError", "maximum implicit index dispatch depth exceeded");
             const plan = classes.special(value, "__index__");
             if (!plan) python("TypeError", indexError ?? "Instance has no integer-index type slot");
+            if (indexError && plan.kind === "value" && plan.value === null)
+              python("TypeError", "'NoneType' object is not callable");
             const finish = continuation("index-result", {receiver: value, after: completion});
             if (plan.kind === "value") task = callTask(plan.value, [], [], [], site, finish, depth);
             else task = callTask(plan.callable, plan.args, [], [], site,
