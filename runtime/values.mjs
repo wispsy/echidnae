@@ -1,5 +1,5 @@
 // Independent Python values. Native Number is used only inside explicit floats.
-import {GeneratorValue, CoroutineValue, AnextAwaitableValue, SuspendedFunctionValue, FrameValue, FrameLocalsValue, generatorRoots, Cell, Environment, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, ClassValue, HierarchyTransaction, ListSortStorage, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, IntegerIdentityRecord, TracebackValue} from "./function-objects.mjs";
+import {GeneratorValue, CoroutineValue, AnextAwaitableValue, AsyncGeneratorValue, AsyncGeneratorAwaitableValue, SuspendedFunctionValue, FrameValue, FrameLocalsValue, generatorRoots, Cell, Environment, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, ClassValue, HierarchyTransaction, ListSortStorage, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, IntegerIdentityRecord, TracebackValue} from "./function-objects.mjs";
 import {isPrintable} from "./string-printability.mjs";
 import {divideIntegers, powerIntegers, powerReals, modularPower, roundInteger, roundReal, reprReal, reprComplex, fixedRealDigits, scientificRealDigits, generalRealDigits, shortestRealDigits, decimalDigit, parseInteger, parseReal, parseComplex, complexArithmetic, complexPower} from "./numeric.mjs";
 export const VALUE_LIMITS = Object.freeze({digits: 4096, text: 65536, items: 1024, depth: 32});
@@ -1249,6 +1249,8 @@ export class ValueRuntime {
     if (value instanceof ListValue) return "list";
     if (value instanceof TupleValue) return "tuple";
     if (value instanceof AnextAwaitableValue) return "anext_awaitable";
+    if (value instanceof AsyncGeneratorValue) return "async_generator";
+    if (value instanceof AsyncGeneratorAwaitableValue) return value.closing ? "async_generator_athrow" : "async_generator_asend";
     if (value instanceof FrameLocalsValue) return "FrameLocalsProxy";
     if (value instanceof TracebackValue) return "traceback";
     if (value instanceof ClassNamespaceValue) return "mappingproxy";
@@ -2711,6 +2713,7 @@ const vmLayouts = new Map([
   [IteratorValue.prototype, value => value.dictionaryKind !== undefined ? {bytes: value.owner === undefined ? 96 : 104,
     children: value.value === null ? [] : value.owner === undefined ? [value.value] : [value.value, value.owner]} : value.value?.namespace ? {bytes: 80, children: [value.value]} : value.value instanceof RangeValue ? {bytes: 80, children: [value.value, value.index]} : {bytes: 64, children: [value.value]}],
   [AnextAwaitableValue.prototype, value => ({bytes: 48, children: [value.awaitable, value.fallback]})],
+  [AsyncGeneratorAwaitableValue.prototype, value => ({bytes: 48, children: [value.generator]})],
   [SuspendedFunctionValue.prototype, value => ({bytes: 152 + 8 * ([value.reflector, value.identityName, value.identityQualname].filter(item => item != null).length) + 48 * (value.frame?.tasks.length ?? 0) + 32 * (value.frame?.locals.size ?? value.bindings.size) + 8 * (value.frame?.tasks.reduce((sum, task) => sum + (task.stack?.length ?? 0), 0) ?? 0), children: generatorRoots(value)})],
   [FrameValue.prototype, value => ({bytes: 128 + 8 * (value.locals.size + value.closure.size + (value.keys === null ? 0 : 1) + (value.extras === null ? 0 : 1)) + (value.nameKeys === null ? 0 : 8 + [...value.nameKeys.keys()].reduce((sum, name) => sum + 32 + 2 * name.length, 0)),
     children: [value.pool, value.callable, value.back, ...value.locals.values(), ...value.closure.values(), value.keys, value.extras, ...(value.nameKeys?.values() ?? []), ...(value.raw.namespaceEnvironment ? [value.raw.namespaceEnvironment] : [])]})],

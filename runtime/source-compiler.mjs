@@ -161,6 +161,10 @@ class Compiler {
     };
     const visit = value => {
       this.charge(value);
+      if (node.coroutine && value.kind === "Yield") {
+        if (value.delegate) this.bindingError("Delegated yield in an async function.", value, "'yield from' inside async function");
+        scope.asyncGenerator = true;
+      }
       if (value.kind === "Declaration") {
         for (const key of value.names) {
           const global = value.declaration === "global";
@@ -744,7 +748,10 @@ class Compiler {
           if (value.spec) expr(value.spec);
           emit(value, value.spec ? "format-with-spec" : "format-value");
         }
-        else if (value.kind === "Yield") { value.value ? expr(value.value) : pushNone(value); emit(value, value.delegate ? "yield-from" : "yield"); }
+        else if (value.kind === "Yield") {
+          value.value ? expr(value.value) : pushNone(value);
+          emit(value, scope.asyncGenerator ? "async-yield" : value.delegate ? "yield-from" : "yield");
+        }
         else if (value.kind === "Await") {
           if (!fn.coroutine && value.displaySpan && fn.name !== "<genexpr>")
             this.bindingError("Async comprehension outside async function.", value,
@@ -1070,7 +1077,10 @@ class Compiler {
           expr(value.value);
           emit(value, value.key ? "dict-insert" : value.form === "set" ? "set-insert" : "list-push"); emit(value, "pop");
         }
-        else if (value.kind === "Return") { value.value ? expr(value.value) : pushNone(value); emit(value, "return"); }
+        else if (value.kind === "Return") {
+          if (scope.asyncGenerator && value.value) this.bindingError("Value returned from an async generator.", value, "'return' with value in async generator");
+          value.value ? expr(value.value) : pushNone(value); emit(value, "return");
+        }
         else if (value.kind === "Raise") {
           if (value.value) { expr(value.value); if (value.cause) expr(value.cause); emit(value, value.cause ? "raise-from" : "raise"); }
           else emit(value, "reraise");

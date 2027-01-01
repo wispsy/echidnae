@@ -16,7 +16,8 @@
     "LA601",
     "LA603",
     "LA606",
-    "LA609"
+    "LA609",
+    "LA612"
   ],
   "cases": [
     {
@@ -381,6 +382,42 @@
       "stage": "LA609",
       "source": "for source in ('[x async for x in value]', 'def bad():\\n return [x async for x in value]'):\n    try: compile(source, 'src.py', 'exec')\n    except SyntaxError as error: print(error.msg, error.args, error.text, error.lineno, error.offset, error.end_offset)\n",
       "stdout": "asynchronous comprehension outside of an asynchronous function ('asynchronous comprehension outside of an asynchronous function',) None 1 1 25\nasynchronous comprehension outside of an asynchronous function ('asynchronous comprehension outside of an asynchronous function',) None 2 9 33\n"
+    },
+    {
+      "id": "async-generator-next-and-default",
+      "stage": "LA612",
+      "source": "async def values(first, second):\n    print('body')\n    yield first\n    yield second\n\nleft, right = [], {}\nitems = values(left, right)\nstep = anext(items)\nprint(type(items).__name__, type(step).__name__, aiter(items) is items)\nprint(iter(step) is step, step.__await__() is step)\ntry: next(step)\nexcept StopIteration as e: print('yielded', e.value is left)\ntry: next(step)\nexcept RuntimeError as e: print(str(e))\n\nasync def finish():\n    print(await anext(items) is right)\n    fallback = object()\n    print(await anext(items, fallback) is fallback)\n    try: await anext(items)\n    except StopAsyncIteration as e: print('exhausted', e.args)\n    print([x async for x in values(3, 5)])\n\ntry: finish().send(None)\nexcept StopIteration: pass\n",
+      "stdout": "async_generator async_generator_asend True\nTrue True\nbody\nyielded True\ncannot reuse already awaited __anext__()/asend()\nTrue\nTrue\nexhausted ()\nbody\n[3, 5]\n"
+    },
+    {
+      "id": "async-generator-parked-step",
+      "stage": "LA612",
+      "source": "class Pause:\n    def __await__(self):\n        try:\n            return (yield 'waiting')\n        finally:\n            print('await cleanup')\n\nasync def source():\n    try:\n        yield await Pause()\n    finally:\n        print('source cleanup')\n\nitems = source()\nstep = items.__anext__()\nprint(next(step))\ntry: next(items.__anext__())\nexcept RuntimeError as e: print(str(e))\ntry: next(items.aclose())\nexcept RuntimeError as e: print(str(e))\ntry: step.send('item')\nexcept StopIteration as e: print(e.value)\n\nasync def close():\n    print('closed', await items.aclose())\n\ntry: close().send(None)\nexcept StopIteration: pass\ntry: next(items.__anext__())\nexcept StopAsyncIteration: print('exhausted')\n",
+      "stdout": "waiting\nanext(): asynchronous generator is already running\naclose(): asynchronous generator is already running\nawait cleanup\nitem\nsource cleanup\nclosed None\nexhausted\n"
+    },
+    {
+      "id": "async-generator-close-while-awaiting",
+      "stage": "LA612",
+      "source": "class Pause:\n    def __await__(self):\n        try: return (yield 'waiting')\n        finally: print('await cleanup')\n\nasync def source():\n    try:\n        yield await Pause()\n    finally:\n        print('source cleanup')\n\nitems = source()\nstep = items.__anext__()\nprint(next(step))\nprint(step.close())\ntry: next(items.__anext__())\nexcept StopAsyncIteration: print('exhausted')\n",
+      "stdout": "waiting\nawait cleanup\nsource cleanup\nNone\nexhausted\n"
+    },
+    {
+      "id": "async-generator-aclose-suspends",
+      "stage": "LA612",
+      "source": "class Pause:\n    def __await__(self):\n        return (yield 'closing')\n\nasync def values():\n    try:\n        yield 1\n    finally:\n        print('cleanup', await Pause())\n\nitems = values()\ntry: next(items.__anext__())\nexcept StopIteration as e: print(e.value)\nclosing = items.aclose()\nprint(type(closing).__name__, closing.__await__() is closing, iter(closing) is closing)\nprint(next(closing))\ntry: closing.send(7)\nexcept StopIteration as e: print('closed', e.args)\ntry: next(closing)\nexcept RuntimeError as e: print(str(e))\ntry: next(items.__anext__())\nexcept StopAsyncIteration: print('exhausted')\n",
+      "stdout": "1\nasync_generator_athrow True True\nclosing\ncleanup 7\nclosed ()\ncannot reuse already awaited aclose()/athrow()\nexhausted\n"
+    },
+    {
+      "id": "async-generator-user-stop-errors",
+      "stage": "LA612",
+      "source": "async def values(error):\n    if False: yield 1\n    raise error\n\nfor error in (StopIteration('stop'), StopAsyncIteration('async stop')):\n    try: next(values(error).__anext__())\n    except RuntimeError as caught:\n        print(str(caught), caught.__cause__ is error, caught.__context__ is error)\n",
+      "stdout": "async generator raised StopIteration True True\nasync generator raised StopAsyncIteration True True\n"
+    },
+    {
+      "id": "async-generator-invalid-source",
+      "stage": "LA612",
+      "source": "for source in (\"async def invalid():\\n yield from []\",\n               \"async def invalid():\\n yield 1\\n return 2\"):\n    try: compile(source, 'asyncgen.py', 'exec')\n    except SyntaxError as error: print(error.msg)\n",
+      "stdout": "'yield from' inside async function\n'return' with value in async generator\n"
     }
   ]
 }

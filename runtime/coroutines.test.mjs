@@ -76,6 +76,40 @@ job.send(None)
 });
 
 const corpus = JSON.parse(readFileSync(new URL('../tests/fixtures/interpreter/coroutines.json', import.meta.url)));
+test('a detached async generator step retains a cyclic value through a parked await', async () => {
+  const source = `
+class Pause:
+    def __await__(self):
+        print('running')
+        yield 'paused'
+
+async def source(value):
+    await Pause()
+    yield value
+
+def step():
+    value = []
+    value.append(value)
+    return anext(source(value))
+
+pending = step()
+print(next(pending))
+try: next(pending)
+except StopIteration as result:
+    print(result.value[0] is result.value)
+`;
+  for (const cancelAfter of [undefined, 'running\n']) {
+    const result = await runExecutionRequest({
+      modules: [{name: 'app', package: false, imports: [], source, notice: 'Native async generator owner fixture'}],
+      compileOptions: {languageProfile}, parked: true, cancelAfter,
+    });
+    assert.equal(result.stdout, cancelAfter ?? 'running\npaused\nTrue\n');
+    assert.equal(result.error?.code, cancelAfter ? 'CANCELLED' : undefined);
+    assert.ok(result.boundaries > 1);
+    for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(result.closed[key], 0, key);
+  }
+});
+
 test('parked comprehension cancellation releases its partial result and active await', async () => {
   const fixture = corpus.cases.find(item => item.id === 'async-comprehension-await-suspended-close');
   const source = fixture.source.replace("return (yield 'pause')", "print('comprehension await active')\n            return (yield 'pause')");

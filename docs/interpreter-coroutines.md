@@ -54,7 +54,17 @@ displays also accept `async for` clauses mixed with ordinary clauses. The first
 iterator is acquired before entering the comprehension's iteration bindings.
 Async clauses share the async-for protocol, including awaiting next results,
 unpacking the target and ending on `StopAsyncIteration` from the next operation.
-Async generator expressions and generators are separate stages.
+Async generator expressions are a separate stage.
+
+An `async def` body containing `yield` creates an async generator. Its call
+binds arguments without entering the body. `__aiter__()` returns the generator,
+and `__anext__()` creates a one-use awaitable for the next item. Ordinary
+`await` inside the generator can suspend that step before an item is yielded.
+The generator rejects a second running step. Exhaustion raises
+`StopAsyncIteration` from next, including through `anext` and `async for`.
+Explicit `aclose()` drives `finally` suites and can await their cleanup.
+`asend`, `athrow`, throw into the step awaitable, async generator reflection
+and abandonment finalization have separate acceptance.
 
 The two-argument `anext(iterator, default)` calls `__anext__` immediately.
 Awaiting its wrapper drives an owned native coroutine and returns the same
@@ -69,7 +79,7 @@ A custom default awaitable reacquires its supported iterator through
 `__await__` on each send, throw and close. Exhaustion while operating the
 iterator returns the default. Acquisition failures propagate with their
 original exception type. Generator iterators can run cleanup on abandonment
-and remain outside this slice, along with async generators and host scheduling.
+and remain outside this slice, along with host scheduling.
 
 The default wrapper exposes bound `__await__`, `__iter__`, `__next__`,
 `send`, single-exception `throw` and `close`. Its iterator is itself.

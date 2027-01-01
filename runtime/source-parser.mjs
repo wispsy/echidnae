@@ -1311,7 +1311,6 @@ class Parser {
         const start = this.take();
         if (this.typeExpression) this.fail("Yield cannot occur in an annotation scope.", start);
         if (!this.functionDepth) this.fail("Yield outside a function.", start);
-        if (this.coroutineBody) this.unsupported("Async generators require a separate stage.", start);
         const delegate = !!this.eat("from");
         const bare = this.ending() || this.at(")") || formattedField && ["}", ":", "!", "="].some(token => this.at(token));
         const value = !delegate && bare ? null : this.expressionList();
