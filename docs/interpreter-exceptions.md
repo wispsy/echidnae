@@ -738,5 +738,11 @@ that inherit `Exception` reject children outside that hierarchy. Custom
 message and child fields stay read-only. Group representations use the stored
 message and children when args contain a list or tuple of children.
 
-Subclass derivation during partitioning, other child and note sequences, and
-representation after malformed args replacement remain under #124.
+Direct `split` and `subgroup` call the subclass's `derive` for each nonempty
+partial result. The result must be a `BaseExceptionGroup`. Derivation and
+note access use owned calls. Derived groups inherit the source's available
+traceback, cause and context, plus copied native list or tuple notes.
+Whole matching branches keep their identity without derivation.
+
+Subclass derivation during starred handlers, other child and note sequences,
+and representation after malformed args replacement remain under #124.

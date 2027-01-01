@@ -223,6 +223,22 @@ print(type(build()) is Group)
 `, 'entered\nleaf\nTrue\n');
 });
 
+test('a parked subclass derive retains the first result while deriving the remainder', async () => {
+  await lifetime(`
+class Group(ExceptionGroup):
+    def derive(self, children):
+        if isinstance(children[0], TypeError):
+            print('entered')
+        return Group(self.message, children)
+
+def split_detached():
+    return Group('outer', [ValueError('selected'), TypeError('rest')]).split(ValueError)
+
+selected, remaining = split_detached()
+print(selected.exceptions[0].args[0], remaining.exceptions[0].args[0])
+`, 'entered\nselected rest\n');
+});
+
 test('except-star syntax rejects mixed clauses and control transfers leaving its handler', () => {
   const control = "'break', 'continue' and 'return' cannot appear in an except* block";
   const invalid = [

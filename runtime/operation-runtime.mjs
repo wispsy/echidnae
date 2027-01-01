@@ -401,10 +401,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     });
     return group;
   };
-  const groupNotes = source => {
-    const attributes = source.attributes;
-    const notes = attributes instanceof Map ? attributes.get("__notes__") : attributes?.entries.find(entry =>
-      entry.key instanceof StringValue && values.text(entry.key) === "__notes__")?.value;
+  const copyGroupNotes = notes => {
     if (notes === undefined || notes === null) return null;
     if (values.isList(notes) || values.isTuple(notes)) return values.list(notes.items);
     if (notes instanceof StringValue || values.isBinary(notes) || values.isRange(notes) ||
@@ -412,26 +409,36 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       hard("UNSUPPORTED", "UnsupportedOperationError", "Exception group partitioning requires native list or tuple note sequences.");
     return null;
   };
+  const copyGroupMetadata = (source, result) => {
+    const trace = exceptionTraceback(source);
+    if (trace !== null) setTraceback(result, trace);
+    mutate(result, () => {
+      const before = [result.cause, result.context, result.suppressContext];
+      result.cause = source.cause ?? null;
+      result.context = source.context;
+      result.suppressContext = true;
+      return () => { [result.cause, result.context, result.suppressContext] = before; };
+    });
+  };
   const deriveGroup = (source, children) => {
     if (source.type)
-      hard("UNSUPPORTED", "UnsupportedOperationError", "Exception group subclass partitions require owned derivation.");
+      hard("UNSUPPORTED", "UnsupportedOperationError", "Exception group subclass starred handlers require owned derivation.");
     state.temporaries.push(children);
     const derived = makeExceptionGroup("BaseExceptionGroup", [source.nativeFields.get("message"), children], []);
-    const trace = exceptionTraceback(source);
-    mutate(derived, () => {
-      derived.tracebackView = trace;
-      derived.cause = source.cause ?? null;
-      derived.context = source.context;
-      derived.suppressContext = true;
-      return () => { delete derived.tracebackView; delete derived.cause; derived.context = null; delete derived.suppressContext; };
-    });
-    const notes = groupNotes(source);
+    copyGroupMetadata(source, derived);
+    const attributes = source.attributes;
+    const originalNotes = attributes instanceof Map ? attributes.get("__notes__") : attributes?.entries.find(entry =>
+      entry.key instanceof StringValue && values.text(entry.key) === "__notes__")?.value;
+    const notes = copyGroupNotes(originalNotes);
     if (notes !== null) {
       state.temporaries.push(notes);
       values.set(classes.functionDictionary(derived), values.namespaceName("__notes__"), notes);
     }
     return derived;
   };
+  const deriveGroupTask = (source, children, site, after, depth) => source.type ?
+    attributeTask(source, "derive", site, continuation("group-derive-method", {source, children, depth, after}), depth) :
+    valueTask(deriveGroup(source, children), site, after);
   const groupMatches = (source, types) => {
     const actual = classes.typeOf(source);
     return types.some(expected => classes.subclass(actual, expected));
@@ -452,24 +459,23 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   };
   const testGroupCandidate = (record, candidate, frames, site) => {
     charge(1);
+    const fields = {...record, candidate, frames};
+    if (record.predicate === null)
+      return valueTask(groupMatches(candidate, record.types), site, continuation("group-candidate-truth", fields));
     return callTask(record.predicate, [candidate], [], [], site,
-      continuation("group-predicate-result", {...record, candidate, frames}), record.depth);
+      continuation("group-candidate-result", fields), record.depth);
   };
-  const resumeGroupPredicate = (record, matches, site) => {
-    const {candidate, split, depth, after} = record;
-    const frames = record.frames.slice();
-    if (!matches && EXCEPTION_GROUP_TYPES.includes(candidate.name)) {
-      if (depth + frames.length >= maxDepth)
-        hard("BUDGET", "ExecutionLimitError", "Exception group partition depth exceeded.");
-      const matched = values.list([]);
-      state.temporaries.push(matched);
-      const remainder = split ? values.list([]) : null;
-      state.temporaries.push(remainder);
-      frames.push({group: candidate, index: 1, matched, remainder});
-      return testGroupCandidate(record, candidate.nativeFields.get("exceptions").items[0], frames, site);
+  const finishGroupSelected = (record, selected, site) => {
+    const frame = record.frames.at(-1);
+    const parent = {...record, frames: record.frames.slice(0, -1)};
+    if (frame.remainder?.items.length) {
+      const after = continuation("group-partition-remainder", {...parent, selected});
+      return deriveGroupTask(frame.group, frame.remainder, site, after, record.depth);
     }
-    let selected = matches ? candidate : null;
-    let remaining = split && !matches ? candidate : null;
+    return finishGroupBranch(parent, selected, null, site);
+  };
+  const finishGroupBranch = (record, selected, remaining, site) => {
+    const frames = record.frames.slice();
     while (frames.length) {
       const frame = frames.at(-1);
       if (selected !== null) values.append(frame.matched, selected);
@@ -479,11 +485,29 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         frames[frames.length - 1] = {...frame, index: frame.index + 1};
         return testGroupCandidate(record, children[frame.index], frames, site);
       }
-      selected = frame.matched.items.length ? deriveGroup(frame.group, frame.matched) : null;
-      remaining = frame.remainder?.items.length ? deriveGroup(frame.group, frame.remainder) : null;
+      if (frame.matched.items.length) {
+        const after = continuation("group-partition-matched", {...record, frames});
+        return deriveGroupTask(frame.group, frame.matched, site, after, record.depth);
+      }
+      if (frame.remainder?.items.length)
+        return finishGroupSelected({...record, frames}, null, site);
       frames.pop();
     }
-    return valueTask(split ? values.tuple([selected, remaining]) : selected, site, after);
+    return valueTask(record.split ? values.tuple([selected, remaining]) : selected, site, record.after);
+  };
+  const resumeGroupCandidate = (record, matches, site) => {
+    const {candidate, split, depth, frames} = record;
+    if (!matches && EXCEPTION_GROUP_TYPES.includes(candidate.name)) {
+      if (depth + frames.length >= maxDepth)
+        hard("BUDGET", "ExecutionLimitError", "Exception group partition depth exceeded.");
+      const matched = values.list([]);
+      state.temporaries.push(matched);
+      const remainder = split ? values.list([]) : null;
+      state.temporaries.push(remainder);
+      const walk = [...frames, {group: candidate, index: 1, matched, remainder}];
+      return testGroupCandidate(record, candidate.nativeFields.get("exceptions").items[0], walk, site);
+    }
+    return finishGroupBranch(record, matches ? candidate : null, split && !matches ? candidate : null, site);
   };
   const groupMethod = (receiver, method, args, keywords, site, after, depth) => {
     if (keywords.length) python("TypeError", "BaseExceptionGroup." + method + "() takes no keyword arguments");
@@ -496,11 +520,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const split = method === "split";
     if (types.some(type => !classes.isType(type) || !classes.subclass(type, base))) {
       if (!tuple && !classes.isType(argument) && classes.callable(argument))
-        return testGroupCandidate({predicate: argument, split, depth, after}, receiver, [], site);
+        return testGroupCandidate({predicate: argument, types: [], split, depth, after}, receiver, [], site);
       python("TypeError", "expected an exception type, a tuple of exception types, or a callable (other than a class)");
     }
-    const parts = partitionGroup(receiver, item => groupMatches(item, types), split, depth);
-    return valueTask(split ? values.tuple(parts) : parts[0], site, after);
+    return testGroupCandidate({predicate: null, types, split, depth, after}, receiver, [], site);
   };
   const wrapStar = children => {
     state.temporaries.push(children);
@@ -1754,6 +1777,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (current.kind === "attribute-fallback" && value.name === "AttributeError")
         return attributeTask(current.receiver, current.name, site, current.after, current.depth, "fallback", current.key, current.hook);
       if (current.kind === "attribute-result" && value.name === "AttributeError") return valueTask(current.mode === "hasattr" ? false : current.default, site, current.after);
+      if (current.kind === "group-derive-notes" && isException(value, "AttributeError"))
+        return valueTask(current.derived, site, current.after);
       if (current.kind === "exception-note-get" && value.name === "AttributeError") {
         const result = values.list([]); state.temporaries.push(result);
         return attributeTask(current.receiver, "__notes__", site, continuation("exception-note-store", {...current, result}), current.depth, "set", null, null, result);
@@ -2221,9 +2246,28 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       resumeGenerator(completion.receiver, "throw", value, site, completion.after, true);
       return null;
     }
-    if (completion?.kind === "group-predicate-result")
-      return unaryTask("truth", value, site, continuation("group-predicate-truth", completion), completion.depth);
-    if (completion?.kind === "group-predicate-truth") return resumeGroupPredicate(completion, value, site);
+    if (completion?.kind === "group-candidate-result")
+      return unaryTask("truth", value, site, continuation("group-candidate-truth", completion), completion.depth);
+    if (completion?.kind === "group-candidate-truth") return resumeGroupCandidate(completion, value, site);
+    if (completion?.kind === "group-partition-matched") return finishGroupSelected(completion, value, site);
+    if (completion?.kind === "group-partition-remainder")
+      return finishGroupBranch(completion, completion.selected, value, site);
+    if (completion?.kind === "group-derive-method")
+      return callTask(value, [completion.children], [], [], site, continuation("group-derive-result", completion), completion.depth);
+    if (completion?.kind === "group-derive-result") {
+      if (!(value instanceof ExceptionValue) || !EXCEPTION_GROUP_TYPES.includes(value.name))
+        python("TypeError", "derive must return an instance of BaseExceptionGroup");
+      copyGroupMetadata(completion.source, value);
+      const next = continuation("group-derive-notes", {...completion, derived: value});
+      return attributeTask(completion.source, "__notes__", site, next, completion.depth);
+    }
+    if (completion?.kind === "group-derive-notes") {
+      const notes = copyGroupNotes(value);
+      if (notes === null) return valueTask(completion.derived, site, completion.after);
+      const next = continuation("group-derive-note-stored", completion);
+      return attributeTask(completion.derived, "__notes__", site, next, completion.depth, "set", null, null, notes);
+    }
+    if (completion?.kind === "group-derive-note-stored") return valueTask(completion.derived, site, completion.after);
     if (completion?.kind === "exception-note-get" || completion?.kind === "exception-note-store") {
       const result = completion.kind === "exception-note-store" ? completion.result : classes.payload(value);
       if (!values.isList(result)) python("TypeError", "Cannot add note: __notes__ is not a list");

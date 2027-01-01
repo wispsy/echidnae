@@ -146,6 +146,17 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                 '        while True: pass',
                             )
                             stop_restart(subclass, busy, marker, '', 'group-subclass-offline-stop-restart')
+                            derivation = next(case for case in selected_cases
+                                              if case['id'] == 'group-derive-types-and-shortcut')
+                            marker = 'remainder derive active'
+                            busy = derivation['source'].replace(
+                                "        print('derive', self.message, type(children).__name__)",
+                                f"        if isinstance(children[0], TypeError):\n            print('{marker}')\n"
+                                '            while True: pass\n'
+                                "        print('derive', self.message, type(children).__name__)",
+                            )
+                            stop_restart(derivation, busy, marker, 'True\nderive tracked list\n',
+                                         'group-derive-offline-stop-restart')
                         return {'schema_version': 1, 'suite': f'interpreter-{checkpoint}-offline/1',
                                 'installed_distribution_required': require_installed, 'package_origin': str(package),
                                 'corpus_sha256': hashlib.sha256(corpus_path.read_bytes()).hexdigest(),
