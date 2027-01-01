@@ -30,6 +30,12 @@ sends resume an owned await iterator. A completed coroutine cannot resume.
 with `--target node` or `--target browser`, each with `--parked` for forced
 collection at execution boundaries.
 
+Each native coroutine `__await__()` call creates a distinct iterator over the
+same coroutine. It supports `next`, `send`, single-exception `throw`, and
+`close`, and can be returned by a custom `__await__` or driven with `yield from`.
+The wrapper implements the iterator protocol. The underlying coroutine owns
+completion and reuse across all its wrappers.
+
 Owned async iterators can drive an `async for` loop through type-level
 `__aiter__` and `__anext__` lookup. The driver awaits each next result and
 ends the loop normally when that operation raises `StopAsyncIteration`.
@@ -78,8 +84,24 @@ generator, including before the step first runs. The single-exception
 constructors run as owned calls, and constructor failures enter the
 generator's exception handler. If that handler first suspends on await, later
 sends to the athrow awaitable follow the reference continuation and exhaustion
-behavior. Legacy athrow arities, throw into the step awaitable, async generator
-reflection and abandonment finalization have separate acceptance.
+behavior. Single-exception `throw(error)` on a step can forward through its
+pending await or inject from an enclosing coroutine. Legacy throw arities,
+malformed pending throw operands and abandonment finalization have separate
+acceptance.
+
+An async generator instance exposes `ag_running`, `ag_suspended`, `ag_await`,
+`ag_frame` and `ag_code` from the owned execution. Native coroutine and
+generator await delegates retain their identity while parked. A frame viewed
+before execution keeps its identity and locals through suspension and close.
+The generator releases its frame reference at close. `__name__` and
+`__qualname__` accept strings, including string subclasses, and preserve their
+identity. Native type descriptor reflection is outside this instance contract.
+
+Native coroutine instances expose `cr_code`, `cr_running`, `cr_suspended`,
+`cr_await` and the default `cr_origin` of `None`, plus writable names. The
+await field preserves the source delegate through nested eager comprehensions
+and preserves the original wrapper for nested default-bearing `anext` calls.
+Coroutine frame reflection and origin tracking remain separately scoped.
 
 The two-argument `anext(iterator, default)` calls `__anext__` immediately.
 Awaiting its wrapper drives an owned native coroutine and returns the same
