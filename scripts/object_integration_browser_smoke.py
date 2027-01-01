@@ -122,7 +122,7 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                             assert page.locator('#result').inner_text() == preceding + marker + '\n'
                             page.click('#restart')
                             ready()
-                            run(case['source'], case['stdout'])
+                            run(case['source'], case['stdout'], case.get('error_type'))
                             assert not errors, errors
                             records.append({'id': check_id, 'status': 'pass'})
 
@@ -157,6 +157,67 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                             )
                             stop_restart(derivation, busy, marker, 'True\nderive tracked list\n',
                                          'group-derive-offline-stop-restart')
+                            projection = next(case for case in selected_cases
+                                              if case['id'] == 'star-subclass-projection-order')
+                            marker = 'starred subclass projection active'
+                            busy = projection['source'].replace(
+                                "        print('derive', self.message, len(children))",
+                                "        if self.message == 'outer' and len(children) == 2 and "
+                                'isinstance(children[0].exceptions[0], ValueError):\n'
+                                f"            print('{marker}')\n            while True: pass\n"
+                                "        print('derive', self.message, len(children))",
+                            )
+                            preceding = ('derive inner 1\nderive inner 1\nderive outer 1\nderive outer 2\nfirst True\n'
+                                         'derive inner 1\nderive outer 1\nderive outer 1\nsecond True\nderive inner 1\n')
+                            stop_restart(projection, busy, marker, preceding, 'star-subclass-offline-stop-restart')
+                        if async_iteration:
+                            defaulted = next(case for case in selected_cases
+                                             if case['id'] == 'async-builtins-anext-default-suspended')
+                            marker = 'default-bearing anext active'
+                            busy = defaulted['source'].replace(
+                                "        try: return (yield 'waiting')",
+                                f"        try:\n            print('{marker}')\n            while True: pass\n"
+                                "            return (yield 'waiting')",
+                            )
+                            stop_restart(defaulted, busy, marker, '', 'anext-default-offline-stop-restart')
+                            custom = next(case for case in selected_cases
+                                          if case['id'] == 'async-builtins-anext-default-custom-awaitable')
+                            marker = 'anext iterator reacquisition active'
+                            busy = custom['source'].replace(
+                                "        print('await lookup')",
+                                "        self.calls = getattr(self, 'calls', 0) + 1\n"
+                                f"        if self.calls == 2:\n            print('{marker}')\n            while True: pass\n"
+                                "        print('await lookup')",
+                            )
+                            stop_restart(custom, busy, marker, 'await lookup\n1\n',
+                                         'anext-reacquisition-offline-stop-restart')
+                            direct = next(case for case in selected_cases
+                                          if case['id'] == 'async-builtins-anext-direct-throw-and-close')
+                            marker = 'direct anext send active'
+                            busy = direct['source'].replace(
+                                "        yield 'pause'",
+                                f"        print('{marker}')\n        while True: pass\n        yield 'pause'",
+                            )
+                            stop_restart(direct, busy, marker, 'True True\n', 'anext-direct-offline-stop-restart')
+                            acquisition = next(case for case in selected_cases
+                                               if case['id'] == 'async-for-await-hook-cause-unhandled')
+                            marker = 'async-for await hook active'
+                            busy = acquisition['source'].replace(
+                                "        print('await hook')",
+                                f"        print('{marker}')\n        while True: pass",
+                            )
+                            stop_restart(acquisition, busy, marker, '', 'async-for-await-hook-offline-stop-restart')
+                            diagnostic = page.locator('#diagnostic').inner_text().splitlines()
+                            assert 'ValueError: hook acquisition' in diagnostic, diagnostic
+                            assert 'The above exception was the direct cause of the following exception:' in diagnostic, diagnostic
+                            delegated = next(case for case in selected_cases
+                                             if case['id'] == 'async-builtins-coroutine-throw-native')
+                            marker = 'coroutine exception constructor active'
+                            busy = delegated['source'].replace(
+                                "        print('normalize')",
+                                f"        print('{marker}')\n        while True: pass",
+                            )
+                            stop_restart(delegated, busy, marker, 'paused\n', 'coroutine-class-throw-offline-stop-restart')
                         return {'schema_version': 1, 'suite': f'interpreter-{checkpoint}-offline/1',
                                 'installed_distribution_required': require_installed, 'package_origin': str(package),
                                 'corpus_sha256': hashlib.sha256(corpus_path.read_bytes()).hexdigest(),

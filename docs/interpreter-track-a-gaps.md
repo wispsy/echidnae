@@ -41,7 +41,7 @@ uv run --no-sync python scripts/run_tests.py focused browser --feature colorsys
 | Area | Next bounded acceptance | Owner |
 | --- | --- | --- |
 | Ordinary exceptions | Qualify traceback objects and mutation, note export and residual native metadata against named source and lifecycle cases. Keep sparse type-key traces in their own fixture. | [#124](https://github.com/wispsy/echidnae/issues/124), [#759](https://github.com/wispsy/echidnae/issues/759) |
-| Exception groups | Native constructors, type and callable partitions, and ordered starred clauses are implemented. Subclass construction and direct partition derivation are implemented. Extend subclass derivation to starred handlers. | [#124](https://github.com/wispsy/echidnae/issues/124) |
+| Exception groups | Native construction and partitions, ordered starred clauses, and owned subclass derivation are implemented. Broader child and note sequences retain their own gates. | [#124](https://github.com/wispsy/echidnae/issues/124) |
 | Text rendering | Define a measured set of specialized native representations and locale cases. Keep other locales explicit and capture residual malformed f-string messages separately from valid execution. | [#127](https://github.com/wispsy/echidnae/issues/127) |
 | Template strings | Valid literals, native values and the selected library profile are qualified. Remaining diagnostic and reflection boundaries are documented. | [#127](https://github.com/wispsy/echidnae/issues/127) |
 

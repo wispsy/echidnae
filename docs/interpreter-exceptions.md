@@ -744,5 +744,10 @@ note access use owned calls. Derived groups inherit the source's available
 traceback, cause and context, plus copied native list or tuple notes.
 Whole matching branches keep their identity without derivation.
 
-Subclass derivation during starred handlers, other child and note sequences,
-and representation after malformed args replacement remain under #124.
+Starred handlers use the same owned derivation for both clause selection and
+projection onto the original tree. The active subgroup and queued exceptions
+remain live across derive callbacks. A derive failure propagates through the
+current exception context and the enclosing `finally` suite.
+
+Other child and note sequences and representation after malformed args
+replacement remain under #124.
