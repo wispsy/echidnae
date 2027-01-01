@@ -983,9 +983,9 @@
     },
     {
       "path": "runtime/functions.mjs",
-      "site": "if (generator.status === \"suspended\" && generator.frame.tasks.at(-1).type === \"delegate\") hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Delegated generator throw of a user exception class remains under #120\");",
-      "owner": "#120",
-      "boundary": "Forward the original throw argument to an adopted delegate before normalizing locally."
+      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Delegated coroutine throw of a user exception class remains under #34\");",
+      "owner": "#34",
+      "boundary": "User exception classes can be thrown through generator delegation. Coroutine delegation retains a separate contract."
     },
     {
       "path": "runtime/operation-runtime.mjs",
