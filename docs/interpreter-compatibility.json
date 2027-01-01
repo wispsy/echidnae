@@ -5055,8 +5055,8 @@
     {
       "id": "memoryview",
       "status": "partial",
-      "scope": "One-dimensional unsigned-byte views over owned bytes/bytearray, strided aliases, scalar writes, readonly/cached hashing, release, finite metadata and conversion methods.",
-      "gaps": "Native buffers, other formats/dimensions/casts, slice mutation, context management and overflowing nested strides remain deferred.",
+      "scope": "One-dimensional unsigned-byte views over owned bytes/bytearray, strided aliases, scalar writes and fixed-width slice assignment in classes-source, readonly/cached hashing, release, finite metadata and conversion methods.",
+      "gaps": "Native buffers, other formats/dimensions/casts, context management and overflowing nested strides remain deferred.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -5069,6 +5069,7 @@
         "builtin-memoryview"
       ],
       "evidence": [
+        "tests/fixtures/interpreter/value-families.json:view-slice-write-installed-report",
         "tests/fixtures/interpreter/value-families.json:view-alias",
         "tests/fixtures/interpreter/value-families.json:view-hash"
       ]

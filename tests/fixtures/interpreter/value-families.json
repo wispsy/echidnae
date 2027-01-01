@@ -1568,6 +1568,30 @@
       "stage": "V3",
       "source": "data = bytearray(b'abc')\nviews = []\nclass Key:\n    def __init__(self, hold):\n        self.hold = hold\n    def __index__(self):\n        data.append(88)\n        if self.hold:\n            views.append(memoryview(data))\n        return -2\ntry:\n    del data[Key(True)]\nexcept BufferError:\n    print('guarded', bytes(views[0]))\nviews[0].release()\ndel data[Key(False)]\nprint(bytes(data))\n",
       "stdout": "guarded b'abcX'\nb'abcX'\n"
+    },
+    {
+      "id": "view-slice-write-strided-aliases-and-zero-length",
+      "stage": "V3",
+      "source": "data = bytearray(b'abcdefgh')\nview = memoryview(data)\nview[::-1] = view\nprint(bytes(view))\nview[::2] = view[7:0:-2]\nprint(bytes(view))\nchild = view[1::2]\nview.release()\nchild[::-1] = bytearray(b'WXYZ')\nchild[2:2] = b''\nprint(bytes(data), bytes(child))\nchild.release()\nprint(bytes(data))\n",
+      "stdout": "b'hgfedcba'\nb'agceecga'\nb'aZcYeXgW' b'ZYXW'\nb'aZcYeXgW'\n"
+    },
+    {
+      "id": "view-slice-write-error-priority-and-unwind",
+      "stage": "V3",
+      "source": "data = bytearray(b'abcd')\nview = memoryview(data)\nsource = memoryview(b'Y')\nclass Bound:\n    def __index__(self):\n        print('bound')\n        return 0\ntry:\n    view[Bound():] = [1]\nexcept TypeError as error:\n    print(str(error))\ntry:\n    view.toreadonly()[Bound():] = source\nexcept TypeError as error:\n    print(str(error))\ntry:\n    del view[Bound():]\nexcept TypeError as error:\n    print(str(error))\ntry:\n    view[Bound():] = source\nexcept ValueError as error:\n    print(str(error), bytes(data))\nsource.release()\ntry:\n    view[Bound():] = source\nexcept ValueError as error:\n    print(str(error))\nprint(bytes(view))\n",
+      "stdout": "a bytes-like object is required, not 'list'\ncannot modify read-only memory\ncannot delete memory\nbound\nmemoryview assignment: lvalue and rvalue have different structures b'abcd'\noperation forbidden on released memoryview object\nb'abcd'\n"
+    },
+    {
+      "id": "view-slice-write-retains-source-export-through-reentrant-bounds",
+      "stage": "V3",
+      "source": "data = bytearray(b'abc')\nsrc = bytearray(b'xyz')\nview = memoryview(data)\nsource = memoryview(src)\nclass Bound:\n    def __index__(self):\n        try:\n            source.release()\n        except BufferError as error:\n            print(str(error))\n        src[1] = 88\n        return 0\nview[Bound():] = source\nprint(bytes(view))\nsource.release()\nclass Resizer:\n    def __index__(self):\n        src.append(89)\n        return 0\ntry:\n    view[Resizer():] = src\nexcept BufferError as error:\n    print(str(error), bytes(view))\nsrc.append(90)\nprint(bytes(src))\n",
+      "stdout": "memoryview has 1 exported buffer\nb'xXz'\nExisting exports of data: object cannot be re-sized b'xXz'\nb'xXzZ'\n"
+    },
+    {
+      "id": "view-slice-write-installed-report",
+      "stage": "V3",
+      "source": "source = bytearray(b'abcd')\ntarget = bytearray(b'WXYZ')\nview = memoryview(target)\nclass Start:\n    def __index__(self):\n        source[0] = 90\n        return 0\nview[Start():] = source\nprint(bytes(view))\nview[::-1] = view\nprint(bytes(target))\nview.release()\nsource.append(33)\nprint(bytes(source))\n",
+      "stdout": "b'Zbcd'\nb'dcbZ'\nb'Zbcd!'\n"
     }
   ]
 }
