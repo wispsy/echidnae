@@ -102,7 +102,7 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                         'bytearray-insert-remove-', 'bytearray-copy-', 'bytearray-extend-',
                                         'bytearray-slice-', 'bytearray-delete-', 'view-slice-write-')
                         if set_mutations:
-                            prefixes = ('set-update-', 'set-union-', 'set-isdisjoint-', 'set-containment-')
+                            prefixes = ('set-update-', 'set-union-', 'set-isdisjoint-', 'set-containment-', 'set-intersection-')
                         selected_cases = [case for case in corpus['cases'] if case['stage'] in corpus['implemented_stages']
                                           and (exception_groups or coroutine_origins or traceback_construction or case['id'].startswith(prefixes))]
                         assert selected_cases, f'Missing {feature} fixtures.'
@@ -216,6 +216,13 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                 '            while True: pass\n        yield item',
                             )
                             stop_restart(containment, busy, marker, '', 'set-containment-offline-stop-restart')
+                            intersection = next(case for case in selected_cases if case['id'] == 'set-intersection-installed-report')
+                            marker = 'set intersection retaining partial matches'
+                            busy = intersection['source'].replace(
+                                '    yield 2',
+                                f"    print('{marker}')\n    while True: pass\n    yield 2",
+                            )
+                            stop_restart(intersection, busy, marker, '', 'set-intersection-offline-stop-restart')
                         if bytearray_mutations:
                             resize = next(case for case in selected_cases
                                           if case['id'] == 'bytearray-resize-uses-state-after-owned-index')
