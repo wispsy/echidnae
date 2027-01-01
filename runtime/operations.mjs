@@ -251,6 +251,9 @@ export function completion(kind, fields = {}) {
     case "item-result": record = {kind, receiver: fields.receiver, after}; break;
     case "index-result": record = {kind, receiver: fields.receiver, after}; break;
     case "coroutine-origin-depth": record = {kind, after}; break;
+    case "traceback-constructor":
+      record = {kind, next: fields.next, frame: fields.frame, line: fields.line,
+        lasti: fields.lasti ?? null, depth: fields.depth, after}; depthCheck(record.depth); break;
     case "hash-result": record = {kind, receiver: fields.receiver, after}; break;
     case "sequence-hash":
       record = {kind, receiver: fields.receiver, position: fields.position, hash: fields.hash, depth: fields.depth, after};
@@ -690,6 +693,7 @@ function visit(record) {
     case "sentinel-equal": case "sentinel-truth": return [record.receiver, record.value, ...completionRoots(record.after)];
     case "compare-result": case "ne-result": case "sequence-item": case "sequence-truth": return [record.left, record.right, ...completionRoots(record.after)];
     case "coroutine-origin-depth": return completionRoots(record.after);
+    case "traceback-constructor": return [record.next, record.frame, record.line, ...completionRoots(record.after)];
     case "index-key": return [record.receiver, record.key, ...(record.operation === "set" ? [record.item] : []), ...completionRoots(record.after)];
     case "slice-index": return [record.receiver, ...record.parts, ...(record.operation === "set" ? [record.item] : []), ...completionRoots(record.after)];
     case "raise-value": return [record.cause];
