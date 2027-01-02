@@ -1,12 +1,14 @@
 // Independent Python values. Native Number is used only inside explicit floats.
 import {GeneratorValue, CoroutineValue, CoroutineIteratorValue, AnextAwaitableValue, AsyncGeneratorValue, AsyncGeneratorAwaitableValue, SuspendedFunctionValue, FrameValue, FrameLocalsValue, generatorRoots, Cell, Environment, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, ClassValue, HierarchyTransaction, ListSortStorage, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, IntegerIdentityRecord, TracebackValue} from "./function-objects.mjs";
 import {isPrintable} from "./string-printability.mjs";
+import {isIdentifierStart, isIdentifierContinue} from "./source-identifiers.mjs";
 import {SeededRandomState} from "./random-state.mjs";
 import {divideIntegers, powerIntegers, powerReals, modularPower, roundInteger, roundReal, reprReal, reprComplex, fixedRealDigits, scientificRealDigits, generalRealDigits, shortestRealDigits, decimalDigit, parseInteger, parseReal, parseComplex, complexArithmetic, complexPower} from "./numeric.mjs";
 export const VALUE_LIMITS = Object.freeze({digits: 4096, text: 65536, items: 1024, depth: 32});
 export const REAL_FORMAT_PRESENTATIONS = "eEfFgG%";
 const FORMAT_ALIGNMENTS = new Map([[60, "left"], [62, "right"], [94, "center"], [61, "sign"]]);
 const FORMAT_GROUPINGS = new Map([[44, ","], [95, "_"]]);
+export const TEXT_PREDICATE_METHODS = new Set(["isascii", "isspace", "isprintable", "isidentifier"]);
 const binaryLineBreak = point => point === 10 || point === 13;
 const textLineBreak = point => (point >= 10 && point <= 13) || (point >= 28 && point <= 30) ||
   point === 0x85 || point === 0x2028 || point === 0x2029;
@@ -748,6 +750,18 @@ export class ValueRuntime {
         matched = 0;
       }
     }
+  }
+  textPredicate(value, name) {
+    const points = value.points;
+    if (name === "isprintable") return points.every(point => isPrintable(point, amount => this.charge(amount)));
+    if (points.length === 0) return name === "isascii";
+    const matches = name === "isascii" ? point => point < 128 :
+      name === "isspace" ? pythonWhitespace :
+      (point, index) => index === 0 ? isIdentifierStart(point) : isIdentifierContinue(point);
+    return points.every((point, index) => {
+      this.charge(1);
+      return matches(point, index);
+    });
   }
   textHasAffix(receiver, affix, lower, upper, suffix) {
     return this.hasAffix(receiver.points, {items: affix.points, start: 0, length: affix.points.length}, lower, upper, suffix);

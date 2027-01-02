@@ -58,7 +58,8 @@
     "LA-761",
     "LA-762",
     "LA-763",
-    "LA-764"
+    "LA-764",
+    "LA-765"
   ],
   "cases": [
     {
@@ -3232,6 +3233,22 @@
       "stage": "LA-764",
       "source": "class Text(str):\n    pass\nclass Width:\n    def __index__(self):\n        print('width')\n        return 5\nvalue = Text('-\\U0001f600')\nprint(str.center(value, Width(), Text('\\u2603')), value.zfill(4))\nshort = value.rjust(0)\nprint(type(short).__name__, short is value)\ntry:\n    value.ljust(Width(), Text('xy'))\nexcept TypeError as error:\n    print(str(error))\n",
       "stdout": "width\n\u2603\u2603-\ud83d\ude00\u2603 -00\ud83d\ude00\nstr False\nwidth\nThe fill character must be exactly one character long\n"
+    },
+    {
+      "id": "text-base-predicates-unicode-and-empty",
+      "stage": "LA-765",
+      "source": "for value in ('', 'a', '\\x7f', '\\x1c', '\\u0085', '\\u00a0', '\\u200b', '\\U0001f600',\n              '\\ud800','\\u212ak','class','_x2','2x','\\u0301a','a\\u0301','a\\u200c','a b','xyz'*70):\n    print(value.isascii(), value.isspace(), value.isprintable(), value.isidentifier())\n",
+      "stdout": "True False True False\nTrue False True True\nTrue False False False\nTrue True False False\nFalse True False False\nFalse True False False\nFalse False False False\nFalse False True False\nFalse False False False\nFalse False True True\nTrue False True True\nTrue False True True\nTrue False True False\nFalse False True False\nFalse False True True\nFalse False False True\nTrue False True False\nTrue False True True\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-base-predicates-installed-report",
+      "stage": "LA-765",
+      "source": "class Text(str):\n    pass\nvalue=Text('\\u212a9')\nprint(str.isidentifier(value), value.isascii(), value.isprintable())\nprint(str.isspace(Text('\\x1c\\u3000')), Text('').isprintable(), Text('').isidentifier())\ntry:\n    value.isidentifier(1)\nexcept TypeError as error:\n    print(str(error))\ntry:\n    str.isprintable(value, flag=True)\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "True False True\nTrue True False\nstr.isidentifier() takes no arguments (1 given)\nstr.isprintable() takes no keyword arguments\n"
     }
   ]
 }
