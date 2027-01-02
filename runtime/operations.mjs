@@ -154,7 +154,7 @@ export function completion(kind, fields = {}) {
       depthCheck(record.depth); break;
     case "text-maketrans-next":
       record = {kind, source: fields.source, result: fields.result, position: fields.position,
-        version: fields.version, depth: fields.depth, after}; depthCheck(record.depth); break;
+        depth: fields.depth, after}; depthCheck(record.depth); break;
     case "text-replace-count": record = {kind, receiver: fields.receiver, oldText: fields.oldText, newText: fields.newText, after}; break;
     case "text-split-count": record = {kind, receiver: fields.receiver, separator: fields.separator, reverse: fields.reverse === true, after}; break;
     case "join-iter": case "join-values":

@@ -221,7 +221,6 @@ export class IteratorValue {
     if (value instanceof DictValue || value instanceof SetValue) {
       const storage = value instanceof SetValue ? value.storage : value;
       this.remaining = storage.entries.length;
-      if (storage.namespace) { this.serial = reverse ? storage.namespace.serial - 1 : 0; }
       this.size = storage.entries.length; this.version = storage.version;
     }
   }
@@ -2986,8 +2985,11 @@ export class ValueRuntime {
   }
   isIterator(value) { this.charge(1); return value instanceof GeneratorValue || value instanceof CoroutineIteratorValue || value instanceof IteratorValue || value instanceof ProtocolIteratorValue; }
   finishDictionaryIterator(iterator, name = "StopIteration", message = "") {
-    if (iterator.dictionaryKind !== undefined) { this.resize(iterator, 96, []); iterator.value = null; delete iterator.owner; }
-    iterator.exhausted = true; this.fail(name, message);
+    this.resize(iterator, iterator.dictionaryKind === undefined ? 64 : 96, []);
+    iterator.value = null;
+    delete iterator.owner;
+    iterator.exhausted = true;
+    this.fail(name, message);
   }
   next(iterator) {
     if (!(iterator instanceof IteratorValue)) this.fail("TypeError", "next requires an iterator.");
@@ -3022,8 +3024,8 @@ export class ValueRuntime {
       if (iterator.invalidated || iterator.size !== storage.entries.length) {
         iterator.invalidated = true; this.fail("RuntimeError", label + " changed size during iteration");
       }
-      if (storage.namespace) {
-        if (iterator.dictionaryKind === undefined) {
+      if (value instanceof DictValue) {
+        if (storage.namespace && iterator.dictionaryKind === undefined) {
           this.resize(iterator, 96, [value]); iterator.dictionaryKind = 0; iterator.reverse = false;
         }
         const index = this.dictionaryPosition(storage, iterator.index, iterator.reverse);
@@ -3031,9 +3033,11 @@ export class ValueRuntime {
         if (!entry) return this.finishDictionaryIterator(iterator);
         if (!iterator.reverse && iterator.remaining === 0) return this.finishDictionaryIterator(iterator, "RuntimeError", "dictionary keys changed during iteration");
         const item = iterator.dictionaryKind === 1 ? entry.value : iterator.dictionaryKind === 2 ? this.tuple([entry.key, entry.value]) : entry.key;
-        iterator.serial = entry.serial + (iterator.reverse ? -1 : 1); iterator.index = entry.position + (iterator.reverse ? -1 : 1); iterator.remaining--; return item;
+        iterator.index = entry.position + (iterator.reverse ? -1 : 1);
+        iterator.remaining--;
+        return item;
       }
-      if (iterator.version !== storage.version) this.fail("UnsupportedOperationError", "Equal-size key mutation during iteration is deferred.", "UNSUPPORTED");
+      if (iterator.version !== storage.version) this.fail("UnsupportedOperationError", "Equal-size set mutation during iteration is deferred.", "UNSUPPORTED");
       const index = this.dictionaryPosition(storage, iterator.index);
       if (index < 0) { iterator.exhausted = true; this.fail("StopIteration", ""); }
       iterator.index = storage.entries[index].position + 1; iterator.remaining--; return storage.entries[index].key;
@@ -3367,7 +3371,7 @@ const vmLayouts = new Map([
   [DictionaryViewValue.prototype, value => ({bytes: value.owner === undefined ? 56 : 64,
     children: value.owner === undefined ? [value.dictionary] : [value.dictionary, value.owner]})],
   [IteratorValue.prototype, value => value.dictionaryKind !== undefined ? {bytes: value.owner === undefined ? 96 : 104,
-    children: value.value === null ? [] : value.owner === undefined ? [value.value] : [value.value, value.owner]} : value.value?.namespace ? {bytes: 80, children: [value.value]} : value.value instanceof RangeValue ? {bytes: 80, children: [value.value, value.index]} : {bytes: 64, children: [value.value]}],
+    children: value.value === null ? [] : value.owner === undefined ? [value.value] : [value.value, value.owner]} : value.value?.namespace ? {bytes: 80, children: [value.value]} : value.value instanceof RangeValue ? {bytes: 80, children: [value.value, value.index]} : {bytes: 64, children: value.value === null ? [] : [value.value]}],
   [AnextAwaitableValue.prototype, value => ({bytes: 48, children: [value.awaitable, value.fallback]})],
   [CoroutineIteratorValue.prototype, value => ({bytes: 40, children: [value.coroutine]})],
   [AsyncGeneratorAwaitableValue.prototype, value => ({

@@ -1338,12 +1338,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     return textTranslationNext({text, table, output, cache, deleting: false, position: 0, depth, after}, site);
   };
   const textTranslationDictionaryNext = (record, site) => {
-    const {source, result, position, version, depth, after} = record;
-    if (source.version !== version)
-      hard("UNSUPPORTED", "UnsupportedOperationError", "Structural changes during str.maketrans key callbacks are outside the dictionary translation contract.");
-    if (position === source.entries.length) return valueTask(result, site, after);
+    const {source, result, position, depth, after} = record;
+    const index = values.dictionaryPosition(source, position);
+    if (index < 0) return valueTask(result, site, after);
     charge(1);
-    const entry = source.entries[position], key = classes.payload(entry.key);
+    const entry = source.entries[index], key = classes.payload(entry.key);
     let translated = entry.key;
     if (values.isString(key)) {
       if (key.points.length !== 1) python("ValueError", "string keys in translatetable must be of length 1");
@@ -1352,7 +1351,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       python("TypeError", "keys in translate table mustbe strings or integers");
     }
     return dictionaryTask(result, translated, site, continuation("text-maketrans-next", {
-      source, result, version, position: position + 1, depth, after,
+      source, result, position: entry.position + 1, depth, after,
     }), depth, "set", entry.value);
   };
   const textMakeTranslation = (args, keywords, site, after, depth) => {
@@ -1364,7 +1363,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (!values.isDict(source)) python("TypeError", "if you give only one argument to maketrans it must be a dict");
       const result = values.dict([]);
       state.temporaries.push(result);
-      return textTranslationDictionaryNext({source, result, position: 0, version: source.version, after, depth}, site);
+      return textTranslationDictionaryNext({source, result, position: 0, after, depth}, site);
     }
     const [from, to, deleted] = args.map(arg => classes.payload(arg));
     if (!values.isString(to))
