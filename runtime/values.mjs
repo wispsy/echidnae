@@ -8,7 +8,11 @@ export const REAL_FORMAT_PRESENTATIONS = "eEfFgG%";
 const FORMAT_ALIGNMENTS = new Map([[60, "left"], [62, "right"], [94, "center"], [61, "sign"]]);
 const FORMAT_GROUPINGS = new Map([[44, ","], [95, "_"]]);
 const binaryWhitespace = byte => byte === 32 || byte >= 9 && byte <= 13;
-const asciiAlpha = byte => byte >= 65 && byte <= 90 || byte >= 97 && byte <= 122;
+const asciiUpper = byte => byte >= 65 && byte <= 90;
+const asciiLower = byte => byte >= 97 && byte <= 122;
+const asciiAlpha = byte => asciiUpper(byte) || asciiLower(byte);
+const lowerByte = byte => asciiUpper(byte) ? byte + 32 : byte;
+const upperByte = byte => asciiLower(byte) ? byte - 32 : byte;
 const asciiDigit = byte => byte >= 48 && byte <= 57;
 const BINARY_ASCII_PREDICATES = Object.freeze({
   isascii: byte => byte < 128,
@@ -17,7 +21,17 @@ const BINARY_ASCII_PREDICATES = Object.freeze({
   isdigit: asciiDigit,
   isspace: binaryWhitespace,
 });
-export const BINARY_ASCII_METHODS = new Set(Object.keys(BINARY_ASCII_PREDICATES));
+const BINARY_CASE_MAPPERS = Object.freeze({
+  lower: lowerByte,
+  upper: upperByte,
+  capitalize: (byte, index) => index === 0 ? upperByte(byte) : lowerByte(byte),
+  title: (byte, index, items) => asciiAlpha(items[index - 1]) ? lowerByte(byte) : upperByte(byte),
+  swapcase: byte => asciiUpper(byte) ? lowerByte(byte) : upperByte(byte),
+});
+const BINARY_CASE_CHECKS = new Set(["islower", "isupper", "istitle"]);
+export const BINARY_ASCII_METHODS = new Set([
+  ...Object.keys(BINARY_ASCII_PREDICATES), ...Object.keys(BINARY_CASE_MAPPERS), ...BINARY_CASE_CHECKS,
+]);
 
 function codePointEscape(point) {
   const width = point <= 255 ? 2 : point <= 65535 ? 4 : 8;
@@ -1049,7 +1063,14 @@ export class ValueRuntime {
     for (let index = 0; index < from.length; index++) table[from.items[from.start + index]] = to.items[to.start + index];
     return this.binaryValue(table);
   }
-  binaryAsciiCheck(value, name) {
+  binaryAsciiMethod(value, name, exactBytes) {
+    if (Object.hasOwn(BINARY_CASE_MAPPERS, name)) {
+      if (exactBytes && value.items.length === 0) return value;
+      this.charge(value.items.length);
+      return this.binaryValue(value.items.map(BINARY_CASE_MAPPERS[name]), value.mutable);
+    }
+    if (BINARY_CASE_CHECKS.has(name)) return this.binaryCaseCheck(value.items, name);
+
     if (name !== "isascii" && value.items.length === 0) return false;
     const predicate = BINARY_ASCII_PREDICATES[name];
     for (const byte of value.items) {
@@ -1057,6 +1078,21 @@ export class ValueRuntime {
       if (!predicate(byte)) return false;
     }
     return true;
+  }
+  binaryCaseCheck(items, name) {
+    let previousCased = false, sawCased = false;
+    for (const byte of items) {
+      this.charge(1);
+      const upper = asciiUpper(byte), lower = asciiLower(byte);
+      const cased = upper || lower;
+      if (cased) {
+        const expectedUpper = name === "isupper" || name === "istitle" && !previousCased;
+        if (upper !== expectedUpper) return false;
+        sawCased = true;
+      }
+      previousCased = cased;
+    }
+    return sawCased;
   }
   binarySliceResult(value, start, stop, preserveIdentity) {
     if (start === 0 && stop === value.items.length)

@@ -354,6 +354,13 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     }
     return values.contiguousBytes(source);
   };
+  const binaryAsciiMethod = (owner, name, original, count, keywords, site, after) => {
+    const label = owner + "." + name + "() ";
+    if (keywords.length) python("TypeError", label + "takes no keyword arguments");
+    if (count) python("TypeError", label + "takes no arguments (" + count + " given)");
+    const exactBytes = classes.typeOf(original) === classes.builtin("bytes");
+    return valueTask(values.binaryAsciiMethod(classes.payload(original), name, exactBytes), site, after);
+  };
   const binaryPartition = (name, original, args, keywords, site, after) => {
     const receiver = classes.payload(original), label = values.typeName(receiver) + "." + name + "() ";
     if (keywords.length) python("TypeError", label + "takes no keyword arguments");
@@ -5492,12 +5499,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           if (BINARY_ASCII_METHODS.has(nativeName) && (["bytes", "bytearray"].includes(nativeOwner) ||
               callable instanceof ValueMethod && values.isBinary(callable.receiver))) {
-            const receiver = classes.payload(callable instanceof ValueMethod ? callable.receiver : args[0]);
-            const count = callable instanceof ValueMethod ? args.length : args.length - 1;
-            const label = values.typeName(receiver) + "." + nativeName + "() ";
-            if (keywords.length) python("TypeError", label + "takes no keyword arguments");
-            if (count) python("TypeError", label + "takes no arguments (" + count + " given)");
-            task = valueTask(values.binaryAsciiCheck(receiver, nativeName), site, completion); continue;
+            const bound = callable instanceof ValueMethod;
+            const original = bound ? callable.receiver : args[0];
+            const owner = bound ? values.typeName(original) : nativeOwner;
+            task = binaryAsciiMethod(owner, nativeName, original, args.length - (bound ? 0 : 1), keywords, site, completion);
+            continue;
           }
           if (["split", "rsplit"].includes(nativeName) && (["bytes", "bytearray"].includes(nativeOwner) ||
               callable instanceof ValueMethod && values.isBinary(callable.receiver))) {

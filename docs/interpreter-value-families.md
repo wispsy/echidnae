@@ -122,6 +122,13 @@ Bytes and bytearray `isascii`, `isalpha`, `isalnum`, `isdigit`, and `isspace`
 classify ASCII byte values. `isascii()` is true for empty inputs. The other
 predicates require at least one byte.
 
+`lower`, `upper`, `capitalize`, `title` and `swapcase` map ASCII letters
+and leave all other bytes unchanged. `islower`, `isupper` and `istitle`
+require a cased byte and ignore uncased bytes when checking case. For title
+case an uncased byte also starts a new group. Case mapping returns a base
+binary value with independent storage for bytearray results, including
+when the original has live logical views.
+
 UTF-8, ASCII and Latin-1 use strict conversion with Python Unicode error classes.
 Lone surrogates must raise UnicodeEncodeError; a host encoder must not silently
 replace them. Malformed UTF-8 raises UnicodeDecodeError. Codec names are normalized
