@@ -203,6 +203,38 @@
       "id": "installed-json-basic-report",
       "source": "from json import dumps, loads, JSONDecodeError\nsource = r'{\"a\":[9007199254740993,true,null,-0.0,\"\\ud83d\\ude00\"],\"z\":{\"n\":1}}'\nvalue = loads(source)\nprint(dumps(value, separators=(',', ':')))\nprint(dumps(value, ensure_ascii=False))\nprint(loads(dumps(value)) == value)\ntry:\n    loads('[\"\ud83d\ude00\",]')\nexcept JSONDecodeError as error:\n    print(error.msg, error.pos, error.lineno, error.colno)\n",
       "stdout": "{\"a\":[9007199254740993,true,null,-0.0,\"\\ud83d\\ude00\"],\"z\":{\"n\":1}}\n{\"a\": [9007199254740993, true, null, -0.0, \"\ud83d\ude00\"], \"z\": {\"n\": 1}}\nTrue\nIllegal trailing comma before end of array 4 1 5\n"
+    },
+    {
+      "id": "installed-json-decoder-hooks",
+      "example": "interpreter_json_hooks.py",
+      "stdout": "duplicate count\n{'amount': ('decimal', '1.250e2'), 'count': ('integer', '-0'), 'meta': {'count': ('integer', '3')}, 'bad': ('invalid', 'NaN')}\n"
+    },
+    {
+      "id": "object-hook-order",
+      "source": "from json import loads\ndef hook(obj):\n    print(\"object\", obj)\n    return list(obj)\nprint(loads('{\"child\":{\"x\":1},\"empty\":{}}', object_hook=hook))\n",
+      "stdout": "object {'x': 1}\nobject {}\nobject {'child': ['x'], 'empty': []}\n['child', 'empty']\n"
+    },
+    {
+      "id": "object-pairs-hook-priority",
+      "source": "from json import loads\ndef skipped(obj):\n    raise AssertionError(\"object_hook must not run\")\nprint(loads('[{\"x\":1,\"x\":2},{}]', object_hook=skipped, object_pairs_hook=tuple))\n",
+      "stdout": "[(('x', 1), ('x', 2)), ()]\n"
+    },
+    {
+      "id": "parse-hook-inputs",
+      "source": "from json import loads\nprint(loads('[-0,1E-2,1.0,NaN,Infinity,-Infinity,true,false,null]',\n            parse_int=lambda s: s, parse_float=lambda s: s,\n            parse_constant=lambda s: s))\n",
+      "stdout": "['-0', '1E-2', '1.0', 'NaN', 'Infinity', '-Infinity', True, False, None]\n"
+    },
+    {
+      "id": "parse-hook-raises",
+      "source": "from json import loads\ndef reject(token):\n    print(token)\n    raise ValueError(\"measurement rejected\")\nloads('[1,2]', parse_int=reject)\n",
+      "error_type": "ValueError",
+      "error_message": "measurement rejected",
+      "stdout": "1\n"
+    },
+    {
+      "id": "hook-before-extra-data",
+      "source": "from json import loads\ntry:\n    loads('{}{}', object_hook=lambda obj: print(\"hook\", obj))\nexcept ValueError as error:\n    print(error.pos, error.msg)\n",
+      "stdout": "hook {}\n2 Extra data\n"
     }
   ]
 }

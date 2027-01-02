@@ -143,9 +143,10 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, math_real=False, 
         missing, identity = {
             'itertools-recipes': ('from itertools import batched', 'sensor-uploads'),
             'record-tools': ('from functools import partial', 'order-groups'),
+            'operator-practical': ('from operator import truediv', 'operator-report'),
         }[recipe_profile]
-        profile = recipe_profile + '/1'
         corpus = json.loads((ROOT / 'tests/fixtures/interpreter' / (recipe_profile + '.json')).read_bytes())
+        profile = corpus['suite']
         case = next(case for case in corpus['cases'] if case['id'] == identity)
         program = (ROOT / 'examples' / case['example']).read_text(encoding='utf-8')
         expected = case['stdout']
@@ -162,6 +163,11 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, math_real=False, 
         program, expected = case['source'], case['stdout']
         assert subprocess.check_output([sys.executable, '-I', '-X', 'utf8', '-c', program],
                                        text=True, encoding='utf-8', timeout=5) == expected
+        if math_real or json_basic:
+            example_id = 'installed-math-real-screening' if math_real else 'installed-json-decoder-hooks'
+            example = next(case for case in corpus['cases'] if case['id'] == example_id)
+            source = (ROOT / 'examples' / example['example']).read_text(encoding='utf-8')
+            offline_examples[example_id] = (source, example['stdout'])
     elif pattern_abcs:
         assert sys.version_info[:3] == (3, 14, 7)
         corpus = json.loads((ROOT / 'tests/fixtures/interpreter/pattern-abcs.json').read_bytes())
@@ -329,6 +335,7 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, math_real=False, 
                             'colorsys-hsv/1': 'installed-colorsys-palette',
                             'itertools-recipes/1': 'installed-iterator-recipes',
                             'record-tools/1': 'installed-record-tools',
+                            'operator/1': 'installed-practical-operator',
                             'math-real/1': 'installed-math-real-report',
                             'json-basic/1': 'installed-json-basic-report',
                             'random-seeded/1': 'installed-random-seeded-report',
@@ -390,8 +397,13 @@ sqrt(Parked())
                         elif json_basic:
                             marker = 'decoding'
                             busy = """from json import loads
-print('decoding')
-loads('[' + '0,' * 1022 + '0]')
+def read_pairs(pairs):
+    if len(pairs) == 2:
+        print('decoding')
+        while True:
+            pass
+    return pairs
+loads('[{"a":1},{"b":2,"c":3}]', object_pairs_hook=read_pairs)
 """
                         else:
                             marker = 'choosing'
@@ -507,7 +519,7 @@ if __name__ == '__main__':
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument('--pattern-abcs', action='store_true')
     selection.add_argument('--colorsys', action='store_true')
-    for profile in ('itertools-recipes', 'record-tools'):
+    for profile in ('itertools-recipes', 'record-tools', 'operator-practical'):
         selection.add_argument('--' + profile, action='store_const', dest='recipe_profile', const=profile)
     selection.add_argument('--math-real', action='store_true')
     selection.add_argument('--json-basic', action='store_true')
