@@ -67,7 +67,8 @@
     "LA-770",
     "LA-771",
     "LA-772",
-    "LA-773"
+    "LA-773",
+    "LA-774"
   ],
   "cases": [
     {
@@ -3072,7 +3073,7 @@
         "core-source/1",
         "classes-source/1"
       ],
-      "source": "s = '😀aé😀'\nprint(s.startswith('aé', 1, -1), s.endswith('aé', 1, -1))\nprint(s.startswith('😀', -100), s.endswith('😀', None, None))\nprint(s.startswith('', 4), s.startswith('', 5), s.endswith('', 4), s.endswith('', 5))\nprint(s.startswith('', -1, -2), s.endswith('', -1, -2))\nprint(s.startswith('😀', -2**100, 2**100), s.endswith('😀', -2**100, 2**100))\nprint(s.startswith('😀', True), s.endswith('😀', False, -1))\n",
+      "source": "s = '\ud83d\ude00a\u00e9\ud83d\ude00'\nprint(s.startswith('a\u00e9', 1, -1), s.endswith('a\u00e9', 1, -1))\nprint(s.startswith('\ud83d\ude00', -100), s.endswith('\ud83d\ude00', None, None))\nprint(s.startswith('', 4), s.startswith('', 5), s.endswith('', 4), s.endswith('', 5))\nprint(s.startswith('', -1, -2), s.endswith('', -1, -2))\nprint(s.startswith('\ud83d\ude00', -2**100, 2**100), s.endswith('\ud83d\ude00', -2**100, 2**100))\nprint(s.startswith('\ud83d\ude00', True), s.endswith('\ud83d\ude00', False, -1))\n",
       "stdout": "True True\nTrue True\nTrue False True False\nFalse False\nTrue True\nFalse False\n"
     },
     {
@@ -3082,7 +3083,7 @@
         "core-source/1",
         "classes-source/1"
       ],
-      "source": "s = '😀abc'\nprint(s.startswith(()), s.endswith(()))\nprint(s.startswith(('z', '😀', 1)), s.endswith(('z', 'c', 1)))\nfor method in (s.startswith, s.endswith):\n    for operands in ((('z', 1, ''),), (1,), (1, 1.0), (), ('a', 0, 4, 5)):\n        try:\n            method(*operands)\n        except TypeError as error:\n            print(error)\n    try:\n        method(prefix='a')\n    except TypeError as error:\n        print(error)\n",
+      "source": "s = '\ud83d\ude00abc'\nprint(s.startswith(()), s.endswith(()))\nprint(s.startswith(('z', '\ud83d\ude00', 1)), s.endswith(('z', 'c', 1)))\nfor method in (s.startswith, s.endswith):\n    for operands in ((('z', 1, ''),), (1,), (1, 1.0), (), ('a', 0, 4, 5)):\n        try:\n            method(*operands)\n        except TypeError as error:\n            print(error)\n    try:\n        method(prefix='a')\n    except TypeError as error:\n        print(error)\n",
       "stdout": "False False\nTrue True\ntuple for startswith must only contain str, not int\nstartswith first arg must be str or a tuple of str, not int\nslice indices must be integers or None or have an __index__ method\nstartswith expected at least 1 argument, got 0\nstartswith expected at most 3 arguments, got 4\nstr.startswith() takes no keyword arguments\ntuple for endswith must only contain str, not int\nendswith first arg must be str or a tuple of str, not int\nslice indices must be integers or None or have an __index__ method\nendswith expected at least 1 argument, got 0\nendswith expected at most 3 arguments, got 4\nstr.endswith() takes no keyword arguments\n"
     },
     {
@@ -3091,7 +3092,7 @@
       "profiles": [
         "classes-source/1"
       ],
-      "source": "class Bound:\n    def __init__(self, label, value):\n        self.label = label\n        self.value = value\n    def __index__(self):\n        print(self.label)\n        return self.value\nclass Broken:\n    def __index__(self):\n        print('broken')\n        raise ValueError('bound failure')\nfor affix in ('😀ab'.startswith, 'ab😀'.endswith):\n    print(affix(('q', '😀', 1), Bound('start', -9), Bound('stop', 9)))\n    try:\n        affix(1, Bound('first', 0), Bound('second', 1))\n    except TypeError as error:\n        print(error)\n    try:\n        affix('a', Broken(), Bound('never', 2))\n    except ValueError as error:\n        print(error)\n    try:\n        affix('a', Bound('bad return', 'bad'))\n    except TypeError as error:\n        print(error)\n",
+      "source": "class Bound:\n    def __init__(self, label, value):\n        self.label = label\n        self.value = value\n    def __index__(self):\n        print(self.label)\n        return self.value\nclass Broken:\n    def __index__(self):\n        print('broken')\n        raise ValueError('bound failure')\nfor affix in ('\ud83d\ude00ab'.startswith, 'ab\ud83d\ude00'.endswith):\n    print(affix(('q', '\ud83d\ude00', 1), Bound('start', -9), Bound('stop', 9)))\n    try:\n        affix(1, Bound('first', 0), Bound('second', 1))\n    except TypeError as error:\n        print(error)\n    try:\n        affix('a', Broken(), Bound('never', 2))\n    except ValueError as error:\n        print(error)\n    try:\n        affix('a', Bound('bad return', 'bad'))\n    except TypeError as error:\n        print(error)\n",
       "stdout": "start\nstop\nTrue\nfirst\nsecond\nstartswith first arg must be str or a tuple of str, not int\nbroken\nbound failure\nbad return\n__index__ returned non-int (type str)\nstart\nstop\nTrue\nfirst\nsecond\nendswith first arg must be str or a tuple of str, not int\nbroken\nbound failure\nbad return\n__index__ returned non-int (type str)\n"
     },
     {
@@ -3385,6 +3386,24 @@
       "stage": "LA-773",
       "source": "class Text(str):\n    pass\nclass Point(int):\n    pass\nvalue = Text('x\\U0001f600y\\u03a9')\ntable = str.maketrans({'x':Text('xyz'),0x1f600:None,'y':Point(0xe9)})\nresult = str.translate(value,table)\nprint(result,type(result).__name__)\nprint(table[121] is not None, value.translate({}) == value, value.translate({}) is value)\n",
       "stdout": "xyz\u00e9\u03a9 str\nTrue True False\n"
+    },
+    {
+      "id": "text-translate-owned-ascii-cache-and-fallback",
+      "stage": "LA-774",
+      "source": "class Table:\n    def __init__(self, value):\n        self.value = value\n        self.calls = []\n    def __getitem__(self, key):\n        self.calls.append(chr(key))\n        if key == 97:\n            return self.value\n        raise KeyError(key)\nfor value in (None, '', 'x', 'xy', '\u00e9', 200, False):\n    for text in ('aabaa', 'aa\u00e9aa'):\n        table = Table(value)\n        print(repr(text.translate(table)), ''.join(table.calls))\n",
+      "stdout": "'b' ab\n'\u00e9' aa\u00e9\u00e9aa\n'b' aaabaa\n'\u00e9' aa\u00e9aa\n'xxbxx' ab\n'xx\u00e9xx' aa\u00e9aa\n'xyxybxyxy' aaabaa\n'xyxy\u00e9xyxy' aa\u00e9aa\n'\u00e9\u00e9b\u00e9\u00e9' aaabaa\n'\u00e9\u00e9\u00e9\u00e9\u00e9' aa\u00e9aa\n'\u00c8\u00c8b\u00c8\u00c8' aaabaa\n'\u00c8\u00c8\u00e9\u00c8\u00c8' aa\u00e9aa\n'\\x00\\x00b\\x00\\x00' ab\n'\\x00\\x00\u00e9\\x00\\x00' aa\u00e9aa\n"
+    },
+    {
+      "id": "text-translate-owned-lookup-ancestry-and-failure",
+      "stage": "LA-774",
+      "source": "class Missing(LookupError):\n    pass\nclass Failure(ValueError):\n    pass\nclass Table(dict):\n    def __missing__(self, key):\n        print('missing', key)\n        if key == 97:\n            raise Missing\n        if key == 98:\n            return 'B'\n        raise Failure(key)\ntable = Table()\ntable.__getitem__ = lambda key: 'ignored'\ntry:\n    'aabc'.translate(table)\nexcept Failure as error:\n    print(error.args)\nprint(''.translate(object()))\ntry:\n    'a'.translate(object())\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "missing 97\nmissing 98\nmissing 99\n(99,)\n\n'object' object is not subscriptable\n"
+    },
+    {
+      "id": "text-translate-owned-key-equality-and-descriptor",
+      "stage": "LA-774",
+      "source": "events = []\nclass Key:\n    def __hash__(self):\n        return 97\n    def __eq__(self, other):\n        events.append(other)\n        return other == 97\nprint('aab'.translate({Key(): 'x'}), events)\nclass Slot:\n    def __get__(self, table, owner):\n        events.append(table is not None)\n        return lambda key: 'Q'\nclass Table:\n    __getitem__ = Slot()\nprint(str.translate('aab', Table()), events)\n",
+      "stdout": "xxb [97]\nQQQ [97, True, True]\n"
     }
   ]
 }

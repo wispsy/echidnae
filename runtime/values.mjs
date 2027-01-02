@@ -109,7 +109,7 @@ export class StringValue {
     Object.freeze(this);
   }
 }
-export class TextFormatBuffer {
+export class TextOutputBuffer {
   constructor() { this.points = []; this.first = null; }
 }
 class TemplateValue {
@@ -3347,7 +3347,7 @@ const vmLayouts = new Map([
   }],
   [TemplateValue.prototype, value => ({bytes: 80, children: [value.strings, value.interpolations]})],
   [InterpolationValue.prototype, value => ({bytes: 96, children: [value.value, value.expression, value.conversion, value.format_spec]})],
-  [TextFormatBuffer.prototype, value => ({bytes: 64 + 4 * value.points.length, children: value.first === null ? [] : [value.first]})],
+  [TextOutputBuffer.prototype, value => ({bytes: 64 + 4 * value.points.length, children: value.first === null ? [] : [value.first]})],
   [ListSortStorage.prototype, value => ({bytes: 96, children: [value.owner, value.working]})],
   [IntegerIdentityRecord.prototype, value => ({bytes: 64 + 2 * (value.integer.toString().length + value.identity.toString().length), children: []})],
   [FloatValue.prototype, value => ({bytes: 64, children: []})],
