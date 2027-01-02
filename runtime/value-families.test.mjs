@@ -560,3 +560,26 @@ test('binary encoding error policies preserve the UTF-8 output limit', async () 
   assert.equal(result.error.message, 'Binary length budget exceeded.');
   closed(result);
 });
+
+test('text padding and tab expansion enforce the shared string length limit', async () => {
+  for (const source of ['"x".center(1000000000)\n', '"\\t".expandtabs(2147483647)\n']) {
+    const result = await run(source);
+    assert.equal(result.ok, false);
+    assert.equal(result.error.message, 'String length budget exceeded.');
+    closed(result);
+  }
+});
+
+test('Unicode case mappings bound multi-code-point expansion', async () => {
+  const result = await run('("\\ufb03" * 23000).casefold()\n');
+  assert.equal(result.ok, false);
+  assert.equal(result.error.message, 'String length budget exceeded.');
+  closed(result);
+});
+
+test('string translation checks expansion before allocating an oversized result', async () => {
+  const result = await run('("a" * 512).translate({97:"b" * 256})\n');
+  assert.equal(result.ok, false);
+  assert.equal(result.error.message, 'String length budget exceeded.');
+  closed(result);
+});

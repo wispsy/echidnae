@@ -147,6 +147,9 @@ export function completion(kind, fields = {}) {
       break;
     case "sequence-bound": record = {kind, receiver: fields.receiver, key: fields.key, bounds: operands(fields.bounds), position: fields.position, depth: fields.depth, after}; depthCheck(record.depth); break;
     case "slice-method-bound": record = {kind, receiver: fields.receiver, key: fields.key, stop: fields.stop, start: fields.start, name: fields.name, depth: fields.depth, after}; depthCheck(record.depth); break;
+    case "text-maketrans-next":
+      record = {kind, source: fields.source, result: fields.result, position: fields.position,
+        version: fields.version, depth: fields.depth, after}; depthCheck(record.depth); break;
     case "text-replace-count": record = {kind, receiver: fields.receiver, oldText: fields.oldText, newText: fields.newText, after}; break;
     case "text-split-count": record = {kind, receiver: fields.receiver, separator: fields.separator, reverse: fields.reverse === true, after}; break;
     case "join-iter": case "join-values":
@@ -315,7 +318,7 @@ export function completion(kind, fields = {}) {
       record = {kind, receiver: fields.receiver, name: fields.name, start: fields.start, stop: fields.stop, after}; break;
     case "expand-tabs": case "binary-split-lines": case "text-split-lines":
       record = {kind, receiver: fields.receiver, after}; break;
-    case "binary-padding-width":
+    case "padding-width":
       record = {kind, receiver: fields.receiver, name: fields.name, fill: fields.fill, after}; break;
     case "binary-split-count":
       record = {kind, receiver: fields.receiver, separator: fields.separator, reverse: fields.reverse === true, after}; break;
@@ -651,6 +654,7 @@ function visit(record) {
       return [record.receiver, record.iterator, ...completionRoots(record.after)];
     case "sequence-bound": return [record.receiver, record.key, ...record.bounds, ...completionRoots(record.after)];
     case "slice-method-bound": return [record.receiver, record.key, record.stop, record.start, ...completionRoots(record.after)];
+    case "text-maketrans-next": return [record.source, record.result, ...completionRoots(record.after)];
     case "text-replace-count": return [record.receiver, record.oldText, record.newText, ...completionRoots(record.after)];
     case "text-split-count": return [record.receiver, record.separator, ...completionRoots(record.after)];
     case "join-iter": case "join-values": return [record.receiver, record.borrow, ...completionRoots(record.after)];
@@ -730,7 +734,7 @@ function visit(record) {
     case "binary-replace-count": return [record.receiver, ...record.sources, ...record.borrows, ...completionRoots(record.after)];
     case "binary-search-byte": return [record.receiver, record.start, record.stop, ...completionRoots(record.after)];
     case "expand-tabs": case "binary-split-lines": case "text-split-lines": return [record.receiver, ...completionRoots(record.after)];
-    case "binary-padding-width": return [record.receiver, record.fill ?? null, ...completionRoots(record.after)];
+    case "padding-width": return [record.receiver, record.fill ?? null, ...completionRoots(record.after)];
     case "binary-split-count": return [record.receiver, record.separator, ...completionRoots(record.after)];
     case "binary-hex-group": case "binary-hex-separator":
       return [record.receiver, record.separator ?? null, record.borrow, ...completionRoots(record.after)];

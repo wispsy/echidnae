@@ -1,12 +1,19 @@
 // Independent Python values. Native Number is used only inside explicit floats.
 import {GeneratorValue, CoroutineValue, CoroutineIteratorValue, AnextAwaitableValue, AsyncGeneratorValue, AsyncGeneratorAwaitableValue, SuspendedFunctionValue, FrameValue, FrameLocalsValue, generatorRoots, Cell, Environment, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, ClassValue, HierarchyTransaction, ListSortStorage, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, IntegerIdentityRecord, TracebackValue} from "./function-objects.mjs";
+import {unicodeCaseIgnorable, unicodeCaseMapping} from "./string-mappings.mjs";
 import {isPrintable} from "./string-printability.mjs";
+import {STRING_PROPERTY_MASKS, unicodeStringFlags} from "./string-properties.mjs";
+import {isIdentifierStart, isIdentifierContinue} from "./source-identifiers.mjs";
 import {SeededRandomState} from "./random-state.mjs";
 import {divideIntegers, powerIntegers, powerReals, modularPower, roundInteger, roundReal, reprReal, reprComplex, fixedRealDigits, scientificRealDigits, generalRealDigits, shortestRealDigits, decimalDigit, parseInteger, parseReal, parseComplex, complexArithmetic, complexPower} from "./numeric.mjs";
 export const VALUE_LIMITS = Object.freeze({digits: 4096, text: 65536, items: 1024, depth: 32});
 export const REAL_FORMAT_PRESENTATIONS = "eEfFgG%";
 const FORMAT_ALIGNMENTS = new Map([[60, "left"], [62, "right"], [94, "center"], [61, "sign"]]);
 const FORMAT_GROUPINGS = new Map([[44, ","], [95, "_"]]);
+export const TEXT_CASE_MAPPING_METHODS = new Set(["upper", "casefold", "lower", "title", "capitalize", "swapcase"]);
+export const TEXT_PREDICATE_METHODS = new Set(["isascii", "isspace", "isprintable", "isidentifier", ...Object.keys(STRING_PROPERTY_MASKS)]);
+const TEXT_CASE_PREDICATES = new Set(["islower", "isupper", "istitle"]);
+const TEXT_CASED_MASK = STRING_PROPERTY_MASKS.islower | STRING_PROPERTY_MASKS.isupper | STRING_PROPERTY_MASKS.istitle;
 const binaryLineBreak = point => point === 10 || point === 13;
 const textLineBreak = point => (point >= 10 && point <= 13) || (point >= 28 && point <= 30) ||
   point === 0x85 || point === 0x2028 || point === 0x2029;
@@ -33,7 +40,7 @@ const BINARY_CASE_MAPPERS = Object.freeze({
 });
 const BINARY_CASE_CHECKS = new Set(["islower", "isupper", "istitle"]);
 export const SEQUENCE_SEARCH_METHODS = new Set(["find", "rfind", "index", "rindex", "count"]);
-export const BINARY_PADDING_METHODS = new Set(["center", "ljust", "rjust", "zfill"]);
+export const SEQUENCE_PADDING_METHODS = new Set(["center", "ljust", "rjust", "zfill"]);
 export const BINARY_ASCII_METHODS = new Set([
   ...Object.keys(BINARY_ASCII_PREDICATES), ...Object.keys(BINARY_CASE_MAPPERS), ...BINARY_CASE_CHECKS,
 ]);
@@ -749,6 +756,95 @@ export class ValueRuntime {
       }
     }
   }
+  textMakeTranslation(from, to, deleted) {
+    if (from.points.length !== to.points.length)
+      this.fail("ValueError", "the first two maketrans arguments must have equal length");
+    const entries = new Map();
+    const remember = (point, replacement) => {
+      this.charge(1);
+      this.limit(entries.has(point) || entries.size < VALUE_LIMITS.items, "Container length budget exceeded.");
+      entries.set(point, replacement);
+    };
+    for (let index = 0; index < from.points.length; index++) remember(from.points[index], to.points[index]);
+    for (const point of deleted?.points ?? []) remember(point, null);
+    return this.dict([...entries].map(([point, replacement]) =>
+      [this.int(BigInt(point)), replacement === null ? null : this.int(BigInt(replacement))]));
+  }
+  textCaseMapping(value, name, exact) {
+    const points = value.points;
+    if (exact && points.length === 0) return value;
+    if (name === "lower") {
+      this.charge(points.length);
+      if (points.every(point => point < 128)) return this.string(points.map(lowerByte));
+    }
+    const result = [], charge = amount => this.charge(amount);
+    const contextual = name !== "upper" && name !== "casefold";
+    let previousCased = false, precededByCased = false;
+    for (let index = 0; index < points.length; index++) {
+      const point = points[index];
+      const flags = contextual ? unicodeStringFlags(point, charge) : 0;
+      let mapping = name;
+      if (name === "capitalize") mapping = index === 0 ? "title" : "lower";
+      else if (name === "title") mapping = previousCased ? "lower" : "title";
+      else if (name === "swapcase") {
+        if (flags & STRING_PROPERTY_MASKS.isupper) mapping = "lower";
+        else if (flags & STRING_PROPERTY_MASKS.islower) mapping = "upper";
+        else mapping = null;
+      }
+      const finalSigma = mapping === "lower" && point === 0x3a3 && precededByCased &&
+        !this.followingCased(points, index + 1, charge);
+      const mapped = finalSigma ? [0x3c2] : mapping === null ? null : unicodeCaseMapping(point, mapping, charge);
+      if (mapped) this.appendTextRange(result, mapped);
+      else {
+        this.limit(result.length < VALUE_LIMITS.text, "String length budget exceeded.");
+        this.charge(1);
+        result.push(point);
+      }
+      previousCased = (flags & TEXT_CASED_MASK) !== 0;
+      if (contextual && !unicodeCaseIgnorable(point, charge)) precededByCased = previousCased;
+    }
+    return this.string(result);
+  }
+  followingCased(points, start, charge) {
+    for (let index = start; index < points.length; index++) {
+      const point = points[index];
+      if (!unicodeCaseIgnorable(point, charge))
+        return (unicodeStringFlags(point, charge) & TEXT_CASED_MASK) !== 0;
+    }
+    return false;
+  }
+  textPredicate(value, name) {
+    const points = value.points;
+    const charge = amount => this.charge(amount);
+    if (name === "isprintable") return points.every(point => isPrintable(point, charge));
+    if (points.length === 0) return name === "isascii";
+    if (TEXT_CASE_PREDICATES.has(name)) return this.textCasePredicate(points, name, charge);
+    if (Object.hasOwn(STRING_PROPERTY_MASKS, name)) {
+      const mask = STRING_PROPERTY_MASKS[name];
+      return points.every(point => (unicodeStringFlags(point, charge) & mask) !== 0);
+    }
+    const matches = name === "isascii" ? point => point < 128 :
+      name === "isspace" ? pythonWhitespace :
+      (point, index) => index === 0 ? isIdentifierStart(point) : isIdentifierContinue(point);
+    return points.every((point, index) => {
+      this.charge(1);
+      return matches(point, index);
+    });
+  }
+  textCasePredicate(points, name, charge) {
+    let sawCased = false, previousCased = false;
+    for (const point of points) {
+      const flags = unicodeStringFlags(point, charge);
+      const cased = (flags & TEXT_CASED_MASK) !== 0;
+      if (cased) {
+        const expected = name === "istitle" && previousCased ? STRING_PROPERTY_MASKS.islower : STRING_PROPERTY_MASKS[name];
+        if (!(flags & expected)) return false;
+        sawCased = true;
+      }
+      previousCased = cased;
+    }
+    return sawCased;
+  }
   textHasAffix(receiver, affix, lower, upper, suffix) {
     return this.hasAffix(receiver.points, {items: affix.points, start: 0, length: affix.points.length}, lower, upper, suffix);
   }
@@ -1009,7 +1105,7 @@ export class ValueRuntime {
     return null;
   }
   binaryMethod(value, name) {
-    if (BINARY_ASCII_METHODS.has(name) || BINARY_PADDING_METHODS.has(name) || SEQUENCE_SEARCH_METHODS.has(name)) return;
+    if (BINARY_ASCII_METHODS.has(name) || SEQUENCE_PADDING_METHODS.has(name) || SEQUENCE_SEARCH_METHODS.has(name)) return;
     if (["decode", "hex", "fromhex", "expandtabs", "splitlines", "maketrans", "translate", "join", "startswith", "endswith", "removeprefix", "removesuffix", "strip", "lstrip", "rstrip", "partition", "rpartition", "split", "rsplit", "replace"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
     this.fail("AttributeError", "Binary value has no attribute '" + name + "'");
   }
@@ -1082,9 +1178,17 @@ export class ValueRuntime {
     return this.binaryValue(value.items.slice(start, stop), value.mutable);
   }
   binaryPad(value, name, width, fill, preserveIdentity) {
-    const items = value.items, length = items.length;
-    if (width <= BigInt(length)) return this.binarySliceResult(value, 0, length, preserveIdentity);
-    this.limit(width <= BigInt(VALUE_LIMITS.text), "Binary length budget exceeded.");
+    const result = this.padSequence(value.items, name, width, fill, "Binary length budget exceeded.");
+    return preserveIdentity && result === value.items ? value : this.binaryValue(result, value.mutable);
+  }
+  textPad(value, name, width, fill, exact) {
+    const result = this.padSequence(value.points, name, width, fill, "String length budget exceeded.");
+    return exact && result === value.points ? value : this.string(result);
+  }
+  padSequence(items, name, width, fill, limitMessage) {
+    const length = items.length;
+    if (width <= BigInt(length)) return items;
+    this.limit(width <= BigInt(VALUE_LIMITS.text), limitMessage);
     const size = Number(width), padding = size - length;
     this.charge(size);
     const result = new Array(size).fill(fill);
@@ -1095,7 +1199,7 @@ export class ValueRuntime {
       result[0] = items[0];
       result[offset] = fill;
     }
-    return this.binaryValue(result, value.mutable);
+    return result;
   }
   binaryRemoveAffix(value, affix, suffix, preserveIdentity) {
     const length = value.items.length;

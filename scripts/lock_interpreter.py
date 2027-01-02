@@ -12,7 +12,7 @@ NAMES = sorted(['browser-protocol.mjs', 'bytecode.mjs', 'class-policy.mjs', 'cla
     'function-objects.mjs', 'functions.mjs', 'interpreter-host.mjs', 'interpreter-worker.mjs',
     'native-namespaces.mjs', 'memory.mjs', 'numeric.mjs', 'text-formatting.mjs', 'lazy-iteration.mjs', 'sorting.mjs', 'operation-runtime.mjs', 'operations.mjs', 'module-context.mjs', 'module-registry.mjs', 'module-session.mjs',
     'dynamic-source.mjs', 'dynamic-evaluation.mjs', 'dynamic-imports.mjs', 'source-compiler.mjs', 'source-identifiers.mjs', 'source-modules.mjs',
-    'source-parser.mjs', 'source-tokens.mjs', 'string-printability.mjs', 'random-state.mjs', 'renderer-text.mjs', 'values.mjs', 'vm.mjs',
+    'source-parser.mjs', 'source-tokens.mjs', 'string-printability.mjs', 'string-properties.mjs', 'string-mappings.mjs', 'random-state.mjs', 'renderer-text.mjs', 'values.mjs', 'vm.mjs',
     'library-selection.mjs', 'library-catalog.mjs',
     'licenses/CPYTHON.txt', 'licenses/POCKET-PYTHON.txt', 'licenses/UNICODE.txt'])
 
