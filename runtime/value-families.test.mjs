@@ -563,6 +563,18 @@ test('binary encoding error policies preserve the UTF-8 output limit', async () 
   closed(result);
 });
 
+test('codec escape policies bound expansion on both sides of the text boundary', async () => {
+  for (const [source, message] of [
+    ['("\\u2600" * 12000).encode("ascii", "backslashreplace")\n', 'Binary length budget exceeded.'],
+    ['(b"\\xff" * 17000).decode("ascii", "backslashreplace")\n', 'String length budget exceeded.'],
+  ]) {
+    const result = await run(source);
+    assert.equal(result.error.code, 'BUDGET');
+    assert.equal(result.error.message, message);
+    closed(result);
+  }
+});
+
 test('text padding and tab expansion enforce the shared string length limit', async () => {
   for (const source of ['"x".center(1000000000)\n', '"\\t".expandtabs(2147483647)\n']) {
     const result = await run(source);

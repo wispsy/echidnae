@@ -846,6 +846,12 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                         for case in [*text_cases, *mapping_cases, *hash_cases]:
                             run(case['source'], case['stdout'])
                             records.append({'id': case['id'], 'status': 'pass'})
+                        codecs = [case for case in json.loads(values_path.read_bytes())['cases']
+                                  if case['stage'] in {'LA-786', 'LA-787'} and 'example' in case]
+                        for case in codecs:
+                            source = (ROOT / 'examples' / case['example']).read_text(encoding='utf-8')
+                            run(source, case['stdout'])
+                            records.append({'id': case['id'], 'status': 'pass'})
                         curriculum_path = ROOT / 'tests/fixtures/interpreter/intermediate-curriculum.json'
                         for case in json.loads(curriculum_path.read_bytes())['cases']:
                             if case['stage'] not in {'LA-780', 'LA-785'}:
