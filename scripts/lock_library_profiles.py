@@ -34,6 +34,10 @@ def catalog():
             {'name': 'operator', 'package': False, 'imports': [],
              'source': descriptor('library/operator-records.py'), 'notice': notice},
         ]},
+        {'id': 'bisect-search/1', 'language_profile': 'classes-source/1', 'modules': [
+            {'name': 'bisect', 'package': False, 'imports': [],
+             'source': descriptor('library/bisect.py'), 'notice': notice},
+        ]},
         {'id': 'itertools-recipes/1', 'language_profile': 'classes-source/1', 'modules': [
             {'name': 'itertools', 'package': False, 'imports': [],
              'source': descriptor('library/itertools-recipes.py'), 'notice': notice},

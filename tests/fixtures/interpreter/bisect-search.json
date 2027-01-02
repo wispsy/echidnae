@@ -1,0 +1,23 @@
+{
+  "suite": "bisect-search/1",
+  "reference_version": "3.14.7",
+  "cases": [
+    {
+      "id": "dynamic-import-line-starts",
+      "source": "print(__import__(\"bisect\").bisect_right([0, 5, 10], 4))\n",
+      "stdout": "1\n"
+    },
+    {
+      "id": "duplicates-and-bounds",
+      "source": "from bisect import bisect, bisect_left, bisect_right\na = (0, 1, 1, 1, 2)\nprint(bisect is bisect_right, bisect_left(a, 1), bisect_right(a, 1))\nprint(bisect_left(a, 1, 2, 3), bisect_right(a, 1, 2, 3), bisect(a, 1, hi=-1))\n",
+      "stdout": "True 1 4\n2 3 4\n"
+    },
+    {
+      "id": "key-and-negative-bound",
+      "source": "from bisect import bisect_right\nprint(bisect_right((\"a\", \"bbb\", \"ccc\"), 3, key=len))\nbisect_right([], 0, -1)\n",
+      "stdout": "3\n",
+      "error_type": "ValueError",
+      "error_message": "lo must be non-negative"
+    }
+  ]
+}

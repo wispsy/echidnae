@@ -41,6 +41,9 @@ def check_inspection_library(target, channel, name):
             ('functools', False, 'library/functools-records.py', 'licenses/POCKET-PYTHON.txt'),
             ('operator', False, 'library/operator-records.py', 'licenses/POCKET-PYTHON.txt'),
         ), 'from functools import partial'),
+        'bisect-search': ((
+            ('bisect', False, 'library/bisect.py', 'licenses/POCKET-PYTHON.txt'),
+        ), 'import bisect'),
         'itertools-recipes': ((
             ('itertools', False, 'library/itertools-recipes.py', 'licenses/POCKET-PYTHON.txt'),
         ), 'from itertools import batched'),
@@ -267,6 +270,7 @@ if __name__ == '__main__':
     selection.add_argument('--annotationlib', action='store_const', dest='inspection', const='annotationlib')
     selection.add_argument('--operator-practical', action='store_const', dest='inspection', const='operator-practical')
     selection.add_argument('--record-tools', action='store_const', dest='inspection', const='record-tools')
+    selection.add_argument('--bisect-search', action='store_const', dest='inspection', const='bisect-search')
     selection.add_argument('--itertools-recipes', action='store_const', dest='inspection', const='itertools-recipes')
     selection.add_argument('--math-real', action='store_const', dest='inspection', const='math-real')
     selection.add_argument('--json-basic', action='store_const', dest='inspection', const='json-basic')

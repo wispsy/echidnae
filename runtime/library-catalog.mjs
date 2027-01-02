@@ -22,6 +22,28 @@ export const LIBRARY_CATALOG = {
       }
     ]
   },
+  "bisect-search/1": {
+    "fingerprint": "b22c7d360f63e8788bea38f98419077063b61cdea963186b113cae3511e8e165",
+    "id": "bisect-search/1",
+    "language_profile": "classes-source/1",
+    "modules": [
+      {
+        "imports": [],
+        "name": "bisect",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/bisect.py",
+          "sha256": "1a93486e5dd8476a4b6387bb8402182c092c9bb7426ef327d618f03ff942023b",
+          "size_bytes": 938
+        }
+      }
+    ]
+  },
   "colorsys-hsv/1": {
     "fingerprint": "6acaa000d90265762d9f7c0a1525c632b7355da3438d01178fa6e8beaafa3ac5",
     "id": "colorsys-hsv/1",
