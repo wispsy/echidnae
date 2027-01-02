@@ -28,7 +28,7 @@ export const CLASS_SPECIAL_POLICY = Object.freeze(Object.fromEntries([
   ...["__cause__", "__context__", "__suppress_context__", "__notes__"].map(name => [name, ordinarySlot]),
   ["__traceback__", Object.freeze({attribute: true, mutate: true})],
   ["__reversed__", Object.freeze({...ordinarySlot, implicit: true})],
-  ...["__floor__", "__ceil__"].map(name => [name, Object.freeze({...ordinarySlot, implicit: true})]),
+  ...["__floor__", "__ceil__", "__trunc__"].map(name => [name, Object.freeze({...ordinarySlot, implicit: true})]),
   ...["__await__", "__aiter__", "__anext__"].map(name => [name, Object.freeze({...ordinarySlot, implicit: true})]),
   ["__enter__", ordinarySlot], ["__exit__", ordinarySlot], ["__aenter__", ordinarySlot], ["__aexit__", ordinarySlot], ["__missing__", ordinarySlot],
   ["__match_args__", ordinarySlot], ["__abstractmethods__", ordinarySlot],
@@ -69,7 +69,7 @@ export const NATIVE_PROTOCOL_KEYS = Object.freeze([
   "__len__", "__bool__", "__iter__", "__next__", "__reversed__", "__contains__",
   "__getitem__", "__setitem__", "__delitem__", "__length_hint__",
   "__int__", "__float__", "__complex__", "__index__", "__bytes__", "__abs__", "__round__",
-  "__floor__", "__ceil__",
+  "__floor__", "__ceil__", "__trunc__",
   "__neg__", "__pos__", "__invert__",
   ...Object.values(ARITHMETIC_SLOTS).flatMap(stem => ["", "r", ...(stem === "divmod" ? [] : ["i"])].map(prefix => "__" + prefix + stem + "__")),
 ]);

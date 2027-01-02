@@ -7,7 +7,8 @@
     "O90",
     "LA190",
     "LA191",
-    "LA336"
+    "LA336",
+    "LA-780"
   ],
   "cases": [
     {
@@ -1795,27 +1796,21 @@
     },
     {
       "id": "hash-range-bound",
-      "stage": "Future",
+      "stage": "LA-780",
       "source": "value=range(3)\nresult=value.__hash__()\nprint(result==hash(value))\n",
-      "stdout": "True\n",
-      "owner": "#116",
-      "boundary": "Range hashing remains a separate sequence API."
+      "stdout": "True\n"
     },
     {
       "id": "hash-range-unbound",
-      "stage": "Future",
+      "stage": "LA-780",
       "source": "value=range(3)\nresult=type(value).__hash__(value)\nprint(result==hash(value))\n",
-      "stdout": "True\n",
-      "owner": "#116",
-      "boundary": "Range hashing remains a separate sequence API."
+      "stdout": "True\n"
     },
     {
       "id": "hash-range-rebound",
-      "stage": "Future",
+      "stage": "LA-780",
       "source": "value=range(3)\nresult=type(value).__hash__.__get__(value,type(value))()\nprint(result==hash(value))\n",
-      "stdout": "True\n",
-      "owner": "#116",
-      "boundary": "Range hashing remains a separate sequence API."
+      "stdout": "True\n"
     },
     {
       "id": "hash-slice-bound",

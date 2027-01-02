@@ -93,7 +93,11 @@ test("iterators retain identity, live list values, dictionary rules and exhauste
   values.set(dict, 3n, null); assert.throws(() => values.next(keys), {name: "RuntimeError"});
   values.remove(dict, 3n); assert.throws(() => values.next(keys), {name: "RuntimeError"});
   const changed = values.iterator(dict); values.remove(dict, 2n); values.set(dict, 3n, 0n);
-  assert.throws(() => values.next(changed), {code: "UNSUPPORTED"});
+  assert.equal(values.next(changed), 1n);
+  assert.equal(values.next(changed), 3n);
+  assert.throws(() => values.next(changed), {name: "StopIteration"});
+  assert.equal(changed.value, null);
+  assert.equal(values.typeName(changed), "dict_keyiterator");
 });
 
 test("Unicode slices and comparisons do not combine explicit surrogates", () => {

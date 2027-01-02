@@ -62,10 +62,14 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (Number.isNaN(real)) python("ValueError", "cannot convert float NaN to integer");
     if (!Number.isFinite(real)) python("OverflowError", "cannot convert float infinity to integer");
     charge(1075);
-    return valueTask(values.int(BigInt(name === "floor" ? Math.floor(real) : Math.ceil(real))), site, after);
+    const rounded = name === "floor" ? Math.floor(real) : name === "ceil" ? Math.ceil(real) : Math.trunc(real);
+    return valueTask(values.int(BigInt(rounded)), site, after);
   };
   const mathRealResult = (name, real, site, after) => {
     if (name === "isfinite") return valueTask(Number.isFinite(real), site, after);
+    if (name === "isinf") return valueTask(real === Infinity || real === -Infinity, site, after);
+    if (name === "isnan") return valueTask(Number.isNaN(real), site, after);
+    if (name === "fabs") return valueTask(values.float(Math.abs(real)), site, after);
     if (name === "floor" || name === "ceil") return mathRoundResult(name, real, site, after);
     if (real < 0) python("ValueError", "expected a nonnegative input, got " + reprReal(real, charge));
     return valueTask(values.float(Math.sqrt(real)), site, after);
@@ -94,6 +98,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       charge(1);
       const plan = classes.special(receiver, "__" + name + "__");
       if (plan) return mathSlot(plan, site, after, depth);
+    }
+    if (name === "trunc") {
+      if (values.isFloat(receiver)) return mathRoundResult(name, values.number(receiver), site, after);
+      python("TypeError", "type " + classes.typeOf(receiver).name + " doesn't define __trunc__ method");
     }
     return mathRealCall(name, receiver, site, after, depth);
   };
@@ -1228,15 +1236,17 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   };
   const sequenceScan = (record, site) => {
     const receiver = classes.payload(record.receiver);
-    while (record.position < receiver.items.length && BigInt(record.position) < record.stop) {
+    const range = values.isRange(receiver);
+    while (BigInt(record.position) < record.stop && (range || record.position < receiver.items.length)) {
       charge(1);
-      const candidate = receiver.items[record.position];
+      const candidate = range ? values.index(receiver, BigInt(record.position)) : receiver.items[record.position];
       if (candidate !== record.key) return compareTask("equal", candidate, record.key, site,
         continuation("sequence-scan-equal", {...record, candidate}), record.depth);
       if (record.name !== "count") return sequenceScanMatch(record, site);
       record = {...record, position: record.position + 1, count: record.count + 1};
     }
-    if (record.name === "index") python("ValueError", "Sequence index value not found");
+    if (record.name === "index")
+      python("ValueError", range ? "sequence.index(x): x not in sequence" : "Sequence index value not found");
     if (record.name === "remove") python("ValueError", "list.remove(x): x not in list");
     return valueTask(values.int(BigInt(record.count)), site, record.after);
   };
@@ -1338,12 +1348,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     return textTranslationNext({text, table, output, cache, deleting: false, position: 0, depth, after}, site);
   };
   const textTranslationDictionaryNext = (record, site) => {
-    const {source, result, position, version, depth, after} = record;
-    if (source.version !== version)
-      hard("UNSUPPORTED", "UnsupportedOperationError", "Structural changes during str.maketrans key callbacks are outside the dictionary translation contract.");
-    if (position === source.entries.length) return valueTask(result, site, after);
+    const {source, result, position, depth, after} = record;
+    const index = values.dictionaryPosition(source, position);
+    if (index < 0) return valueTask(result, site, after);
     charge(1);
-    const entry = source.entries[position], key = classes.payload(entry.key);
+    const entry = source.entries[index], key = classes.payload(entry.key);
     let translated = entry.key;
     if (values.isString(key)) {
       if (key.points.length !== 1) python("ValueError", "string keys in translatetable must be of length 1");
@@ -1352,7 +1361,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       python("TypeError", "keys in translate table mustbe strings or integers");
     }
     return dictionaryTask(result, translated, site, continuation("text-maketrans-next", {
-      source, result, version, position: position + 1, depth, after,
+      source, result, position: entry.position + 1, depth, after,
     }), depth, "set", entry.value);
   };
   const textMakeTranslation = (args, keywords, site, after, depth) => {
@@ -1364,7 +1373,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (!values.isDict(source)) python("TypeError", "if you give only one argument to maketrans it must be a dict");
       const result = values.dict([]);
       state.temporaries.push(result);
-      return textTranslationDictionaryNext({source, result, position: 0, version: source.version, after, depth}, site);
+      return textTranslationDictionaryNext({source, result, position: 0, after, depth}, site);
     }
     const [from, to, deleted] = args.map(arg => classes.payload(arg));
     if (!values.isString(to))
@@ -3657,7 +3666,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       const converted = args.map((argument,index)=>index === position ? value : argument);
       return numericTask(name,converted,site,after,depth,["complex", "range"].includes(name) ? position+1 : 0);
     }
-    if (completion?.kind === "hash-result") return valueTask(values.hashResult(value), site, completion.after);
+    if (completion?.kind === "hash-result") return valueTask(values.hashResult(classes.payload(value)), site, completion.after);
     if (completion?.kind === "native-mutation-hash")
       return nativeMutationNext({...completion, hash: value, types: classes.mro(completion.types[0])}, site);
     if (completion?.kind === "native-mutation-lookup") {
@@ -3673,14 +3682,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (completion?.kind === "dict-truth") {
       if (completion.operation === "native-probe" && !value)
         hard("UNSUPPORTED", "UnsupportedOperationError", "Rejected native attribute key comparisons require the #124 sparse-probe contract.");
-      if (completion.receiver.namespace && (completion.receiver.version !== completion.version ||
-          completion.receiver.entries[completion.position]?.key !== completion.candidate))
-        return dictionaryTask(completion.receiver, completion.key, site, completion.after, completion.depth,
-          completion.operation, completion.item, completion.hash);
-      checkDictionaryCandidate(completion);
-      return value ? finishDictionary(completion, site, completion.position) :
-        dictionaryTask(completion.receiver, completion.key, site, completion.after, completion.depth,
-          completion.operation, completion.item, completion.hash, completion.position + 1);
+      const {receiver, key, after, depth, operation, item, hash} = completion;
+      const position = dictionaryCandidatePosition(completion);
+      if (position < 0) return dictionaryTask(receiver, key, site, after, depth, operation, item, hash);
+      return value ? finishDictionary(completion, site, position) :
+        dictionaryTask(receiver, key, site, after, depth, operation, item, hash, position + 1);
     }
     if (completion?.kind === "dict-build") return dictionaryBuildTask(completion.receiver, completion.parts, site,
       completion.after, completion.depth, completion.position + 2);
@@ -4402,9 +4408,15 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (position >= a.length || position >= b.length) return sequenceLength(record, site);
     return compareTask(operation, a[position], b[position], site, after, depth + 1);
   };
-  const checkDictionaryCandidate = record => {
-    if (record.receiver.version !== record.version || record.receiver.entries[record.position]?.key !== record.candidate)
-      hard("UNSUPPORTED", "UnsupportedOperationError", "Structural dictionary mutation during key comparison requires its restart stage.");
+  const dictionaryCandidatePosition = record => {
+    const {receiver, version, layoutVersion, slot, candidate, position} = record;
+    if (receiver.version === version) return position;
+    if (receiver.namespace || receiver.layoutVersion !== layoutVersion) return -1;
+    // Deleting an earlier entry can move the array index without changing
+    // this probe slot. A new occupant in a different slot requires a restart.
+    const current = values.dictionaryPosition(receiver, slot);
+    const entry = receiver.entries[current];
+    return entry?.position === slot && entry.key === candidate ? current : -1;
   };
   const finishDictionary = (record, site, position) => {
     const {receiver, key, item, hash, operation, completion: destination} = record, after = record.after ?? destination ?? null;
@@ -5018,7 +5030,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (values.dictionaryEntryHash(entry) !== task.hash) continue;
             if (entry.key === task.key) break;
             if (depth >= maxDepth) python("RecursionError", "maximum dictionary key comparison depth exceeded");
-            const finish = continuation("dict-key", {...task, position, version: task.receiver.version, candidate: entry.key, after: completion});
+            const finish = continuation("dict-key", {...task, position, version: task.receiver.version,
+              layoutVersion: task.receiver.layoutVersion, slot: entry.position, candidate: entry.key, after: completion});
             task = compareTask("equal", entry.key, task.key, site, finish, depth + 1); break;
           }
           if (task.kind === "compare") continue;
@@ -5881,22 +5894,22 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           if (nativeOwner === "memoryview" && ["__enter__", "__exit__"].includes(nativeName)) {
             task = viewContext(nativeName, args[0], args.slice(1), keywords, site, completion); continue;
           }
-          if (nativeOwner === "math" && ["sqrt", "isfinite", "floor", "ceil"].includes(nativeName)) {
+          if (nativeOwner === "math" && ["sqrt", "isfinite", "isinf", "isnan", "fabs", "floor", "ceil", "trunc"].includes(nativeName)) {
             const label = callable.name + "() ";
             if (keywords.length) python("TypeError", label + "takes no keyword arguments");
             if (args.length !== 1) python("TypeError", label + "takes exactly one argument (" + args.length + " given)");
-            task = nativeName === "floor" || nativeName === "ceil" ?
+            task = ["floor", "ceil", "trunc"].includes(nativeName) ?
               mathRoundCall(nativeName, args[0], site, completion, depth) :
               mathRealCall(nativeName, args[0], site, completion, depth);
             continue;
           }
-          if (["int", "float"].includes(nativeOwner) && ["__floor__", "__ceil__"].includes(nativeName)) {
+          if (["int", "float"].includes(nativeOwner) && ["__floor__", "__ceil__", "__trunc__"].includes(nativeName)) {
             const label = callable.name + "() ";
             if (keywords.length) python("TypeError", label + "takes no keyword arguments");
             if (args.length !== 1) python("TypeError", label + "takes no arguments (" + (args.length - 1) + " given)");
             const payload = classes.payload(args[0]);
             task = nativeOwner === "int" ? valueTask(typeof payload === "boolean" ? values.int(BigInt(payload)) : payload, site, completion) :
-              mathRoundResult(nativeName === "__floor__" ? "floor" : "ceil", values.number(payload), site, completion);
+              mathRoundResult(nativeName.slice(2, -2), values.number(payload), site, completion);
             continue;
           }
           if (Object.hasOwn(ASYNC_FUNCTION_METHODS, nativeOwner) && ASYNC_FUNCTION_METHODS[nativeOwner].includes(nativeName)) {
@@ -5977,6 +5990,21 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           if (CONTAINER_METHODS[containerOwner]?.includes(nativeName)) {
             const original = callable instanceof ValueMethod ? callable.receiver : args[0];
             const receiver = classes.payload(original), rest = callable instanceof ValueMethod ? args : args.slice(1);
+            if (containerOwner === "range") {
+              const label = "range." + nativeName + "() ";
+              if (keywords.length) python("TypeError", label + "takes no keyword arguments");
+              if (rest.length !== 1) python("TypeError", label + "takes exactly one argument (" + rest.length + " given)");
+              const key = rest[0];
+              if (typeof key === "bigint" || typeof key === "boolean") {
+                const index = values.rangeSearchIndex(receiver, key);
+                if (index < 0n && nativeName === "index") python("ValueError", "range.index(x): x not in range");
+                task = valueTask(values.int(nativeName === "index" ? index : index < 0n ? 0n : 1n), site, completion);
+              } else {
+                task = sequenceScan({receiver, key, name: nativeName, position: 0, stop: receiver.length,
+                  count: 0, candidate: null, depth, after: completion}, site);
+              }
+              continue;
+            }
             if (containerOwner === "bytearray") {
               const label = "bytearray." + nativeName + "() ";
               if (keywords.length) python("TypeError", label + "takes no keyword arguments");
@@ -6283,7 +6311,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             } else task = valueTask(nativeComparison === "equal" ? values.equal(receiver, other) : !values.equal(receiver, other), site, completion);
             continue;
           }
-          if (nativeName === "__hash__" && ["method", "builtin_function_or_method", "method-wrapper", "code", "NoneType"].includes(nativeOwner)) {
+          if (nativeName === "__hash__" && ["method", "builtin_function_or_method", "method-wrapper", "code", "NoneType", "range"].includes(nativeOwner)) {
             if (keywords.length || args.length !== 1) python("TypeError", "__hash__ takes no arguments");
             task = nativeOwner === "method" ? unaryTask("hash", args[0].callable, site,
               continuation("native-method-hash", {receiver: args[0], after: completion}), depth) : valueTask(values.pythonHash(args[0]), site, completion); continue;
@@ -7657,6 +7685,34 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             task = plan.kind === "value" ? callTask(plan.value, [originalSpec], [], [], site, finish, depth) :
               callTask(plan.callable, plan.args, [], [], site,
                 continuation("invoke", {args: [originalSpec], keywords: [], keywordValues: [], after: finish, depth}), depth);
+            continue;
+          }
+          if (callable.name === "str" && (args.length > 1 || keywords.length)) {
+            const [original, encoding, errors] = bindClinicOptions("str", ["object", "encoding", "errors"], args, keywords, keywordValues);
+            if (encoding === undefined && errors === undefined) {
+              task = callTask(callable, original === undefined ? [] : [original], [], [], site, completion, depth);
+              continue;
+            }
+            const codec = classes.payload(encoding), policy = classes.payload(errors);
+            for (const [name, original, value] of [["encoding", encoding, codec], ["errors", errors, policy]]) {
+              if (value === undefined) continue;
+              if (!values.isString(value)) {
+                const type = keywords.length && value === null ? "None" : classes.typeOf(original).name;
+                python("TypeError", "str() argument '" + name + "' must be str, not " + type);
+              }
+              charge(value.points.length);
+              if (value.points.includes(0)) python("ValueError", "embedded null character");
+            }
+            if (original === undefined) { task = valueTask(values.string([]), site, completion); continue; }
+            let source = classes.payload(original);
+            if (values.isString(source)) python("TypeError", "decoding str is not supported");
+            if (values.isView(source) && values.supportsContiguousExport(source)) {
+              source = values.binaryValue(values.viewItems(source));
+              state.temporaries.push(source);
+            }
+            if (!values.isBinary(source))
+              python("TypeError", "decoding to str: need a bytes-like object, " + classes.typeOf(original).name + " found");
+            task = valueTask(values.decodeBinary(source, codec, policy), site, completion);
             continue;
           }
           if (callable.name === "str" && args.length === 1 && !keywords.length && requiresDisplay(args[0])) {

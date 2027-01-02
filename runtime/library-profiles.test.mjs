@@ -80,7 +80,7 @@ test("the selected operator source is ordinary verified Python with explicit gra
   assert.equal(result.stdout, "9007199254740994 -3 5 False\n");
   await assert.rejects(run("import operator\n"), error => error.name === "ImportError");
   await assert.rejects(run("import browser\n", {profile: "operator/1", libraries}), error => error.name === "ImportError");
-  await assert.rejects(run("import operator\noperator.truediv(1,2)\n", {profile: "operator/1", libraries}), error => error.name === "AttributeError");
+  await assert.rejects(run("import operator\noperator.length_hint([1,2])\n", {profile: "operator/1", libraries}), error => error.name === "AttributeError");
 });
 
 test("verified coroutine origin settings are owned by the module session", async () => {
