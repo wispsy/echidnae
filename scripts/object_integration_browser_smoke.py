@@ -102,7 +102,8 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                         'bytearray-insert-remove-', 'bytearray-copy-', 'bytearray-extend-',
                                         'bytearray-slice-', 'bytearray-delete-', 'bytearray-inplace-', 'view-slice-write-', 'view-context-')
                         if set_mutations:
-                            prefixes = ('set-update-', 'set-union-', 'set-isdisjoint-', 'set-containment-', 'set-intersection-')
+                            prefixes = ('set-update-', 'set-union-', 'set-isdisjoint-', 'set-containment-',
+                                        'set-intersection-', 'set-difference-', 'set-symmetric-difference-', 'set-pop-')
                         selected_cases = [case for case in corpus['cases'] if case['stage'] in corpus['implemented_stages']
                                           and (exception_groups or coroutine_origins or traceback_construction or case['id'].startswith(prefixes))]
                         assert selected_cases, f'Missing {feature} fixtures.'
@@ -223,6 +224,30 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                 f"    print('{marker}')\n    while True: pass\n    yield 2",
                             )
                             stop_restart(intersection, busy, marker, '', 'set-intersection-offline-stop-restart')
+                            difference = next(case for case in selected_cases if case['id'] == 'set-difference-installed-report')
+                            for phase, line, preceding in (
+                                ('copy', '    yield 3', ''),
+                                ('update', "    raise ValueError('owned stop')", "[1, 2, 3, 4] []\n[1, 4]\n"),
+                            ):
+                                marker = f'set difference {phase} between removals'
+                                busy = difference['source'].replace(
+                                    line, f"    print('{marker}')\n    while True: pass\n" + line,
+                                )
+                                stop_restart(difference, busy, marker, preceding, f'set-difference-{phase}-offline-stop-restart')
+                            symmetric = next(case for case in selected_cases if case['id'] == 'set-symmetric-difference-installed-report')
+                            marker = 'set symmetric difference staging distinct keys'
+                            busy = symmetric['source'].replace(
+                                '    yield 3',
+                                f"    print('{marker}')\n    while True: pass\n    yield 3",
+                            )
+                            stop_restart(symmetric, busy, marker, '', 'set-symmetric-difference-offline-stop-restart')
+                            pop = next(case for case in selected_cases if case['id'] == 'set-pop-installed-report')
+                            marker = 'set pop after removing one key'
+                            busy = pop['source'].replace(
+                                '    result.append(alias.pop())',
+                                f"    result.append(alias.pop())\n    print('{marker}')\n    while True: pass",
+                            )
+                            stop_restart(pop, busy, marker, '', 'set-pop-offline-stop-restart')
                         if bytearray_mutations:
                             resize = next(case for case in selected_cases
                                           if case['id'] == 'bytearray-resize-uses-state-after-owned-index')

@@ -1820,6 +1820,84 @@
       "stage": "V3",
       "source": "data = bytearray(b'ab')\nwith memoryview(data) as view:\n    child = view[:1]\n    view[0] = 88\nprint(bytes(child))\nchild.release()\ndata.extend(b'!')\nprint(bytes(data))\n",
       "stdout": "b'X'\nb'Xb!'\n"
+    },
+    {
+      "id": "set-difference-native-and-errors",
+      "stage": "V1",
+      "source": "origin = {1, 2, 3}\nfrozen = frozenset(origin)\nprint(origin.difference() is origin, frozen.difference() is frozen)\nprint(sorted(origin.difference({2}, {3: None})), sorted(origin))\ntail = frozen.difference((1,), {3})\nprint(tail == frozenset([2]), sorted(tail), sorted(frozen))\nprint(sorted(origin.difference(origin)), sorted(frozen.difference(frozen)))\nprint(len(set(range(96)).difference(set(range(32, 128)))))\nprint(len(set(range(96)).difference({1})))\nlive = iter(origin)\nprint(origin.difference_update(), sorted(live))\nfor targets in (([2], 7), ([1, []],)):\n    try:\n        origin.difference_update(*targets)\n    except TypeError as error:\n        print(str(error), sorted(origin))\nfor method in (origin.difference, frozen.difference, origin.difference_update):\n    try:\n        method(other=())\n    except TypeError as error:\n        print(str(error))\norigin.difference_update(set(range(96)))\nprint(sorted(origin))\n",
+      "stdout": "False False\n[1] [1, 2, 3]\nTrue [2] [1, 2, 3]\n[] []\n32\n95\nNone [1, 2, 3]\n'int' object is not iterable [1, 3]\ncannot use 'list' as a set element (unhashable type: 'list') [3]\nset.difference() takes no keyword arguments\nfrozenset.difference() takes no keyword arguments\nset.difference_update() takes no keyword arguments\n[]\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "set-difference-keys-and-subclasses",
+      "stage": "V1",
+      "source": "events = []\nclass Key:\n    def __init__(self, value, tag):\n        self.value = value\n        self.tag = tag\n    def __hash__(self):\n        events.append('hash-' + self.tag)\n        return self.value\n    def __eq__(self, other):\n        if isinstance(other, Key):\n            events.append(self.tag + other.tag)\n            return self.value == other.value\n        return False\nclass Native(set):\n    def __iter__(self):\n        raise AssertionError('native set storage must be used')\nclass Frozen(frozenset):\n    pass\nclass Mapping(dict):\n    def __iter__(self):\n        events.append('mapping-iter')\n        return iter([right])\nleft, right = Key(1, 'a'), Key(1, 'b')\nkeep = Key(2, 'c')\nsource, native = Native([left, keep]), Native([right])\nmapping, derived = {right: 9}, Mapping()\nevents.clear()\nresult = source.difference(native)\nprint(type(result).__name__, next(iter(result)) is keep, events)\nevents.clear()\nresult = source.difference(mapping)\nprint(next(iter(result)) is keep, events)\nevents.clear()\nresult = source.difference(derived)\nprint(next(iter(result)) is keep, events)\nevents.clear()\nresult = source.difference([right])\nprint(next(iter(result)) is keep, events)\nevents.clear()\nprint(set.difference_update(source, native), keep in source, events)\nf = Frozen([keep])\nprint(type(f.difference()).__name__, f.difference() is f)\n",
+      "stdout": "set True ['ba']\nTrue ['ba']\nTrue ['mapping-iter', 'hash-b', 'ab']\nTrue ['hash-b', 'ab']\nNone True ['ab', 'hash-c']\nfrozenset False\n"
+    },
+    {
+      "id": "set-difference-hash-error-routing",
+      "stage": "V1",
+      "source": "class Broken:\n    def __hash__(self):\n        raise TypeError('owned hash', 9)\nclass Kind(TypeError):\n    pass\nclass Custom:\n    def __hash__(self):\n        raise Kind('subclass hash')\nclass Stop:\n    def __hash__(self):\n        raise StopIteration('hash did not exhaust the source')\nfor operand in (Broken(), Custom(), Stop()):\n    data = {1, 2}\n    try:\n        data.difference_update([1, operand, 2])\n    except Exception as error:\n        print(type(error).__name__, str(error), sorted(data))\n",
+      "stdout": "TypeError cannot use 'Broken' as a set element (('owned hash', 9)) [2]\nKind subclass hash [2]\nStopIteration hash did not exhaust the source [2]\n"
+    },
+    {
+      "id": "set-difference-installed-report",
+      "stage": "V1",
+      "source": "target = {1, 2, 3}\ndef source():\n    target.add(4)\n    yield 2\n    yield 3\nresult = target.difference(source(), [1])\nprint(sorted(target), sorted(result))\nfrozen = frozenset(target)\nprint(sorted(frozen.difference({2}, {3: 0})))\ndef broken():\n    yield 4\n    raise ValueError('owned stop')\ntry:\n    target.difference_update([1], broken(), [3])\nexcept ValueError as error:\n    print(str(error), sorted(target))\nactive = iter(target)\nprint(target.difference_update(target), len(target))\ntry:\n    next(active)\nexcept RuntimeError as error:\n    print(str(error))\n",
+      "stdout": "[1, 2, 3, 4] []\n[1, 4]\nowned stop [2, 3]\nNone 0\nSet changed size during iteration\n"
+    },
+    {
+      "id": "set-symmetric-difference-native-and-errors",
+      "stage": "V1",
+      "source": "data = {1, 2, 3}\nalias = data\nprint(sorted(data.symmetric_difference({2: 6, 4: 7})), sorted(alias))\nfrozen = frozenset(data)\nresult = frozen.symmetric_difference([2, 2, 5, 5])\nprint(result == frozenset([1, 3, 5]), sorted(result))\nprint(len(data.symmetric_difference(data)), len(frozen.symmetric_difference(frozen)))\nfor method in (data.symmetric_difference, frozen.symmetric_difference, data.symmetric_difference_update):\n    try:\n        method()\n    except TypeError as error:\n        print(str(error))\n    try:\n        method(other=[])\n    except TypeError as error:\n        print(str(error))\n    try:\n        method([0], [1])\n    except TypeError as error:\n        print(str(error))\n    try:\n        method(1)\n    except TypeError as error:\n        print(str(error))\n    try:\n        method([1, []])\n    except TypeError as error:\n        print(str(error), sorted(data))\nprint(data.symmetric_difference_update(frozenset([1, 6])), data is alias, sorted(alias))\nprint(data.symmetric_difference_update(data), sorted(alias))\n",
+      "stdout": "[1, 3, 4] [1, 2, 3]\nTrue [1, 3, 5]\n0 0\nset.symmetric_difference() takes exactly one argument (0 given)\nset.symmetric_difference() takes no keyword arguments\nset.symmetric_difference() takes exactly one argument (2 given)\n'int' object is not iterable\ncannot use 'list' as a set element (unhashable type: 'list') [1, 2, 3]\nfrozenset.symmetric_difference() takes exactly one argument (0 given)\nfrozenset.symmetric_difference() takes no keyword arguments\nfrozenset.symmetric_difference() takes exactly one argument (2 given)\n'int' object is not iterable\ncannot use 'list' as a set element (unhashable type: 'list') [1, 2, 3]\nset.symmetric_difference_update() takes exactly one argument (0 given)\nset.symmetric_difference_update() takes no keyword arguments\nset.symmetric_difference_update() takes exactly one argument (2 given)\n'int' object is not iterable\ncannot use 'list' as a set element (unhashable type: 'list') [1, 2, 3]\nNone True [2, 3, 6]\nNone []\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "set-symmetric-difference-native-hash-reuse",
+      "stage": "V1",
+      "source": "events = []\nclass Key:\n    def __init__(self, n, tag):\n        self.n, self.tag = n, tag\n    def __hash__(self):\n        events.append('hash-' + self.tag)\n        return self.n\n    def __eq__(self, other):\n        if isinstance(other, Key):\n            events.append(self.tag + other.tag)\n            return self.n == other.n\n        return False\nclass Native(set):\n    def __iter__(self):\n        raise AssertionError('native operand must supply cached keys')\nclass Frozen(frozenset):\n    pass\nleft, right = Key(1, 'a'), Key(1, 'b')\nforeign = Key(4, 'c')\nreceiver, native = {left}, Native([right, foreign])\nexact = {right: None, foreign: None}\nevents.clear()\ncopied = set.symmetric_difference(receiver, native)\nprint(next(iter(copied)) is foreign, next(iter(receiver)) is left, events)\nevents.clear()\ncopied = Frozen([left]).symmetric_difference(exact)\nprint(type(copied).__name__, next(iter(copied)) is foreign, events)\nevents.clear()\nprint(set.symmetric_difference_update(receiver, exact), next(iter(receiver)) is foreign, events)\nevents.clear()\nprint(sorted({1}.symmetric_difference([1, 1, 7, 7])))\n",
+      "stdout": "True True ['ba']\nfrozenset True ['hash-a', 'ba']\nNone True ['ab']\n[7]\n"
+    },
+    {
+      "id": "set-symmetric-difference-owned-acquisition",
+      "stage": "V1",
+      "source": "class Mapping(dict):\n    def __iter__(self):\n        return iter([4, 4])\nclass BadHash:\n    def __hash__(self):\n        raise TypeError('owned hash', 9)\nclass EarlyHash:\n    def __hash__(self):\n        raise StopIteration('hash, not iteration')\ndata = {1, 2}\ndef source():\n    data.add(3)\n    yield 2\n    yield 2\nresult = data.symmetric_difference(source())\nprint(sorted(result), sorted(data), sorted(data.symmetric_difference(Mapping({1: 'skip'}))))\nfor bad in (BadHash(), EarlyHash()):\n    try:\n        data.symmetric_difference_update([1, bad])\n    except Exception as error:\n        print(type(error).__name__, str(error), sorted(data))\n",
+      "stdout": "[1, 3] [1, 2, 3] [1, 2, 3, 4]\nTypeError cannot use 'BadHash' as a set element (('owned hash', 9)) [1, 2, 3]\nStopIteration hash, not iteration [1, 2, 3]\n"
+    },
+    {
+      "id": "set-symmetric-difference-installed-report",
+      "stage": "V1",
+      "source": "data = {1, 2}\ndef operand():\n    data.add(4)\n    yield 2\n    yield 2\n    yield 3\nresult = data.symmetric_difference(operand())\nprint(sorted(result), sorted(data))\nprint(data.symmetric_difference_update(operand()), sorted(data))\ndef broken():\n    yield 1\n    raise ValueError('staging failed')\ntry:\n    data.symmetric_difference_update(broken())\nexcept ValueError as error:\n    print(str(error), sorted(data))\nprint(sorted(frozenset(data).symmetric_difference({3: 42, 5: 9})))\n",
+      "stdout": "[1, 3, 4] [1, 2, 4]\nNone [1, 3, 4]\nstaging failed [1, 3, 4]\n[1, 4, 5]\n"
+    },
+    {
+      "id": "set-pop-native-mutation-and-error-arguments",
+      "stage": "V1",
+      "source": "data = {7, 8, 9}\nalias = data\nactive = iter(data)\nfirst = data.pop()\nprint(first in [7, 8, 9], first in alias, len(alias))\ntry:\n    next(active)\nexcept RuntimeError as error:\n    print(str(error))\nfor argument in ([1], [1, 2]):\n    try:\n        alias.pop(*argument)\n    except TypeError as error:\n        print(str(error), len(alias))\ntry:\n    alias.pop(value=1)\nexcept TypeError as error:\n    print(str(error), len(alias))\nsecond, third = alias.pop(), alias.pop()\nprint(sorted([first, second, third]), len(data))\ntry:\n    alias.pop()\nexcept KeyError as error:\n    print(error.args[0])\nalias.add(None)\nprint(alias.pop() is None, len(data))\n",
+      "stdout": "True False 2\nSet changed size during iteration\nset.pop() takes no arguments (1 given) 2\nset.pop() takes no arguments (2 given) 2\nset.pop() takes no keyword arguments 2\n[7, 8, 9] 0\npop from an empty set\nTrue 0\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "set-pop-owned-identity-and-descriptor",
+      "stage": "V1",
+      "source": "calls = []\nclass Key:\n    def __hash__(self):\n        calls.append('hash')\n        return 5\n    def __eq__(self, other):\n        raise AssertionError('do not compare on pop')\nclass Family(set):\n    def pop(self):\n        return 'override'\nkey = Key()\nchild = Family([key])\nprint(child.pop(), len(child))\nprint(set.pop(child) is key, len(child), calls)\nfor receiver in (frozenset(), []):\n    try:\n        set.pop(receiver)\n    except TypeError as error:\n        print(str(error))\ntry:\n    set.pop(child)\nexcept KeyError as error:\n    print(str(error), error.args)\n",
+      "stdout": "override 1\nTrue 0 ['hash']\ndescriptor 'pop' for 'set' objects doesn't apply to a 'frozenset' object\ndescriptor 'pop' for 'set' objects doesn't apply to a 'list' object\n'pop from an empty set' ('pop from an empty set',)\n"
+    },
+    {
+      "id": "set-pop-installed-report",
+      "stage": "V1",
+      "source": "values = {'a', 'b', 'c'}\nalias = values\nresult = []\nwhile alias:\n    result.append(alias.pop())\nprint(sorted(result), len(values))\ntry:\n    values.pop()\nexcept KeyError as error:\n    print(error.args[0])\nvalues.add('fresh')\nactive = iter(values)\nprint(values.pop(), len(alias))\ntry:\n    next(active)\nexcept RuntimeError as error:\n    print(str(error))\n",
+      "stdout": "['a', 'b', 'c'] 0\npop from an empty set\nfresh 0\nSet changed size during iteration\n"
     }
   ]
 }

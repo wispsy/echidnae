@@ -281,3 +281,97 @@ test('starred set displays evaluate the initial group before hashing its element
   const walrus = await run('s={n:=1,2,*[3]}; print(n,len(s))\n');
   assert.equal(walrus.ok, true, JSON.stringify(walrus.error)); assert.equal(walrus.stdout, '1 3\n'); closed(walrus);
 });
+
+test('named set difference keeps a detached receiver snapshot through callbacks', async () => {
+  const source = 's={1,2}; f=frozenset(s)\n' +
+    'def keys():\n s.add(3); yield 2\n print("entered"); yield 1\n' +
+    'd=set.difference(s,keys()); print(sorted(s),sorted(d),f.difference() is f)\n';
+  const {registry} = await compileSourceModules([unit(source)], profile);
+  try {
+    for (const mode of ['finish', 'cancel', 'close']) {
+      const session = new ModuleSession(registry);
+      let output = '', cancel = false, reached = false;
+      session.context.begin({shouldCancel: () => cancel}, text => { output += text; });
+      const execution = Execution.modules(session.context);
+      try {
+        while (execution.state !== 'completed') {
+          execution.advance();
+          session.memory.collect([], {cleanup: true});
+          if (output.includes('entered\n') && !reached) {
+            reached = true;
+            if (mode === 'cancel') {
+              cancel = true;
+              assert.throws(() => execution.advance(), {code: 'CANCELLED'});
+            }
+            if (mode !== 'finish') break;
+          }
+        }
+        assert.equal(reached, true);
+        if (mode === 'finish') assert.equal(output, 'entered\n[1, 2, 3] [] False\n');
+      } finally { execution.close(); session.context.finish(); session.close(); }
+      closed({closed: session.stats()});
+    }
+  } finally { registry.close(); }
+});
+
+test('set difference update preserves partial removals and cleans up after errors', async () => {
+  const result = await run('s={1,2,3}; alias=s\n' +
+    'def keys():\n yield 2; raise ValueError("failed")\n' +
+    'try: set.difference_update(s,[1],keys(),[3])\nexcept ValueError: print(s is alias,sorted(s))\n' +
+    'try: s.difference_update(3)\nexcept TypeError as e: print(str(e))\n' +
+    's.difference_update(s,[]); print(len(s))\n');
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, "True [3]\n'int' object is not iterable\n0\n");
+  closed(result);
+});
+
+test('symmetric difference stages distinct operand keys before updating a receiver', async () => {
+  const source = 'data={1,2}; alias=data\n' +
+    'def keys():\n data.add(4); yield 2; yield 2\n print(sorted(data)); yield 3\n' +
+    'print(data.symmetric_difference_update(keys()),data is alias,sorted(alias))\n' +
+    'def broken():\n yield 1; raise ValueError("failed")\n' +
+    'try: data.symmetric_difference_update(broken())\nexcept ValueError: print(sorted(data))\n' +
+    'print(sorted(data.symmetric_difference([3,3,7])),sorted(data))\n';
+  const result = await run(source);
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, '[1, 2, 4]\nNone True [1, 3, 4]\n[1, 3, 4]\n[1, 4, 7] [1, 3, 4]\n');
+  closed(result);
+});
+
+test('staged symmetric difference survives collection and releases an interrupted operand', async () => {
+  const source = 'data={1,2}\ndef keys():\n yield 2\n print("entered"); yield 3\n' +
+    'print(sorted(data.symmetric_difference(keys())))\n';
+  const {registry} = await compileSourceModules([unit(source)], profile);
+  try {
+    for (const cancel of [false, true]) {
+      const session = new ModuleSession(registry);
+      let output = '', cancelled = false;
+      session.context.begin({shouldCancel: () => cancelled}, text => { output += text; });
+      const execution = Execution.modules(session.context);
+      try {
+        while (execution.state !== 'completed') {
+          execution.advance();
+          session.memory.collect([], {cleanup: true});
+          if (cancel && output === 'entered\n') {
+            cancelled = true;
+            assert.throws(() => execution.advance(), {code: 'CANCELLED'});
+            break;
+          }
+        }
+        assert.equal(output, cancel ? 'entered\n' : 'entered\n[1, 3]\n');
+      } finally { execution.close(); session.context.finish(); session.close(); }
+      closed({closed: session.stats()});
+    }
+  } finally { registry.close(); }
+});
+
+test('set.pop returns the stored key without hashing or equality and invalidates iterators', async () => {
+  const result = await run('class K:\n def __hash__(self): print("hash"); return 1\n' +
+    ' def __eq__(self,other): raise AssertionError("equality callback")\n' +
+    'k=K(); s={k}; active=iter(s); print(set.pop(s) is k,len(s))\n' +
+    'try: next(active)\nexcept RuntimeError as e: print(str(e))\n' +
+    'try: s.pop()\nexcept KeyError as e: print(e.args[0])\n');
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, 'hash\nTrue 0\nSet changed size during iteration\npop from an empty set\n');
+  closed(result);
+});

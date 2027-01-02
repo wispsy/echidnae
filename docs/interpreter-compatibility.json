@@ -4616,7 +4616,7 @@
     {
       "id": "frozenset",
       "status": "partial",
-      "scope": "Zero/one positional iterable construction, set displays, membership/equality/iteration, variadic union and intersection, disjointness, subset and superset checks, other finite methods and primitive algebra; owned iterator/hash/equality callbacks in classes-source/1.",
+      "scope": "Zero/one positional iterable construction, set displays, membership/equality/iteration, variadic union, intersection and difference, symmetric difference, disjointness, subset and superset checks, other finite methods and primitive algebra; owned iterator/hash/equality callbacks in classes-source/1.",
       "gaps": "Broader methods, set-algebra callbacks, recursive user-key frozen hashing and comprehensions remain deferred.",
       "reference_version": "3.14.7",
       "targets": [
@@ -4630,6 +4630,8 @@
         "builtin-frozenset"
       ],
       "evidence": [
+        "tests/fixtures/interpreter/value-families.json:set-symmetric-difference-installed-report",
+        "tests/fixtures/interpreter/value-families.json:set-difference-installed-report",
         "tests/fixtures/interpreter/value-families.json:set-intersection-installed-report",
         "tests/fixtures/interpreter/value-families.json:set-containment-installed-report",
         "tests/fixtures/interpreter/value-families.json:set-isdisjoint-installed-report",
@@ -5446,7 +5448,7 @@
     {
       "id": "set",
       "status": "partial",
-      "scope": "Zero/one positional iterable construction, set displays, membership/equality/iteration, variadic update, union, intersection and intersection update, disjointness, subset and superset checks, and other finite methods, and primitive algebra; owned iterator/hash/equality callbacks in classes-source/1.",
+      "scope": "Zero/one positional iterable construction, set displays, membership/equality/iteration, variadic union, intersection and difference, symmetric difference, arbitrary-element pop, mutable update methods, disjointness, subset and superset checks, other finite methods and primitive algebra; owned iterator/hash/equality callbacks in classes-source/1.",
       "gaps": "Broader methods, set-algebra callbacks, recursive user-key frozen hashing and comprehensions remain deferred.",
       "reference_version": "3.14.7",
       "targets": [
@@ -5460,6 +5462,9 @@
         "builtin-set"
       ],
       "evidence": [
+        "tests/fixtures/interpreter/value-families.json:set-pop-installed-report",
+        "tests/fixtures/interpreter/value-families.json:set-symmetric-difference-installed-report",
+        "tests/fixtures/interpreter/value-families.json:set-difference-installed-report",
         "tests/fixtures/interpreter/value-families.json:set-intersection-installed-report",
         "tests/fixtures/interpreter/value-families.json:set-containment-installed-report",
         "tests/fixtures/interpreter/value-families.json:set-isdisjoint-installed-report",
