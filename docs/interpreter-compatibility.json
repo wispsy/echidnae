@@ -105,6 +105,7 @@
         "tests/fixtures/interpreter/practical-containers.json:text-rsplit-installed-report",
         "tests/fixtures/interpreter/practical-containers.json:text-partition-installed-report",
         "tests/fixtures/interpreter/practical-containers.json:text-affix-removal-installed-report",
+        "tests/fixtures/interpreter/practical-containers.json:text-splitlines-installed-report",
         "tests/fixtures/interpreter/value-families.json:bytes-utf8",
         "tests/fixtures/interpreter/repetition.json:text-codepoints"
       ]

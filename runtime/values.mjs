@@ -7,6 +7,9 @@ export const VALUE_LIMITS = Object.freeze({digits: 4096, text: 65536, items: 102
 export const REAL_FORMAT_PRESENTATIONS = "eEfFgG%";
 const FORMAT_ALIGNMENTS = new Map([[60, "left"], [62, "right"], [94, "center"], [61, "sign"]]);
 const FORMAT_GROUPINGS = new Map([[44, ","], [95, "_"]]);
+const binaryLineBreak = point => point === 10 || point === 13;
+const textLineBreak = point => (point >= 10 && point <= 13) || (point >= 28 && point <= 30) ||
+  point === 0x85 || point === 0x2028 || point === 0x2029;
 const binaryWhitespace = byte => byte === 32 || byte >= 9 && byte <= 13;
 const asciiUpper = byte => byte >= 65 && byte <= 90;
 const asciiLower = byte => byte >= 97 && byte <= 122;
@@ -1160,12 +1163,18 @@ export class ValueRuntime {
     }
     return this.binaryValue(result, value.mutable);
   }
-  *binaryLineRanges(items, keepends) {
+  binaryLineRanges(items, keepends) {
+    return this.lineRanges(items, keepends, binaryLineBreak);
+  }
+  textLineRanges(points, keepends) {
+    return this.lineRanges(points, keepends, textLineBreak);
+  }
+  *lineRanges(items, keepends, isLineBreak) {
     let start = 0;
     for (let index = 0; index < items.length; index++) {
       this.charge(1);
       const newline = items[index];
-      if (newline !== 10 && newline !== 13) continue;
+      if (!isLineBreak(newline)) continue;
       const stop = index;
       if (newline === 13 && items[index + 1] === 10) {
         this.charge(1);

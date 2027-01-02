@@ -1255,6 +1255,17 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (typeof raw === "bigint") return valueTask(raw, site, after);
     return unaryTask("index", operand, site, after, depth);
   };
+  const textParts = (text, ranges, preserve, reverse = false) => {
+    const parts = [];
+    for (const [start, end] of ranges) {
+      if (parts.length >= VALUE_LIMITS.items) hard("BUDGET", "ExecutionLimitError", "Container length budget exceeded.");
+      const part = preserve && start === 0 && end === text.points.length ? text : values.string(text.points.slice(start, end));
+      parts.push(part);
+      state.temporaries.push(part);
+    }
+    if (reverse) parts.reverse();
+    return values.list(parts);
+  };
   const textPartition = (name, original, args, keywords, site, after) => {
     const label = "str." + name + "() ";
     if (keywords.length) python("TypeError", label + "takes no keyword arguments");
@@ -2976,21 +2987,18 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         textCount(value), receiver === text, oldText === newText);
       return valueTask(result, site, after);
     }
+    if (completion?.kind === "text-split-lines") {
+      const {receiver, after} = completion, text = classes.payload(receiver);
+      return valueTask(textParts(text, values.textLineRanges(text.points, value), text === receiver), site, after);
+    }
     if (completion?.kind === "text-split-count") {
       const {receiver, reverse, after} = completion, text = classes.payload(receiver);
       const count = textCount(value), separator = classes.payload(completion.separator);
       if (separator !== null && !values.isString(separator))
         python("TypeError", "must be str or None, not " + classes.typeOf(completion.separator).name);
       const preserve = text === receiver && (separator !== null || count !== 0n);
-      const parts = [];
-      for (const [start, end] of values.textSplitRanges(text.points, separator, count, reverse)) {
-        if (parts.length >= VALUE_LIMITS.items) hard("BUDGET", "ExecutionLimitError", "Container length budget exceeded.");
-        const part = preserve && start === 0 && end === text.points.length ? text : values.string(text.points.slice(start, end));
-        parts.push(part);
-        state.temporaries.push(part);
-      }
-      if (reverse) parts.reverse();
-      return valueTask(values.list(parts), site, after);
+      const ranges = values.textSplitRanges(text.points, separator, count, reverse);
+      return valueTask(textParts(text, ranges, preserve, reverse), site, after);
     }
     if (completion?.kind === "join-invalid") python("TypeError", "can only join an iterable");
     if (completion?.kind === "join-iter") {
@@ -5935,6 +5943,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               }
               if (nativeName === "partition" || nativeName === "rpartition") {
                 task = textPartition(nativeName, original, rest, keywords, site, completion); continue;
+              }
+              if (nativeName === "splitlines") {
+                const [keepends = false] = bindClinicOptions(nativeName, ["keepends"], rest, keywords, keywordValues);
+                task = unaryTask("truth", keepends, site,
+                  continuation("text-split-lines", {receiver: original, after: completion}), depth);
+                continue;
               }
               if (nativeName === "split" || nativeName === "rsplit") {
                 const [separator = null, count = -1n] = bindClinicOptions(nativeName, ["sep", "maxsplit"], rest, keywords, keywordValues);

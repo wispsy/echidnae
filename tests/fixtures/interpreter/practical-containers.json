@@ -55,7 +55,8 @@
     "LA-758",
     "LA-759",
     "LA-760",
-    "LA-761"
+    "LA-761",
+    "LA-762"
   ],
   "cases": [
     {
@@ -3181,6 +3182,22 @@
       "stage": "LA-761",
       "source": "class Text(str):\n    pass\nvalue = Text('\\U0001f600record\\U0001f600')\nfixed = str.removeprefix(value, Text('\\U0001f600'))\nprint(fixed.removesuffix('\\U0001f600'))\nprint(type(value.removeprefix('wrong')).__name__,type(value.removesuffix('')).__name__)\nprint(str.removesuffix(value, value) == '', value.removeprefix(value) == '')\n",
       "stdout": "record\nstr str\nTrue True\n"
+    },
+    {
+      "id": "text-splitlines-unicode-boundaries",
+      "stage": "LA-762",
+      "source": "data='a\\nb\\r\\nc\\rd\\ve\\ff\\x1cg\\x1dh\\x1ei\\x85j\\u2028k\\u2029l\\x1fm'\nprint(data.splitlines())\nprint([part.encode().hex() for part in data.splitlines(keepends=True)])\nprint(''.splitlines(), '\\n'.splitlines(), '\\r\\n\\r'.splitlines())\nplain='abc'\nprint(plain.splitlines()[0] is plain)\nended='abc\\n'\nprint(ended.splitlines(True)[0] is ended)\nfor args in ((1,2),):\n    try:\n        data.splitlines(*args)\n    except TypeError as error:\n        print(str(error))\n",
+      "stdout": "['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l\\x1fm']\n['610a', '620d0a', '630d', '640b', '650c', '661c', '671d', '681e', '69c285', '6ae280a8', '6be280a9', '6c1f6d']\n[] [''] ['', '']\nTrue\nTrue\nsplitlines() takes at most 1 argument (2 given)\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-splitlines-installed-report",
+      "stage": "LA-762",
+      "source": "class Text(str):\n    pass\nclass Keep:\n    def __bool__(self):\n        print('keepends')\n        return True\ndata=Text('first\\u2028second\\r\\nthird')\nparts=str.splitlines(data,keepends=Keep())\nprint([part.encode().hex() for part in parts], type(parts[0]).__name__)\nclass Broken:\n    def __len__(self):\n        raise ValueError('truth failed')\ntry:\n    data.splitlines(Broken())\nexcept ValueError as error:\n    print(str(error))\n",
+      "stdout": "keepends\n['6669727374e280a8', '7365636f6e640d0a', '7468697264'] str\ntruth failed\n"
     }
   ]
 }

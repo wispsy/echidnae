@@ -865,6 +865,11 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                             "        print('maxsplit')",
                             '        print("entered")\n        while True: pass',
                         ))
+                        lines = next(case for case in text_cases if case['id'] == 'text-splitlines-installed-report')
+                        busy_sources.append(lines['source'].replace(
+                            "        print('keepends')",
+                            '        print("entered")\n        while True: pass',
+                        ))
                     if syntax_errors:
                         busy_sources += [
                             "try: compile('f(*else)','iterable-operand.py','exec')\nexcept SyntaxError as e:\n e.args=()\n print('entered')\n while True: e._metadata[2]\n",
@@ -1116,7 +1121,7 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
               'reduced-profile-update', 'old-cache-removed', 'core-source-boundary']
     if containers:
         checks = ['fresh-offline-container-source', 'container-callback-errors', 'runnable-example',
-                  'stop-after-container-hash-entry', 'stop-during-text-search-bound', 'stop-during-text-split-count', 'restart-fresh-owner', 'reduced-profile-update',
+                  'stop-after-container-hash-entry', 'stop-during-text-search-bound', 'stop-during-text-split-count', 'stop-during-text-line-truth', 'restart-fresh-owner', 'reduced-profile-update',
                   'old-cache-removed', 'core-container-apis', 'core-source-boundary']
     if exceptions:
         checks = ['fresh-offline-exception-source', 'original-dynamic-diagnostics', 'runnable-example',
