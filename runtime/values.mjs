@@ -994,8 +994,8 @@ export class ValueRuntime {
     return null;
   }
   binaryMethod(value, name) {
-    if (["decode", "hex"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
-    if (["fromhex", "join", "split", "replace", "strip", "find", "count", "index", "startswith", "endswith"].includes(name))
+    if (["decode", "hex", "fromhex"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
+    if (["join", "split", "replace", "strip", "find", "count", "index", "startswith", "endswith"].includes(name))
       this.fail("UnsupportedOperationError", "This binary method requires a later value stage.", "UNSUPPORTED");
     this.fail("AttributeError", "Binary value has no attribute '" + name + "'");
   }
@@ -1017,6 +1017,41 @@ export class ValueRuntime {
       points.push(digits.charCodeAt(byte >> 4), digits.charCodeAt(byte & 15));
     }
     return this.string(points);
+  }
+  binaryFromHex(value, mutable) {
+    const text = value instanceof StringValue, view = this.isView(value);
+    if (view) {
+      this.liveView(value);
+      if (!this.supportsContiguousExport(value)) this.fail("BufferError", "memoryview: underlying buffer is not C-contiguous");
+    }
+    const items = text ? value.points : view ? value.owner.items : value.items;
+    const start = view ? Number(value.offset) : 0;
+    const length = view ? value.length : items.length, end = start + length;
+    const invalid = index => this.fail("ValueError", "non-hexadecimal number found in fromhex() arg at position " + (index - start));
+    const digit = point => {
+      if (point >= 48 && point <= 57) return point - 48;
+      if (point >= 65 && point <= 70) return point - 55;
+      if (point >= 97 && point <= 102) return point - 87;
+      return -1;
+    };
+    this.charge(length + 1);
+    if (text) {
+      const nonAscii = items.findIndex(point => point > 127);
+      if (nonAscii >= 0) invalid(nonAscii);
+    }
+    const result = [];
+    for (let index = start; index < end;) {
+      const point = items[index];
+      if (point === 32 || point >= 9 && point <= 13) { index++; continue; }
+      const high = digit(point);
+      if (high < 0) invalid(index);
+      if (++index === end) this.fail("ValueError", "fromhex() arg must contain an even number of hexadecimal digits");
+      const low = digit(items[index]);
+      if (low < 0) invalid(index);
+      result.push((high << 4) | low);
+      index++;
+    }
+    return this.binaryValue(result, mutable);
   }
   codecName(encoding, errors) {
     if (errors !== undefined) {

@@ -396,3 +396,25 @@ test('hex output checks the text limit before allocating grouped digits', async 
   assert.equal(result.error.message, 'String length budget exceeded.');
   closed(result);
 });
+
+test('binary fromhex reads only the selected contiguous byte window and retains its subtype result', async () => {
+  const result = await run('data=bytearray(b"! 00 aB 7F ?"); view=memoryview(data)[1:-1]\n' +
+    'class Derived(bytearray):\n def __init__(self,value):\n  print(type(value).__name__); super().__init__(value)\n' +
+    'parsed=Derived.fromhex(view); view.release(); data.clear()\n' +
+    'print(type(parsed).__name__,parsed.hex(),len(data))\n' +
+    'try: bytes.fromhex(memoryview(b"012345")[::2])\nexcept BufferError as e: print(str(e))\n');
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, 'bytes\nDerived 00ab7f 0\nmemoryview: underlying buffer is not C-contiguous\n');
+  closed(result);
+});
+
+test('binary fromhex distinguishes odd digits and non-ASCII text from binary input', async () => {
+  const result = await run('for text in ("a b","F", "!é", b"!\\xff"):\n' +
+    ' try: print(bytes.fromhex(text))\n except ValueError as e: print(str(e))\n');
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, 'non-hexadecimal number found in fromhex() arg at position 1\n' +
+    'fromhex() arg must contain an even number of hexadecimal digits\n' +
+    'non-hexadecimal number found in fromhex() arg at position 1\n' +
+    'non-hexadecimal number found in fromhex() arg at position 0\n');
+  closed(result);
+});

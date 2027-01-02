@@ -344,6 +344,19 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return valueTask(typeof value === "boolean" ? values.int(BigInt(value)) : value, site, after);
     return unaryTask("index", operand, site, after, depth);
   };
+  const binaryFromHexTask = (owner, receiver, args, keywords, site, after, depth) => {
+    const label = owner + ".fromhex() ";
+    if (keywords.length) python("TypeError", label + "takes no keyword arguments");
+    if (args.length !== 1) python("TypeError", label + "takes exactly one argument (" + args.length + " given)");
+    const source = classes.payload(args[0]);
+    if (!values.isString(source) && !values.isBinary(source) && !values.isView(source))
+      python("TypeError", "fromhex() argument must be str or bytes-like, not " + classes.typeOf(args[0]).name);
+    const exact = receiver === classes.builtin(owner);
+    const decoded = values.binaryFromHex(source, exact && owner === "bytearray");
+    if (exact) return valueTask(decoded, site, after);
+    state.temporaries.push(decoded);
+    return callTask(receiver, [decoded], [], [], site, after, depth);
+  };
   const binaryHexTask = (receiver, args, keywords, keywordValues, site, after, depth) => {
     const count = args.length + keywords.length;
     if (count > 2) python("TypeError", "hex() takes at most 2 arguments (" + count + " given)");
@@ -5339,6 +5352,15 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           if (nativeOwner === "set" && ["update", "union"].includes(nativeName) || nativeOwner === "frozenset" && nativeName === "union") {
             task = namedSetMerge(nativeName, classes.payload(args[0]), args.slice(1), keywords, site, completion, depth); continue;
+          }
+          if (nativeName === "fromhex") {
+            if (callable instanceof ValueMethod && values.isBinary(callable.receiver)) {
+              const owner = values.typeName(callable.receiver);
+              task = binaryFromHexTask(owner, classes.builtin(owner), args, keywords, site, completion, depth); continue;
+            }
+            if (["bytes", "bytearray"].includes(nativeOwner)) {
+              task = binaryFromHexTask(nativeOwner, args[0], args.slice(1), keywords, site, completion, depth); continue;
+            }
           }
           if (nativeName === "hex" && (["bytes", "bytearray", "memoryview"].includes(nativeOwner) ||
               callable instanceof ValueMethod && (values.isBinary(callable.receiver) || values.isView(callable.receiver)))) {
