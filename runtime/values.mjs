@@ -623,6 +623,15 @@ export class ValueRuntime {
     const length = this.int(distance <= 0n ? 0n : (distance - 1n) / stride + 1n);
     return this.make(112, [start, stop, step, length], () => new RangeValue(start, stop, step, length));
   }
+  rangeSearchIndex(value, key) {
+    key = integer(key);
+    if (typeof key !== "bigint" || value.length === 0n) return -1n;
+    this.charge(key.toString().length + value.start.toString().length + value.step.toString().length);
+    const offset = key - value.start;
+    if (offset % value.step !== 0n) return -1n;
+    const index = offset / value.step;
+    return index >= 0n && index < value.length ? index : -1n;
+  }
   rangeAttribute(value, name) {
     this.charge(1);
     if (["start", "stop", "step"].includes(name)) return value[name];
@@ -1399,7 +1408,7 @@ export class ValueRuntime {
   codecErrorPolicy(errors) {
     const policy = errors === undefined ? "strict" : this.text(errors);
     if (policy === null) this.fail("TypeError", "errors must be a string");
-    if (!["strict", "ignore", "replace"].includes(policy))
+    if (!["strict", "ignore", "replace", "backslashreplace", "xmlcharrefreplace"].includes(policy))
       this.fail("UnsupportedOperationError", "This codec error policy requires a later value stage.", "UNSUPPORTED");
     return policy;
   }
@@ -1435,6 +1444,17 @@ export class ValueRuntime {
           this.fail("UnicodeEncodeError", "Character cannot be encoded by the selected strict codec", "PYTHON", null,
             {encoding, object: original, start: index, end, reason});
         }
+        if (policy !== "replace") {
+          const escape = policy === "backslashreplace" ? codePointEscape(point) :
+            Array.from("&#" + point + ";", char => char.charCodeAt(0));
+          this.charge(escape.length);
+          if (countOnly) size += escape.length;
+          else {
+            this.limit(result.length + escape.length <= VALUE_LIMITS.text, "Binary length budget exceeded.");
+            result.push(...escape);
+          }
+          continue;
+        }
         point = 63;
       }
       if (countOnly) {
@@ -1456,6 +1476,11 @@ export class ValueRuntime {
         this.fail("UnicodeDecodeError", "Invalid input for the selected strict codec", "PYTHON", null,
           {encoding: codec === "ascii" ? "ascii" : "utf-8", object: this.binaryValue(bytes), start, end, reason});
       if (policy === "replace") points.push(0xfffd);
+      if (policy === "xmlcharrefreplace")
+        this.fail("TypeError", "don't know how to handle UnicodeDecodeError in error callback");
+      if (policy === "backslashreplace") {
+        for (let index = start; index < end; index++) this.appendTextRange(points, codePointEscape(bytes[index]));
+      }
     };
     sequence: for (let index = 0; index < bytes.length;) {
       this.charge(1); const start = index, byte = bytes[index++];
@@ -1833,7 +1858,8 @@ export class ValueRuntime {
         return [start, stop, step].some(item => item < minimum || item > maximum) || length > maximum ||
           length > 0n && (step > 0n ? stop > maximum - (step - 1n) : stop < minimum + (-1n - step)) ? "longrange_iterator" : "range_iterator";
       }
-      if (value.value instanceof DictValue) return 'dict_' + (value.reverse ? 'reverse' : '') + ['key', 'value', 'item'][value.dictionaryKind ?? 0] + 'iterator';
+      // Plain dictionary iterators drop their storage on exhaustion.
+      if (value.value === null || value.value instanceof DictValue) return "dict_keyiterator";
       return {list: "list_iterator", tuple: "tuple_iterator", dict: "dict_keyiterator",
         set: "set_iterator", frozenset: "set_iterator", bytes: "bytes_iterator", bytearray: "bytearray_iterator", memoryview: "memory_iterator"}[this.typeName(value.value)];
     }
@@ -2333,7 +2359,7 @@ export class ValueRuntime {
     if (value instanceof ClassNamespaceValue) this.fail("TypeError", "unhashable type: 'mappingproxy'");
     if (value instanceof DictionaryViewValue) return 'p:' + this.pythonHash(value, depth);
     if (value instanceof MemoryViewValue) return 'p:' + this.pythonHash(value, depth);
-    if (value instanceof BinaryValue) return 'p:' + this.pythonHash(value, depth);
+    if (value instanceof BinaryValue || value instanceof RangeValue) return 'p:' + this.pythonHash(value, depth);
     if (value instanceof SetValue) return 'p:' + this.pythonHash(value, depth);
     if (value instanceof ClassValue || value instanceof InstanceValue || value instanceof BoundMethodValue || value instanceof SuperValue || value instanceof PropertyValue || value instanceof MethodWrapperValue || value instanceof PropertyAccessorValue)
       this.fail("UnsupportedOperationError", "Object dictionary keys require the later identity-hash profile.", "UNSUPPORTED");
@@ -2397,6 +2423,11 @@ export class ValueRuntime {
     return this.int(normalizedHash(integer(value)));
   }
   hashParts(value) {
+    // Equal ranges describe the same sequence even when their stops differ.
+    if (value instanceof RangeValue) {
+      const {length, start, step} = value;
+      return [length, length === 0n ? null : start, length <= 1n ? null : step];
+    }
     return value instanceof SliceValue ? [value.start, value.stop, value.step] : value instanceof TupleValue ? value.items : null;
   }
   combineHash(hash, item) { return BigInt.asUintN(64, (hash ^ BigInt.asUintN(64, item)) * 1099511628211n); }
@@ -2465,7 +2496,6 @@ export class ValueRuntime {
       }
       return this.hashResult(BigInt.asIntN(64, hash ^ BigInt(value.storage.entries.length) * 69069n));
     }
-    if (value instanceof RangeValue) this.fail("UnsupportedOperationError", "Range hashing requires a later sequence stage.", "UNSUPPORTED");
     const modulus = HASH_MODULUS;
     if (value instanceof ComplexValue) {
       const part = number => {
@@ -2490,7 +2520,7 @@ export class ValueRuntime {
       if (bits >> 63n) hash = -hash;
       return this.hashResult(hash);
     }
-    if (value instanceof TupleValue || value instanceof BinaryValue || value instanceof SliceValue) {
+    if (value instanceof TupleValue || value instanceof BinaryValue || value instanceof SliceValue || value instanceof RangeValue) {
       let hash = 14695981039346656037n;
       const parts = this.hashParts(value) || value.items;
       for (const part of parts) {
@@ -3072,11 +3102,7 @@ export class ValueRuntime {
       if (key instanceof ComplexValue) { if (key.imag !== 0) return false; key = key.real; }
       else if (key instanceof FloatValue) key = key.value;
       if (typeof key === "number") { if (!Number.isFinite(key) || !Number.isInteger(key)) return false; key = BigInt(key); }
-      key = integer(key);
-      if (typeof key !== "bigint" || value.length === 0n) return false;
-      this.charge(key.toString().length + value.start.toString().length + value.step.toString().length);
-      const offset = key - value.start;
-      return offset % value.step === 0n && offset / value.step >= 0n && offset / value.step < value.length;
+      return this.rangeSearchIndex(value, key) >= 0n;
     }
     if (value instanceof DictValue) return this.find(value, key) >= 0;
     if (value instanceof TupleValue || value instanceof ListValue) return value.items.some(item => {
