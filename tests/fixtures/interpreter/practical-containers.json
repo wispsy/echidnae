@@ -52,7 +52,22 @@
     "LA-286",
     "LA-492",
     "LA-494",
-    "LA-758"
+    "LA-758",
+    "LA-759",
+    "LA-760",
+    "LA-761",
+    "LA-762",
+    "LA-763",
+    "LA-764",
+    "LA-765",
+    "LA-766",
+    "LA-767",
+    "LA-768",
+    "LA-769",
+    "LA-770",
+    "LA-771",
+    "LA-772",
+    "LA-773"
   ],
   "cases": [
     {
@@ -3110,6 +3125,266 @@
       "stage": "LA-758",
       "source": "class Text(str):\n    pass\nclass Index:\n    def __init__(self,value):\n        self.value = value\n    def __index__(self):\n        print('bound', self.value)\n        return self.value\ntext = Text('a\\U0001f600a\\U0001f600')\nprint(str.rindex(text, Text('a'), Index(0), Index(4)))\nprint(text.count(Text('\\U0001f600')), text.find('x'))\ntry:\n    text.rfind(2, Index(0))\nexcept TypeError as error:\n    print(str(error))\n",
       "stdout": "bound 0\nbound 4\n2\n2 -1\nrfind() argument 1 must be str, not int\n"
+    },
+    {
+      "id": "text-rsplit-unicode-space-and-overlap",
+      "stage": "LA-759",
+      "source": "s = '\\u0085\\x1cA\\u2003B\\t\\U0001f600\\u3000'\nprint(s.split(), s.rsplit())\nprint(s.rsplit(maxsplit=1), s.split(maxsplit=1), s.rsplit(maxsplit=0))\nprint(s.rsplit(maxsplit=-2), ''.rsplit(), '\\t\\u0085'.rsplit(maxsplit=0))\nprint('aaaaa'.rsplit('aa'), 'aaaaa'.rsplit(sep='aa',maxsplit=1))\nplain = 'abc'\nprint(plain.rsplit('x')[0] is plain)\n",
+      "stdout": "['A', 'B', '\ud83d\ude00'] ['A', 'B', '\ud83d\ude00']\n['\\x85\\x1cA\\u2003B', '\ud83d\ude00'] ['A', 'B\\t\ud83d\ude00\\u3000'] ['\\x85\\x1cA\\u2003B\\t\ud83d\ude00']\n['A', 'B', '\ud83d\ude00'] [] []\n['a', '', ''] ['aaa', '']\nTrue\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-rsplit-option-diagnostics",
+      "stage": "LA-759",
+      "source": "for fn in ('ab'.split,'ab'.rsplit):\n    try:\n        fn(None,2**63)\n    except OverflowError as error:\n        print(str(error))\n    try:\n        fn(None,sep=None)\n    except TypeError as error:\n        print(str(error))\n    try:\n        fn('',0)\n    except ValueError as error:\n        print(str(error))\n    try:\n        fn(None,None)\n    except TypeError as error:\n        print(str(error))\n",
+      "stdout": "Python int too large to convert to C ssize_t\nargument for split() given by name ('sep') and position (1)\nempty separator\n'NoneType' object cannot be interpreted as an integer\nPython int too large to convert to C ssize_t\nargument for rsplit() given by name ('sep') and position (1)\nempty separator\n'NoneType' object cannot be interpreted as an integer\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-rsplit-installed-report",
+      "stage": "LA-759",
+      "source": "class Text(str):\n    pass\nclass Limit:\n    def __index__(self):\n        print('maxsplit')\n        return 1\nvalue = Text('\\x1c hello\\u0085world\\u3000')\nprint(str.rsplit(value,maxsplit=Limit()))\nprint(Text('abc').rsplit('x')[0].__class__.__name__)\ntry:\n    value.rsplit(1,Limit())\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "maxsplit\n['\\x1c hello', 'world']\nstr\nmaxsplit\nmust be str or None, not int\n"
+    },
+    {
+      "id": "text-partition-direction-and-code-points",
+      "stage": "LA-760",
+      "source": "text = 'a\\U0001f600\\U0001f600\\U0001f600b'\nsep = '\\U0001f600\\U0001f600'\nprint(text.partition(sep), text.rpartition(sep))\nprint(text.partition('a'), text.rpartition('b'))\nprint(text.partition('missing'), text.rpartition('missing'))\nprint(''.partition('other'), repr('\\ud800\\udfff'.rpartition('\\udfff')))\n",
+      "stdout": "('a', '\ud83d\ude00\ud83d\ude00', '\ud83d\ude00b') ('a\ud83d\ude00', '\ud83d\ude00\ud83d\ude00', 'b')\n('', 'a', '\ud83d\ude00\ud83d\ude00\ud83d\ude00b') ('a\ud83d\ude00\ud83d\ude00\ud83d\ude00', 'b', '')\n('a\ud83d\ude00\ud83d\ude00\ud83d\ude00b', '', '') ('', '', 'a\ud83d\ude00\ud83d\ude00\ud83d\ude00b')\n('', '', '') ('\\ud800', '\\udfff', '')\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-partition-native-argument-errors",
+      "stage": "LA-760",
+      "source": "value='abc'\nfor fn in (value.partition,value.rpartition):\n    for args in ((),('',),(None,),(b'a',)):\n        try:\n            fn(*args)\n        except (TypeError,ValueError) as error:\n            print(str(error))\n    try:\n        fn(sep='a')\n    except TypeError as error:\n        print(str(error))\n",
+      "stdout": "str.partition() takes exactly one argument (0 given)\nempty separator\nmust be str, not NoneType\nmust be str, not bytes\nstr.partition() takes no keyword arguments\nstr.rpartition() takes exactly one argument (0 given)\nempty separator\nmust be str, not NoneType\nmust be str, not bytes\nstr.rpartition() takes no keyword arguments\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-partition-installed-report",
+      "stage": "LA-760",
+      "source": "class Text(str):\n    pass\nvalue = Text('a\\U0001f600\\U0001f600\\U0001f600b')\nseparator = Text('\\U0001f600\\U0001f600')\nleft,middle,right = str.partition(value, separator)\nprint(left,middle,right,type(left).__name__,middle is separator,type(right).__name__)\nleft,middle,right = value.rpartition(separator)\nprint(left,middle,right,middle is separator)\nmissing = value.partition('z')\nreverse_missing = value.rpartition('z')\nprint(missing[0] is value, missing[1] is missing[2], reverse_missing[2] is value)\n",
+      "stdout": "a \ud83d\ude00\ud83d\ude00 \ud83d\ude00b str True str\na\ud83d\ude00 \ud83d\ude00\ud83d\ude00 b True\nTrue True True\n"
+    },
+    {
+      "id": "text-affix-removal-unicode-and-noop",
+      "stage": "LA-761",
+      "source": "value = '\\U0001f600\\u00e9\\U0001f600\\u00e9'\nprint(value.removeprefix('\\U0001f600\\u00e9'), value.removesuffix('\\U0001f600\\u00e9'))\nprint(value.removeprefix('') is value, value.removesuffix('x') is value)\nprint(value.removeprefix(value), value.removesuffix(value))\nfor fn in (value.removeprefix,value.removesuffix):\n    for args in ((),(None,),(b'x',)):\n        try:\n            fn(*args)\n        except TypeError as error:\n            print(str(error))\n",
+      "stdout": "\ud83d\ude00\u00e9 \ud83d\ude00\u00e9\nTrue True\n \nstr.removeprefix() takes exactly one argument (0 given)\nremoveprefix() argument must be str, not None\nremoveprefix() argument must be str, not bytes\nstr.removesuffix() takes exactly one argument (0 given)\nremovesuffix() argument must be str, not None\nremovesuffix() argument must be str, not bytes\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-affix-removal-installed-report",
+      "stage": "LA-761",
+      "source": "class Text(str):\n    pass\nvalue = Text('\\U0001f600record\\U0001f600')\nfixed = str.removeprefix(value, Text('\\U0001f600'))\nprint(fixed.removesuffix('\\U0001f600'))\nprint(type(value.removeprefix('wrong')).__name__,type(value.removesuffix('')).__name__)\nprint(str.removesuffix(value, value) == '', value.removeprefix(value) == '')\n",
+      "stdout": "record\nstr str\nTrue True\n"
+    },
+    {
+      "id": "text-splitlines-unicode-boundaries",
+      "stage": "LA-762",
+      "source": "data='a\\nb\\r\\nc\\rd\\ve\\ff\\x1cg\\x1dh\\x1ei\\x85j\\u2028k\\u2029l\\x1fm'\nprint(data.splitlines())\nprint([part.encode().hex() for part in data.splitlines(keepends=True)])\nprint(''.splitlines(), '\\n'.splitlines(), '\\r\\n\\r'.splitlines())\nplain='abc'\nprint(plain.splitlines()[0] is plain)\nended='abc\\n'\nprint(ended.splitlines(True)[0] is ended)\nfor args in ((1,2),):\n    try:\n        data.splitlines(*args)\n    except TypeError as error:\n        print(str(error))\n",
+      "stdout": "['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l\\x1fm']\n['610a', '620d0a', '630d', '640b', '650c', '661c', '671d', '681e', '69c285', '6ae280a8', '6be280a9', '6c1f6d']\n[] [''] ['', '']\nTrue\nTrue\nsplitlines() takes at most 1 argument (2 given)\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-splitlines-installed-report",
+      "stage": "LA-762",
+      "source": "class Text(str):\n    pass\nclass Keep:\n    def __bool__(self):\n        print('keepends')\n        return True\ndata=Text('first\\u2028second\\r\\nthird')\nparts=str.splitlines(data,keepends=Keep())\nprint([part.encode().hex() for part in parts], type(parts[0]).__name__)\nclass Broken:\n    def __len__(self):\n        raise ValueError('truth failed')\ntry:\n    data.splitlines(Broken())\nexcept ValueError as error:\n    print(str(error))\n",
+      "stdout": "keepends\n['6669727374e280a8', '7365636f6e640d0a', '7468697264'] str\ntruth failed\n"
+    },
+    {
+      "id": "text-expandtabs-columns-and-limits",
+      "stage": "LA-763",
+      "source": "value = 'a\\U0001f600\\tb\\r\\t\\U0001f600\\n\\tc\\u2028\\t'\nprint(value.expandtabs(4).encode().hex())\nprint(value.expandtabs(tabsize=3).encode().hex())\nprint(value.expandtabs(-1).encode().hex())\nuntouched = 'space'\nprint(untouched.expandtabs() is untouched)\ntry:\n    value.expandtabs(2**31)\nexcept OverflowError as error:\n    print(str(error))\ntry:\n    value.expandtabs(None)\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "61f09f98802020620d20202020f09f98800a2020202063e280a82020\n61f09f988020620d202020f09f98800a20202063e280a820\n61f09f9880620df09f98800a63e280a8\nTrue\nPython int too large to convert to C int\n'NoneType' object cannot be interpreted as an integer\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-expandtabs-installed-report",
+      "stage": "LA-763",
+      "source": "class Text(str):\n    pass\nclass Tabsize:\n    def __index__(self):\n        print('tabsize')\n        return 4\nvalue = Text('\\U0001f600\\tX\\r\\tY')\nprint(str.expandtabs(value,tabsize=Tabsize()).encode().hex())\ncopy = Text('abc')\nprint(type(copy.expandtabs()).__name__, copy.expandtabs() is copy)\n",
+      "stdout": "tabsize\nf09f9880202020580d2020202059\nstr False\n"
+    },
+    {
+      "id": "text-padding-code-points-and-signs",
+      "stage": "LA-764",
+      "source": "for raw in ('', 'a', '\\U0001f600x', '-2', '+', '+-2'):\n    print(repr(raw.center(5,'\\u2603')), repr(raw.center(6)),\n          repr(raw.ljust(4,'\\U0001f600')), repr(raw.rjust(4,'\\U0001f600')), repr(raw.zfill(5)))\nvalue = 'abc'\nprint(value.ljust(-3) is value, value.zfill(3) is value)\nfor fill in ('', 'ab', None, b'.'):\n    try:\n        value.rjust(1,fill)\n    except TypeError as error:\n        print(str(error))\ntry:\n    value.zfill(2**63)\nexcept OverflowError as error:\n    print(str(error))\n",
+      "stdout": "'\u2603\u2603\u2603\u2603\u2603' '      ' '\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00' '\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00' '00000'\n'\u2603\u2603a\u2603\u2603' '  a   ' 'a\ud83d\ude00\ud83d\ude00\ud83d\ude00' '\ud83d\ude00\ud83d\ude00\ud83d\ude00a' '0000a'\n'\u2603\u2603\ud83d\ude00x\u2603' '  \ud83d\ude00x  ' '\ud83d\ude00x\ud83d\ude00\ud83d\ude00' '\ud83d\ude00\ud83d\ude00\ud83d\ude00x' '000\ud83d\ude00x'\n'\u2603\u2603-2\u2603' '  -2  ' '-2\ud83d\ude00\ud83d\ude00' '\ud83d\ude00\ud83d\ude00-2' '-0002'\n'\u2603\u2603+\u2603\u2603' '  +   ' '+\ud83d\ude00\ud83d\ude00\ud83d\ude00' '\ud83d\ude00\ud83d\ude00\ud83d\ude00+' '+0000'\n'\u2603+-2\u2603' ' +-2  ' '+-2\ud83d\ude00' '\ud83d\ude00+-2' '+00-2'\nTrue True\nThe fill character must be exactly one character long\nThe fill character must be exactly one character long\nThe fill character must be a unicode character, not NoneType\nThe fill character must be a unicode character, not bytes\nPython int too large to convert to C ssize_t\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-padding-installed-report",
+      "stage": "LA-764",
+      "source": "class Text(str):\n    pass\nclass Width:\n    def __index__(self):\n        print('width')\n        return 5\nvalue = Text('-\\U0001f600')\nprint(str.center(value, Width(), Text('\\u2603')), value.zfill(4))\nshort = value.rjust(0)\nprint(type(short).__name__, short is value)\ntry:\n    value.ljust(Width(), Text('xy'))\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "width\n\u2603\u2603-\ud83d\ude00\u2603 -00\ud83d\ude00\nstr False\nwidth\nThe fill character must be exactly one character long\n"
+    },
+    {
+      "id": "text-base-predicates-unicode-and-empty",
+      "stage": "LA-765",
+      "source": "for value in ('', 'a', '\\x7f', '\\x1c', '\\u0085', '\\u00a0', '\\u200b', '\\U0001f600',\n              '\\ud800','\\u212ak','class','_x2','2x','\\u0301a','a\\u0301','a\\u200c','a b','xyz'*70):\n    print(value.isascii(), value.isspace(), value.isprintable(), value.isidentifier())\n",
+      "stdout": "True False True False\nTrue False True True\nTrue False False False\nTrue True False False\nFalse True False False\nFalse True False False\nFalse False False False\nFalse False True False\nFalse False False False\nFalse False True True\nTrue False True True\nTrue False True True\nTrue False True False\nFalse False True False\nFalse False True True\nFalse False False True\nTrue False True False\nTrue False True True\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-base-predicates-installed-report",
+      "stage": "LA-765",
+      "source": "class Text(str):\n    pass\nvalue=Text('\\u212a9')\nprint(str.isidentifier(value), value.isascii(), value.isprintable())\nprint(str.isspace(Text('\\x1c\\u3000')), Text('').isprintable(), Text('').isidentifier())\ntry:\n    value.isidentifier(1)\nexcept TypeError as error:\n    print(str(error))\ntry:\n    str.isprintable(value, flag=True)\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "True False True\nTrue True False\nstr.isidentifier() takes no arguments (1 given)\nstr.isprintable() takes no keyword arguments\n"
+    },
+    {
+      "id": "text-classification-letters-numbers-and-empty",
+      "stage": "LA-766",
+      "source": "for value in ('', 'abc', '\\u00e9\\u4e00', 'a\\u0301', 'A1', '123', '\\u0660\\uff11',\n              '\\u00b2', '\\u2153', '\\u216b', '\\u56db', '\\u0968\\u00b2', '\\ud800', '\\U0001f600', '\\U0001e5f1'):\n    print(value.isalpha(), value.isalnum(), value.isdecimal(), value.isdigit(), value.isnumeric())\n",
+      "stdout": "False False False False False\nTrue True False False False\nTrue True False False False\nFalse False False False False\nFalse True False False False\nFalse True True True True\nFalse True True True True\nFalse True False True True\nFalse True False False True\nFalse True False False True\nTrue True False False True\nFalse True False True True\nFalse False False False False\nFalse False False False False\nFalse True True True True\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-classification-installed-report",
+      "stage": "LA-766",
+      "source": "class Text(str):\n    pass\nvalue=Text('\\u00e9\\u0968\\u00b2\\u2153')\nprint(str.isalnum(value), value.isalpha(), value.isnumeric())\nprint(Text('\\u0968').isdecimal(), Text('\\u00b2').isdigit(), Text('\\u2153').isdigit())\ntry:\n    value.isdigit(True)\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "True False False\nTrue True False\nstr.isdigit() takes no arguments (1 given)\n"
+    },
+    {
+      "id": "text-case-predicates-unicode-boundaries",
+      "stage": "LA-767",
+      "source": "for value in ('', '12-!', 'abc', 'ABC', 'Title Word', '\\u01c5', '\\u01c5\\u01c6',\n              '\\u01c5\\u01c5', '\\u01c6\\u01c4', '\\u0130', 'A\\u0301B', 'A\\u0301b',\n              'abc\\u0345', 'A\\u0345', '\\u039f\\u03a3', '\\u03bf\\u03c2', '\\ud800', '\\U0001f600',\n              '\\U00010400\\U00010428'):\n    print(value.islower(), value.isupper(), value.istitle())\n",
+      "stdout": "False False False\nFalse False False\nTrue False False\nFalse True False\nFalse False True\nFalse False True\nFalse False True\nFalse False False\nFalse False False\nFalse True True\nFalse True True\nFalse False False\nTrue False False\nFalse False True\nFalse True False\nTrue False False\nFalse False False\nFalse False False\nFalse False True\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-case-predicates-installed-report",
+      "stage": "LA-767",
+      "source": "class Text(str):\n    pass\nvalue=Text('\\u01c5uro-\\U00010400\\U00010428')\nprint(str.istitle(value), value.isupper(), value.islower())\nprint(Text('\\u0130').isupper(), Text('\\u03c2').islower(), Text('12').istitle())\ntry:\n    str.islower(value, extra=1)\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "True False False\nTrue True False\nstr.islower() takes no keyword arguments\n"
+    },
+    {
+      "id": "text-upper-casefold-full-mappings",
+      "stage": "LA-768",
+      "source": "for value in ('', 'ascii', 'ABC', '\\xdf', '\\u0130', '\\u212a', '\\u01c5', '\\ufb03', '\\u0390',\n              '\\u039f\\u03a3', '\\u039f\\u03c2', '\\U00010428', '\\U0001f600', '\\ud800'):\n    print(repr(value.upper()), repr(value.casefold()))\nvalue='ABC'\nprint(value.upper() is value)\n",
+      "stdout": "'' ''\n'ASCII' 'ascii'\n'ABC' 'abc'\n'SS' 'ss'\n'\u0130' 'i\u0307'\n'\u212a' 'k'\n'\u01c4' '\u01c6'\n'FFI' 'ffi'\n'\u0399\u0308\u0301' '\u03b9\u0308\u0301'\n'\u039f\u03a3' '\u03bf\u03c3'\n'\u039f\u03a3' '\u03bf\u03c3'\n'\ud801\udc00' '\ud801\udc28'\n'\ud83d\ude00' '\ud83d\ude00'\n'\\ud800' '\\ud800'\nFalse\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-upper-casefold-installed-report",
+      "stage": "LA-768",
+      "source": "class Text(str):\n    pass\nvalue=Text('Stra\\xdfe \\ufb03 \\u0130 \\u03c2')\nprint(str.upper(value), type(value.upper()).__name__)\nprint(value.casefold().encode().hex())\ntry:\n    value.casefold(1)\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "STRASSE FFI \u0130 \u03a3 str\n73747261737365206666692069cc8720cf83\nstr.casefold() takes no arguments (1 given)\n"
+    },
+    {
+      "id": "text-lowercase-final-sigma-and-ignorable-context",
+      "stage": "LA-769",
+      "source": "for value in ('ASCII','', '\\u0130', '\\u01c5', '\\u03a3', '\\u0391\\u03a3', '\\u0391\\u03a3\\u0391',\n              '\\u0391\\u03a3\\u0301', '\\u0391\\u03a3\\u0301\\u0391', '\\u0391\\u0345\\u03a3',\n              '\\u0391\\u03a3\\u0345', '\\u0391\\u03a3\\u0345\\u0391', '\\u0391.\\u03a3',\n              '\\u0391\\u03a3.\\u0391', '\\u0391-\\u03a3', '\\u03a3\\u03a3\\u03a3',\n              '\\U00010400\\u03a3', '\\ud800\\u03a3'):\n    print(repr(value.lower()))\n",
+      "stdout": "'ascii'\n''\n'i\u0307'\n'\u01c6'\n'\u03c3'\n'\u03b1\u03c2'\n'\u03b1\u03c3\u03b1'\n'\u03b1\u03c2\u0301'\n'\u03b1\u03c3\u0301\u03b1'\n'\u03b1\u0345\u03c2'\n'\u03b1\u03c2\u0345'\n'\u03b1\u03c3\u0345\u03b1'\n'\u03b1.\u03c2'\n'\u03b1\u03c3.\u03b1'\n'\u03b1-\u03c3'\n'\u03c3\u03c3\u03c2'\n'\ud801\udc28\u03c2'\n'\\ud800\u03c3'\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-lowercase-installed-report",
+      "stage": "LA-769",
+      "source": "class Text(str):\n    pass\nvalue=Text('\\u0391\\u03a3\\u0301 \\u0130 a\\u0345\\u03a3')\nprint(str.lower(value).encode().hex(), type(value.lower()).__name__)\ntry:\n    value.lower(flag=True)\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "ceb1cf82cc812069cc872061cd85cf82 str\nstr.lower() takes no keyword arguments\n"
+    },
+    {
+      "id": "text-full-title-capitalize-swapcase",
+      "stage": "LA-770",
+      "source": "for value in ('', '\\xdf', '\\ufb03', '\\u01c4\\u01c5\\u01c6', 'foo\\'s BAR', '123abc',\n              '\\u0130STANBUL', '\\u0391\\u03a3', '\\u0391\\u03a3\\u0301\\u0391', 'a\\u0345\\u03a3',\n              '\\U00010400\\U00010428', '\\U0001f600A', '\\ud800\\u03a3'):\n    print(repr(value.title()), repr(value.capitalize()), repr(value.swapcase()))\n",
+      "stdout": "'' '' ''\n'Ss' 'Ss' 'SS'\n'Ffi' 'Ffi' 'FFI'\n'\u01c5\u01c6\u01c6' '\u01c5\u01c6\u01c6' '\u01c6\u01c5\u01c4'\n\"Foo'S Bar\" \"Foo's bar\" \"FOO'S bar\"\n'123Abc' '123abc' '123ABC'\n'\u0130stanbul' '\u0130stanbul' 'i\u0307stanbul'\n'\u0391\u03c2' '\u0391\u03c2' '\u03b1\u03c2'\n'\u0391\u03c3\u0301\u0391' '\u0391\u03c3\u0301\u03b1' '\u03b1\u03c3\u0301\u03b1'\n'A\u0345\u03c2' 'A\u0345\u03c2' 'A\u0399\u03c2'\n'\ud801\udc00\ud801\udc28' '\ud801\udc00\ud801\udc28' '\ud801\udc28\ud801\udc00'\n'\ud83d\ude00A' '\ud83d\ude00a' '\ud83d\ude00a'\n'\\ud800\u03a3' '\\ud800\u03c3' '\\ud800\u03c3'\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-title-swapcase-installed-report",
+      "stage": "LA-770",
+      "source": "class Text(str):\n    pass\nvalue=Text('\\xdf\\u01c5 \\u0391\\u03a3\\u0301\\u0391')\nprint(str.title(value).encode().hex(), type(value.title()).__name__)\nprint(value.capitalize().encode().hex(), value.swapcase().encode().hex())\ntry:\n    value.title(1)\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "5373c78620ce91cf83cc81ce91 str\n5373c78620ceb1cf83cc81ceb1 5353c78520ceb1cf83cc81ceb1\nstr.title() takes no arguments (1 given)\n"
+    },
+    {
+      "id": "text-maketrans-string-forms-and-errors",
+      "stage": "LA-771",
+      "source": "print(str.maketrans('a\\U0001f600a','xyz','z\\U0001f600'))\nprint('unused'.maketrans('aa','xy','a'))\nprint(str.maketrans('',''))\nfor args in ((),('x',),(1,'x'),('x',None),('a','ab'),('a','b',None),('a','b','c',0)):\n    try:\n        print(str.maketrans(*args))\n    except (TypeError,ValueError) as error:\n        print(str(error))\n",
+      "stdout": "{97: 122, 128512: None, 122: None}\n{97: None}\n{}\nmaketrans expected at least 1 argument, got 0\nif you give only one argument to maketrans it must be a dict\nfirst maketrans argument must be a string if there is a second argument\nmaketrans() argument 2 must be str, not None\nthe first two maketrans arguments must have equal length\nmaketrans() argument 3 must be str, not None\nmaketrans expected at most 3 arguments, got 4\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-maketrans-strings-installed-report",
+      "stage": "LA-771",
+      "source": "class Text(str):\n    pass\nvalue=Text('\\U0001f600a\\U0001f600')\nmapping=value.maketrans(value,Text('XYZ'),Text('a\\u03a9'))\nprint(list(mapping.items()), type(mapping).__name__)\ntry:\n    Text('').maketrans(x='a',y='b')\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "[(128512, 90), (97, None), (937, None)] dict\nstr.maketrans() takes no keyword arguments\n"
+    },
+    {
+      "id": "text-maketrans-dictionary-shape-and-key-errors",
+      "stage": "LA-772",
+      "source": "value=[]\nsource={'a':value,97:'overridden','\\U0001f600':value,False:None,-4:7,2**80:5}\nconverted=str.maketrans(source)\nprint(list(converted), list(converted.values()))\nprint(source is converted, converted[128512] is value, list(converted)[2] is False)\nprint(str.maketrans({}))\nfor bad in ({'ab':None},{'':1},{None:2},{1.5:5}):\n    try:\n        str.maketrans(bad)\n    except (TypeError,ValueError) as error:\n        print(str(error))\n",
+      "stdout": "[97, 128512, False, -4, 1208925819614629174706176] ['overridden', [], None, 7, 5]\nFalse True True\n{}\nstring keys in translatetable must be of length 1\nstring keys in translatetable must be of length 1\nkeys in translate table mustbe strings or integers\nkeys in translate table mustbe strings or integers\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-maketrans-dictionary-installed-report",
+      "stage": "LA-772",
+      "source": "class Key(int):\n    def __hash__(self):\n        print('hash',int(self))\n        return int(self)\nclass Text(str):\n    pass\nclass Table(dict):\n    pass\nkey=Key(91)\nsaved=[]\noriginal={key:saved, Text('\\u03a9'):'set'}\ntable=str.maketrans(original)\nprint(list(table)[0] is key, list(table.values())[0] is saved, table[937])\ntry:\n    str.maketrans(Table({'a':5}))\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "hash 91\nhash 91\nTrue True set\nif you give only one argument to maketrans it must be a dict\n"
+    },
+    {
+      "id": "text-translate-native-tables-and-errors",
+      "stage": "LA-773",
+      "source": "table = str.maketrans('a\\U0001f600', '\\u03a9\\u03b1', '!')\nprint('a\\U0001f600! z'.translate(table))\nprint('abc'.translate({97:'\\U0001f600\\u00e9',98:None,99:False}).encode().hex())\nprint('\\x00\\x01\\x02\\x03'.translate(['A',None,0x3a9]).encode().hex())\nprint('\\x01\\x02\\x00'.translate(('ab',None,0x1f600)))\nprint(''.translate(None))\nfor table in ({97:-1},{97:2**80},{97:[]},None):\n    try:\n        'a'.translate(table)\n    except (TypeError,ValueError) as error:\n        print(str(error))\n",
+      "stdout": "\u03a9\u03b1 z\nf09f9880c3a900\n41cea903\n\ud83d\ude00ab\n\ncharacter mapping must be in range(0x110000)\ncharacter mapping must be in range(0x110000)\ncharacter mapping must return integer, None or str\n'NoneType' object is not subscriptable\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-translate-installed-report",
+      "stage": "LA-773",
+      "source": "class Text(str):\n    pass\nclass Point(int):\n    pass\nvalue = Text('x\\U0001f600y\\u03a9')\ntable = str.maketrans({'x':Text('xyz'),0x1f600:None,'y':Point(0xe9)})\nresult = str.translate(value,table)\nprint(result,type(result).__name__)\nprint(table[121] is not None, value.translate({}) == value, value.translate({}) is value)\n",
+      "stdout": "xyz\u00e9\u03a9 str\nTrue True False\n"
     }
   ]
 }
