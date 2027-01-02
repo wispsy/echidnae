@@ -5425,7 +5425,7 @@
     {
       "id": "repr",
       "status": "partial",
-      "scope": "repr(x), exactly one positional argument: None/bool/int/str or adopted user __repr__. Bytes/bytearray use finite binary representations. LA-190 adds shortest-round-trip binary64 repr/str/print, Python exponent thresholds, signed zero and non-finite spellings in both source profiles. LA-191 adds owned recursive list/tuple/dict representations, cycle markers, live traversal, captured dictionary pairs and repr callbacks. Native complex representations use shortest binary64 component digits. Ordinary source instances admit default identity representations, and exceptions use their class name and stored arguments.",
+      "scope": "repr(x), exactly one positional argument: None/bool/int/str or adopted user __repr__. Bytes/bytearray use finite binary representations. Explicit encoding or errors options decode bytes, bytearray and contiguous logical byte views. LA-190 adds shortest-round-trip binary64 repr/str/print, Python exponent thresholds, signed zero and non-finite spellings in both source profiles. LA-191 adds owned recursive list/tuple/dict representations, cycle markers, live traversal, captured dictionary pairs and repr callbacks. Native complex representations use shortest binary64 component digits. Ordinary source instances admit default identity representations, and exceptions use their class name and stored arguments.",
       "gaps": "Set, view and range representations and other native display families remain under #127.",
       "reference_version": "3.14.7",
       "targets": [
@@ -5665,7 +5665,7 @@
     {
       "id": "str",
       "status": "partial",
-      "scope": "str() and str(x) for None/bool/int/str/adopted exceptions and user slots; existing/returned strings retain identity. Bytes/bytearray use finite binary representations. LA-190 adds shortest-round-trip binary64 repr/str/print, Python exponent thresholds, signed zero and non-finite spellings in both source profiles. LA-191 adds owned recursive list/tuple/dict representations, cycle markers, live traversal, captured dictionary pairs and repr callbacks.",
+      "scope": "str() and str(x) for None/bool/int/str/adopted exceptions and user slots; existing/returned strings retain identity. Bytes/bytearray use finite binary representations. Explicit encoding or errors options decode bytes, bytearray and contiguous logical byte views. LA-190 adds shortest-round-trip binary64 repr/str/print, Python exponent thresholds, signed zero and non-finite spellings in both source profiles. LA-191 adds owned recursive list/tuple/dict representations, cycle markers, live traversal, captured dictionary pairs and repr callbacks.",
       "gaps": "Default-object displays, object= keyword and encoding forms.",
       "reference_version": "3.14.7",
       "targets": [

@@ -173,6 +173,13 @@ replace them. Malformed UTF-8 raises UnicodeDecodeError. Codec names are normali
 for the finite adopted aliases; unknown encodings raise LookupError and recognized
 unadopted policies/codecs refuse explicitly.
 
+The [packet-header example](../examples/interpreter_decode_buffer.py) uses
+`str(object, encoding, errors)` with bytes, bytearrays and contiguous logical
+byte views. This form takes an explicit encoding or errors option and uses
+the same bounded decoder as `bytes.decode()`. Released and noncontiguous
+views fail. Without encoding or errors, `str(object=...)` retains ordinary
+display dispatch. Custom buffer providers and wider codecs remain separate.
+
 Binary values contain at most 65,536 bytes; sets retain the 1024-element container
 limit. Work, logical allocation, recursion and cancellation budgets apply before
 growth or callbacks. Frozen values and views retain explicit arena edges, paused
