@@ -847,7 +847,7 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                             run(case['source'], case['stdout'])
                             records.append({'id': case['id'], 'status': 'pass'})
                         codecs = [case for case in json.loads(values_path.read_bytes())['cases']
-                                  if case['stage'] == 'LA-786' and 'example' in case]
+                                  if case['stage'] in {'LA-786', 'LA-787'} and 'example' in case]
                         for case in codecs:
                             source = (ROOT / 'examples' / case['example']).read_text(encoding='utf-8')
                             run(source, case['stdout'])

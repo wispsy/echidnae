@@ -7687,6 +7687,34 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
                 continuation("invoke", {args: [originalSpec], keywords: [], keywordValues: [], after: finish, depth}), depth);
             continue;
           }
+          if (callable.name === "str" && (args.length > 1 || keywords.length)) {
+            const [original, encoding, errors] = bindClinicOptions("str", ["object", "encoding", "errors"], args, keywords, keywordValues);
+            if (encoding === undefined && errors === undefined) {
+              task = callTask(callable, original === undefined ? [] : [original], [], [], site, completion, depth);
+              continue;
+            }
+            const codec = classes.payload(encoding), policy = classes.payload(errors);
+            for (const [name, original, value] of [["encoding", encoding, codec], ["errors", errors, policy]]) {
+              if (value === undefined) continue;
+              if (!values.isString(value)) {
+                const type = keywords.length && value === null ? "None" : classes.typeOf(original).name;
+                python("TypeError", "str() argument '" + name + "' must be str, not " + type);
+              }
+              charge(value.points.length);
+              if (value.points.includes(0)) python("ValueError", "embedded null character");
+            }
+            if (original === undefined) { task = valueTask(values.string([]), site, completion); continue; }
+            let source = classes.payload(original);
+            if (values.isString(source)) python("TypeError", "decoding str is not supported");
+            if (values.isView(source) && values.supportsContiguousExport(source)) {
+              source = values.binaryValue(values.viewItems(source));
+              state.temporaries.push(source);
+            }
+            if (!values.isBinary(source))
+              python("TypeError", "decoding to str: need a bytes-like object, " + classes.typeOf(original).name + " found");
+            task = valueTask(values.decodeBinary(source, codec, policy), site, completion);
+            continue;
+          }
           if (callable.name === "str" && args.length === 1 && !keywords.length && requiresDisplay(args[0])) {
             count("builtin:str"); task = unaryTask("str", args[0], site, completion, depth); continue;
           }
