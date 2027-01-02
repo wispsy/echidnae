@@ -1898,6 +1898,34 @@
       "stage": "V1",
       "source": "values = {'a', 'b', 'c'}\nalias = values\nresult = []\nwhile alias:\n    result.append(alias.pop())\nprint(sorted(result), len(values))\ntry:\n    values.pop()\nexcept KeyError as error:\n    print(error.args[0])\nvalues.add('fresh')\nactive = iter(values)\nprint(values.pop(), len(alias))\ntry:\n    next(active)\nexcept RuntimeError as error:\n    print(str(error))\n",
       "stdout": "['a', 'b', 'c'] 0\npop from an empty set\nfresh 0\nSet changed size during iteration\n"
+    },
+    {
+      "id": "binary-hex-grouping-and-separators",
+      "stage": "V2",
+      "source": "for binary in (b'\\x01\\xaf\\x00\\xfe\\x7f', bytearray(b'abcde'), memoryview(b'abcde')[::-2]):\n    print(binary.hex(), binary.hex(':'), binary.hex(b'.', 2), binary.hex(bytes_per_sep=-2, sep='/'))\n    print(repr(binary.hex(sep=b'\\x00', bytes_per_sep=True)), binary.hex(':', 0), binary.hex(':', -2147483648))\n    print(binary.hex(bytes_per_sep=2))\n    for separator in (b'', b'..', '\u00e9', b'\\xff', bytearray(b'.'), [1], [], None, 1):\n        try:\n            binary.hex(separator, 0)\n        except (ValueError, TypeError) as error:\n            print(str(error))\n    try:\n        binary.hex('.', 2**31)\n    except OverflowError as error:\n        print(str(error))\n    try:\n        binary.hex(unknown='.')\n    except TypeError as error:\n        print(str(error))\n    try:\n        binary.hex('.', sep=':')\n    except TypeError as error:\n        print(str(error))\nprint(repr(memoryview(b'abc')[1:1:-2].hex('.')))\n",
+      "stdout": "01af00fe7f 01:af:00:fe:7f 01.af00.fe7f 01af/00fe/7f\n'01\\x00af\\x0000\\x00fe\\x007f' 01af00fe7f 01af00fe7f\n01af00fe7f\nsep must be length 1.\nsep must be length 1.\nsep must be ASCII.\nsep must be ASCII.\nsep must be str or bytes.\nsep must be str or bytes.\nsep must be length 1.\nobject of type 'NoneType' has no len()\nobject of type 'int' has no len()\nPython int too large to convert to C int\nhex() got an unexpected keyword argument 'unknown'\nargument for hex() given by name ('sep') and position (1)\n6162636465 61:62:63:64:65 61.6263.6465 6162/6364/65\n'61\\x0062\\x0063\\x0064\\x0065' 6162636465 6162636465\n6162636465\nsep must be length 1.\nsep must be length 1.\nsep must be ASCII.\nsep must be ASCII.\nsep must be str or bytes.\nsep must be str or bytes.\nsep must be length 1.\nobject of type 'NoneType' has no len()\nobject of type 'int' has no len()\nPython int too large to convert to C int\nhex() got an unexpected keyword argument 'unknown'\nargument for hex() given by name ('sep') and position (1)\n656361 65:63:61 65.6361 6563/61\n'65\\x0063\\x0061' 656361 656361\n656361\nsep must be length 1.\nsep must be length 1.\nsep must be ASCII.\nsep must be ASCII.\nsep must be str or bytes.\nsep must be str or bytes.\nsep must be length 1.\nobject of type 'NoneType' has no len()\nobject of type 'int' has no len()\nPython int too large to convert to C int\nhex() got an unexpected keyword argument 'unknown'\nargument for hex() given by name ('sep') and position (1)\n''\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-hex-owned-index-and-length",
+      "stage": "V2",
+      "source": "data = bytearray(b'abc')\nclass Group:\n    def __index__(self):\n        data.append(100)\n        print('index')\n        return -2\nclass Separator(str):\n    def __len__(self):\n        print('separator')\n        try:\n            data.clear()\n        except BufferError:\n            print('export held')\n        return 1\nclass BadSeparator(str):\n    def __len__(self):\n        raise RuntimeError('owned length')\nprint(bytearray.hex(data, Separator('-'), Group()))\ntry:\n    data.hex(BadSeparator('-'))\nexcept RuntimeError as error:\n    print(str(error))\ndata.clear()\nprint(len(data), bytes.hex(b'abc', b'.', -2))\nclass GroupFailure:\n    def __index__(self):\n        raise LookupError('owned index')\ntry:\n    data.hex(BadSeparator('-'), GroupFailure())\nexcept LookupError as error:\n    print(str(error))\n",
+      "stdout": "index\nseparator\nexport held\n6162-6364\nowned length\n0 6162.63\nowned index\n"
+    },
+    {
+      "id": "view-hex-live-contiguous-and-detached-strided",
+      "stage": "V3",
+      "source": "data = bytearray(b'abcd')\ncontiguous = memoryview(data)\nstrided = contiguous[::2]\nclass ContiguousSeparator(str):\n    def __len__(self):\n        data[0] = 88\n        try:\n            contiguous.release()\n        except BufferError as error:\n            print(str(error))\n        return 1\nprint(memoryview.hex(contiguous, ContiguousSeparator(':')))\nclass StridedSeparator(str):\n    def __len__(self):\n        data[0] = 89\n        strided.release()\n        return 1\nprint(strided.hex(StridedSeparator(':')), bytes(data))\ncontiguous.release()\nclass Group:\n    def __index__(self):\n        print('group on released receiver')\n        return 1\ntry:\n    contiguous.hex('.', Group())\nexcept ValueError as error:\n    print(str(error))\ndata.clear()\nprint(len(data))\n",
+      "stdout": "memoryview has 1 exported buffer\n58:62:63:64\n58:63 b'Ybcd'\ngroup on released receiver\noperation forbidden on released memoryview object\n0\n"
+    },
+    {
+      "id": "binary-hex-installed-report",
+      "stage": "V2",
+      "source": "owner = bytearray(b'abcde')\nview = memoryview(owner)[::-2]\nclass Group:\n    def __index__(self):\n        owner[0] = 88\n        return -2\nprint(view.hex(b':', Group()), owner.hex(':', 2))\nview.release()\nowner.append(255)\nprint(owner.hex())\ntry:\n    view.hex()\nexcept ValueError as error:\n    print(str(error))\n",
+      "stdout": "6563:58 58:6263:6465\n5862636465ff\noperation forbidden on released memoryview object\n"
     }
   ]
 }
