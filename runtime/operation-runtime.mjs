@@ -1266,6 +1266,38 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (reverse) parts.reverse();
     return values.list(parts);
   };
+  const textTranslate = (original, args, keywords, site, after) => {
+    if (keywords.length) python("TypeError", "str.translate() takes no keyword arguments");
+    if (args.length !== 1) python("TypeError", "str.translate() takes exactly one argument (" + args.length + " given)");
+    const text = classes.payload(original), points = text.points, table = args[0];
+    if (!points.length) return valueTask(original === text ? text : values.string([]), site, after);
+    if (table === null) python("TypeError", "'NoneType' object is not subscriptable");
+    const dictionary = values.isDict(table);
+    const callbackKey = dictionary && table.entries.some(entry => {
+      charge(1);
+      return values.needsOwnedHash(entry.key);
+    });
+    if (callbackKey || !dictionary && !values.isList(table) && !values.isTuple(table))
+      hard("UNSUPPORTED", "UnsupportedOperationError", "str.translate requires an exact dictionary, list or tuple with primitive lookup.");
+    const result = [];
+    for (const point of points) {
+      charge(1);
+      const item = dictionary ? table.entries[values.find(table, BigInt(point))]?.value : table.items[point];
+      if (item === undefined) {
+        values.appendTextRange(result, [point]);
+        continue;
+      }
+      const replacement = classes.payload(item);
+      if (replacement === null) continue;
+      if (values.isString(replacement)) values.appendTextRange(result, replacement.points);
+      else if (typeof replacement === "bigint" || typeof replacement === "boolean") {
+        if (replacement < 0n || replacement > 0x10ffffn)
+          python("ValueError", "character mapping must be in range(0x110000)");
+        values.appendTextRange(result, [Number(replacement)]);
+      } else python("TypeError", "character mapping must return integer, None or str");
+    }
+    return valueTask(values.string(result), site, after);
+  };
   const textTranslationDictionaryNext = (record, site) => {
     const {source, result, position, version, depth, after} = record;
     if (source.version !== version)
@@ -5962,6 +5994,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               }
               if (SEQUENCE_SEARCH_METHODS.has(nativeName) || nativeName === "startswith" || nativeName === "endswith") {
                 task = sliceMethodTask(nativeName, original, rest, keywords, site, completion, depth); continue;
+              }
+              if (nativeName === "translate") {
+                task = textTranslate(original, rest, keywords, site, completion); continue;
               }
               if (nativeName === "replace") {
                 if (rest.length < 2) python("TypeError", "replace() takes at least two positional arguments");

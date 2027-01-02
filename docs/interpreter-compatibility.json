@@ -116,6 +116,7 @@
         "tests/fixtures/interpreter/practical-containers.json:text-title-swapcase-installed-report",
         "tests/fixtures/interpreter/practical-containers.json:text-maketrans-strings-installed-report",
         "tests/fixtures/interpreter/practical-containers.json:text-maketrans-dictionary-installed-report",
+        "tests/fixtures/interpreter/practical-containers.json:text-translate-installed-report",
         "tests/fixtures/interpreter/value-families.json:bytes-utf8",
         "tests/fixtures/interpreter/repetition.json:text-codepoints"
       ]
