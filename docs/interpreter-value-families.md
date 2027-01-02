@@ -148,7 +148,21 @@ before an owned needle's index method. Searches honor directional overlaps,
 while `count` advances by each complete match. Empty needles match byte
 boundaries in the selected range. Missing index results raise `ValueError`.
 
-UTF-8, ASCII and Latin-1 use strict conversion with Python Unicode error classes.
+`replace(old, new, count=-1, /)` uses nonoverlapping matches and accepts
+contiguous owned binary buffers. It retains both operand exports while an
+owned count index runs. Fixed-size writes during that callback affect the
+replacement, and the exports are released on success or error. An empty old
+operand matches byte boundaries. Unchanged exact bytes retain identity.
+Bytearray produces independent storage.
+
+UTF-8, ASCII and Latin-1 default to strict conversion with Python Unicode
+error classes. Encoding and decoding also accept `ignore` and `replace`.
+Encoding omits or replaces each unencodable code point with the ASCII byte
+for `?`. The same policies apply to text input to bytes and bytearray.
+UTF-8
+recovery consumes the invalid prefix before the next byte or end of input.
+ASCII recovery consumes one invalid byte at a time. Replacement emits U+FFFD
+for each consumed span, and Latin-1 has no invalid byte sequences.
 Lone surrogates must raise UnicodeEncodeError; a host encoder must not silently
 replace them. Malformed UTF-8 raises UnicodeDecodeError. Codec names are normalized
 for the finite adopted aliases; unknown encodings raise LookupError and recognized

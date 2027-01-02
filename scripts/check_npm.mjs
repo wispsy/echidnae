@@ -206,12 +206,17 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
     "binary-case-installed-report",
     "binary-padding-installed-report",
     "binary-lines-installed-report",
-    "binary-search-installed-report"].map(id => {
+    "binary-search-installed-report",
+    "binary-replace-installed-report",
+    "binary-decode-policy-installed-report",
+    "binary-encode-policy-installed-report"].map(id => {
     const fixture = valueCorpus.cases.find(item => item.id === id);
     assert.ok(fixture, "Installed value-family fixture is missing: " + id);
     return fixture;
   });
   const containersCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/practical-containers.json"), "utf8"));
+  const textCases = containersCorpus.cases.filter(({id}) => id.startsWith("text-") && id.endsWith("-installed-report"));
+  assert.ok(textCases.length, "Installed text fixtures are missing");
   const nativeViewCase = containersCorpus.cases.find(item => item.id === "dict-view-large-live-native");
   assert.ok(nativeViewCase, "Installed native view fixture is missing");
   const layoutPath = process.argv[2];
@@ -320,7 +325,7 @@ for (const languageProfile of ['core-source/1', 'classes-source/1']) {
   assert.equal(nativeViews.stdout, ${JSON.stringify(nativeViewCase.stdout)});
   for (const key of ['bytes', 'objects', 'roots', 'frames', 'external']) assert.equal(nativeViews.closed[key], 0, key);
 }
-for (const {id, source, stdout, error_type, error_frames, expected_notes, profiles = ['classes-source/1']} of ${JSON.stringify([frameCase, ...patternCases, ...formattingCases, ...syntaxCases, ...constructedTracebacks, ...asyncIteration, ...delegatedThrows, ...exceptionGroups])}) {
+for (const {id, source, stdout, error_type, error_frames, expected_notes, profiles = ['classes-source/1']} of ${JSON.stringify([frameCase, ...textCases, ...patternCases, ...formattingCases, ...syntaxCases, ...constructedTracebacks, ...asyncIteration, ...delegatedThrows, ...exceptionGroups])}) {
   for (const languageProfile of profiles) {
     const observation = await runSourceRequest({
       modules: [{name:'app', package:false, imports:[], notice:'Installed source fixture', source}],
