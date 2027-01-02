@@ -1990,6 +1990,34 @@
       "stage": "V2",
       "source": "owner = bytearray.fromhex('61 62 63 61')\nview = memoryview(owner)\ntable = bytearray.maketrans(view[:3], b'xyz')\nfirst = owner.translate(table, view[1:2])\nprint(first.hex(':'), bytes(view))\nsecond = first.translate(None, delete=b'x')\nprint(second.hex(), owner.hex())\nview.release()\nowner.clear()\nprint(len(table), len(owner))\n",
       "stdout": "78:7a:78 b'abca'\n7a 61626361\n256 0\n"
+    },
+    {
+      "id": "binary-join-native-and-errors",
+      "stage": "V2",
+      "source": "single = bytes([1, 2, 3])\nview = memoryview(b'!abc?')[1:-1]\nfor separator in (b'+', bytearray(b'+')):\n    print(separator.join([]), separator.join((single,)) is single)\n    print(separator.join((view, bytearray(b'd'), b'e')), separator.join(iter((b'a', b'b'))))\n    for invalid in (0, b'abc', ['a'], [view, view[::2]], [b'a', memoryview(b'x')[0:0:2]]):\n        try:\n            separator.join(invalid)\n        except TypeError as error:\n            print(str(error))\n    try:\n        separator.join()\n    except TypeError as error:\n        print(str(error))\n    try:\n        separator.join(iterable=[])\n    except TypeError as error:\n        print(str(error))\nview.release()\ntry:\n    b''.join([view])\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "b'' True\nb'abc+d+e' b'a+b'\ncan only join an iterable\nsequence item 0: expected a bytes-like object, int found\nsequence item 0: expected a bytes-like object, str found\nsequence item 1: expected a bytes-like object, memoryview found\nsequence item 1: expected a bytes-like object, memoryview found\nbytes.join() takes exactly one argument (0 given)\nbytes.join() takes no keyword arguments\nbytearray(b'') False\nbytearray(b'abc+d+e') bytearray(b'a+b')\ncan only join an iterable\nsequence item 0: expected a bytes-like object, int found\nsequence item 0: expected a bytes-like object, str found\nsequence item 1: expected a bytes-like object, memoryview found\nsequence item 1: expected a bytes-like object, memoryview found\nbytearray.join() takes exactly one argument (0 given)\nbytearray.join() takes no keyword arguments\nsequence item 0: expected a bytes-like object, memoryview found\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-join-iterator-acquisition-and-hints",
+      "stage": "V2",
+      "source": "events = []\nclass Source:\n    def __init__(self):\n        self.count = 0\n    def __iter__(self):\n        events.append('iter')\n        return self\n    def __length_hint__(self):\n        events.append('hint')\n        return 1\n    def __next__(self):\n        self.count += 1\n        events.append(self.count)\n        if self.count == 3:\n            raise StopIteration\n        return self.count\nsep = bytearray(b'.')\ntry:\n    sep.join(Source())\nexcept TypeError as error:\n    print(str(error), events)\nclass BadIterator:\n    def __iter__(self):\n        raise TypeError('owned iterator failure')\ntry:\n    sep.join(BadIterator())\nexcept TypeError as error:\n    print(str(error))\nclass BadHint(Source):\n    def __length_hint__(self):\n        raise LookupError('owned hint failure')\ntry:\n    sep.join(BadHint())\nexcept LookupError as error:\n    print(str(error))\nsep.append(33)\nprint(sep)\n",
+      "stdout": "sequence item 0: expected a bytes-like object, int found ['iter', 'iter', 'hint', 1, 2, 3]\ncan only join an iterable\nowned hint failure\nbytearray(b'.!')\n"
+    },
+    {
+      "id": "binary-join-derived-separator-and-items",
+      "stage": "V2",
+      "source": "class Fixed(bytes):\n    pass\nclass Mutable(bytearray):\n    pass\nitem = Fixed(b'a')\nfirst = bytes.join(Fixed(b'.'), [item])\nsecond = bytearray.join(Mutable(b'.'), (item, bytearray(b'b')))\nprint(type(first).__name__, first is item, first, type(second).__name__, second)\nclass Source(list):\n    def __iter__(self):\n        print('derived iterator')\n        return iter([b'x', b'y'])\nprint(b':'.join(Source([987])))\n",
+      "stdout": "bytes False b'a' bytearray bytearray(b'a.b')\nderived iterator\nb'x:y'\n"
+    },
+    {
+      "id": "binary-join-installed-report",
+      "stage": "V2",
+      "source": "separator = bytearray(b':')\nowner = bytearray.fromhex('61 62 63')\nview = memoryview(owner)[1:]\ndef chunks():\n    try:\n        separator.append(33)\n    except BufferError as error:\n        print(str(error))\n    separator[0] = 45\n    yield view\n    yield b'd'\nreport = separator.join(chunks())\nprint(report, separator, bytes(view))\nview.release()\nseparator.clear()\nprint(report.hex(), len(separator))\n",
+      "stdout": "Existing exports of data: object cannot be re-sized\nbytearray(b'bc-d') bytearray(b'-') b'bc'\n62632d64 0\n"
     }
   ]
 }
