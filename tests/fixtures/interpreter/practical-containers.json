@@ -65,7 +65,9 @@
     "LA-768",
     "LA-769",
     "LA-770",
-    "LA-771"
+    "LA-771",
+    "LA-772",
+    "LA-773"
   ],
   "cases": [
     {
@@ -3351,6 +3353,38 @@
       "stage": "LA-771",
       "source": "class Text(str):\n    pass\nvalue=Text('\\U0001f600a\\U0001f600')\nmapping=value.maketrans(value,Text('XYZ'),Text('a\\u03a9'))\nprint(list(mapping.items()), type(mapping).__name__)\ntry:\n    Text('').maketrans(x='a',y='b')\nexcept TypeError as error:\n    print(str(error))\n",
       "stdout": "[(128512, 90), (97, None), (937, None)] dict\nstr.maketrans() takes no keyword arguments\n"
+    },
+    {
+      "id": "text-maketrans-dictionary-shape-and-key-errors",
+      "stage": "LA-772",
+      "source": "value=[]\nsource={'a':value,97:'overridden','\\U0001f600':value,False:None,-4:7,2**80:5}\nconverted=str.maketrans(source)\nprint(list(converted), list(converted.values()))\nprint(source is converted, converted[128512] is value, list(converted)[2] is False)\nprint(str.maketrans({}))\nfor bad in ({'ab':None},{'':1},{None:2},{1.5:5}):\n    try:\n        str.maketrans(bad)\n    except (TypeError,ValueError) as error:\n        print(str(error))\n",
+      "stdout": "[97, 128512, False, -4, 1208925819614629174706176] ['overridden', [], None, 7, 5]\nFalse True True\n{}\nstring keys in translatetable must be of length 1\nstring keys in translatetable must be of length 1\nkeys in translate table mustbe strings or integers\nkeys in translate table mustbe strings or integers\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-maketrans-dictionary-installed-report",
+      "stage": "LA-772",
+      "source": "class Key(int):\n    def __hash__(self):\n        print('hash',int(self))\n        return int(self)\nclass Text(str):\n    pass\nclass Table(dict):\n    pass\nkey=Key(91)\nsaved=[]\noriginal={key:saved, Text('\\u03a9'):'set'}\ntable=str.maketrans(original)\nprint(list(table)[0] is key, list(table.values())[0] is saved, table[937])\ntry:\n    str.maketrans(Table({'a':5}))\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "hash 91\nhash 91\nTrue True set\nif you give only one argument to maketrans it must be a dict\n"
+    },
+    {
+      "id": "text-translate-native-tables-and-errors",
+      "stage": "LA-773",
+      "source": "table = str.maketrans('a\\U0001f600', '\\u03a9\\u03b1', '!')\nprint('a\\U0001f600! z'.translate(table))\nprint('abc'.translate({97:'\\U0001f600\\u00e9',98:None,99:False}).encode().hex())\nprint('\\x00\\x01\\x02\\x03'.translate(['A',None,0x3a9]).encode().hex())\nprint('\\x01\\x02\\x00'.translate(('ab',None,0x1f600)))\nprint(''.translate(None))\nfor table in ({97:-1},{97:2**80},{97:[]},None):\n    try:\n        'a'.translate(table)\n    except (TypeError,ValueError) as error:\n        print(str(error))\n",
+      "stdout": "\u03a9\u03b1 z\nf09f9880c3a900\n41cea903\n\ud83d\ude00ab\n\ncharacter mapping must be in range(0x110000)\ncharacter mapping must be in range(0x110000)\ncharacter mapping must return integer, None or str\n'NoneType' object is not subscriptable\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-translate-installed-report",
+      "stage": "LA-773",
+      "source": "class Text(str):\n    pass\nclass Point(int):\n    pass\nvalue = Text('x\\U0001f600y\\u03a9')\ntable = str.maketrans({'x':Text('xyz'),0x1f600:None,'y':Point(0xe9)})\nresult = str.translate(value,table)\nprint(result,type(result).__name__)\nprint(table[121] is not None, value.translate({}) == value, value.translate({}) is value)\n",
+      "stdout": "xyz\u00e9\u03a9 str\nTrue True False\n"
     }
   ]
 }
