@@ -62,7 +62,8 @@
     "LA-765",
     "LA-766",
     "LA-767",
-    "LA-768"
+    "LA-768",
+    "LA-769"
   ],
   "cases": [
     {
@@ -3300,6 +3301,22 @@
       "stage": "LA-768",
       "source": "class Text(str):\n    pass\nvalue=Text('Stra\\xdfe \\ufb03 \\u0130 \\u03c2')\nprint(str.upper(value), type(value.upper()).__name__)\nprint(value.casefold().encode().hex())\ntry:\n    value.casefold(1)\nexcept TypeError as error:\n    print(str(error))\n",
       "stdout": "STRASSE FFI \u0130 \u03a3 str\n73747261737365206666692069cc8720cf83\nstr.casefold() takes no arguments (1 given)\n"
+    },
+    {
+      "id": "text-lowercase-final-sigma-and-ignorable-context",
+      "stage": "LA-769",
+      "source": "for value in ('ASCII','', '\\u0130', '\\u01c5', '\\u03a3', '\\u0391\\u03a3', '\\u0391\\u03a3\\u0391',\n              '\\u0391\\u03a3\\u0301', '\\u0391\\u03a3\\u0301\\u0391', '\\u0391\\u0345\\u03a3',\n              '\\u0391\\u03a3\\u0345', '\\u0391\\u03a3\\u0345\\u0391', '\\u0391.\\u03a3',\n              '\\u0391\\u03a3.\\u0391', '\\u0391-\\u03a3', '\\u03a3\\u03a3\\u03a3',\n              '\\U00010400\\u03a3', '\\ud800\\u03a3'):\n    print(repr(value.lower()))\n",
+      "stdout": "'ascii'\n''\n'i\u0307'\n'\u01c6'\n'\u03c3'\n'\u03b1\u03c2'\n'\u03b1\u03c3\u03b1'\n'\u03b1\u03c2\u0301'\n'\u03b1\u03c3\u0301\u03b1'\n'\u03b1\u0345\u03c2'\n'\u03b1\u03c2\u0345'\n'\u03b1\u03c3\u0345\u03b1'\n'\u03b1.\u03c2'\n'\u03b1\u03c3.\u03b1'\n'\u03b1-\u03c3'\n'\u03c3\u03c3\u03c2'\n'\ud801\udc28\u03c2'\n'\\ud800\u03c3'\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-lowercase-installed-report",
+      "stage": "LA-769",
+      "source": "class Text(str):\n    pass\nvalue=Text('\\u0391\\u03a3\\u0301 \\u0130 a\\u0345\\u03a3')\nprint(str.lower(value).encode().hex(), type(value.lower()).__name__)\ntry:\n    value.lower(flag=True)\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "ceb1cf82cc812069cc872061cd85cf82 str\nstr.lower() takes no keyword arguments\n"
     }
   ]
 }

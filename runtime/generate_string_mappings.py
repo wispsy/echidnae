@@ -5,7 +5,9 @@ import platform
 import sys
 import unicodedata
 
-METHODS = ("upper", "casefold")
+from generate_identifiers import ranges
+
+METHODS = ("upper", "casefold", "lower")
 
 
 def mapping_entries(method):
@@ -15,6 +17,13 @@ def mapping_entries(method):
         mapped = transform(original)
         if mapped != original:
             yield "[" + ", ".join(hex(value) for value in (point, *map(ord, mapped))) + "]"
+
+
+def case_ignorable(character):
+    # A final-sigma lookup skips an ignorable character and sees the trailing
+    # cased or uncased character. A non-ignorable character fixes the result.
+    before = "AΣ" + character
+    return (before + "A").lower()[1] != (before + " ").lower()[1]
 
 
 def generated():
@@ -32,8 +41,24 @@ def generated():
         for offset in range(0, len(entries), 6):
             lines.append("    " + ", ".join(entries[offset:offset + 6]) + ",")
         lines.append("  ],")
+    lines.append("});")
+    lines.append("const CASE_IGNORABLE = Object.freeze([")
+    intervals = ranges(case_ignorable)
+    for offset in range(0, len(intervals), 16):
+        lines.append("  " + ", ".join(hex(point) for point in intervals[offset:offset + 16]) + ",")
     return "\n".join(lines) + """
-});
+]);
+export function unicodeCaseIgnorable(point, charge) {
+  let low = 0, high = CASE_IGNORABLE.length / 2;
+  while (low < high) {
+    charge(1);
+    const middle = Math.floor((low + high) / 2), index = 2 * middle;
+    if (point < CASE_IGNORABLE[index]) high = middle;
+    else if (point > CASE_IGNORABLE[index + 1]) low = middle + 1;
+    else return true;
+  }
+  return false;
+}
 export function unicodeCaseMapping(point, name, charge) {
   const entries = CASE_MAPPINGS[name];
   let low = 0, high = entries.length;

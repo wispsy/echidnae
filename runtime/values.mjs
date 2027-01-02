@@ -1,6 +1,6 @@
 // Independent Python values. Native Number is used only inside explicit floats.
 import {GeneratorValue, CoroutineValue, CoroutineIteratorValue, AnextAwaitableValue, AsyncGeneratorValue, AsyncGeneratorAwaitableValue, SuspendedFunctionValue, FrameValue, FrameLocalsValue, generatorRoots, Cell, Environment, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, ClassValue, HierarchyTransaction, ListSortStorage, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, IntegerIdentityRecord, TracebackValue} from "./function-objects.mjs";
-import {unicodeCaseMapping} from "./string-mappings.mjs";
+import {unicodeCaseIgnorable, unicodeCaseMapping} from "./string-mappings.mjs";
 import {isPrintable} from "./string-printability.mjs";
 import {STRING_PROPERTY_MASKS, unicodeStringFlags} from "./string-properties.mjs";
 import {isIdentifierStart, isIdentifierContinue} from "./source-identifiers.mjs";
@@ -10,7 +10,7 @@ export const VALUE_LIMITS = Object.freeze({digits: 4096, text: 65536, items: 102
 export const REAL_FORMAT_PRESENTATIONS = "eEfFgG%";
 const FORMAT_ALIGNMENTS = new Map([[60, "left"], [62, "right"], [94, "center"], [61, "sign"]]);
 const FORMAT_GROUPINGS = new Map([[44, ","], [95, "_"]]);
-export const TEXT_CASE_MAPPING_METHODS = new Set(["upper", "casefold"]);
+export const TEXT_CASE_MAPPING_METHODS = new Set(["upper", "casefold", "lower"]);
 export const TEXT_PREDICATE_METHODS = new Set(["isascii", "isspace", "isprintable", "isidentifier", ...Object.keys(STRING_PROPERTY_MASKS)]);
 const TEXT_CASE_PREDICATES = new Set(["islower", "isupper", "istitle"]);
 const TEXT_CASED_MASK = STRING_PROPERTY_MASKS.islower | STRING_PROPERTY_MASKS.isupper | STRING_PROPERTY_MASKS.istitle;
@@ -757,18 +757,36 @@ export class ValueRuntime {
     }
   }
   textCaseMapping(value, name, exact) {
-    if (exact && value.points.length === 0) return value;
+    const points = value.points, lower = name === "lower";
+    if (exact && points.length === 0) return value;
+    if (lower) {
+      this.charge(points.length);
+      if (points.every(point => point < 128)) return this.string(points.map(lowerByte));
+    }
     const result = [], charge = amount => this.charge(amount);
-    for (const point of value.points) {
-      const mapped = unicodeCaseMapping(point, name, charge);
+    let precededByCased = false;
+    for (let index = 0; index < points.length; index++) {
+      const point = points[index];
+      const finalSigma = lower && point === 0x3a3 && precededByCased && !this.followingCased(points, index + 1, charge);
+      const mapped = finalSigma ? [0x3c2] : unicodeCaseMapping(point, name, charge);
       if (mapped) this.appendTextRange(result, mapped);
       else {
         this.limit(result.length < VALUE_LIMITS.text, "String length budget exceeded.");
         this.charge(1);
         result.push(point);
       }
+      if (lower && !unicodeCaseIgnorable(point, charge))
+        precededByCased = (unicodeStringFlags(point, charge) & TEXT_CASED_MASK) !== 0;
     }
     return this.string(result);
+  }
+  followingCased(points, start, charge) {
+    for (let index = start; index < points.length; index++) {
+      const point = points[index];
+      if (!unicodeCaseIgnorable(point, charge))
+        return (unicodeStringFlags(point, charge) & TEXT_CASED_MASK) !== 0;
+    }
+    return false;
   }
   textPredicate(value, name) {
     const points = value.points;

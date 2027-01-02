@@ -1052,12 +1052,6 @@
       "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Exception group partitioning requires native list or tuple note sequences.\");",
       "owner": "#124",
       "boundary": "Partitioning clones exact list or tuple notes. Other note sequences retain separate conversion and ownership scope."
-    },
-    {
-      "path": "runtime/operation-runtime.mjs",
-      "site": "if (receiver.points.some(point => point > 127)) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Non-ASCII str.lower requires a separate text stage.\");",
-      "owner": "#116",
-      "boundary": "Table rendering uses ASCII boolean text case conversion."
     }
   ],
   "native_tables": {
