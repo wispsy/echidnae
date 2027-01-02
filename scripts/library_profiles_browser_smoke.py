@@ -162,10 +162,11 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, math_real=False, 
         program, expected = case['source'], case['stdout']
         assert subprocess.check_output([sys.executable, '-I', '-X', 'utf8', '-c', program],
                                        text=True, encoding='utf-8', timeout=5) == expected
-        if json_basic:
-            hooks = next(case for case in corpus['cases'] if case['id'] == 'installed-json-decoder-hooks')
-            source = (ROOT / 'examples' / hooks['example']).read_text(encoding='utf-8')
-            offline_examples[hooks['id']] = (source, hooks['stdout'])
+        if math_real or json_basic:
+            example_id = 'installed-math-real-screening' if math_real else 'installed-json-decoder-hooks'
+            example = next(case for case in corpus['cases'] if case['id'] == example_id)
+            source = (ROOT / 'examples' / example['example']).read_text(encoding='utf-8')
+            offline_examples[example_id] = (source, example['stdout'])
     elif pattern_abcs:
         assert sys.version_info[:3] == (3, 14, 7)
         corpus = json.loads((ROOT / 'tests/fixtures/interpreter/pattern-abcs.json').read_bytes())

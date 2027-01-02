@@ -182,10 +182,10 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
   });
   const mathCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/math-real.json"), "utf8"));
   const mathCases = ["sqrt-finite-and-negative-zero", "floor-ceil-finite-and-exact-integers",
-    "installed-math-real-report", "sqrt-negative-input", "ceil-nan"].map(id => {
+    "installed-math-real-report", "installed-math-real-screening", "sqrt-negative-input", "ceil-nan"].map(id => {
     const fixture = mathCorpus.cases.find(item => item.id === id);
     assert.ok(fixture, "Installed math fixture is missing: " + id);
-    return fixture;
+    return fixture.example ? {...fixture, source: readFileSync(resolve(root, "examples", fixture.example), "utf8")} : fixture;
   });
   const jsonCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/json-basic.json"), "utf8"));
   const jsonCases = ["installed-json-basic-report", "installed-json-decoder-hooks", "loads-trailing-comma-array"].map(id => {

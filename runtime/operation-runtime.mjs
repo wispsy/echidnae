@@ -62,10 +62,14 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (Number.isNaN(real)) python("ValueError", "cannot convert float NaN to integer");
     if (!Number.isFinite(real)) python("OverflowError", "cannot convert float infinity to integer");
     charge(1075);
-    return valueTask(values.int(BigInt(name === "floor" ? Math.floor(real) : Math.ceil(real))), site, after);
+    const rounded = name === "floor" ? Math.floor(real) : name === "ceil" ? Math.ceil(real) : Math.trunc(real);
+    return valueTask(values.int(BigInt(rounded)), site, after);
   };
   const mathRealResult = (name, real, site, after) => {
     if (name === "isfinite") return valueTask(Number.isFinite(real), site, after);
+    if (name === "isinf") return valueTask(real === Infinity || real === -Infinity, site, after);
+    if (name === "isnan") return valueTask(Number.isNaN(real), site, after);
+    if (name === "fabs") return valueTask(values.float(Math.abs(real)), site, after);
     if (name === "floor" || name === "ceil") return mathRoundResult(name, real, site, after);
     if (real < 0) python("ValueError", "expected a nonnegative input, got " + reprReal(real, charge));
     return valueTask(values.float(Math.sqrt(real)), site, after);
@@ -94,6 +98,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       charge(1);
       const plan = classes.special(receiver, "__" + name + "__");
       if (plan) return mathSlot(plan, site, after, depth);
+    }
+    if (name === "trunc") {
+      if (values.isFloat(receiver)) return mathRoundResult(name, values.number(receiver), site, after);
+      python("TypeError", "type " + classes.typeOf(receiver).name + " doesn't define __trunc__ method");
     }
     return mathRealCall(name, receiver, site, after, depth);
   };
@@ -5884,22 +5892,22 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           if (nativeOwner === "memoryview" && ["__enter__", "__exit__"].includes(nativeName)) {
             task = viewContext(nativeName, args[0], args.slice(1), keywords, site, completion); continue;
           }
-          if (nativeOwner === "math" && ["sqrt", "isfinite", "floor", "ceil"].includes(nativeName)) {
+          if (nativeOwner === "math" && ["sqrt", "isfinite", "isinf", "isnan", "fabs", "floor", "ceil", "trunc"].includes(nativeName)) {
             const label = callable.name + "() ";
             if (keywords.length) python("TypeError", label + "takes no keyword arguments");
             if (args.length !== 1) python("TypeError", label + "takes exactly one argument (" + args.length + " given)");
-            task = nativeName === "floor" || nativeName === "ceil" ?
+            task = ["floor", "ceil", "trunc"].includes(nativeName) ?
               mathRoundCall(nativeName, args[0], site, completion, depth) :
               mathRealCall(nativeName, args[0], site, completion, depth);
             continue;
           }
-          if (["int", "float"].includes(nativeOwner) && ["__floor__", "__ceil__"].includes(nativeName)) {
+          if (["int", "float"].includes(nativeOwner) && ["__floor__", "__ceil__", "__trunc__"].includes(nativeName)) {
             const label = callable.name + "() ";
             if (keywords.length) python("TypeError", label + "takes no keyword arguments");
             if (args.length !== 1) python("TypeError", label + "takes no arguments (" + (args.length - 1) + " given)");
             const payload = classes.payload(args[0]);
             task = nativeOwner === "int" ? valueTask(typeof payload === "boolean" ? values.int(BigInt(payload)) : payload, site, completion) :
-              mathRoundResult(nativeName === "__floor__" ? "floor" : "ceil", values.number(payload), site, completion);
+              mathRoundResult(nativeName.slice(2, -2), values.number(payload), site, completion);
             continue;
           }
           if (Object.hasOwn(ASYNC_FUNCTION_METHODS, nativeOwner) && ASYNC_FUNCTION_METHODS[nativeOwner].includes(nativeName)) {

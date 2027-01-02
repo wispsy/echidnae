@@ -137,7 +137,7 @@ export const LIBRARY_CATALOG = {
     ]
   },
   "math-real/1": {
-    "fingerprint": "f174822cfa3fb446f3c7342d4e85bbf4812543000b10e81f3185ec314283d9e0",
+    "fingerprint": "7b04a5f6b03374ed9c9acf279ad44371d31b3e700391ce15fdfd24cae9c78e7f",
     "id": "math-real/1",
     "modules": [
       {
@@ -151,8 +151,8 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/math-real.py",
-          "sha256": "6c29aff8a850938f8e9bffc4af7661e9090931371e4bfe01a5749ec7364f25fd",
-          "size_bytes": 204
+          "sha256": "84c8efa40488a986f3ea1e39f30b7b8d520c32e1ff2fef96482c116227926d85",
+          "size_bytes": 317
         }
       }
     ]
