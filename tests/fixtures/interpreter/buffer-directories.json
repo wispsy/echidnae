@@ -617,12 +617,10 @@
       "stdout": "57 44 78 91 55\n"
     },
     {
-      "id": "unread-bytes-hex",
-      "source": "b\"abc\".hex()\n",
-      "stage": "Future",
-      "stdout": "",
-      "owner": "#117",
-      "boundary": "Unadopted binary/buffer library APIs."
+      "id": "bytes-hex-invocation",
+      "source": "print(b\"abc\".hex())\n",
+      "stage": "O60",
+      "stdout": "616263\n"
     },
     {
       "id": "unread-view-cast",
