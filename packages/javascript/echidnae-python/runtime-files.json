@@ -69,6 +69,7 @@
   "source-request.mjs",
   "source-tokens.mjs",
   "string-printability.mjs",
+  "string-properties.mjs",
   "text-formatting.mjs",
   "values.mjs",
   "vm.mjs"
