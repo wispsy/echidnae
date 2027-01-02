@@ -25,9 +25,13 @@ Profile selection never credits omitted cases.
 Range arithmetic uses arbitrary integers within the existing digit budget.
 Huge logical ranges do not allocate their elements. `len` raises OverflowError
 above the adopted signed-64-bit maximum while truth, indexing and bounded slices
-can still succeed. Range methods, hashing, repr and broader reflection remain
-explicitly outside this slice. Non-integral membership uses the existing owned
-iteration/equality path when required, rather than rounding a Python value.
+can still succeed. Equivalent ranges work as mapping keys. In both source
+profiles, `count(value, /)` and `index(value, /)` find exact integer and bool
+values arithmetically. Other values use a bounded equality scan. A user
+comparison and its truth test can run Python code in the classes profile.
+The [departure example](../examples/interpreter_range_search.py) locates a
+repeating departure without materializing a timetable. Range representation
+and serialization remain separate qualifications.
 
 Constructed lists/tuples keep the existing 1024-item limit and retain every
 partial result while callbacks are paused. Range/consumer work polls cancellation

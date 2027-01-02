@@ -156,9 +156,14 @@ operand matches byte boundaries. Unchanged exact bytes retain identity.
 Bytearray produces independent storage.
 
 UTF-8, ASCII and Latin-1 default to strict conversion with Python Unicode
-error classes. Encoding and decoding also accept `ignore` and `replace`.
-Encoding omits or replaces each unencodable code point with the ASCII byte
-for `?`. The same policies apply to text input to bytes and bytearray.
+error classes. Encoding and decoding also accept `ignore`, `replace` and
+`backslashreplace`. Encoding accepts `xmlcharrefreplace` for decimal
+references. The same policies apply to text input to bytes and bytearray.
+The [codec logging example](../examples/interpreter_codec_escapes.py)
+shows reversible escape sequences for malformed bytes and visible
+diagnostics for unrepresentable Unicode scalars. Backslash decoding emits
+one `\xNN` per byte of the invalid span. XML references apply to encoding
+errors. An invalid byte with the XML handler raises TypeError.
 UTF-8
 recovery consumes the invalid prefix before the next byte or end of input.
 ASCII recovery consumes one invalid byte at a time. Replacement emits U+FFFD
@@ -167,6 +172,13 @@ Lone surrogates must raise UnicodeEncodeError; a host encoder must not silently
 replace them. Malformed UTF-8 raises UnicodeDecodeError. Codec names are normalized
 for the finite adopted aliases; unknown encodings raise LookupError and recognized
 unadopted policies/codecs refuse explicitly.
+
+The [packet-header example](../examples/interpreter_decode_buffer.py) uses
+`str(object, encoding, errors)` with bytes, bytearrays and contiguous logical
+byte views. This form takes an explicit encoding or errors option and uses
+the same bounded decoder as `bytes.decode()`. Released and noncontiguous
+views fail. Without encoding or errors, `str(object=...)` retains ordinary
+display dispatch. Custom buffer providers and wider codecs remain separate.
 
 Binary values contain at most 65,536 bytes; sets retain the 1024-element container
 limit. Work, logical allocation, recursion and cancellation budgets apply before

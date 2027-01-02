@@ -1236,15 +1236,17 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   };
   const sequenceScan = (record, site) => {
     const receiver = classes.payload(record.receiver);
-    while (record.position < receiver.items.length && BigInt(record.position) < record.stop) {
+    const range = values.isRange(receiver);
+    while (BigInt(record.position) < record.stop && (range || record.position < receiver.items.length)) {
       charge(1);
-      const candidate = receiver.items[record.position];
+      const candidate = range ? values.index(receiver, BigInt(record.position)) : receiver.items[record.position];
       if (candidate !== record.key) return compareTask("equal", candidate, record.key, site,
         continuation("sequence-scan-equal", {...record, candidate}), record.depth);
       if (record.name !== "count") return sequenceScanMatch(record, site);
       record = {...record, position: record.position + 1, count: record.count + 1};
     }
-    if (record.name === "index") python("ValueError", "Sequence index value not found");
+    if (record.name === "index")
+      python("ValueError", range ? "sequence.index(x): x not in sequence" : "Sequence index value not found");
     if (record.name === "remove") python("ValueError", "list.remove(x): x not in list");
     return valueTask(values.int(BigInt(record.count)), site, record.after);
   };
@@ -5988,6 +5990,21 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           if (CONTAINER_METHODS[containerOwner]?.includes(nativeName)) {
             const original = callable instanceof ValueMethod ? callable.receiver : args[0];
             const receiver = classes.payload(original), rest = callable instanceof ValueMethod ? args : args.slice(1);
+            if (containerOwner === "range") {
+              const label = "range." + nativeName + "() ";
+              if (keywords.length) python("TypeError", label + "takes no keyword arguments");
+              if (rest.length !== 1) python("TypeError", label + "takes exactly one argument (" + rest.length + " given)");
+              const key = rest[0];
+              if (typeof key === "bigint" || typeof key === "boolean") {
+                const index = values.rangeSearchIndex(receiver, key);
+                if (index < 0n && nativeName === "index") python("ValueError", "range.index(x): x not in range");
+                task = valueTask(values.int(nativeName === "index" ? index : index < 0n ? 0n : 1n), site, completion);
+              } else {
+                task = sequenceScan({receiver, key, name: nativeName, position: 0, stop: receiver.length,
+                  count: 0, candidate: null, depth, after: completion}, site);
+              }
+              continue;
+            }
             if (containerOwner === "bytearray") {
               const label = "bytearray." + nativeName + "() ";
               if (keywords.length) python("TypeError", label + "takes no keyword arguments");
@@ -7668,6 +7685,34 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             task = plan.kind === "value" ? callTask(plan.value, [originalSpec], [], [], site, finish, depth) :
               callTask(plan.callable, plan.args, [], [], site,
                 continuation("invoke", {args: [originalSpec], keywords: [], keywordValues: [], after: finish, depth}), depth);
+            continue;
+          }
+          if (callable.name === "str" && (args.length > 1 || keywords.length)) {
+            const [original, encoding, errors] = bindClinicOptions("str", ["object", "encoding", "errors"], args, keywords, keywordValues);
+            if (encoding === undefined && errors === undefined) {
+              task = callTask(callable, original === undefined ? [] : [original], [], [], site, completion, depth);
+              continue;
+            }
+            const codec = classes.payload(encoding), policy = classes.payload(errors);
+            for (const [name, original, value] of [["encoding", encoding, codec], ["errors", errors, policy]]) {
+              if (value === undefined) continue;
+              if (!values.isString(value)) {
+                const type = keywords.length && value === null ? "None" : classes.typeOf(original).name;
+                python("TypeError", "str() argument '" + name + "' must be str, not " + type);
+              }
+              charge(value.points.length);
+              if (value.points.includes(0)) python("ValueError", "embedded null character");
+            }
+            if (original === undefined) { task = valueTask(values.string([]), site, completion); continue; }
+            let source = classes.payload(original);
+            if (values.isString(source)) python("TypeError", "decoding str is not supported");
+            if (values.isView(source) && values.supportsContiguousExport(source)) {
+              source = values.binaryValue(values.viewItems(source));
+              state.temporaries.push(source);
+            }
+            if (!values.isBinary(source))
+              python("TypeError", "decoding to str: need a bytes-like object, " + classes.typeOf(original).name + " found");
+            task = valueTask(values.decodeBinary(source, codec, policy), site, completion);
             continue;
           }
           if (callable.name === "str" && args.length === 1 && !keywords.length && requiresDisplay(args[0])) {
