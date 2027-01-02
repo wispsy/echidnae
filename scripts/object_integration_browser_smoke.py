@@ -101,7 +101,7 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                         'bytearray-repr-', 'bytearray-display-', 'bytearray-resize-',
                                         'bytearray-insert-remove-', 'bytearray-copy-', 'bytearray-extend-',
                                         'bytearray-slice-', 'bytearray-delete-', 'bytearray-inplace-', 'view-slice-write-',
-                                        'view-context-', 'binary-hex-', 'view-hex-')
+                                        'view-context-', 'binary-hex-', 'view-hex-', 'binary-fromhex-')
                         if set_mutations:
                             prefixes = ('set-update-', 'set-union-', 'set-isdisjoint-', 'set-containment-',
                                         'set-intersection-', 'set-difference-', 'set-symmetric-difference-', 'set-pop-')
@@ -306,6 +306,13 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                 f"        print('{marker}')\n        while True: pass\n        return -2",
                             )
                             stop_restart(hex_output, busy, marker, '', 'binary-hex-offline-stop-restart')
+                            fromhex = next(case for case in selected_cases if case['id'] == 'binary-fromhex-installed-report')
+                            marker = 'binary fromhex with a derived constructor active'
+                            busy = fromhex['source'].replace(
+                                '        super().__init__(decoded)',
+                                f"        print('{marker}')\n        while True: pass\n        super().__init__(decoded)",
+                            )
+                            stop_restart(fromhex, busy, marker, '', 'binary-fromhex-offline-stop-restart')
                             view_context = next(case for case in selected_cases if case['id'] == 'view-context-installed-report')
                             marker = 'memoryview context retaining parent and child exports'
                             busy = view_context['source'].replace(
