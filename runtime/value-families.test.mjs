@@ -499,3 +499,17 @@ test('binary trimming uses ASCII whitespace or the selected bytes and copies mut
     "bytearray(b'xxabcxy') 0\nTrue 1c20616263 b'abc'\n");
   closed(result);
 });
+
+test('binary partition selects directional overlaps and preserves the proper separator identity', async () => {
+  const source = 'fixed=b"aaaaa"; delim=memoryview(b"!aa?")[1:3]\n' +
+    'left,sep,right=fixed.partition(delim); print(left,sep is delim,right)\n' +
+    'left,sep,right=fixed.rpartition(delim); print(left,sep is delim,right)\n' +
+    'value=bytearray(fixed); strided=memoryview(b"a?a?")[::2]\n' +
+    'left,sep,right=value.rpartition(strided); print(left,sep,right)\n' +
+    'value.clear(); print(left,sep,right)\n';
+  const result = await run(source);
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, "b'' True b'aaa'\nb'aaa' True b''\n" +
+    "bytearray(b'aaa') bytearray(b'aa') bytearray(b'')\nbytearray(b'aaa') bytearray(b'aa') bytearray(b'')\n");
+  closed(result);
+});

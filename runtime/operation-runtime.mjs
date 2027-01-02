@@ -344,11 +344,40 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return valueTask(typeof value === "boolean" ? values.int(BigInt(value)) : value, site, after);
     return unaryTask("index", operand, site, after, depth);
   };
-  const binaryBufferOperand = operand => {
+  const binaryBufferOperand = (operand, allowStrided = false) => {
     const source = classes.payload(operand);
     if (!values.isBinary(source) && !values.isView(source))
       python("TypeError", "a bytes-like object is required, not '" + classes.typeOf(operand).name + "'");
+    if (allowStrided && values.isView(source) && !values.supportsContiguousExport(source)) {
+      const items = values.viewItems(source);
+      return {items, start: 0, length: items.length};
+    }
     return values.contiguousBytes(source);
+  };
+  const binaryPartition = (name, original, args, keywords, site, after) => {
+    const receiver = classes.payload(original), label = values.typeName(receiver) + "." + name + "() ";
+    if (keywords.length) python("TypeError", label + "takes no keyword arguments");
+    if (args.length !== 1) python("TypeError", label + "takes exactly one argument (" + args.length + " given)");
+    const separator = binaryBufferOperand(args[0], receiver.mutable);
+    if (!separator.length) python("ValueError", "empty separator");
+    charge(separator.length);
+    const needle = separator.items.slice(separator.start, separator.start + separator.length);
+    const reverse = name === "rpartition", {items, mutable} = receiver;
+    const match = values.sequenceMatches(items, needle, 0, items.length, reverse).next().value;
+    const piece = bytes => {
+      const value = values.binaryValue(bytes, mutable);
+      state.temporaries.push(value);
+      return value;
+    };
+    if (match === undefined) {
+      const whole = mutable ? piece(items) : original;
+      const empty = !mutable && !items.length && classes.typeOf(original) === classes.builtin("bytes") ? original : piece([]);
+      const other = mutable ? piece([]) : empty;
+      return valueTask(values.tuple(reverse ? [empty, other, whole] : [whole, empty, other]), site, after);
+    }
+    const left = piece(items.slice(0, match)), middle = mutable ? piece(needle) : args[0];
+    const right = piece(items.slice(match + needle.length));
+    return valueTask(values.tuple([left, middle, right]), site, after);
   };
   const binaryAffix = (receiver, key, start, stop, name, site, after) => {
     const source = classes.payload(receiver), candidate = classes.payload(key), suffix = name === "endswith";
@@ -5436,6 +5465,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (["bytes", "bytearray"].includes(nativeOwner)) {
               task = binaryMakeTranslation(nativeOwner, args, keywords, site, completion); continue;
             }
+          }
+          if (["partition", "rpartition"].includes(nativeName) && (["bytes", "bytearray"].includes(nativeOwner) ||
+              callable instanceof ValueMethod && values.isBinary(callable.receiver))) {
+            const original = callable instanceof ValueMethod ? callable.receiver : args[0];
+            const operands = callable instanceof ValueMethod ? args : args.slice(1);
+            task = binaryPartition(nativeName, original, operands, keywords, site, completion); continue;
           }
           if (["strip", "lstrip", "rstrip"].includes(nativeName) && (["bytes", "bytearray"].includes(nativeOwner) ||
               callable instanceof ValueMethod && values.isBinary(callable.receiver))) {

@@ -689,31 +689,33 @@ export class ValueRuntime {
     }
     return exact && start === 0 && end === points.length ? receiver : this.string(points.slice(start, end));
   }
-  *textMatches(points, needle, start, end) {
+  *sequenceMatches(points, needle, start, end, reverse = false) {
     if (needle.length > end - start) return;
     if (!needle.length) {
-      for (let cursor = start; cursor <= end; cursor++) {
+      for (let index = 0; index <= end - start; index++) {
         this.charge(1);
-        yield cursor;
+        yield reverse ? end - index : start + index;
       }
       return;
     }
     // Prefix lengths keep searches linear even for repetitive inputs.
     const prefix = new Uint32Array(needle.length);
+    const patternAt = index => needle[reverse ? needle.length - 1 - index : index];
     const advance = (matched, point) => {
       this.charge(1);
-      while (matched && needle[matched] !== point) {
+      while (matched && patternAt(matched) !== point) {
         this.charge(1);
         matched = prefix[matched - 1];
       }
-      return needle[matched] === point ? matched + 1 : matched;
+      return patternAt(matched) === point ? matched + 1 : matched;
     };
-    for (let i = 1; i < needle.length; i++) prefix[i] = advance(prefix[i - 1], needle[i]);
+    for (let i = 1; i < needle.length; i++) prefix[i] = advance(prefix[i - 1], patternAt(i));
     let matched = 0;
-    for (let cursor = start; cursor < end; cursor++) {
+    for (let index = 0; index < end - start; index++) {
+      const cursor = reverse ? end - 1 - index : start + index;
       matched = advance(matched, points[cursor]);
       if (matched === needle.length) {
-        yield cursor + 1 - matched;
+        yield reverse ? cursor : cursor + 1 - matched;
         matched = 0;
       }
     }
@@ -741,7 +743,7 @@ export class ValueRuntime {
     const relative = index => index < -length ? 0n : index < 0n ? index + length : index;
     const start = relative(lower), end = relative(upper ?? length);
     if (start > length || start > end) return this.int(-1n);
-    const matches = this.textMatches(receiver.points, needle.points, Number(start), Number(end > length ? length : end));
+    const matches = this.sequenceMatches(receiver.points, needle.points, Number(start), Number(end > length ? length : end));
     return this.int(BigInt(matches.next().value ?? -1));
   }
   appendTextRange(result, points, start = 0, end = points.length) {
@@ -755,7 +757,7 @@ export class ValueRuntime {
     if (same || count === 0n) return unchanged();
     const result = [];
     let offset = 0, changed = false;
-    for (const match of this.textMatches(points, oldText.points, 0, points.length)) {
+    for (const match of this.sequenceMatches(points, oldText.points, 0, points.length)) {
       this.appendTextRange(result, points, offset, match);
       this.appendTextRange(result, newText.points);
       offset = match + oldText.points.length;
@@ -770,7 +772,7 @@ export class ValueRuntime {
     if (separator !== null) {
       let start = 0;
       if (count !== 0n) {
-        for (const match of this.textMatches(points, separator.points, 0, points.length)) {
+        for (const match of this.sequenceMatches(points, separator.points, 0, points.length)) {
           yield [start, match];
           start = match + separator.points.length;
           if (count > 0n && --count === 0n) break;
@@ -999,7 +1001,7 @@ export class ValueRuntime {
     return null;
   }
   binaryMethod(value, name) {
-    if (["decode", "hex", "fromhex", "maketrans", "translate", "join", "startswith", "endswith", "removeprefix", "removesuffix", "strip", "lstrip", "rstrip"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
+    if (["decode", "hex", "fromhex", "maketrans", "translate", "join", "startswith", "endswith", "removeprefix", "removesuffix", "strip", "lstrip", "rstrip", "partition", "rpartition"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
     if (["split", "replace", "find", "count", "index"].includes(name))
       this.fail("UnsupportedOperationError", "This binary method requires a later value stage.", "UNSUPPORTED");
     this.fail("AttributeError", "Binary value has no attribute '" + name + "'");
