@@ -1820,6 +1820,176 @@
       "stage": "V3",
       "source": "data = bytearray(b'ab')\nwith memoryview(data) as view:\n    child = view[:1]\n    view[0] = 88\nprint(bytes(child))\nchild.release()\ndata.extend(b'!')\nprint(bytes(data))\n",
       "stdout": "b'X'\nb'Xb!'\n"
+    },
+    {
+      "id": "set-difference-native-and-errors",
+      "stage": "V1",
+      "source": "origin = {1, 2, 3}\nfrozen = frozenset(origin)\nprint(origin.difference() is origin, frozen.difference() is frozen)\nprint(sorted(origin.difference({2}, {3: None})), sorted(origin))\ntail = frozen.difference((1,), {3})\nprint(tail == frozenset([2]), sorted(tail), sorted(frozen))\nprint(sorted(origin.difference(origin)), sorted(frozen.difference(frozen)))\nprint(len(set(range(96)).difference(set(range(32, 128)))))\nprint(len(set(range(96)).difference({1})))\nlive = iter(origin)\nprint(origin.difference_update(), sorted(live))\nfor targets in (([2], 7), ([1, []],)):\n    try:\n        origin.difference_update(*targets)\n    except TypeError as error:\n        print(str(error), sorted(origin))\nfor method in (origin.difference, frozen.difference, origin.difference_update):\n    try:\n        method(other=())\n    except TypeError as error:\n        print(str(error))\norigin.difference_update(set(range(96)))\nprint(sorted(origin))\n",
+      "stdout": "False False\n[1] [1, 2, 3]\nTrue [2] [1, 2, 3]\n[] []\n32\n95\nNone [1, 2, 3]\n'int' object is not iterable [1, 3]\ncannot use 'list' as a set element (unhashable type: 'list') [3]\nset.difference() takes no keyword arguments\nfrozenset.difference() takes no keyword arguments\nset.difference_update() takes no keyword arguments\n[]\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "set-difference-keys-and-subclasses",
+      "stage": "V1",
+      "source": "events = []\nclass Key:\n    def __init__(self, value, tag):\n        self.value = value\n        self.tag = tag\n    def __hash__(self):\n        events.append('hash-' + self.tag)\n        return self.value\n    def __eq__(self, other):\n        if isinstance(other, Key):\n            events.append(self.tag + other.tag)\n            return self.value == other.value\n        return False\nclass Native(set):\n    def __iter__(self):\n        raise AssertionError('native set storage must be used')\nclass Frozen(frozenset):\n    pass\nclass Mapping(dict):\n    def __iter__(self):\n        events.append('mapping-iter')\n        return iter([right])\nleft, right = Key(1, 'a'), Key(1, 'b')\nkeep = Key(2, 'c')\nsource, native = Native([left, keep]), Native([right])\nmapping, derived = {right: 9}, Mapping()\nevents.clear()\nresult = source.difference(native)\nprint(type(result).__name__, next(iter(result)) is keep, events)\nevents.clear()\nresult = source.difference(mapping)\nprint(next(iter(result)) is keep, events)\nevents.clear()\nresult = source.difference(derived)\nprint(next(iter(result)) is keep, events)\nevents.clear()\nresult = source.difference([right])\nprint(next(iter(result)) is keep, events)\nevents.clear()\nprint(set.difference_update(source, native), keep in source, events)\nf = Frozen([keep])\nprint(type(f.difference()).__name__, f.difference() is f)\n",
+      "stdout": "set True ['ba']\nTrue ['ba']\nTrue ['mapping-iter', 'hash-b', 'ab']\nTrue ['hash-b', 'ab']\nNone True ['ab', 'hash-c']\nfrozenset False\n"
+    },
+    {
+      "id": "set-difference-hash-error-routing",
+      "stage": "V1",
+      "source": "class Broken:\n    def __hash__(self):\n        raise TypeError('owned hash', 9)\nclass Kind(TypeError):\n    pass\nclass Custom:\n    def __hash__(self):\n        raise Kind('subclass hash')\nclass Stop:\n    def __hash__(self):\n        raise StopIteration('hash did not exhaust the source')\nfor operand in (Broken(), Custom(), Stop()):\n    data = {1, 2}\n    try:\n        data.difference_update([1, operand, 2])\n    except Exception as error:\n        print(type(error).__name__, str(error), sorted(data))\n",
+      "stdout": "TypeError cannot use 'Broken' as a set element (('owned hash', 9)) [2]\nKind subclass hash [2]\nStopIteration hash did not exhaust the source [2]\n"
+    },
+    {
+      "id": "set-difference-installed-report",
+      "stage": "V1",
+      "source": "target = {1, 2, 3}\ndef source():\n    target.add(4)\n    yield 2\n    yield 3\nresult = target.difference(source(), [1])\nprint(sorted(target), sorted(result))\nfrozen = frozenset(target)\nprint(sorted(frozen.difference({2}, {3: 0})))\ndef broken():\n    yield 4\n    raise ValueError('owned stop')\ntry:\n    target.difference_update([1], broken(), [3])\nexcept ValueError as error:\n    print(str(error), sorted(target))\nactive = iter(target)\nprint(target.difference_update(target), len(target))\ntry:\n    next(active)\nexcept RuntimeError as error:\n    print(str(error))\n",
+      "stdout": "[1, 2, 3, 4] []\n[1, 4]\nowned stop [2, 3]\nNone 0\nSet changed size during iteration\n"
+    },
+    {
+      "id": "set-symmetric-difference-native-and-errors",
+      "stage": "V1",
+      "source": "data = {1, 2, 3}\nalias = data\nprint(sorted(data.symmetric_difference({2: 6, 4: 7})), sorted(alias))\nfrozen = frozenset(data)\nresult = frozen.symmetric_difference([2, 2, 5, 5])\nprint(result == frozenset([1, 3, 5]), sorted(result))\nprint(len(data.symmetric_difference(data)), len(frozen.symmetric_difference(frozen)))\nfor method in (data.symmetric_difference, frozen.symmetric_difference, data.symmetric_difference_update):\n    try:\n        method()\n    except TypeError as error:\n        print(str(error))\n    try:\n        method(other=[])\n    except TypeError as error:\n        print(str(error))\n    try:\n        method([0], [1])\n    except TypeError as error:\n        print(str(error))\n    try:\n        method(1)\n    except TypeError as error:\n        print(str(error))\n    try:\n        method([1, []])\n    except TypeError as error:\n        print(str(error), sorted(data))\nprint(data.symmetric_difference_update(frozenset([1, 6])), data is alias, sorted(alias))\nprint(data.symmetric_difference_update(data), sorted(alias))\n",
+      "stdout": "[1, 3, 4] [1, 2, 3]\nTrue [1, 3, 5]\n0 0\nset.symmetric_difference() takes exactly one argument (0 given)\nset.symmetric_difference() takes no keyword arguments\nset.symmetric_difference() takes exactly one argument (2 given)\n'int' object is not iterable\ncannot use 'list' as a set element (unhashable type: 'list') [1, 2, 3]\nfrozenset.symmetric_difference() takes exactly one argument (0 given)\nfrozenset.symmetric_difference() takes no keyword arguments\nfrozenset.symmetric_difference() takes exactly one argument (2 given)\n'int' object is not iterable\ncannot use 'list' as a set element (unhashable type: 'list') [1, 2, 3]\nset.symmetric_difference_update() takes exactly one argument (0 given)\nset.symmetric_difference_update() takes no keyword arguments\nset.symmetric_difference_update() takes exactly one argument (2 given)\n'int' object is not iterable\ncannot use 'list' as a set element (unhashable type: 'list') [1, 2, 3]\nNone True [2, 3, 6]\nNone []\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "set-symmetric-difference-native-hash-reuse",
+      "stage": "V1",
+      "source": "events = []\nclass Key:\n    def __init__(self, n, tag):\n        self.n, self.tag = n, tag\n    def __hash__(self):\n        events.append('hash-' + self.tag)\n        return self.n\n    def __eq__(self, other):\n        if isinstance(other, Key):\n            events.append(self.tag + other.tag)\n            return self.n == other.n\n        return False\nclass Native(set):\n    def __iter__(self):\n        raise AssertionError('native operand must supply cached keys')\nclass Frozen(frozenset):\n    pass\nleft, right = Key(1, 'a'), Key(1, 'b')\nforeign = Key(4, 'c')\nreceiver, native = {left}, Native([right, foreign])\nexact = {right: None, foreign: None}\nevents.clear()\ncopied = set.symmetric_difference(receiver, native)\nprint(next(iter(copied)) is foreign, next(iter(receiver)) is left, events)\nevents.clear()\ncopied = Frozen([left]).symmetric_difference(exact)\nprint(type(copied).__name__, next(iter(copied)) is foreign, events)\nevents.clear()\nprint(set.symmetric_difference_update(receiver, exact), next(iter(receiver)) is foreign, events)\nevents.clear()\nprint(sorted({1}.symmetric_difference([1, 1, 7, 7])))\n",
+      "stdout": "True True ['ba']\nfrozenset True ['hash-a', 'ba']\nNone True ['ab']\n[7]\n"
+    },
+    {
+      "id": "set-symmetric-difference-owned-acquisition",
+      "stage": "V1",
+      "source": "class Mapping(dict):\n    def __iter__(self):\n        return iter([4, 4])\nclass BadHash:\n    def __hash__(self):\n        raise TypeError('owned hash', 9)\nclass EarlyHash:\n    def __hash__(self):\n        raise StopIteration('hash, not iteration')\ndata = {1, 2}\ndef source():\n    data.add(3)\n    yield 2\n    yield 2\nresult = data.symmetric_difference(source())\nprint(sorted(result), sorted(data), sorted(data.symmetric_difference(Mapping({1: 'skip'}))))\nfor bad in (BadHash(), EarlyHash()):\n    try:\n        data.symmetric_difference_update([1, bad])\n    except Exception as error:\n        print(type(error).__name__, str(error), sorted(data))\n",
+      "stdout": "[1, 3] [1, 2, 3] [1, 2, 3, 4]\nTypeError cannot use 'BadHash' as a set element (('owned hash', 9)) [1, 2, 3]\nStopIteration hash, not iteration [1, 2, 3]\n"
+    },
+    {
+      "id": "set-symmetric-difference-installed-report",
+      "stage": "V1",
+      "source": "data = {1, 2}\ndef operand():\n    data.add(4)\n    yield 2\n    yield 2\n    yield 3\nresult = data.symmetric_difference(operand())\nprint(sorted(result), sorted(data))\nprint(data.symmetric_difference_update(operand()), sorted(data))\ndef broken():\n    yield 1\n    raise ValueError('staging failed')\ntry:\n    data.symmetric_difference_update(broken())\nexcept ValueError as error:\n    print(str(error), sorted(data))\nprint(sorted(frozenset(data).symmetric_difference({3: 42, 5: 9})))\n",
+      "stdout": "[1, 3, 4] [1, 2, 4]\nNone [1, 3, 4]\nstaging failed [1, 3, 4]\n[1, 4, 5]\n"
+    },
+    {
+      "id": "set-pop-native-mutation-and-error-arguments",
+      "stage": "V1",
+      "source": "data = {7, 8, 9}\nalias = data\nactive = iter(data)\nfirst = data.pop()\nprint(first in [7, 8, 9], first in alias, len(alias))\ntry:\n    next(active)\nexcept RuntimeError as error:\n    print(str(error))\nfor argument in ([1], [1, 2]):\n    try:\n        alias.pop(*argument)\n    except TypeError as error:\n        print(str(error), len(alias))\ntry:\n    alias.pop(value=1)\nexcept TypeError as error:\n    print(str(error), len(alias))\nsecond, third = alias.pop(), alias.pop()\nprint(sorted([first, second, third]), len(data))\ntry:\n    alias.pop()\nexcept KeyError as error:\n    print(error.args[0])\nalias.add(None)\nprint(alias.pop() is None, len(data))\n",
+      "stdout": "True False 2\nSet changed size during iteration\nset.pop() takes no arguments (1 given) 2\nset.pop() takes no arguments (2 given) 2\nset.pop() takes no keyword arguments 2\n[7, 8, 9] 0\npop from an empty set\nTrue 0\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "set-pop-owned-identity-and-descriptor",
+      "stage": "V1",
+      "source": "calls = []\nclass Key:\n    def __hash__(self):\n        calls.append('hash')\n        return 5\n    def __eq__(self, other):\n        raise AssertionError('do not compare on pop')\nclass Family(set):\n    def pop(self):\n        return 'override'\nkey = Key()\nchild = Family([key])\nprint(child.pop(), len(child))\nprint(set.pop(child) is key, len(child), calls)\nfor receiver in (frozenset(), []):\n    try:\n        set.pop(receiver)\n    except TypeError as error:\n        print(str(error))\ntry:\n    set.pop(child)\nexcept KeyError as error:\n    print(str(error), error.args)\n",
+      "stdout": "override 1\nTrue 0 ['hash']\ndescriptor 'pop' for 'set' objects doesn't apply to a 'frozenset' object\ndescriptor 'pop' for 'set' objects doesn't apply to a 'list' object\n'pop from an empty set' ('pop from an empty set',)\n"
+    },
+    {
+      "id": "set-pop-installed-report",
+      "stage": "V1",
+      "source": "values = {'a', 'b', 'c'}\nalias = values\nresult = []\nwhile alias:\n    result.append(alias.pop())\nprint(sorted(result), len(values))\ntry:\n    values.pop()\nexcept KeyError as error:\n    print(error.args[0])\nvalues.add('fresh')\nactive = iter(values)\nprint(values.pop(), len(alias))\ntry:\n    next(active)\nexcept RuntimeError as error:\n    print(str(error))\n",
+      "stdout": "['a', 'b', 'c'] 0\npop from an empty set\nfresh 0\nSet changed size during iteration\n"
+    },
+    {
+      "id": "binary-hex-grouping-and-separators",
+      "stage": "V2",
+      "source": "for binary in (b'\\x01\\xaf\\x00\\xfe\\x7f', bytearray(b'abcde'), memoryview(b'abcde')[::-2]):\n    print(binary.hex(), binary.hex(':'), binary.hex(b'.', 2), binary.hex(bytes_per_sep=-2, sep='/'))\n    print(repr(binary.hex(sep=b'\\x00', bytes_per_sep=True)), binary.hex(':', 0), binary.hex(':', -2147483648))\n    print(binary.hex(bytes_per_sep=2))\n    for separator in (b'', b'..', '\u00e9', b'\\xff', bytearray(b'.'), [1], [], None, 1):\n        try:\n            binary.hex(separator, 0)\n        except (ValueError, TypeError) as error:\n            print(str(error))\n    try:\n        binary.hex('.', 2**31)\n    except OverflowError as error:\n        print(str(error))\n    try:\n        binary.hex(unknown='.')\n    except TypeError as error:\n        print(str(error))\n    try:\n        binary.hex('.', sep=':')\n    except TypeError as error:\n        print(str(error))\nprint(repr(memoryview(b'abc')[1:1:-2].hex('.')))\n",
+      "stdout": "01af00fe7f 01:af:00:fe:7f 01.af00.fe7f 01af/00fe/7f\n'01\\x00af\\x0000\\x00fe\\x007f' 01af00fe7f 01af00fe7f\n01af00fe7f\nsep must be length 1.\nsep must be length 1.\nsep must be ASCII.\nsep must be ASCII.\nsep must be str or bytes.\nsep must be str or bytes.\nsep must be length 1.\nobject of type 'NoneType' has no len()\nobject of type 'int' has no len()\nPython int too large to convert to C int\nhex() got an unexpected keyword argument 'unknown'\nargument for hex() given by name ('sep') and position (1)\n6162636465 61:62:63:64:65 61.6263.6465 6162/6364/65\n'61\\x0062\\x0063\\x0064\\x0065' 6162636465 6162636465\n6162636465\nsep must be length 1.\nsep must be length 1.\nsep must be ASCII.\nsep must be ASCII.\nsep must be str or bytes.\nsep must be str or bytes.\nsep must be length 1.\nobject of type 'NoneType' has no len()\nobject of type 'int' has no len()\nPython int too large to convert to C int\nhex() got an unexpected keyword argument 'unknown'\nargument for hex() given by name ('sep') and position (1)\n656361 65:63:61 65.6361 6563/61\n'65\\x0063\\x0061' 656361 656361\n656361\nsep must be length 1.\nsep must be length 1.\nsep must be ASCII.\nsep must be ASCII.\nsep must be str or bytes.\nsep must be str or bytes.\nsep must be length 1.\nobject of type 'NoneType' has no len()\nobject of type 'int' has no len()\nPython int too large to convert to C int\nhex() got an unexpected keyword argument 'unknown'\nargument for hex() given by name ('sep') and position (1)\n''\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-hex-owned-index-and-length",
+      "stage": "V2",
+      "source": "data = bytearray(b'abc')\nclass Group:\n    def __index__(self):\n        data.append(100)\n        print('index')\n        return -2\nclass Separator(str):\n    def __len__(self):\n        print('separator')\n        try:\n            data.clear()\n        except BufferError:\n            print('export held')\n        return 1\nclass BadSeparator(str):\n    def __len__(self):\n        raise RuntimeError('owned length')\nprint(bytearray.hex(data, Separator('-'), Group()))\ntry:\n    data.hex(BadSeparator('-'))\nexcept RuntimeError as error:\n    print(str(error))\ndata.clear()\nprint(len(data), bytes.hex(b'abc', b'.', -2))\nclass GroupFailure:\n    def __index__(self):\n        raise LookupError('owned index')\ntry:\n    data.hex(BadSeparator('-'), GroupFailure())\nexcept LookupError as error:\n    print(str(error))\n",
+      "stdout": "index\nseparator\nexport held\n6162-6364\nowned length\n0 6162.63\nowned index\n"
+    },
+    {
+      "id": "view-hex-live-contiguous-and-detached-strided",
+      "stage": "V3",
+      "source": "data = bytearray(b'abcd')\ncontiguous = memoryview(data)\nstrided = contiguous[::2]\nclass ContiguousSeparator(str):\n    def __len__(self):\n        data[0] = 88\n        try:\n            contiguous.release()\n        except BufferError as error:\n            print(str(error))\n        return 1\nprint(memoryview.hex(contiguous, ContiguousSeparator(':')))\nclass StridedSeparator(str):\n    def __len__(self):\n        data[0] = 89\n        strided.release()\n        return 1\nprint(strided.hex(StridedSeparator(':')), bytes(data))\ncontiguous.release()\nclass Group:\n    def __index__(self):\n        print('group on released receiver')\n        return 1\ntry:\n    contiguous.hex('.', Group())\nexcept ValueError as error:\n    print(str(error))\ndata.clear()\nprint(len(data))\n",
+      "stdout": "memoryview has 1 exported buffer\n58:62:63:64\n58:63 b'Ybcd'\ngroup on released receiver\noperation forbidden on released memoryview object\n0\n"
+    },
+    {
+      "id": "binary-hex-installed-report",
+      "stage": "V2",
+      "source": "owner = bytearray(b'abcde')\nview = memoryview(owner)[::-2]\nclass Group:\n    def __index__(self):\n        owner[0] = 88\n        return -2\nprint(view.hex(b':', Group()), owner.hex(':', 2))\nview.release()\nowner.append(255)\nprint(owner.hex())\ntry:\n    view.hex()\nexcept ValueError as error:\n    print(str(error))\n",
+      "stdout": "6563:58 58:6263:6465\n5862636465ff\noperation forbidden on released memoryview object\n"
+    },
+    {
+      "id": "binary-fromhex-signatures-and-positioning",
+      "stage": "V2",
+      "source": "for parse in (bytes.fromhex, bytearray.fromhex, b''.fromhex, bytearray().fromhex):\n    print(parse('  \\t\\n41  bC\\v00\\f12\\r').hex(), parse(' ').hex(), parse('ABCDEF').hex())\n    for invalid in ('F', '12  f', 'a b', '00\\x00', 'abc#', '!\u00e9', '!\ud83d\ude00', b'!\\xff', 7, None):\n        try:\n            parse(invalid)\n        except (ValueError, TypeError) as error:\n            print(str(error))\n    try:\n        parse()\n    except TypeError as error:\n        print(str(error))\n    try:\n        parse('41', '42')\n    except TypeError as error:\n        print(str(error))\n    try:\n        parse(string='41')\n    except TypeError as error:\n        print(str(error))\n",
+      "stdout": "41bc0012  abcdef\nfromhex() arg must contain an even number of hexadecimal digits\nfromhex() arg must contain an even number of hexadecimal digits\nnon-hexadecimal number found in fromhex() arg at position 1\nnon-hexadecimal number found in fromhex() arg at position 2\nnon-hexadecimal number found in fromhex() arg at position 3\nnon-hexadecimal number found in fromhex() arg at position 1\nnon-hexadecimal number found in fromhex() arg at position 1\nnon-hexadecimal number found in fromhex() arg at position 0\nfromhex() argument must be str or bytes-like, not int\nfromhex() argument must be str or bytes-like, not NoneType\nbytes.fromhex() takes exactly one argument (0 given)\nbytes.fromhex() takes exactly one argument (2 given)\nbytes.fromhex() takes no keyword arguments\n41bc0012  abcdef\nfromhex() arg must contain an even number of hexadecimal digits\nfromhex() arg must contain an even number of hexadecimal digits\nnon-hexadecimal number found in fromhex() arg at position 1\nnon-hexadecimal number found in fromhex() arg at position 2\nnon-hexadecimal number found in fromhex() arg at position 3\nnon-hexadecimal number found in fromhex() arg at position 1\nnon-hexadecimal number found in fromhex() arg at position 1\nnon-hexadecimal number found in fromhex() arg at position 0\nfromhex() argument must be str or bytes-like, not int\nfromhex() argument must be str or bytes-like, not NoneType\nbytearray.fromhex() takes exactly one argument (0 given)\nbytearray.fromhex() takes exactly one argument (2 given)\nbytearray.fromhex() takes no keyword arguments\n41bc0012  abcdef\nfromhex() arg must contain an even number of hexadecimal digits\nfromhex() arg must contain an even number of hexadecimal digits\nnon-hexadecimal number found in fromhex() arg at position 1\nnon-hexadecimal number found in fromhex() arg at position 2\nnon-hexadecimal number found in fromhex() arg at position 3\nnon-hexadecimal number found in fromhex() arg at position 1\nnon-hexadecimal number found in fromhex() arg at position 1\nnon-hexadecimal number found in fromhex() arg at position 0\nfromhex() argument must be str or bytes-like, not int\nfromhex() argument must be str or bytes-like, not NoneType\nbytes.fromhex() takes exactly one argument (0 given)\nbytes.fromhex() takes exactly one argument (2 given)\nbytes.fromhex() takes no keyword arguments\n41bc0012  abcdef\nfromhex() arg must contain an even number of hexadecimal digits\nfromhex() arg must contain an even number of hexadecimal digits\nnon-hexadecimal number found in fromhex() arg at position 1\nnon-hexadecimal number found in fromhex() arg at position 2\nnon-hexadecimal number found in fromhex() arg at position 3\nnon-hexadecimal number found in fromhex() arg at position 1\nnon-hexadecimal number found in fromhex() arg at position 1\nnon-hexadecimal number found in fromhex() arg at position 0\nfromhex() argument must be str or bytes-like, not int\nfromhex() argument must be str or bytes-like, not NoneType\nbytearray.fromhex() takes exactly one argument (0 given)\nbytearray.fromhex() takes exactly one argument (2 given)\nbytearray.fromhex() takes no keyword arguments\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-fromhex-contiguous-input",
+      "stage": "V2",
+      "source": "owner = bytearray(b'! 00 FF 42 ?')\nview = memoryview(owner)[1:-1]\nprint(bytes.fromhex(view), bytearray.fromhex(view), bytes.fromhex(bytearray(b'21 22')))\nprint(bytes.fromhex(memoryview(b'abc')[1:1]).hex())\nfor data in (view[::2], view[0:0:2], view[::-1]):\n    try:\n        bytes.fromhex(data)\n    except BufferError as error:\n        print(str(error))\nview.release()\ntry:\n    bytearray.fromhex(view)\nexcept ValueError as error:\n    print(str(error))\n",
+      "stdout": "b'\\x00\\xffB' bytearray(b'\\x00\\xffB') b'!\"'\n\nmemoryview: underlying buffer is not C-contiguous\nmemoryview: underlying buffer is not C-contiguous\nmemoryview: underlying buffer is not C-contiguous\noperation forbidden on released memoryview object\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-fromhex-derived-inputs-and-constructors",
+      "stage": "V2",
+      "source": "class Source(str):\n    def __len__(self):\n        raise AssertionError('length called')\n    def __getitem__(self, key):\n        raise AssertionError('item called')\nclass Data(bytearray):\n    def __iter__(self):\n        raise AssertionError('iterator called')\nclass Fixed(bytes):\n    def __new__(cls, value):\n        print('new', type(value).__name__, value)\n        return bytes.__new__(cls, value)\n    def __init__(self, value):\n        print('init', type(value).__name__)\nclass Mutable(bytearray):\n    def __init__(self, value):\n        print('init', type(value).__name__, value)\n        super().__init__(value)\na = Fixed.fromhex(Source('7f 31'))\nb = Mutable.fromhex(Data(b'F1 20'))\nc = a.fromhex('fE')\nprint(type(a).__name__, a.hex(), type(b).__name__, b.hex(), type(c).__name__, c.hex())\nclass Reject(bytes):\n    def __new__(cls, value):\n        raise RuntimeError('reject ' + value.hex())\nfor source in ('aa', 'a'):\n    try:\n        Reject.fromhex(source)\n    except Exception as error:\n        print(type(error).__name__, str(error))\n",
+      "stdout": "new bytes b'\\x7f1'\ninit bytes\ninit bytes b'\\xf1 '\nnew bytes b'\\xfe'\ninit bytes\nFixed 7f31 Mutable f120 Fixed fe\nRuntimeError reject aa\nValueError fromhex() arg must contain an even number of hexadecimal digits\n"
+    },
+    {
+      "id": "binary-fromhex-installed-report",
+      "stage": "V2",
+      "source": "owner = bytearray(b'! 01 26 ff ?')\nview = memoryview(owner)[1:-1]\nclass Packet(bytearray):\n    def __init__(self, decoded):\n        super().__init__(decoded)\npacket = Packet.fromhex(view)\nprint(type(packet).__name__, packet.hex(':'))\nview.release()\nowner.clear()\nprint(bytes.fromhex(packet.hex()) == bytes(packet), len(owner))\ntry:\n    bytearray.fromhex(b'00 2z')\nexcept ValueError as error:\n    print(str(error))\n",
+      "stdout": "Packet 01:26:ff\nTrue 0\nnon-hexadecimal number found in fromhex() arg at position 4\n"
+    },
+    {
+      "id": "binary-translation-table-construction",
+      "stage": "V2",
+      "source": "a = bytearray(b'!aab?')\nb = bytearray(b'!XYZ?')\nf, t = memoryview(a)[1:-1], memoryview(b)[1:-1]\nstrided = f[::2]\nfor make in (bytes.maketrans, bytearray.maketrans, b''.maketrans, bytearray().maketrans):\n    table = make(f, t)\n    print(len(table), table[97], table[98], table[99], make(b'', b'') == bytes(range(256)))\n    for pair in ((), (b'a',), (b'a', b'b', b'c'), (b'a', b'bc'), (b'a', None), (strided, b'ab')):\n        try:\n            make(*pair)\n        except (ValueError, TypeError, BufferError) as error:\n            print(str(error))\n    try:\n        make(frm=b'a', to=b'b')\n    except TypeError as error:\n        print(str(error))\nstrided.release(); f.release(); t.release(); a.clear(); b.clear()\nprint(table[97], table[98], len(a), len(b))\n",
+      "stdout": "256 89 90 99 True\nmaketrans expected 2 arguments, got 0\nmaketrans expected 2 arguments, got 1\nmaketrans expected 2 arguments, got 3\nmaketrans arguments must have same length\na bytes-like object is required, not 'NoneType'\nmemoryview: underlying buffer is not C-contiguous\nbytes.maketrans() takes no keyword arguments\n256 89 90 99 True\nmaketrans expected 2 arguments, got 0\nmaketrans expected 2 arguments, got 1\nmaketrans expected 2 arguments, got 3\nmaketrans arguments must have same length\na bytes-like object is required, not 'NoneType'\nmemoryview: underlying buffer is not C-contiguous\nbytearray.maketrans() takes no keyword arguments\n256 89 90 99 True\nmaketrans expected 2 arguments, got 0\nmaketrans expected 2 arguments, got 1\nmaketrans expected 2 arguments, got 3\nmaketrans arguments must have same length\na bytes-like object is required, not 'NoneType'\nmemoryview: underlying buffer is not C-contiguous\nbytes.maketrans() takes no keyword arguments\n256 89 90 99 True\nmaketrans expected 2 arguments, got 0\nmaketrans expected 2 arguments, got 1\nmaketrans expected 2 arguments, got 3\nmaketrans arguments must have same length\na bytes-like object is required, not 'NoneType'\nmemoryview: underlying buffer is not C-contiguous\nbytearray.maketrans() takes no keyword arguments\n89 90 0 0\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-translation-table-and-delete-order",
+      "stage": "V2",
+      "source": "table = bytearray(b'!')\ntable.extend(bytes.maketrans(b'abc', b'bcd'))\ntable.append(63)\nwindow = memoryview(table)[1:-1]\nfor data in (b'abcabc', bytearray(b'abcabc')):\n    print(data.translate(window), data.translate(window, b'b'), data.translate(window, delete=b'c'))\n    print(data.translate(None, delete=b'ac'), data.translate(None) is data)\n    print(data.translate(bytes(range(256))) is data)\n    for args in ((), (b'', None), (None, None), (window[::2],), (None, window[::2]), (None, b'', 7)):\n        try:\n            data.translate(*args)\n        except (ValueError, TypeError, BufferError) as error:\n            print(str(error))\n    try:\n        data.translate(table=window)\n    except TypeError as error:\n        print(str(error))\n    try:\n        data.translate(window, other=b'')\n    except TypeError as error:\n        print(str(error))\nwindow.release()\ntry:\n    b'abc'.translate(window)\nexcept ValueError as error:\n    print(str(error))\n",
+      "stdout": "b'bcdbcd' b'bdbd' b'bcbc'\nb'bb' True\nTrue\ntranslate() takes at least 1 positional argument (0 given)\ntranslation table must be 256 characters long\na bytes-like object is required, not 'NoneType'\nmemoryview: underlying buffer is not C-contiguous\nmemoryview: underlying buffer is not C-contiguous\ntranslate() takes at most 2 arguments (3 given)\ntranslate() takes at least 1 positional argument (0 given)\ntranslate() got an unexpected keyword argument 'other'\nbytearray(b'bcdbcd') bytearray(b'bdbd') bytearray(b'bcbc')\nbytearray(b'bb') False\nFalse\ntranslate() takes at least 1 positional argument (0 given)\ntranslation table must be 256 characters long\na bytes-like object is required, not 'NoneType'\nmemoryview: underlying buffer is not C-contiguous\nmemoryview: underlying buffer is not C-contiguous\ntranslate() takes at most 2 arguments (3 given)\ntranslate() takes at least 1 positional argument (0 given)\ntranslate() got an unexpected keyword argument 'other'\noperation forbidden on released memoryview object\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-translation-derived-receivers-and-live-exports",
+      "stage": "V2",
+      "source": "class Fixed(bytes):\n    pass\nclass Mutable(bytearray):\n    pass\nfor original in (Fixed(b'ab'), Mutable(b'ab')):\n    table = original.maketrans(b'a', b'c')\n    print(type(table).__name__, table[97])\n    result = original.translate(None)\n    print(type(result).__name__, result is original, result)\noriginal = Mutable(b'ab')\nview = memoryview(original)\nresult = bytearray.translate(original, bytes.maketrans(view, b'xy'), delete=view[1:])\nprint(type(result).__name__, result, bytes(view))\nview.release()\noriginal.clear()\nprint(result, len(original))\n",
+      "stdout": "bytes 99\nbytes False b'ab'\nbytes 99\nbytearray False bytearray(b'ab')\nbytearray bytearray(b'x') b'ab'\nbytearray(b'x') 0\n"
+    },
+    {
+      "id": "binary-translation-installed-report",
+      "stage": "V2",
+      "source": "owner = bytearray.fromhex('61 62 63 61')\nview = memoryview(owner)\ntable = bytearray.maketrans(view[:3], b'xyz')\nfirst = owner.translate(table, view[1:2])\nprint(first.hex(':'), bytes(view))\nsecond = first.translate(None, delete=b'x')\nprint(second.hex(), owner.hex())\nview.release()\nowner.clear()\nprint(len(table), len(owner))\n",
+      "stdout": "78:7a:78 b'abca'\n7a 61626361\n256 0\n"
     }
   ]
 }

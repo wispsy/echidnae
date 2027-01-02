@@ -20,7 +20,7 @@ export class Raised { constructor(value) { this.value = value; } }
 const NATIVE_COMPARISONS = Object.freeze({__eq__: "equal", __ne__: "not-equal",
   ...Object.fromEntries(Object.entries(ORDERING_SLOTS).map(([op, slots]) => [slots[0], op]))});
 const MATCH_SELF_TYPES = new Set(["bool", "bytearray", "bytes", "dict", "float", "frozenset", "int", "list", "set", "str", "tuple"]);
-const EXACT_INDEX_COMPLETIONS = new Set(["coroutine-origin-depth", "traceback-constructor", "random-index", "bytearray-index", "bytearray-insert-index", "bytearray-delete-index", "bytearray-repeat-count"]);
+const EXACT_INDEX_COMPLETIONS = new Set(["coroutine-origin-depth", "traceback-constructor", "random-index", "bytearray-index", "bytearray-insert-index", "bytearray-delete-index", "bytearray-repeat-count", "binary-hex-group"]);
 const SLICE_INDEX_ERROR = "slice indices must be integers or None or have an __index__ method";
 const exactIndexError = completion => completion?.kind === "text-affix-bound" ||
   EXACT_INDEX_COMPLETIONS.has(completion?.kind) || completion?.kind === "consume-byte" &&
@@ -47,7 +47,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   const viewSliceBound = record => record?.kind === "slice-index" &&
     record.operation === "set" && values.isView(record.receiver);
   const setSourceAcquisition = record => ["set-scan-iter", "set-match-iter"].includes(record?.kind) ||
-    record?.kind === "consume-iter" && record.after?.kind === "set-update-source";
+    record?.kind === "consume-iter" && ["set-update-source", "set-symmetric-operand"].includes(record.after?.kind) ||
+    record?.kind === "view-set-iter" && record.after?.kind === "set-difference-source";
   const mathSlotCall = (callable, site, after, depth) => {
     if (!classes.callable(callable))
       python("TypeError", "'" + classes.typeOf(callable).name + "' object is not callable");
@@ -342,6 +343,69 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (typeof value === "bigint" || typeof value === "boolean")
       return valueTask(typeof value === "boolean" ? values.int(BigInt(value)) : value, site, after);
     return unaryTask("index", operand, site, after, depth);
+  };
+  const binaryBufferOperand = operand => {
+    const source = classes.payload(operand);
+    if (!values.isBinary(source) && !values.isView(source))
+      python("TypeError", "a bytes-like object is required, not '" + classes.typeOf(operand).name + "'");
+    return values.contiguousBytes(source);
+  };
+  const binaryMakeTranslation = (owner, args, keywords, site, after) => {
+    if (keywords.length) python("TypeError", owner + ".maketrans() takes no keyword arguments");
+    if (args.length !== 2) python("TypeError", "maketrans expected 2 arguments, got " + args.length);
+    const from = binaryBufferOperand(args[0]), to = binaryBufferOperand(args[1]);
+    return valueTask(values.binaryMakeTranslation(from, to), site, after);
+  };
+  const binaryTranslateTask = (original, args, keywords, keywordValues, site, after) => {
+    const count = args.length + keywords.length;
+    if (count > 2) python("TypeError", "translate() takes at most 2 arguments (" + count + " given)");
+    if (!args.length) python("TypeError", "translate() takes at least 1 positional argument (0 given)");
+    if (keywords.length && keywords[0] !== "delete")
+      python("TypeError", "translate() got an unexpected keyword argument '" + keywords[0] + "'");
+    const table = args[0] === null ? null : binaryBufferOperand(args[0]);
+    if (table !== null && table.length !== 256) python("ValueError", "translation table must be 256 characters long");
+    const operand = keywords.length ? keywordValues[0] : args[1];
+    const deleted = operand === undefined ? null : binaryBufferOperand(operand);
+    const preserveIdentity = classes.typeOf(original) === classes.builtin("bytes");
+    return valueTask(values.binaryTranslate(classes.payload(original), table, deleted, preserveIdentity), site, after);
+  };
+  const binaryFromHexTask = (owner, receiver, args, keywords, site, after, depth) => {
+    const label = owner + ".fromhex() ";
+    if (keywords.length) python("TypeError", label + "takes no keyword arguments");
+    if (args.length !== 1) python("TypeError", label + "takes exactly one argument (" + args.length + " given)");
+    const source = classes.payload(args[0]);
+    if (!values.isString(source) && !values.isBinary(source) && !values.isView(source))
+      python("TypeError", "fromhex() argument must be str or bytes-like, not " + classes.typeOf(args[0]).name);
+    const exact = receiver === classes.builtin(owner);
+    const decoded = values.binaryFromHex(source, exact && owner === "bytearray");
+    if (exact) return valueTask(decoded, site, after);
+    state.temporaries.push(decoded);
+    return callTask(receiver, [decoded], [], [], site, after, depth);
+  };
+  const binaryHexTask = (receiver, args, keywords, keywordValues, site, after, depth) => {
+    const count = args.length + keywords.length;
+    if (count > 2) python("TypeError", "hex() takes at most 2 arguments (" + count + " given)");
+    const operands = [...args];
+    for (let index = 0; index < keywords.length; index++) {
+      const name = keywords[index], position = ["sep", "bytes_per_sep"].indexOf(name);
+      if (position < 0) python("TypeError", "hex() got an unexpected keyword argument '" + name + "'");
+      if (position < args.length) python("TypeError", "argument for hex() given by name ('" + name + "') and position (" + (position + 1) + ")");
+      operands[position] = keywordValues[index];
+    }
+    const [separator, group] = operands;
+    if (group === undefined) return binaryHexStart(receiver, separator, 1, site, after, depth);
+    return cIndexTask(group, site, continuation("binary-hex-group", {receiver, separator, depth, after}), depth);
+  };
+  const binaryHexStart = (receiver, separator, group, site, after, depth) => {
+    if (separator === undefined) return valueTask(values.binaryHex(receiver, null, 0), site, after);
+    let borrow = null;
+    if (values.isView(receiver)) {
+      values.liveView(receiver);
+      if (values.supportsContiguousExport(receiver)) borrow = values.borrowView(receiver);
+      else receiver = values.binaryValue(values.viewItems(receiver));
+    } else if (receiver.mutable) borrow = values.borrowView(receiver);
+    return unaryTask("len", separator, site,
+      continuation("binary-hex-separator", {receiver, separator, group, borrow, after}), depth);
   };
   const bytearrayRepeatTask = (receiver, operand, site, after, depth) =>
     cIndexTask(operand, site, continuation("bytearray-repeat-count", {
@@ -1915,6 +1979,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const binding = bindingRecovery(value, completion, site);
     if (binding) return binding;
     for (let current = completion; current; current = current.after) {
+      if (current.kind === "binary-hex-separator") {
+        if (current.borrow) values.releaseView(current.borrow);
+        if (isException(value, "TypeError") && ["Instance has no length type slot", "Value has no len() in this stage."].includes(value.message))
+          return unaryTask("binary-hex-len-error", current.separator, site, current.after);
+      }
       if (current.kind === "generic-instance-metadata" && isException(value, "Exception"))
         return valueTask(current.receiver, site, current.after);
       if (current.kind === "sort-inplace") sorting.restore(current);
@@ -1933,8 +2002,15 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         if (current.after?.kind === "bytearray-slice-source")
           return unaryTask("bytearray-slice-invalid", current.receiver, site, current.after.after);
       }
-      if (current.kind === "set-key-hash" && value.name === "TypeError" && !value.type)
+      if (current.kind === "set-key-hash" && value.name === "TypeError" && !value.type) {
+        if (current.formatError) {
+          state.temporaries.push(value, current.key);
+          return exceptionString(value, site, continuation("set-key-error-message", {
+            receiver: current.key, after: current.after,
+          }), current.depth);
+        }
         return valueTask(value, site, continuation("set-invalid-key", {receiver: current.key, after: current.after}));
+      }
       if (current.kind === "text-join-iter" && isException(value, "TypeError"))
         return valueTask(null, site, continuation("text-join-invalid", {after: current.after}));
       if (current.kind === "match-class" && isException(value, "AttributeError")) {
@@ -3057,14 +3133,27 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return dictionaryTask(completion.receiver, completion.key, site,
         continuation("set-match-probed", {...completion, hash: value}), completion.depth, "contains", null, value);
     if (completion?.kind === "set-match-probed")
-      return value ? dictionaryTask(completion.matches, completion.key, site,
+      return value !== completion.exclude ? dictionaryTask(completion.matches, completion.key, site,
         continuation("set-match-stored", {...completion, key: null, hash: null}), completion.depth, "set", null, completion.hash) :
         setMatchNext(completion, site);
     if (completion?.kind === "set-match-stored")
-      return completion.matches.entries.length === completion.receiver.entries.length ?
+      return !completion.exclude && completion.matches.entries.length === completion.receiver.entries.length ?
         setMatchFinish(completion, site) : setMatchNext(completion, site);
     if (completion?.kind === "set-intersection-source")
       return intersectSetSources(value, completion.parts, completion.position, site, completion.after, completion.depth);
+    if (completion?.kind === "set-difference-source")
+      return subtractSetSources(value, completion.parts, completion.position, site, completion.after,
+        completion.depth, completion.returnResult);
+    if (completion?.kind === "set-difference-filtered")
+      return updateViewSet(completion.receiver, value, "discard", false, site, completion.after, completion.depth);
+    if (completion?.kind === "set-symmetric-operand") {
+      const {receiver, update, after, depth} = completion;
+      if (update) return updateViewSet(receiver, value, "toggle", false, site,
+        continuation("discard-set-result", {after}), depth);
+      const result = receiver.frozen ? values.newSet(true, value.storage) : value;
+      return updateViewSet(result, receiver, "toggle", false, site, after, depth);
+    }
+    if (completion?.kind === "discard-set-result") return valueTask(null, site, completion.after);
     if (completion?.kind === "set-intersection-commit")
       return valueTask(values.replaceSetContents(completion.receiver, value), site, completion.after);
     if (completion?.kind === "set-scan-iter") return setScanNext({...completion, iterator: value}, site);
@@ -3075,8 +3164,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       }), completion.depth);
     if (completion?.kind === "set-scan-probed")
       return value !== completion.expected ? valueTask(false, site, completion.after) : setScanNext(completion, site);
-    if (completion?.kind === "set-invalid-key")
-      python("TypeError", "cannot use '" + classes.typeOf(completion.receiver).name + "' as a set element (" + value.message + ")");
+    if (["set-invalid-key", "set-key-error-message"].includes(completion?.kind)) {
+      const message = completion.kind === "set-key-error-message" ? values.text(value) : value.message;
+      python("TypeError", "cannot use '" + classes.typeOf(completion.receiver).name + "' as a set element (" + message + ")");
+    }
     if (completion?.kind === "consume-next") {
       const {name, receiver, result, after, depth} = completion;
       state.temporaries.push(value);
@@ -3085,8 +3176,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       }
       if (values.isSet(result)) {
         const stored = continuation("consume-stored", completion);
-        return after?.kind === "set-update-source" ?
-          unaryTask("hash", value, site, continuation("set-key-hash", {receiver: result.storage, key: value, depth, after: stored}), depth) :
+        const symmetric = after?.kind === "set-symmetric-operand";
+        return symmetric || after?.kind === "set-update-source" ?
+          unaryTask("hash", value, site, continuation("set-key-hash", {
+            receiver: result.storage, key: value, formatError: symmetric, depth, after: stored,
+          }), depth) :
           dictionaryTask(result.storage, value, site, stored, depth, "set", null);
       }
       if (values.isBinary(result)) return unaryTask("index", value, site, continuation("consume-byte", completion), depth);
@@ -3097,6 +3191,23 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (completion?.kind === "consume-byte") {
       values.appendByte(completion.result, value);
       return consumeNext(completion.name, completion.receiver, completion.result, site, completion.after, completion.depth);
+    }
+    if (completion?.kind === "binary-hex-group")
+      return binaryHexStart(completion.receiver, completion.separator, cIntValue(value), site, completion.after, completion.depth);
+    if (completion?.kind === "binary-hex-separator") {
+      const {receiver, separator, group, borrow, after} = completion;
+      try {
+        if (value !== 1n) python("ValueError", "sep must be length 1.");
+        const payload = classes.payload(separator);
+        let point;
+        if (values.isString(payload)) point = payload.points[0] ?? 0;
+        else if (values.isBinary(payload) && !payload.mutable) point = payload.items[0] ?? 0;
+        else python("TypeError", "sep must be str or bytes.");
+        if (point > 127) python("ValueError", "sep must be ASCII.");
+        const output = values.binaryHex(borrow ?? receiver, point, group);
+        state.temporaries.push(output);
+        return valueTask(output, site, after);
+      } finally { if (borrow) values.releaseView(borrow); }
     }
     if (completion?.kind === "bytearray-index") {
       const receiver = classes.payload(completion.receiver);
@@ -3253,8 +3364,14 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (completion?.kind === "view-items-xor-truth") return viewItemsXorMatch(completion, value, site);
     if (completion?.kind === "view-items-xor-stored") return viewItemsXorNext(completion, site);
     if (completion?.kind === "view-set-iter") return viewSetNext({...completion, iterator: value}, site);
-    if (completion?.kind === "view-set-next")
-      return dictionaryTask(completion.result.storage, value, site, continuation("view-set-stored", completion), completion.depth, completion.operation);
+    if (completion?.kind === "view-set-next") {
+      const after = continuation("view-set-stored", completion);
+      if (completion.operation === "discard" && completion.after?.kind === "set-difference-source")
+        return unaryTask("hash", value, site, continuation("set-key-hash", {
+          receiver: completion.result.storage, key: value, operation: "discard", formatError: true, after, depth: completion.depth,
+        }), completion.depth);
+      return dictionaryTask(completion.result.storage, value, site, after, completion.depth, completion.operation);
+    }
     if (completion?.kind === "view-set-stored") return viewSetNext(completion, site);
     if (completion?.kind === "view-intersection-iter") return viewIntersectionNext({...completion, iterator: value}, site);
     if (completion?.kind === "view-intersection-next") {
@@ -3668,6 +3785,16 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const result = receiver.frozen ? values.newSet(true, copy.storage) : copy;
     return setUpdateSources(result, sources, 0, site, continuation("set-union-result", {receiver: result, after}), depth);
   };
+  const namedSetPop = (receiver, args, keywords, site, after) => {
+    if (keywords.length) python("TypeError", "set.pop() takes no keyword arguments");
+    if (args.length) python("TypeError", "set.pop() takes no arguments (" + args.length + " given)");
+    const key = values.popSet(receiver);
+    if (key === undefined) {
+      const message = "pop from an empty set";
+      python("KeyError", message, [values.string(Array.from(message, char => char.codePointAt(0)))]);
+    }
+    return valueTask(key, site, after);
+  };
   const namedSetScan = (name, original, args, keywords, site, after, depth) => {
     const receiver = classes.payload(original), label = values.typeName(receiver) + "." + name + "() ";
     if (keywords.length) python("TypeError", label + "takes no keyword arguments");
@@ -3715,6 +3842,63 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const [storage, target] = left.entries.length < right.entries.length ? [left, right] : [right, left];
     return setMatchNext({receiver: target, storage, position: 0, size: storage.entries.length, matches: values.dict([]),
       frozen: receiver.frozen, depth, after: next}, site);
+  };
+  const namedSetDifference = (name, receiver, sources, keywords, site, after, depth) => {
+    if (keywords.length) python("TypeError", values.typeName(receiver) + "." + name + "() takes no keyword arguments");
+    if (name === "difference_update") return subtractSetSources(receiver, sources, 0, site, after, depth);
+    if (!sources.length) {
+      const copy = values.copySet(receiver, false);
+      return valueTask(receiver.frozen ? values.newSet(true, copy.storage) : copy, site, after);
+    }
+
+    const source = sources[0], payload = classes.payload(source);
+    const left = receiver.storage, right = values.isSet(payload) ? payload.storage : values.isDict(source) ? source : null;
+    if (right !== null && Math.floor(left.entries.length / 4) <= right.entries.length) {
+      const next = continuation("set-difference-source", {parts: sources, position: 1,
+        after, depth, returnResult: true});
+      const fast = values.combineExactViews(left, right, false, "subtract");
+      if (fast !== null) return valueTask(receiver.frozen ? values.newSet(true, fast.storage) : fast, site, next);
+      return setMatchNext({receiver: right, storage: left, position: 0, size: left.entries.length, matches: values.dict([]),
+        frozen: receiver.frozen, exclude: true, depth, after: next}, site);
+    }
+    const copy = values.copySet(receiver, false);
+    const result = receiver.frozen ? values.newSet(true, copy.storage) : copy;
+    return subtractSetSources(result, sources, 0, site, after, depth, true);
+  };
+  const subtractSetSources = (receiver, parts, position, site, after, depth, returnResult = false) => {
+    state.temporaries.push(receiver, ...parts);
+    for (; position < parts.length; position++) {
+      charge(1);
+      const source = parts[position], payload = classes.payload(source);
+      if (receiver === payload) {
+        values.clearSet(receiver);
+        continue;
+      }
+      const next = continuation("set-difference-source", {parts, position: position + 1, after, depth, returnResult});
+      // For a much larger native operand, CPython finds the common keys before mutating the receiver.
+      if (values.isSet(payload) && Math.floor(payload.storage.entries.length / 8) > receiver.storage.entries.length)
+        return intersectSetSources(receiver, [source], 0, site,
+          continuation("set-difference-filtered", {receiver, after: next, depth}), depth);
+      return updateViewSet(receiver, source, "discard", false, site, next, depth);
+    }
+    return valueTask(returnResult ? receiver : null, site, after);
+  };
+  const namedSetSymmetricDifference = (name, receiver, args, keywords, site, after, depth) => {
+    const label = values.typeName(receiver) + "." + name + "() ";
+    if (keywords.length) python("TypeError", label + "takes no keyword arguments");
+    if (args.length !== 1) python("TypeError", label + "takes exactly one argument (" + args.length + " given)");
+    const source = args[0], payload = classes.payload(source), update = name === "symmetric_difference_update";
+    const native = values.isSet(payload), dictionary = values.isDict(source);
+    if (update && receiver === payload) return valueTask(values.clearSet(receiver), site, after);
+    if (update && (native || dictionary)) return updateViewSet(receiver, source, "toggle", false, site,
+      continuation("discard-set-result", {after}), depth);
+
+    // Deduplicate an iterable before toggling. A generator can mutate the original receiver while it runs.
+    const finish = continuation("set-symmetric-operand", {receiver, update, after, depth});
+    if (native) return valueTask(values.copySet(payload, false), site, finish);
+    const result = values.newSet(false);
+    return dictionary ? updateViewSet(result, source, "set", false, site, finish, depth) :
+      consumeTask("set-update", source, site, finish, depth, result);
   };
   const setMatchFinish = (record, site) => {
     const {receiver, matches, frozen, after} = record;
@@ -4711,6 +4895,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               continue;
             }
           }
+          if (operation === "binary-hex-len-error")
+            python("TypeError", "object of type '" + classes.typeOf(value).name + "' has no len()");
           if (operation === "set-invalid-source")
             python("TypeError", "'" + classes.typeOf(value).name + "' object is not iterable");
           if (operation === "bytearray-extend-invalid")
@@ -5171,6 +5357,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           const nativeOwner = callable.nativeOwner instanceof BuiltinValue ? callable.nativeOwner.name : callable.name.split(".")[0];
           const nativeName = callable.nativeKey ?? callable.name.slice(callable.name.indexOf(".") + 1);
+          if (nativeOwner === "set" && nativeName === "pop") {
+            task = namedSetPop(classes.payload(args[0]), args.slice(1), keywords, site, completion); continue;
+          }
           if (["set", "frozenset"].includes(nativeOwner) && ["isdisjoint", "issuperset", "issubset"].includes(nativeName)) {
             task = namedSetScan(nativeName, args[0], args.slice(1), keywords, site, completion, depth); continue;
           }
@@ -5178,8 +5367,45 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               nativeOwner === "set" && nativeName === "intersection_update") {
             task = namedSetIntersection(nativeName, classes.payload(args[0]), args.slice(1), keywords, site, completion, depth); continue;
           }
+          if (["set", "frozenset"].includes(nativeOwner) && nativeName === "difference" ||
+              nativeOwner === "set" && nativeName === "difference_update") {
+            task = namedSetDifference(nativeName, classes.payload(args[0]), args.slice(1), keywords, site, completion, depth); continue;
+          }
+          if (["set", "frozenset"].includes(nativeOwner) && nativeName === "symmetric_difference" ||
+              nativeOwner === "set" && nativeName === "symmetric_difference_update") {
+            task = namedSetSymmetricDifference(nativeName, classes.payload(args[0]), args.slice(1), keywords, site, completion, depth); continue;
+          }
           if (nativeOwner === "set" && ["update", "union"].includes(nativeName) || nativeOwner === "frozenset" && nativeName === "union") {
             task = namedSetMerge(nativeName, classes.payload(args[0]), args.slice(1), keywords, site, completion, depth); continue;
+          }
+          if (nativeName === "maketrans") {
+            if (callable instanceof ValueMethod && values.isBinary(callable.receiver)) {
+              task = binaryMakeTranslation(values.typeName(callable.receiver), args, keywords, site, completion); continue;
+            }
+            if (["bytes", "bytearray"].includes(nativeOwner)) {
+              task = binaryMakeTranslation(nativeOwner, args, keywords, site, completion); continue;
+            }
+          }
+          if (nativeName === "translate" && (["bytes", "bytearray"].includes(nativeOwner) ||
+              callable instanceof ValueMethod && values.isBinary(callable.receiver))) {
+            const original = callable instanceof ValueMethod ? callable.receiver : args[0];
+            const operands = callable instanceof ValueMethod ? args : args.slice(1);
+            task = binaryTranslateTask(original, operands, keywords, keywordValues, site, completion); continue;
+          }
+          if (nativeName === "fromhex") {
+            if (callable instanceof ValueMethod && values.isBinary(callable.receiver)) {
+              const owner = values.typeName(callable.receiver);
+              task = binaryFromHexTask(owner, classes.builtin(owner), args, keywords, site, completion, depth); continue;
+            }
+            if (["bytes", "bytearray"].includes(nativeOwner)) {
+              task = binaryFromHexTask(nativeOwner, args[0], args.slice(1), keywords, site, completion, depth); continue;
+            }
+          }
+          if (nativeName === "hex" && (["bytes", "bytearray", "memoryview"].includes(nativeOwner) ||
+              callable instanceof ValueMethod && (values.isBinary(callable.receiver) || values.isView(callable.receiver)))) {
+            const original = callable instanceof ValueMethod ? callable.receiver : args[0];
+            const operands = callable instanceof ValueMethod ? args : args.slice(1);
+            task = binaryHexTask(classes.payload(original), operands, keywords, keywordValues, site, completion, depth); continue;
           }
           if (nativeOwner === "memoryview" && ["__enter__", "__exit__"].includes(nativeName)) {
             task = viewContext(nativeName, args[0], args.slice(1), keywords, site, completion); continue;
@@ -6549,8 +6775,17 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (["intersection", "intersection_update"].includes(name)) {
               task = namedSetIntersection(name, receiver, args, keywords, site, completion, depth); continue;
             }
+            if (["difference", "difference_update"].includes(name)) {
+              task = namedSetDifference(name, receiver, args, keywords, site, completion, depth); continue;
+            }
+            if (["symmetric_difference", "symmetric_difference_update"].includes(name)) {
+              task = namedSetSymmetricDifference(name, receiver, args, keywords, site, completion, depth); continue;
+            }
             if (["update", "union"].includes(name)) {
               task = namedSetMerge(name, receiver, args, keywords, site, completion, depth); continue;
+            }
+            if (name === "pop") {
+              task = namedSetPop(receiver, args, keywords, site, completion); continue;
             }
             if (keywords.length || args.length !== (["add", "discard", "remove"].includes(name) ? 1 : 0))
               python("TypeError", name + "() received invalid arguments");
