@@ -102,7 +102,7 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                         'bytearray-insert-remove-', 'bytearray-copy-', 'bytearray-extend-',
                                         'bytearray-slice-', 'bytearray-delete-', 'bytearray-inplace-', 'view-slice-write-',
                                         'view-context-', 'binary-hex-', 'view-hex-', 'binary-fromhex-', 'binary-translation-', 'binary-join-',
-                                        'binary-affix-', 'binary-trim-')
+                                        'binary-affix-', 'binary-trim-', 'binary-partition-', 'binary-split-')
                         if set_mutations:
                             prefixes = ('set-update-', 'set-union-', 'set-isdisjoint-', 'set-containment-',
                                         'set-intersection-', 'set-difference-', 'set-symmetric-difference-', 'set-pop-')
@@ -345,6 +345,13 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                             )
                             preceding = trimmed['stdout'].splitlines(keepends=True)[0]
                             stop_restart(trimmed, busy, marker, preceding, 'binary-trim-offline-stop-restart')
+                            split = next(case for case in selected_cases if case['id'] == 'binary-split-installed-report')
+                            marker = 'binary split retaining an owned maxsplit callback'
+                            busy = split['source'].replace(
+                                '        return 1',
+                                f"        print('{marker}')\n        while True: pass\n        return 1",
+                            )
+                            stop_restart(split, busy, marker, '', 'binary-split-offline-stop-restart')
                             view_context = next(case for case in selected_cases if case['id'] == 'view-context-installed-report')
                             marker = 'memoryview context retaining parent and child exports'
                             busy = view_context['source'].replace(
