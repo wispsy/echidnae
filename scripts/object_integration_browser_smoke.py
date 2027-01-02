@@ -100,9 +100,11 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                         'bytearray-index-callback-', 'bytearray-composed-installed-',
                                         'bytearray-repr-', 'bytearray-display-', 'bytearray-resize-',
                                         'bytearray-insert-remove-', 'bytearray-copy-', 'bytearray-extend-',
-                                        'bytearray-slice-', 'bytearray-delete-', 'bytearray-inplace-', 'view-slice-write-', 'view-context-')
+                                        'bytearray-slice-', 'bytearray-delete-', 'bytearray-inplace-', 'view-slice-write-',
+                                        'view-context-', 'binary-hex-', 'view-hex-', 'binary-fromhex-')
                         if set_mutations:
-                            prefixes = ('set-update-', 'set-union-', 'set-isdisjoint-', 'set-containment-', 'set-intersection-')
+                            prefixes = ('set-update-', 'set-union-', 'set-isdisjoint-', 'set-containment-',
+                                        'set-intersection-', 'set-difference-', 'set-symmetric-difference-', 'set-pop-')
                         selected_cases = [case for case in corpus['cases'] if case['stage'] in corpus['implemented_stages']
                                           and (exception_groups or coroutine_origins or traceback_construction or case['id'].startswith(prefixes))]
                         assert selected_cases, f'Missing {feature} fixtures.'
@@ -223,6 +225,30 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                 f"    print('{marker}')\n    while True: pass\n    yield 2",
                             )
                             stop_restart(intersection, busy, marker, '', 'set-intersection-offline-stop-restart')
+                            difference = next(case for case in selected_cases if case['id'] == 'set-difference-installed-report')
+                            for phase, line, preceding in (
+                                ('copy', '    yield 3', ''),
+                                ('update', "    raise ValueError('owned stop')", "[1, 2, 3, 4] []\n[1, 4]\n"),
+                            ):
+                                marker = f'set difference {phase} between removals'
+                                busy = difference['source'].replace(
+                                    line, f"    print('{marker}')\n    while True: pass\n" + line,
+                                )
+                                stop_restart(difference, busy, marker, preceding, f'set-difference-{phase}-offline-stop-restart')
+                            symmetric = next(case for case in selected_cases if case['id'] == 'set-symmetric-difference-installed-report')
+                            marker = 'set symmetric difference staging distinct keys'
+                            busy = symmetric['source'].replace(
+                                '    yield 3',
+                                f"    print('{marker}')\n    while True: pass\n    yield 3",
+                            )
+                            stop_restart(symmetric, busy, marker, '', 'set-symmetric-difference-offline-stop-restart')
+                            pop = next(case for case in selected_cases if case['id'] == 'set-pop-installed-report')
+                            marker = 'set pop after removing one key'
+                            busy = pop['source'].replace(
+                                '    result.append(alias.pop())',
+                                f"    result.append(alias.pop())\n    print('{marker}')\n    while True: pass",
+                            )
+                            stop_restart(pop, busy, marker, '', 'set-pop-offline-stop-restart')
                         if bytearray_mutations:
                             resize = next(case for case in selected_cases
                                           if case['id'] == 'bytearray-resize-uses-state-after-owned-index')
@@ -273,6 +299,20 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                 f"        print('{marker}')\n        while True: pass\n        return 2",
                             )
                             stop_restart(repeated, busy, marker, '', 'bytearray-inplace-offline-stop-restart')
+                            hex_output = next(case for case in selected_cases if case['id'] == 'binary-hex-installed-report')
+                            marker = 'hex group conversion with live logical view'
+                            busy = hex_output['source'].replace(
+                                '        return -2',
+                                f"        print('{marker}')\n        while True: pass\n        return -2",
+                            )
+                            stop_restart(hex_output, busy, marker, '', 'binary-hex-offline-stop-restart')
+                            fromhex = next(case for case in selected_cases if case['id'] == 'binary-fromhex-installed-report')
+                            marker = 'binary fromhex with a derived constructor active'
+                            busy = fromhex['source'].replace(
+                                '        super().__init__(decoded)',
+                                f"        print('{marker}')\n        while True: pass\n        super().__init__(decoded)",
+                            )
+                            stop_restart(fromhex, busy, marker, '', 'binary-fromhex-offline-stop-restart')
                             view_context = next(case for case in selected_cases if case['id'] == 'view-context-installed-report')
                             marker = 'memoryview context retaining parent and child exports'
                             busy = view_context['source'].replace(
