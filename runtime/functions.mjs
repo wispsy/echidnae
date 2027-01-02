@@ -335,6 +335,8 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     if (["_random_seed_state", "_random_real_draw", "_random_bit_draw", "_random_index"].includes(name) &&
         moduleContext?.libraryProfile === "random-seeded/1" &&
         frame.pool.module?.name === "random" && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
+    if (name === "_renderer_html_unescape" && ["renderer-text/1", "spatial-ui-renderer/1"].includes(moduleContext?.libraryProfile) &&
+        frame.pool.module?.name === "html" && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
     if (name === "_renderer_html_token" && ["renderer-text/1", "spatial-ui-renderer/1"].includes(moduleContext?.libraryProfile) &&
         frame.pool.module?.name === "html.parser" && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
     if (["_renderer_urlsplit", "_renderer_url_hostinfo"].includes(name) &&

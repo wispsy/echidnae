@@ -1,3 +1,5 @@
+import {HTML5_ENTITIES} from "./html-entities.mjs";
+
 // Select the patterns used by the pinned renderer before running any match.
 const end = String.raw`(?![\s\S])`;
 const ansiSgr = String.raw`\u001b\[[0-9;]*m`;
@@ -44,24 +46,18 @@ export function rendererMatch(pattern, text, start, mode) {
   return [offset, offset + Array.from(match[0]).length, Array.from(match)];
 }
 
-const entities = new Map([
-  ['amp', '&'], ['AMP', '&'], ['lt', '<'], ['LT', '<'], ['gt', '>'], ['GT', '>'],
-  ['quot', '"'], ['QUOT', '"'], ['nbsp', '\u00a0'], ['copy', '©'],
-]);
-const terminatedEntities = new Map([['apos', "'"], ['colon', ':'], ['Tab', '\t'], ['NewLine', '\n']]);
 const numericRemap = Array.from('€\u0081‚ƒ„…†‡ˆ‰Š‹Œ\u008dŽ\u008f\u0090‘’“”•–—˜™š›œ\u009džŸ');
-const reference = /&(?:#(?:[xX][0-9a-fA-F]+|[0-9]+);?|[a-zA-Z][a-zA-Z0-9]{0,31};?)/gu;
+const reference = /&(?:#[0-9]+;?|#[xX][0-9a-fA-F]+;?|[^\t\n\f <&#;]{1,32};?)/gu;
+const rawTags = new Set(['script', 'style', 'xmp', 'iframe', 'noembed', 'noframes']);
+const escapableTags = new Set(['textarea', 'title']);
 
-function characterReferences(text) {
+export function rendererHtmlUnescape(text) {
   return text.replace(reference, item => {
-    let name = item.slice(1);
-    const terminated = name.endsWith(';');
-    if (terminated) name = name.slice(0, -1);
+    const name = item.slice(1);
     if (name[0] !== '#') {
-      if (terminated && terminatedEntities.has(name)) return terminatedEntities.get(name);
-      for (let size = name.length; size > 0; size--) {
-        const part = name.slice(0, size);
-        if (entities.has(part)) return entities.get(part) + (size === name.length ? '' : name.slice(size) + (terminated ? ';' : ''));
+      for (let size = name.length; size > 1; size--) {
+        const prefix = name.slice(0, size);
+        if (Object.hasOwn(HTML5_ENTITIES, prefix)) return HTML5_ENTITIES[prefix] + name.slice(size);
       }
       return item;
     }
@@ -75,19 +71,40 @@ function characterReferences(text) {
   });
 }
 
-export function rendererHtmlToken(text, final) {
+export function rendererHtmlToken(text, final, convertCharrefs, rawTag) {
   // One token per call accounts for callbacks in the interpreter's ordinary
   // execution path. A zero-length result leaves an incomplete token buffered.
   const token = (end, kind, value = '', attributes = []) => [end, kind, value, attributes];
   if (!text) return token(0, 'pending');
   const pending = () => final ? token(1, 'data', text[0]) : token(0, 'pending');
+  if (rawTags.has(rawTag) || escapableTags.has(rawTag)) {
+    const closing = new RegExp(`</${rawTag}[\\t\\n\\r\\f ]*>`, 'iu').exec(text);
+    if (closing?.index === 0) return token(closing[0].length, 'endtag', rawTag);
+    const end = closing?.index ?? (final ? text.length : 0);
+    const data = text.slice(0, end);
+    return token(end, 'data', convertCharrefs && escapableTags.has(rawTag) ? rendererHtmlUnescape(data) : data);
+  }
+  if (!convertCharrefs && text[0] === '&') {
+    const named = /^&([A-Za-z][-.A-Za-z0-9]*)[^A-Za-z0-9]/u.exec(text);
+    const numeric = /^&#([0-9]+|[xX][0-9a-fA-F]+)[^0-9a-fA-F]/u.exec(text);
+    const match = named ?? numeric;
+    if (match) return token(match[1].length + (named ? 1 : 2) + Number(match[0].endsWith(';')),
+      named ? 'entityref' : 'charref', match[1]);
+    if (/^&#(?:[0-9]|[xX][0-9a-fA-F])/u.test(text))
+      return final ? token(text.length, 'charref', text.slice(2)) : token(0, 'pending');
+    if (/^&[A-Za-z]/u.test(text))
+      return final ? token(text.length, 'entityref', text.slice(1)) : token(0, 'pending');
+    if (!final && (text.length < 2 || /^&#.{0,1}$/u.test(text))) return token(0, 'pending');
+    return text.startsWith('&#') ? token(2, 'data', '&#') : token(1, 'data', '&');
+  }
   if (text[0] !== '<') {
-    let end = text.indexOf('<');
+    let end = convertCharrefs ? text.indexOf('<') : text.search(/[<&]/u);
     if (end < 0) {
       end = text.length;
-      if (!final && /&[^;\s]{0,33}$/u.test(text)) return token(0, 'pending');
+      if (convertCharrefs && !final && /&[^;\t\n\r\f ]{0,33}$/u.test(text)) return token(0, 'pending');
     }
-    return token(end, 'data', characterReferences(text.slice(0, end)));
+    const data = text.slice(0, end);
+    return token(end, 'data', convertCharrefs ? rendererHtmlUnescape(data) : data);
   }
   if (text.startsWith('<!--')) {
     const close = /--\s*>/u.exec(text.slice(4));
@@ -136,7 +153,7 @@ export function rendererHtmlToken(text, final) {
         else return pending();
       } else {
         index = value.lastIndex;
-        data = characterReferences(item[1] ?? item[2] ?? item[3]);
+        data = rendererHtmlUnescape(item[1] ?? item[2] ?? item[3]);
       }
     }
     attrs.push([attr[0].toLowerCase(), data]);

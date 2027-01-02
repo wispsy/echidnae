@@ -381,7 +381,7 @@ export const LIBRARY_CATALOG = {
     ]
   },
   "renderer-text/1": {
-    "fingerprint": "d7f2b401a8fc5bb7396e98f10ae716105bafac20049e8368747bf1a5ea72f250",
+    "fingerprint": "3543978c87a32f63de54b109eb0f9ef3a52d6d4295a275478ab4278dc6cc191e",
     "id": "renderer-text/1",
     "language_profile": "classes-source/1",
     "modules": [
@@ -411,8 +411,8 @@ export const LIBRARY_CATALOG = {
         "package": true,
         "source": {
           "path": "library/html/__init__.py",
-          "sha256": "f9eaf5ef4d295827d23e6ee82274e32b34a238e05a7cdb3225337f17c6493508",
-          "size_bytes": 299
+          "sha256": "639f5f2d3e042a6b201b1ea349376455c3783aece9b6790242715cc87dd3083c",
+          "size_bytes": 368
         }
       },
       {
@@ -426,8 +426,8 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/html/parser.py",
-          "sha256": "e8937955bb7966f17f8a53fefb6b775c0ad00c7ce7ac8e2c71b0bef1f8e11058",
-          "size_bytes": 2038
+          "sha256": "22034f000e25fd8d8b4169276b8c2d8fbe3429fa2abc63a3bf8807eb0025d74d",
+          "size_bytes": 2803
         }
       },
       {
@@ -795,7 +795,7 @@ export const LIBRARY_CATALOG = {
     ]
   },
   "spatial-ui-renderer/1": {
-    "fingerprint": "0d94e6f921284791f986de650e6eaaf1183f08de2c204d11c0a7982f28e5dcdb",
+    "fingerprint": "7a3d1a1775938ecc9b4b19dfe5308229563679349b9000b3bc51d3c1914a7fa8",
     "id": "spatial-ui-renderer/1",
     "language_profile": "classes-source/1",
     "modules": [
@@ -872,8 +872,8 @@ export const LIBRARY_CATALOG = {
         "package": true,
         "source": {
           "path": "library/html/__init__.py",
-          "sha256": "f9eaf5ef4d295827d23e6ee82274e32b34a238e05a7cdb3225337f17c6493508",
-          "size_bytes": 299
+          "sha256": "639f5f2d3e042a6b201b1ea349376455c3783aece9b6790242715cc87dd3083c",
+          "size_bytes": 368
         }
       },
       {
@@ -887,8 +887,8 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/html/parser.py",
-          "sha256": "e8937955bb7966f17f8a53fefb6b775c0ad00c7ce7ac8e2c71b0bef1f8e11058",
-          "size_bytes": 2038
+          "sha256": "22034f000e25fd8d8b4169276b8c2d8fbe3429fa2abc63a3bf8807eb0025d74d",
+          "size_bytes": 2803
         }
       },
       {

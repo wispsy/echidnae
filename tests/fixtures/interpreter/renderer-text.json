@@ -9,26 +9,27 @@
     "LA442",
     "LA443",
     "LA494",
-    "alpha.15 regex"
+    "alpha.15 regex",
+    "alpha.15 HTML"
   ],
   "cases": [
     {
       "id": "renderer-keys-and-attributes",
       "stage": "LA441",
-      "source": "import re\nkey = re.compile(r'[a-zA-Z][a-zA-Z0-9_-]*\\Z')\ndata = re.compile(r'(?:aria|data)-[a-z][a-z0-9_.-]*\\Z')\nprint([bool(key.fullmatch(value)) for value in ('Title_1', '9Title', 'line\\n', '\u00e9', '')])\nprint([bool(data.fullmatch(value)) for value in ('aria-label', 'data-a.b', 'data-A', 'metadata-a', 'data-a\\n')])\nprint(re.escape('a#-&\u00e9'))\n",
-      "stdout": "[True, False, False, False, False]\n[True, True, False, False, False]\na\\#\\-\\&\u00e9\n"
+      "source": "import re\nkey = re.compile(r'[a-zA-Z][a-zA-Z0-9_-]*\\Z')\ndata = re.compile(r'(?:aria|data)-[a-z][a-z0-9_.-]*\\Z')\nprint([bool(key.fullmatch(value)) for value in ('Title_1', '9Title', 'line\\n', 'é', '')])\nprint([bool(data.fullmatch(value)) for value in ('aria-label', 'data-a.b', 'data-A', 'metadata-a', 'data-a\\n')])\nprint(re.escape('a#-&é'))\n",
+      "stdout": "[True, False, False, False, False]\n[True, True, False, False, False]\na\\#\\-\\&é\n"
     },
     {
       "id": "renderer-marker-unicode-offsets",
       "stage": "LA441",
-      "source": "import re\nprefix = 'sui0d2a778f621bf2b04c24449b50df761bx'\npattern = re.compile(re.escape(prefix) + r'(\\d+)z')\ntext = '\u00e9\ud83d\ude42' + prefix + '12z middle ' + prefix + '\u0662z'\nfor match in pattern.finditer(text):\n    print(match.start(), match.end(), match[1], match.span(1), match.group(0, 1)[1])\nprint(pattern.fullmatch(text), pattern.search('none'), pattern.fullmatch(prefix + '7z').group(1))\ntry:\n    pattern.search(text).group(2)\nexcept IndexError as error:\n    print(str(error))\n",
-      "stdout": "2 41 12 (38, 40) 12\n49 87 \u0662 (85, 86) \u0662\nNone None 7\nno such group\n"
+      "source": "import re\nprefix = 'sui0d2a778f621bf2b04c24449b50df761bx'\npattern = re.compile(re.escape(prefix) + r'(\\d+)z')\ntext = 'é🙂' + prefix + '12z middle ' + prefix + '٢z'\nfor match in pattern.finditer(text):\n    print(match.start(), match.end(), match[1], match.span(1), match.group(0, 1)[1])\nprint(pattern.fullmatch(text), pattern.search('none'), pattern.fullmatch(prefix + '7z').group(1))\ntry:\n    pattern.search(text).group(2)\nexcept IndexError as error:\n    print(str(error))\n",
+      "stdout": "2 41 12 (38, 40) 12\n49 87 ٢ (85, 86) ٢\nNone None 7\nno such group\n"
     },
     {
       "id": "renderer-parser-literals-and-callbacks",
       "stage": "LA442",
       "source": "from html.parser import HTMLParser\nclass Tracing(HTMLParser):\n    def handle_starttag(self, tag, attrs):\n        print('start', tag, attrs, self.get_starttag_text())\n    def handle_endtag(self, tag):\n        print('end', tag)\n    def handle_startendtag(self, tag, attrs):\n        print('empty', tag, attrs)\n    def handle_data(self, data):\n        print('data', repr(data))\n    def handle_comment(self, data):\n        print('comment', data)\n    def handle_decl(self, data):\n        print('decl', data)\n    def handle_pi(self, data):\n        print('pi', data)\np = Tracing(convert_charrefs=True)\np.feed('<!DOCTYPE html><?x?><DIV TiTle=\"x &amp; y\" DATA-a=')\np.feed(\"'v' disabled title=last>text &#x1f642; &nbsp;<BR/><!--marker--></DIV>\")\np.close()\n",
-      "stdout": "decl DOCTYPE html\npi x?\nstart div [('title', 'x & y'), ('data-a', 'v'), ('disabled', None), ('title', 'last')] <DIV TiTle=\"x &amp; y\" DATA-a='v' disabled title=last>\ndata 'text \ud83d\ude42 \\xa0'\nempty br []\ncomment marker\nend div\n"
+      "stdout": "decl DOCTYPE html\npi x?\nstart div [('title', 'x & y'), ('data-a', 'v'), ('disabled', None), ('title', 'last')] <DIV TiTle=\"x &amp; y\" DATA-a='v' disabled title=last>\ndata 'text 🙂 \\xa0'\nempty br []\ncomment marker\nend div\n"
     },
     {
       "id": "renderer-escape-and-buffered-charrefs",
@@ -45,8 +46,8 @@
     {
       "id": "renderer-url-failures",
       "stage": "LA443",
-      "source": "from urllib.parse import urlsplit\nfor value in ('http://[::1', 'http://[127.0.0.1]', 'http://[v8.invalid]:4', 'http://bad\uff1aport/', 'http://host:65536/', 'http://host:bad/'):\n    try:\n        result = urlsplit(value)\n        print(result.hostname)\n        print(result.port)\n    except ValueError as error:\n        print(str(error))\n",
-      "stdout": "Invalid IPv6 URL\nAn IPv4 address cannot be in brackets\nv8.invalid\n4\nnetloc 'bad\uff1aport' contains invalid characters under NFKC normalization\nhost\nPort out of range 0-65535\nhost\nPort could not be cast to integer value as 'bad'\n"
+      "source": "from urllib.parse import urlsplit\nfor value in ('http://[::1', 'http://[127.0.0.1]', 'http://[v8.invalid]:4', 'http://bad：port/', 'http://host:65536/', 'http://host:bad/'):\n    try:\n        result = urlsplit(value)\n        print(result.hostname)\n        print(result.port)\n    except ValueError as error:\n        print(str(error))\n",
+      "stdout": "Invalid IPv6 URL\nAn IPv4 address cannot be in brackets\nv8.invalid\n4\nnetloc 'bad：port' contains invalid characters under NFKC normalization\nhost\nPort out of range 0-65535\nhost\nPort could not be cast to integer value as 'bad'\n"
     },
     {
       "id": "renderer-text-composed-installed",
@@ -57,7 +58,7 @@
     {
       "id": "renderer-affix-attribute-validation",
       "stage": "LA494",
-      "source": "from html.parser import HTMLParser\nclass AttributeTrace(HTMLParser):\n    def handle_starttag(self, tag, attrs):\n        for name, value in attrs:\n            if name.startswith(('aria-', 'data-')) and not name.startswith('data-sui-'):\n                print(name, value.endswith(('.svg', '.png'), 0, len(value)))\ntrace = AttributeTrace()\ntrace.feed('<img data-icon=\"\u00e9.svg\" data-sui-event=\"private.svg\" aria-label=\"caption\" title=\"x.png\">')\ntrace.close()\n",
+      "source": "from html.parser import HTMLParser\nclass AttributeTrace(HTMLParser):\n    def handle_starttag(self, tag, attrs):\n        for name, value in attrs:\n            if name.startswith(('aria-', 'data-')) and not name.startswith('data-sui-'):\n                print(name, value.endswith(('.svg', '.png'), 0, len(value)))\ntrace = AttributeTrace()\ntrace.feed('<img data-icon=\"é.svg\" data-sui-event=\"private.svg\" aria-label=\"caption\" title=\"x.png\">')\ntrace.close()\n",
       "stdout": "data-icon True\naria-label False\n"
     },
     {
@@ -75,8 +76,26 @@
     {
       "id": "ansi-patterns-match-and-substitute",
       "stage": "alpha.15 regex",
-      "source": "import re\nopening = re.compile(r'(bg_-?[0-9]+|[A-Za-z_][A-Za-z_0-9]*|-?[0-9]+)\\(')\nprint(opening.match('\ud83d\ude42bg_-42(text)', 1).span(1))\nprint(opening.match('\ud83d\ude42bg_-42(text)'))\nescaped = re.compile(r'(?<!\\\\)(?:\\\\u001[bB]|\\\\x1[bB]|\\\\033)(?=\\[[0-9;]*m)')\nsgr = re.compile(r'\\u001b\\[[0-9;]*m')\ntext = escaped.sub(lambda match: '\\x1b', r'\ud83d\ude42\\x1B[31mred\\033[0m', count=1)\nprint(repr(text))\nprint(repr(sgr.sub('', text)))\nprint(repr(sgr.sub('', text, -1)))\n",
-      "stdout": "(1, 7)\nNone\n'\ud83d\ude42\\x1b[31mred\\\\033[0m'\n'\ud83d\ude42red\\\\033[0m'\n'\ud83d\ude42\\x1b[31mred\\\\033[0m'\n"
+      "source": "import re\nopening = re.compile(r'(bg_-?[0-9]+|[A-Za-z_][A-Za-z_0-9]*|-?[0-9]+)\\(')\nprint(opening.match('🙂bg_-42(text)', 1).span(1))\nprint(opening.match('🙂bg_-42(text)'))\nescaped = re.compile(r'(?<!\\\\)(?:\\\\u001[bB]|\\\\x1[bB]|\\\\033)(?=\\[[0-9;]*m)')\nsgr = re.compile(r'\\u001b\\[[0-9;]*m')\ntext = escaped.sub(lambda match: '\\x1b', r'🙂\\x1B[31mred\\033[0m', count=1)\nprint(repr(text))\nprint(repr(sgr.sub('', text)))\nprint(repr(sgr.sub('', text, -1)))\n",
+      "stdout": "(1, 7)\nNone\n'🙂\\x1b[31mred\\\\033[0m'\n'🙂red\\\\033[0m'\n'🙂\\x1b[31mred\\\\033[0m'\n"
+    },
+    {
+      "id": "html-unescape-named-and-numeric",
+      "stage": "alpha.15 HTML",
+      "source": "from html import unescape\nprint(unescape('A &amp; B'))\nprint(repr(unescape('&notin; &notit; &acE; &bogus; &#x1f642; &#128; &#0; &#xD800; &#11;')))\n",
+      "stdout": "A & B\n'∉ ¬it; ∾̳ &bogus; 🙂 € � � '\n"
+    },
+    {
+      "id": "html-parser-position-and-explicit-references",
+      "stage": "alpha.15 HTML",
+      "source": "from html.parser import HTMLParser\nclass Trace(HTMLParser):\n    def handle_starttag(self, tag, attrs):\n        print(self.getpos(), tag, attrs)\n    def handle_endtag(self, tag):\n        print(self.getpos(), tag)\n    def handle_data(self, data):\n        print(self.getpos(), repr(data))\n    def handle_entityref(self, name):\n        print(self.getpos(), 'named', name)\n    def handle_charref(self, name):\n        print(self.getpos(), 'numeric', name)\nparser = Trace(convert_charrefs=False)\nprint(parser.getpos())\nparser.feed('<p title=\"&copy;\">😀\\n&am')\nparser.feed('p; &#x1')\nparser.feed('f642; &unknown; </p>')\nparser.close()\nprint(parser.getpos())\nparser.reset()\nprint(parser.getpos())\n",
+      "stdout": "(1, 0)\n(1, 0) p [('title', '©')]\n(1, 18) '😀\\n'\n(2, 0) named amp\n(2, 5) ' '\n(2, 6) numeric x1f642\n(2, 15) ' '\n(2, 16) named unknown\n(2, 25) ' '\n(2, 26) p\n(2, 30)\n(1, 0)\n"
+    },
+    {
+      "id": "html-parser-raw-text",
+      "stage": "alpha.15 HTML",
+      "source": "from html.parser import HTMLParser\nclass Trace(HTMLParser):\n    def handle_starttag(self, tag, attrs):\n        print(self.getpos(), tag)\n    def handle_endtag(self, tag):\n        print(self.getpos(), tag)\n    def handle_data(self, data):\n        print(self.getpos(), repr(data))\nparser = Trace()\nparser.feed('<script>if (a < b)\\n  x = \"&amp;\";</SCR')\nparser.feed('IPT><textarea>&amp; <b></textarea>')\nparser.close()\nprint(parser.getpos())\n",
+      "stdout": "(1, 0) script\n(1, 8) 'if (a < b)\\n  x = \"&amp;\";'\n(2, 14) script\n(2, 23) textarea\n(2, 33) '& <b>'\n(2, 42) textarea\n(2, 53)\n"
     }
   ]
 }

@@ -1,6 +1,6 @@
 import {dynamicImporter} from "./dynamic-imports.mjs";
 import {textFormatting} from "./text-formatting.mjs";
-import {allowsRendererSearch, rendererHtmlToken, rendererMatch, rendererPattern, rendererUrlHostInfo, rendererUrlSplit} from "./renderer-text.mjs";
+import {allowsRendererSearch, rendererHtmlToken, rendererHtmlUnescape, rendererMatch, rendererPattern, rendererUrlHostInfo, rendererUrlSplit} from "./renderer-text.mjs";
 import {stableSorting} from "./sorting.mjs";
 import {lazyIteration} from "./lazy-iteration.mjs";
 import {addCompensated, reprReal, totalCompensated} from "./numeric.mjs";
@@ -5662,12 +5662,23 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             }
             task = valueTask(result, site, completion); continue;
           }
+          if (callable.name === "_renderer_html_unescape") {
+            const text = values.text(classes.payload(args[0]));
+            if (args.length !== 1 || keywords.length || text === null)
+              python("TypeError", "the renderer text profile requires a string");
+            charge(4 * text.length + 1);
+            const result = rendererHtmlUnescape(text);
+            task = valueTask(values.string(Array.from(result, character => character.codePointAt(0))), site, completion);
+            continue;
+          }
           if (callable.name === "_renderer_html_token") {
             const text = values.text(classes.payload(args[0]));
-            if (args.length !== 2 || keywords.length || text === null || typeof args[1] !== "boolean")
-              python("TypeError", "expected HTML parser text and final-input flag");
+            const rawTag = values.text(args[3]);
+            if (args.length !== 4 || keywords.length || text === null || typeof args[1] !== "boolean" ||
+                typeof args[2] !== "boolean" || rawTag === null)
+              python("TypeError", "expected HTML parser text, mode flags and raw-text element");
             charge(4 * text.length + 1);
-            const [count, kind, data, attrs] = rendererHtmlToken(text, args[1]);
+            const [count, kind, data, attrs] = rendererHtmlToken(text, args[1], args[2], rawTag);
             const own = value => { state.temporaries.push(value); return value; };
             const string = value => own(values.string(Array.from(value, character => character.codePointAt(0))));
             const attributes = own(values.list(attrs.map(([key, value]) =>
