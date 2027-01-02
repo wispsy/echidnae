@@ -994,7 +994,7 @@ export class ValueRuntime {
     return null;
   }
   binaryMethod(value, name) {
-    if (["decode", "hex", "fromhex"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
+    if (["decode", "hex", "fromhex", "maketrans"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
     if (["join", "split", "replace", "strip", "find", "count", "index", "startswith", "endswith"].includes(name))
       this.fail("UnsupportedOperationError", "This binary method requires a later value stage.", "UNSUPPORTED");
     this.fail("AttributeError", "Binary value has no attribute '" + name + "'");
@@ -1018,15 +1018,23 @@ export class ValueRuntime {
     }
     return this.string(points);
   }
+  contiguousBytes(value) {
+    if (!this.isView(value)) return {items: value.items, start: 0, length: value.items.length};
+    this.liveView(value);
+    if (!this.supportsContiguousExport(value)) this.fail("BufferError", "memoryview: underlying buffer is not C-contiguous");
+    return {items: value.owner.items, start: Number(value.offset), length: value.length};
+  }
+  binaryMakeTranslation(from, to) {
+    if (from.length !== to.length) this.fail("ValueError", "maketrans arguments must have same length");
+    this.charge(256 + from.length);
+    const table = Array.from({length: 256}, (_, index) => index);
+    for (let index = 0; index < from.length; index++) table[from.items[from.start + index]] = to.items[to.start + index];
+    return this.binaryValue(table);
+  }
   binaryFromHex(value, mutable) {
-    const text = value instanceof StringValue, view = this.isView(value);
-    if (view) {
-      this.liveView(value);
-      if (!this.supportsContiguousExport(value)) this.fail("BufferError", "memoryview: underlying buffer is not C-contiguous");
-    }
-    const items = text ? value.points : view ? value.owner.items : value.items;
-    const start = view ? Number(value.offset) : 0;
-    const length = view ? value.length : items.length, end = start + length;
+    const text = value instanceof StringValue;
+    const {items, start, length} = text ? {items: value.points, start: 0, length: value.points.length} : this.contiguousBytes(value);
+    const end = start + length;
     const invalid = index => this.fail("ValueError", "non-hexadecimal number found in fromhex() arg at position " + (index - start));
     const digit = point => {
       if (point >= 48 && point <= 57) return point - 48;

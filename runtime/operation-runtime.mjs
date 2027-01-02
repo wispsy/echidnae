@@ -344,6 +344,18 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return valueTask(typeof value === "boolean" ? values.int(BigInt(value)) : value, site, after);
     return unaryTask("index", operand, site, after, depth);
   };
+  const binaryBufferOperand = operand => {
+    const source = classes.payload(operand);
+    if (!values.isBinary(source) && !values.isView(source))
+      python("TypeError", "a bytes-like object is required, not '" + classes.typeOf(operand).name + "'");
+    return values.contiguousBytes(source);
+  };
+  const binaryMakeTranslation = (owner, args, keywords, site, after) => {
+    if (keywords.length) python("TypeError", owner + ".maketrans() takes no keyword arguments");
+    if (args.length !== 2) python("TypeError", "maketrans expected 2 arguments, got " + args.length);
+    const from = binaryBufferOperand(args[0]), to = binaryBufferOperand(args[1]);
+    return valueTask(values.binaryMakeTranslation(from, to), site, after);
+  };
   const binaryFromHexTask = (owner, receiver, args, keywords, site, after, depth) => {
     const label = owner + ".fromhex() ";
     if (keywords.length) python("TypeError", label + "takes no keyword arguments");
@@ -5352,6 +5364,14 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           if (nativeOwner === "set" && ["update", "union"].includes(nativeName) || nativeOwner === "frozenset" && nativeName === "union") {
             task = namedSetMerge(nativeName, classes.payload(args[0]), args.slice(1), keywords, site, completion, depth); continue;
+          }
+          if (nativeName === "maketrans") {
+            if (callable instanceof ValueMethod && values.isBinary(callable.receiver)) {
+              task = binaryMakeTranslation(values.typeName(callable.receiver), args, keywords, site, completion); continue;
+            }
+            if (["bytes", "bytearray"].includes(nativeOwner)) {
+              task = binaryMakeTranslation(nativeOwner, args, keywords, site, completion); continue;
+            }
           }
           if (nativeName === "fromhex") {
             if (callable instanceof ValueMethod && values.isBinary(callable.receiver)) {

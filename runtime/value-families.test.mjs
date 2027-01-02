@@ -418,3 +418,14 @@ test('binary fromhex distinguishes odd digits and non-ASCII text from binary inp
     'non-hexadecimal number found in fromhex() arg at position 0\n');
   closed(result);
 });
+
+test('binary maketrans keeps the last duplicate mapping and returns a detached bytes table', async () => {
+  const result = await run('source=bytearray(b"!aab?"); destinations=bytearray(b"xyz")\n' +
+    'view=memoryview(source)[1:-1]; table=bytearray.maketrans(view,destinations)\n' +
+    'view.release(); source.clear(); destinations.clear()\n' +
+    'print(type(table).__name__,len(table),table[97],table[98],table[99])\n' +
+    'try: bytes.maketrans(b"a",b"ab")\nexcept ValueError as e: print(str(e))\n');
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, 'bytes 256 121 122 99\nmaketrans arguments must have same length\n');
+  closed(result);
+});
