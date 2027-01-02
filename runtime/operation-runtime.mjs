@@ -21,7 +21,7 @@ const NATIVE_COMPARISONS = Object.freeze({__eq__: "equal", __ne__: "not-equal",
   ...Object.fromEntries(Object.entries(ORDERING_SLOTS).map(([op, slots]) => [slots[0], op]))});
 const MATCH_SELF_TYPES = new Set(["bool", "bytearray", "bytes", "dict", "float", "frozenset", "int", "list", "set", "str", "tuple"]);
 const EXACT_INDEX_COMPLETIONS = new Set(["coroutine-origin-depth", "traceback-constructor", "random-index", "bytearray-index", "bytearray-insert-index", "bytearray-delete-index", "bytearray-repeat-count", "binary-hex-group",
-  "binary-split-count", "binary-expand-tabs", "binary-padding-width", "binary-search-byte", "binary-replace-count"]);
+  "binary-split-count", "text-split-count", "binary-expand-tabs", "binary-padding-width", "binary-search-byte", "binary-replace-count"]);
 const SLICE_INDEX_ERROR = "slice indices must be integers or None or have an __index__ method";
 const exactIndexError = completion => completion?.kind === "slice-method-bound" ||
   EXACT_INDEX_COMPLETIONS.has(completion?.kind) || completion?.kind === "consume-byte" &&
@@ -512,7 +512,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     state.temporaries.push(decoded);
     return callTask(receiver, [decoded], [], [], site, after, depth);
   };
-  const bindBinaryOptions = (method, labels, args, keywords, keywordValues) => {
+  const bindClinicOptions = (method, labels, args, keywords, keywordValues) => {
     const label = method + "()", count = args.length + keywords.length;
     if (count > labels.length) {
       const argumentsLabel = labels.length === 1 ? " argument (" : " arguments (";
@@ -551,7 +551,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     return values.list(parts);
   };
   const binaryHexTask = (receiver, args, keywords, keywordValues, site, after, depth) => {
-    const [separator, group] = bindBinaryOptions("hex", ["sep", "bytes_per_sep"], args, keywords, keywordValues);
+    const [separator, group] = bindClinicOptions("hex", ["sep", "bytes_per_sep"], args, keywords, keywordValues);
     if (group === undefined) return binaryHexStart(receiver, separator, 1, site, after, depth);
     return cIndexTask(group, site, continuation("binary-hex-group", {receiver, separator, depth, after}), depth);
   };
@@ -2953,18 +2953,19 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return valueTask(result, site, after);
     }
     if (completion?.kind === "text-split-count") {
-      const {receiver, after} = completion, text = classes.payload(receiver);
+      const {receiver, reverse, after} = completion, text = classes.payload(receiver);
       const count = textCount(value), separator = classes.payload(completion.separator);
-      if (separator !== null && !values.isString(separator)) python("TypeError", "split separator must be str or None");
-      if (separator?.points.length === 0) python("ValueError", "empty separator");
+      if (separator !== null && !values.isString(separator))
+        python("TypeError", "must be str or None, not " + classes.typeOf(completion.separator).name);
       const preserve = text === receiver && (separator !== null || count !== 0n);
       const parts = [];
-      for (const [start, end] of values.textSplitRanges(text.points, separator, count)) {
+      for (const [start, end] of values.textSplitRanges(text.points, separator, count, reverse)) {
         if (parts.length >= VALUE_LIMITS.items) hard("BUDGET", "ExecutionLimitError", "Container length budget exceeded.");
         const part = preserve && start === 0 && end === text.points.length ? text : values.string(text.points.slice(start, end));
         parts.push(part);
         state.temporaries.push(part);
       }
+      if (reverse) parts.reverse();
       return valueTask(values.list(parts), site, after);
     }
     if (completion?.kind === "join-invalid") python("TypeError", "can only join an iterable");
@@ -5617,7 +5618,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             const receiver = bound ? callable.receiver : args[0];
             const operands = bound ? args : args.slice(1);
             const expand = nativeName === "expandtabs";
-            const [option = expand ? 8n : false] = bindBinaryOptions(nativeName,
+            const [option = expand ? 8n : false] = bindClinicOptions(nativeName,
               [expand ? "tabsize" : "keepends"], operands, keywords, keywordValues);
             task = expand ? cIndexTask(option, site, continuation("binary-expand-tabs", {receiver, after: completion}), depth) :
               unaryTask("truth", option, site, continuation("binary-split-lines", {receiver, after: completion}), depth);
@@ -5635,7 +5636,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               callable instanceof ValueMethod && values.isBinary(callable.receiver))) {
             const original = callable instanceof ValueMethod ? callable.receiver : args[0];
             const operands = callable instanceof ValueMethod ? args : args.slice(1);
-            const [separator = null, count] = bindBinaryOptions(nativeName, ["sep", "maxsplit"], operands, keywords, keywordValues);
+            const [separator = null, count] = bindClinicOptions(nativeName, ["sep", "maxsplit"], operands, keywords, keywordValues);
             const reverse = nativeName === "rsplit";
             task = count === undefined ? binarySplit(original, separator, -1n, reverse, site, completion) :
               cIndexTask(count, site, continuation("binary-split-count", {receiver: original, separator, reverse, after: completion}), depth);
@@ -5894,10 +5895,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
                   continuation("text-replace-count", {receiver: original, oldText, newText, after: completion}), depth);
                 continue;
               }
-              if (nativeName === "split") {
-                const bound = bindNamed(["sep", "maxsplit"], rest, keywords, keywordValues);
-                task = textIndex(bound.has("maxsplit") ? bound.get("maxsplit") : -1n, site,
-                  continuation("text-split-count", {receiver: original, separator: bound.get("sep") ?? null, after: completion}), depth);
+              if (nativeName === "split" || nativeName === "rsplit") {
+                const [separator = null, count = -1n] = bindClinicOptions(nativeName, ["sep", "maxsplit"], rest, keywords, keywordValues);
+                task = cIndexTask(count, site, continuation("text-split-count", {
+                  receiver: original, separator, reverse: nativeName === "rsplit", after: completion,
+                }), depth);
                 continue;
               }
               if (nativeName === "join") {

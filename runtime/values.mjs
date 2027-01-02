@@ -804,39 +804,8 @@ export class ValueRuntime {
     this.appendTextRange(result, points, offset);
     return this.string(result);
   }
-  *textSplitRanges(points, separator, count) {
-    if (separator !== null) {
-      let start = 0;
-      if (count !== 0n) {
-        for (const match of this.sequenceMatches(points, separator.points, 0, points.length)) {
-          yield [start, match];
-          start = match + separator.points.length;
-          if (count > 0n && --count === 0n) break;
-        }
-      }
-      yield [start, points.length];
-      return;
-    }
-    const skip = (cursor, whitespace) => {
-      while (cursor < points.length) {
-        this.charge(1);
-        if (pythonWhitespace(points[cursor]) !== whitespace) break;
-        cursor++;
-      }
-      return cursor;
-    };
-    let cursor = 0;
-    while (cursor < points.length) {
-      const start = skip(cursor, true);
-      if (start === points.length) return;
-      if (count === 0n) {
-        yield [start, points.length];
-        return;
-      }
-      cursor = skip(start, false);
-      yield [start, cursor];
-      if (count > 0n) count--;
-    }
+  textSplitRanges(points, separator, count, reverse) {
+    return this.splitRanges(points, separator?.points ?? null, count, reverse, pythonWhitespace);
   }
   isBinary(value) { return value instanceof BinaryValue; }
   isView(value) { return value instanceof MemoryViewValue; }
@@ -1207,7 +1176,10 @@ export class ValueRuntime {
     }
     if (start < items.length) yield [start, items.length];
   }
-  *binarySplitRanges(items, separator, maxsplit, reverse) {
+  binarySplitRanges(items, separator, maxsplit, reverse) {
+    return this.splitRanges(items, separator, maxsplit, reverse, binaryWhitespace);
+  }
+  *splitRanges(items, separator, maxsplit, reverse, isWhitespace) {
     const length = items.length;
     let remaining = maxsplit < 0n ? Infinity : Number(maxsplit);
     if (separator !== null) {
@@ -1228,7 +1200,7 @@ export class ValueRuntime {
     }
     const whitespaceAt = index => {
       this.charge(1);
-      return binaryWhitespace(items[reverse ? length - index - 1 : index]);
+      return isWhitespace(items[reverse ? length - index - 1 : index]);
     };
     for (let cursor = 0; cursor < length;) {
       while (cursor < length && whitespaceAt(cursor)) cursor++;

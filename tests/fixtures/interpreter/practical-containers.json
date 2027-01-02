@@ -52,7 +52,8 @@
     "LA-286",
     "LA-492",
     "LA-494",
-    "LA-758"
+    "LA-758",
+    "LA-759"
   ],
   "cases": [
     {
@@ -3110,6 +3111,32 @@
       "stage": "LA-758",
       "source": "class Text(str):\n    pass\nclass Index:\n    def __init__(self,value):\n        self.value = value\n    def __index__(self):\n        print('bound', self.value)\n        return self.value\ntext = Text('a\\U0001f600a\\U0001f600')\nprint(str.rindex(text, Text('a'), Index(0), Index(4)))\nprint(text.count(Text('\\U0001f600')), text.find('x'))\ntry:\n    text.rfind(2, Index(0))\nexcept TypeError as error:\n    print(str(error))\n",
       "stdout": "bound 0\nbound 4\n2\n2 -1\nrfind() argument 1 must be str, not int\n"
+    },
+    {
+      "id": "text-rsplit-unicode-space-and-overlap",
+      "stage": "LA-759",
+      "source": "s = '\\u0085\\x1cA\\u2003B\\t\\U0001f600\\u3000'\nprint(s.split(), s.rsplit())\nprint(s.rsplit(maxsplit=1), s.split(maxsplit=1), s.rsplit(maxsplit=0))\nprint(s.rsplit(maxsplit=-2), ''.rsplit(), '\\t\\u0085'.rsplit(maxsplit=0))\nprint('aaaaa'.rsplit('aa'), 'aaaaa'.rsplit(sep='aa',maxsplit=1))\nplain = 'abc'\nprint(plain.rsplit('x')[0] is plain)\n",
+      "stdout": "['A', 'B', '\ud83d\ude00'] ['A', 'B', '\ud83d\ude00']\n['\\x85\\x1cA\\u2003B', '\ud83d\ude00'] ['A', 'B\\t\ud83d\ude00\\u3000'] ['\\x85\\x1cA\\u2003B\\t\ud83d\ude00']\n['A', 'B', '\ud83d\ude00'] [] []\n['a', '', ''] ['aaa', '']\nTrue\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-rsplit-option-diagnostics",
+      "stage": "LA-759",
+      "source": "for fn in ('ab'.split,'ab'.rsplit):\n    try:\n        fn(None,2**63)\n    except OverflowError as error:\n        print(str(error))\n    try:\n        fn(None,sep=None)\n    except TypeError as error:\n        print(str(error))\n    try:\n        fn('',0)\n    except ValueError as error:\n        print(str(error))\n    try:\n        fn(None,None)\n    except TypeError as error:\n        print(str(error))\n",
+      "stdout": "Python int too large to convert to C ssize_t\nargument for split() given by name ('sep') and position (1)\nempty separator\n'NoneType' object cannot be interpreted as an integer\nPython int too large to convert to C ssize_t\nargument for rsplit() given by name ('sep') and position (1)\nempty separator\n'NoneType' object cannot be interpreted as an integer\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-rsplit-installed-report",
+      "stage": "LA-759",
+      "source": "class Text(str):\n    pass\nclass Limit:\n    def __index__(self):\n        print('maxsplit')\n        return 1\nvalue = Text('\\x1c hello\\u0085world\\u3000')\nprint(str.rsplit(value,maxsplit=Limit()))\nprint(Text('abc').rsplit('x')[0].__class__.__name__)\ntry:\n    value.rsplit(1,Limit())\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "maxsplit\n['\\x1c hello', 'world']\nstr\nmaxsplit\nmust be str or None, not int\n"
     }
   ]
 }
