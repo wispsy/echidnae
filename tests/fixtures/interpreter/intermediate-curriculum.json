@@ -4,7 +4,8 @@
   "reference_version": "3.14.7",
   "profile": "classes-source/1",
   "implemented_stages": [
-    "LA-778"
+    "LA-778",
+    "LA-780"
   ],
   "cases": [
     {
@@ -38,11 +39,13 @@
     },
     {
       "id": "range-key-hash",
-      "stage": "mapping-boundary",
-      "source": "print({range(3): \"range\"}[range(3)])\n",
-      "stdout": "range\n",
-      "owner": "#116",
-      "boundary": "Equivalent range keys require structural range hashing."
+      "stage": "LA-780",
+      "stdout": "maintenance weekday\nreverse empty singleton\n1 1 1\n",
+      "example": "interpreter_range_keys.py",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
     },
     {
       "id": "reentrant-set-iteration",

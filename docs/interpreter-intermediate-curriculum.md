@@ -7,6 +7,7 @@ make evaluation order and state visible.
 | Example | Profile | Observations |
 | --- | --- | --- |
 | [Inventory expressions](../examples/interpreter_intermediate_expressions.py) | Core and classes | Chained comparisons, short-circuit operand values, dictionary expansion and comprehensions, extended unpacking, slicing, assignment expressions. |
+| [Recurring schedule keys](../examples/interpreter_range_keys.py) | Core and classes | Structurally equal ranges in dictionaries, tuples and frozen sets, including huge ranges. |
 | [Order calls and closures](../examples/interpreter_intermediate_calls.py) | Core and classes | Left-to-right operand evaluation, positional-only and keyword-only binding, starred arguments, duplicate-key failure, default arguments and independent closure cells. |
 | [Cooperative classes](../examples/interpreter_intermediate_classes.py) | Classes | Descriptor `__set_name__`, class keywords and `__init_subclass__`, C3 diamond order, cooperative `super()`, property lookup, class method binding and inconsistent MRO rejection. |
 
@@ -24,11 +25,10 @@ python3.14 runtime/check_classes.py \
 ```
 
 The [curriculum corpus](../tests/fixtures/interpreter/intermediate-curriculum.json)
-also captures two explicit classes-profile boundaries. Equal range keys need
-structural range hashes under [#116](https://github.com/wispsy/echidnae/issues/116).
-Equal-size set mutation during iteration needs set-table cursor semantics under
-[#117](https://github.com/wispsy/echidnae/issues/117). Both cases execute on
-the pinned reference and currently refuse in the independent engine. The
+also captures an explicit classes-profile boundary. Equal-size set mutation
+during iteration needs set-table cursor semantics under
+[#117](https://github.com/wispsy/echidnae/issues/117). This case executes on
+the pinned reference and currently refuses in the independent engine. The
 [container contract](interpreter-practical-containers.md) and
 [owned hashing contract](interpreter-object-hashing.md) track related adopted
 primitives. The [compatibility inventory](interpreter-compatibility.md) tracks

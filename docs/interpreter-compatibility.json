@@ -782,7 +782,7 @@
       "id": "user-equality-hash",
       "status": "partial",
       "scope": "Owned __eq__/__ne__/__hash__, NotImplemented, reflected priority, bounded container equality and user dictionary keys. Four rich ordering methods and bounded list/tuple/slice comparisons use the owned machine. Ordinary Python bound methods and finite native methods have stable receiver/operation hashes. Raw slice fields and callback-bearing tuple keys use owned sequential hashes.",
-      "gaps": "Structural dictionary mutation during comparison and range hashing remain #116; user-key set ordering/algebra remains #117.",
+      "gaps": "Structural dictionary mutation during comparison remains #116; user-key set ordering/algebra remains #117.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -4800,7 +4800,7 @@
       "id": "hash",
       "status": "partial",
       "scope": "hash(value), positional-only in classes-source/1; numeric/string/primitive tuple hashes, user __hash__ and owned default identities. Ordinary Python bound methods and finite native methods have stable receiver/operation hashes. Raw slice fields and callback-bearing tuple keys use owned sequential hashes.",
-      "gaps": "Range hashing remains #116 and user-key frozen-set hashing #117; owned descriptor/method/slice hashing is delivered. Exact numeric hash values are not cross-process guarantees.",
+      "gaps": "Owned descriptor, method, slice, range and frozen-set hashing is delivered. Exact numeric hash values are not cross-process guarantees.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -5404,7 +5404,7 @@
       "id": "range",
       "status": "partial",
       "scope": "One to three positional integer/index arguments; bounded range values with attributes, truth, length, indexing, slicing, equality and iteration in both source profiles. Class index/equality callbacks use owned frames.",
-      "gaps": "Additional methods and range hashing retain #116; expanded display #127 and serialization #126. Finite native layout/attribute reflection is delivered.",
+      "gaps": "Additional methods retain #116; expanded display #127 and serialization #126. Finite native layout/attribute reflection is delivered.",
       "reference_version": "3.14.7",
       "targets": [
         "node",

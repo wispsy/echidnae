@@ -2334,7 +2334,7 @@ export class ValueRuntime {
     if (value instanceof ClassNamespaceValue) this.fail("TypeError", "unhashable type: 'mappingproxy'");
     if (value instanceof DictionaryViewValue) return 'p:' + this.pythonHash(value, depth);
     if (value instanceof MemoryViewValue) return 'p:' + this.pythonHash(value, depth);
-    if (value instanceof BinaryValue) return 'p:' + this.pythonHash(value, depth);
+    if (value instanceof BinaryValue || value instanceof RangeValue) return 'p:' + this.pythonHash(value, depth);
     if (value instanceof SetValue) return 'p:' + this.pythonHash(value, depth);
     if (value instanceof ClassValue || value instanceof InstanceValue || value instanceof BoundMethodValue || value instanceof SuperValue || value instanceof PropertyValue || value instanceof MethodWrapperValue || value instanceof PropertyAccessorValue)
       this.fail("UnsupportedOperationError", "Object dictionary keys require the later identity-hash profile.", "UNSUPPORTED");
@@ -2398,6 +2398,11 @@ export class ValueRuntime {
     return this.int(normalizedHash(integer(value)));
   }
   hashParts(value) {
+    // Equal ranges describe the same sequence even when their stops differ.
+    if (value instanceof RangeValue) {
+      const {length, start, step} = value;
+      return [length, length === 0n ? null : start, length <= 1n ? null : step];
+    }
     return value instanceof SliceValue ? [value.start, value.stop, value.step] : value instanceof TupleValue ? value.items : null;
   }
   combineHash(hash, item) { return BigInt.asUintN(64, (hash ^ BigInt.asUintN(64, item)) * 1099511628211n); }
@@ -2466,7 +2471,6 @@ export class ValueRuntime {
       }
       return this.hashResult(BigInt.asIntN(64, hash ^ BigInt(value.storage.entries.length) * 69069n));
     }
-    if (value instanceof RangeValue) this.fail("UnsupportedOperationError", "Range hashing requires a later sequence stage.", "UNSUPPORTED");
     const modulus = HASH_MODULUS;
     if (value instanceof ComplexValue) {
       const part = number => {
@@ -2491,7 +2495,7 @@ export class ValueRuntime {
       if (bits >> 63n) hash = -hash;
       return this.hashResult(hash);
     }
-    if (value instanceof TupleValue || value instanceof BinaryValue || value instanceof SliceValue) {
+    if (value instanceof TupleValue || value instanceof BinaryValue || value instanceof SliceValue || value instanceof RangeValue) {
       let hash = 14695981039346656037n;
       const parts = this.hashParts(value) || value.items;
       for (const part of parts) {

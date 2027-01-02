@@ -6286,7 +6286,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             } else task = valueTask(nativeComparison === "equal" ? values.equal(receiver, other) : !values.equal(receiver, other), site, completion);
             continue;
           }
-          if (nativeName === "__hash__" && ["method", "builtin_function_or_method", "method-wrapper", "code", "NoneType"].includes(nativeOwner)) {
+          if (nativeName === "__hash__" && ["method", "builtin_function_or_method", "method-wrapper", "code", "NoneType", "range"].includes(nativeOwner)) {
             if (keywords.length || args.length !== 1) python("TypeError", "__hash__ takes no arguments");
             task = nativeOwner === "method" ? unaryTask("hash", args[0].callable, site,
               continuation("native-method-hash", {receiver: args[0], after: completion}), depth) : valueTask(values.pythonHash(args[0]), site, completion); continue;
