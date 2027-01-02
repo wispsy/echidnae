@@ -39,11 +39,18 @@ uv run --no-sync python scripts/run_tests.py focused browser --feature colorsys
 ## A4 real-number math profile
 
 Select `math-real/1` in either source profile to import `math.sqrt(x, /)`,
-`math.isfinite(x, /)`, `math.floor(x, /)`, and `math.ceil(x, /)`.
-They accept real numbers, including selected owned `__float__` and
+`math.isfinite(x, /)`, `math.isinf(x, /)`, `math.isnan(x, /)`,
+`math.fabs(x, /)`, `math.floor(x, /)`, `math.ceil(x, /)` and
+`math.trunc(x, /)`. The
+[sensor-screening example](../examples/interpreter_real_screening.py)
+distinguishes missing and saturated readings from measurements.
+
+Classification, magnitude and square root accept owned `__float__` and
 `__index__` conversions in classes-source/1. Floor and ceiling preserve
-exact integers and honor owned type-level `__floor__` and `__ceil__`
-before trying real conversion.
+exact integers and honor owned type-level hooks before real conversion.
+Truncation preserves exact integers and uses the type-level `__trunc__`
+slot. The rest of the math module, including transcendental functions,
+remains outside this profile.
 The CPython 3.14.7 corpus checks signed zero, subnormal and large values,
 NaN, infinity, integer conversion overflow, and positional diagnostics.
 The selected module has no imports or host capabilities.
@@ -51,7 +58,7 @@ The selected module has no imports or host capabilities.
 For an offline console, select `--library-profile math-real/1` with
 `echidnae-python interpreter-web`. The npm installation supplies the
 same reviewed module and notice to `compileProfileSource`. The installed
-checks replay the four functions and stop the offline console during an
+checks replay finite and exceptional values and stop the offline console during an
 owned number conversion before restarting it.
 
 ## A4 basic JSON profile
@@ -68,9 +75,16 @@ Integer tokens retain precision, duplicate keys keep their first
 insertion position and last value, and escaped surrogate pairs become
 one code point. `JSONDecodeError` retains the input and reports the
 message, zero-based character position, and one-based line and column.
+The [decoder-hooks example](../examples/interpreter_json_hooks.py) preserves
+numeric lexemes with `parse_int` and `parse_float`, handles non-finite tokens
+with `parse_constant`, and sees duplicate keys through `object_pairs_hook`.
+Object callbacks run as each object closes, from the innermost object outward.
+When both object hooks are supplied, the pairs hook takes precedence and sees
+keys in input order, including duplicates.
+
 Both operations apply the existing session budgets and a 32-level nesting
-limit. Binary JSON input, custom codecs and callbacks, and indentation
-remain under #126.
+limit. Binary input, custom decoder and encoder classes, encoder callbacks,
+and indentation remain under #126.
 
 The npm package supplies the selected JSON module and notice for
 `compileProfileSource`. An offline console selects it with

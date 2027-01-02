@@ -97,6 +97,7 @@ test("iterators retain identity, live list values, dictionary rules and exhauste
   assert.equal(values.next(changed), 3n);
   assert.throws(() => values.next(changed), {name: "StopIteration"});
   assert.equal(changed.value, null);
+  assert.equal(values.typeName(changed), "dict_keyiterator");
 });
 
 test("Unicode slices and comparisons do not combine explicit surrogates", () => {

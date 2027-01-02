@@ -1,0 +1,39 @@
+{
+  "schema_version": 1,
+  "suite": "operator/1",
+  "reference_version": "3.14.7",
+  "cases": [
+    {
+      "id": "operator-report",
+      "example": "interpreter_operator_adapters.py",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "{'rate': 7.5, 'squared': 9}\nTrue True\n"
+    },
+    {
+      "id": "operator-numeric-and-identity",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "source": "import operator\na, b = [], []\nprint(operator.truediv(-8, 4), operator.pow(2, 53), operator.pos(False), operator.invert(4))\nprint(operator.ne(1, True), operator.le(\"a\", \"b\"), operator.gt(3, 2), operator.ge(3, 3))\nprint(operator.is_(a, b), operator.is_not(a, b))\na.extend([0, 2])\nprint(operator.setitem(a, 0, 1), a)\nprint(operator.delitem(a, -1), a)\n",
+      "stdout": "-2.0 9007199254740992 0 -5\nFalse True True True\nFalse True\nNone [1, 2]\nNone [1]\n"
+    },
+    {
+      "id": "operator-owned-hooks",
+      "source": "import operator\nclass Value:\n    def __rtruediv__(self, lhs):\n        print('rtruediv', lhs)\n        return 'quotient'\n    def __ge__(self, rhs):\n        print('ge', rhs)\n        return 'comparison'\n    def __contains__(self, value):\n        print('contains', value)\n        return [value]\n    def __setitem__(self, key, value):\n        print('setitem', key, value)\n    def __delitem__(self, key):\n        print('delitem', key)\nitem = Value()\nprint(operator.truediv(12, item), operator.ge(item, 5), operator.contains(item, 0))\noperator.setitem(item, 3, 'x')\noperator.delitem(item, 3)\n",
+      "stdout": "rtruediv 12\nge 5\ncontains 0\nquotient comparison True\nsetitem 3 x\ndelitem 3\n"
+    },
+    {
+      "id": "operator-power-error",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "source": "import operator\ntry:\n    operator.pow(0, -1)\nexcept ZeroDivisionError:\n    print(\"zero to a negative power\")\n",
+      "stdout": "zero to a negative power\n"
+    }
+  ]
+}
