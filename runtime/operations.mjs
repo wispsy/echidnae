@@ -310,6 +310,10 @@ export function completion(kind, fields = {}) {
     case "reverse-bound": case "reverse-length": record = {kind, receiver: fields.receiver, depth: fields.depth, after}; break;
     case "reverse-item": case "reverse-hint": record = {kind, receiver: fields.receiver, index: fields.index, after}; break;
     case "next-default": record = {kind, receiver: fields.receiver, default: fields.default, after}; break;
+    case "binary-hex-group": case "binary-hex-separator":
+      record = {kind, receiver: fields.receiver, separator: fields.separator, group: fields.group,
+        borrow: fields.borrow ?? null, depth: fields.depth ?? 0, after};
+      depthCheck(record.depth); break;
     case "binary-result": case "binary-count": case "binary-member":
       record = {kind, receiver: fields.receiver, mutable: fields.mutable === true, after}; break;
     case "byte-assignment": record = {kind, receiver: fields.receiver, key: fields.key, after}; break;
@@ -714,6 +718,8 @@ function visit(record) {
     case "reverse-bound": case "reverse-length": case "iter-result": case "indexed-result": case "callable-result": return [record.receiver, ...completionRoots(record.after)];
     case "reverse-item": case "reverse-hint": return [record.receiver, record.index, ...completionRoots(record.after)];
     case "next-default": return [record.receiver, record.default, ...completionRoots(record.after)];
+    case "binary-hex-group": case "binary-hex-separator":
+      return [record.receiver, record.separator ?? null, record.borrow, ...completionRoots(record.after)];
     case "binary-result": case "binary-count": case "binary-member": return [record.receiver, ...completionRoots(record.after)];
     case "byte-assignment": return [record.receiver, record.key, ...completionRoots(record.after)];
     case "display-iter": case "display-hinted": case "display-next": return [record.receiver, ...(record.source === null ? [] : [record.source]), record.iterator, ...completionRoots(record.after)];

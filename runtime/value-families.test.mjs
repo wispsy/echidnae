@@ -375,3 +375,24 @@ test('set.pop returns the stored key without hashing or equality and invalidates
   assert.equal(result.stdout, 'hash\nTrue 0\nSet changed size during iteration\npop from an empty set\n');
   closed(result);
 });
+
+test('binary hex groups the live bytes after index conversion and releases separator exports', async () => {
+  const result = await run('data=bytearray(b"abc")\n' +
+    'class Group:\n def __index__(self):\n  data.append(100); print("index"); return -2\n' +
+    'class Separator(str):\n def __len__(self):\n  try: data.clear()\n  except BufferError: print("pinned")\n  return 1\n' +
+    'print(data.hex(Separator("-"),Group()))\n' +
+    'print(memoryview(data)[::-2].hex(sep=b"/"))\n' +
+    'class Failed(str):\n def __len__(self): raise ValueError("separator failed")\n' +
+    'try: data.hex(Failed("-"))\nexcept ValueError as e: print(str(e))\n' +
+    'data.clear(); print(len(data))\n');
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, 'index\npinned\n6162-6364\n64/62\nseparator failed\n0\n');
+  closed(result);
+});
+
+test('hex output checks the text limit before allocating grouped digits', async () => {
+  const result = await run('bytearray(22000).hex(":")\n', {maxWork: 20000000});
+  assert.equal(result.error.code, 'BUDGET');
+  assert.equal(result.error.message, 'String length budget exceeded.');
+  closed(result);
+});

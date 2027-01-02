@@ -821,7 +821,7 @@ export class ValueRuntime {
   borrowView(value) {
     if (!(value instanceof MemoryViewValue)) return this.view(value);
     this.liveView(value);
-    // The transient export roots the source view across owned slice-bound callbacks.
+    // The transient export roots the source view across owned callbacks.
     const borrow = this.viewValue(value.owner, value.offset, value.stride, value.length, value.readonly, value);
     this.borrowedViews.add(value);
     return borrow;
@@ -832,8 +832,8 @@ export class ValueRuntime {
     return items;
   }
   viewMethod(name) {
-    if (["release", "tobytes", "tolist", "toreadonly", "__enter__", "__exit__"].includes(name)) return true;
-    if (["cast", "hex", "count", "index"].includes(name))
+    if (["release", "tobytes", "tolist", "toreadonly", "hex", "__enter__", "__exit__"].includes(name)) return true;
+    if (["cast", "count", "index"].includes(name))
       this.fail("UnsupportedOperationError", "This buffer-view API requires a later value stage.", "UNSUPPORTED");
     return false;
   }
@@ -994,10 +994,29 @@ export class ValueRuntime {
     return null;
   }
   binaryMethod(value, name) {
-    if (name === "decode" || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
-    if (["hex", "fromhex", "join", "split", "replace", "strip", "find", "count", "index", "startswith", "endswith"].includes(name))
+    if (["decode", "hex"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
+    if (["fromhex", "join", "split", "replace", "strip", "find", "count", "index", "startswith", "endswith"].includes(name))
       this.fail("UnsupportedOperationError", "This binary method requires a later value stage.", "UNSUPPORTED");
     this.fail("AttributeError", "Binary value has no attribute '" + name + "'");
+  }
+  binaryHex(value, separator, group) {
+    const view = this.isView(value);
+    if (view) this.liveView(value);
+    const items = view ? value.owner.items : value.items;
+    const length = view ? value.length : items.length;
+    const width = separator === null ? 0 : Math.abs(group);
+    const separators = width && length ? Math.floor((length - 1) / width) : 0;
+    this.limit(2 * length + separators <= VALUE_LIMITS.text, "String length budget exceeded.");
+    this.charge(length);
+    const digits = "0123456789abcdef", points = [];
+    let offset = view ? Number(value.offset) : 0;
+    const stride = view ? Number(value.stride) : 1;
+    for (let i = 0; i < length; i++, offset += stride) {
+      if (width && i && (group < 0 ? i : length - i) % width === 0) points.push(separator);
+      const byte = items[offset];
+      points.push(digits.charCodeAt(byte >> 4), digits.charCodeAt(byte & 15));
+    }
+    return this.string(points);
   }
   codecName(encoding, errors) {
     if (errors !== undefined) {

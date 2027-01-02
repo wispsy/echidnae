@@ -20,7 +20,7 @@ export class Raised { constructor(value) { this.value = value; } }
 const NATIVE_COMPARISONS = Object.freeze({__eq__: "equal", __ne__: "not-equal",
   ...Object.fromEntries(Object.entries(ORDERING_SLOTS).map(([op, slots]) => [slots[0], op]))});
 const MATCH_SELF_TYPES = new Set(["bool", "bytearray", "bytes", "dict", "float", "frozenset", "int", "list", "set", "str", "tuple"]);
-const EXACT_INDEX_COMPLETIONS = new Set(["coroutine-origin-depth", "traceback-constructor", "random-index", "bytearray-index", "bytearray-insert-index", "bytearray-delete-index", "bytearray-repeat-count"]);
+const EXACT_INDEX_COMPLETIONS = new Set(["coroutine-origin-depth", "traceback-constructor", "random-index", "bytearray-index", "bytearray-insert-index", "bytearray-delete-index", "bytearray-repeat-count", "binary-hex-group"]);
 const SLICE_INDEX_ERROR = "slice indices must be integers or None or have an __index__ method";
 const exactIndexError = completion => completion?.kind === "text-affix-bound" ||
   EXACT_INDEX_COMPLETIONS.has(completion?.kind) || completion?.kind === "consume-byte" &&
@@ -343,6 +343,31 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (typeof value === "bigint" || typeof value === "boolean")
       return valueTask(typeof value === "boolean" ? values.int(BigInt(value)) : value, site, after);
     return unaryTask("index", operand, site, after, depth);
+  };
+  const binaryHexTask = (receiver, args, keywords, keywordValues, site, after, depth) => {
+    const count = args.length + keywords.length;
+    if (count > 2) python("TypeError", "hex() takes at most 2 arguments (" + count + " given)");
+    const operands = [...args];
+    for (let index = 0; index < keywords.length; index++) {
+      const name = keywords[index], position = ["sep", "bytes_per_sep"].indexOf(name);
+      if (position < 0) python("TypeError", "hex() got an unexpected keyword argument '" + name + "'");
+      if (position < args.length) python("TypeError", "argument for hex() given by name ('" + name + "') and position (" + (position + 1) + ")");
+      operands[position] = keywordValues[index];
+    }
+    const [separator, group] = operands;
+    if (group === undefined) return binaryHexStart(receiver, separator, 1, site, after, depth);
+    return cIndexTask(group, site, continuation("binary-hex-group", {receiver, separator, depth, after}), depth);
+  };
+  const binaryHexStart = (receiver, separator, group, site, after, depth) => {
+    if (separator === undefined) return valueTask(values.binaryHex(receiver, null, 0), site, after);
+    let borrow = null;
+    if (values.isView(receiver)) {
+      values.liveView(receiver);
+      if (values.supportsContiguousExport(receiver)) borrow = values.borrowView(receiver);
+      else receiver = values.binaryValue(values.viewItems(receiver));
+    } else if (receiver.mutable) borrow = values.borrowView(receiver);
+    return unaryTask("len", separator, site,
+      continuation("binary-hex-separator", {receiver, separator, group, borrow, after}), depth);
   };
   const bytearrayRepeatTask = (receiver, operand, site, after, depth) =>
     cIndexTask(operand, site, continuation("bytearray-repeat-count", {
@@ -1916,6 +1941,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const binding = bindingRecovery(value, completion, site);
     if (binding) return binding;
     for (let current = completion; current; current = current.after) {
+      if (current.kind === "binary-hex-separator") {
+        if (current.borrow) values.releaseView(current.borrow);
+        if (isException(value, "TypeError") && ["Instance has no length type slot", "Value has no len() in this stage."].includes(value.message))
+          return unaryTask("binary-hex-len-error", current.separator, site, current.after);
+      }
       if (current.kind === "generic-instance-metadata" && isException(value, "Exception"))
         return valueTask(current.receiver, site, current.after);
       if (current.kind === "sort-inplace") sorting.restore(current);
@@ -3123,6 +3153,23 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (completion?.kind === "consume-byte") {
       values.appendByte(completion.result, value);
       return consumeNext(completion.name, completion.receiver, completion.result, site, completion.after, completion.depth);
+    }
+    if (completion?.kind === "binary-hex-group")
+      return binaryHexStart(completion.receiver, completion.separator, cIntValue(value), site, completion.after, completion.depth);
+    if (completion?.kind === "binary-hex-separator") {
+      const {receiver, separator, group, borrow, after} = completion;
+      try {
+        if (value !== 1n) python("ValueError", "sep must be length 1.");
+        const payload = classes.payload(separator);
+        let point;
+        if (values.isString(payload)) point = payload.points[0] ?? 0;
+        else if (values.isBinary(payload) && !payload.mutable) point = payload.items[0] ?? 0;
+        else python("TypeError", "sep must be str or bytes.");
+        if (point > 127) python("ValueError", "sep must be ASCII.");
+        const output = values.binaryHex(borrow ?? receiver, point, group);
+        state.temporaries.push(output);
+        return valueTask(output, site, after);
+      } finally { if (borrow) values.releaseView(borrow); }
     }
     if (completion?.kind === "bytearray-index") {
       const receiver = classes.payload(completion.receiver);
@@ -4810,6 +4857,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               continue;
             }
           }
+          if (operation === "binary-hex-len-error")
+            python("TypeError", "object of type '" + classes.typeOf(value).name + "' has no len()");
           if (operation === "set-invalid-source")
             python("TypeError", "'" + classes.typeOf(value).name + "' object is not iterable");
           if (operation === "bytearray-extend-invalid")
@@ -5290,6 +5339,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           if (nativeOwner === "set" && ["update", "union"].includes(nativeName) || nativeOwner === "frozenset" && nativeName === "union") {
             task = namedSetMerge(nativeName, classes.payload(args[0]), args.slice(1), keywords, site, completion, depth); continue;
+          }
+          if (nativeName === "hex" && (["bytes", "bytearray", "memoryview"].includes(nativeOwner) ||
+              callable instanceof ValueMethod && (values.isBinary(callable.receiver) || values.isView(callable.receiver)))) {
+            const original = callable instanceof ValueMethod ? callable.receiver : args[0];
+            const operands = callable instanceof ValueMethod ? args : args.slice(1);
+            task = binaryHexTask(classes.payload(original), operands, keywords, keywordValues, site, completion, depth); continue;
           }
           if (nativeOwner === "memoryview" && ["__enter__", "__exit__"].includes(nativeName)) {
             task = viewContext(nativeName, args[0], args.slice(1), keywords, site, completion); continue;
