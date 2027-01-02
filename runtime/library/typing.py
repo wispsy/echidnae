@@ -72,7 +72,7 @@ def get_type_hints(object):
     result = {}
     if isinstance(object, type):
         for base in reversed(object.__mro__):
-            if base.__module__ != 'builtins':
+            if getattr(base, '__module__', 'builtins') != 'builtins':
                 result.update(base.__annotations__)
     else:
         annotations = getattr(object, '__annotations__', None)

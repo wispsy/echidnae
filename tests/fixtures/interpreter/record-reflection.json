@@ -21,6 +21,11 @@
       "id": "resolved-type-hints",
       "source": "from typing import get_type_hints\nclass Parent:\n    original: list[int]\nclass Derived(Parent):\n    new: None\ndef f(arg: str | None) -> int:\n    return 0\nprint(get_type_hints(Derived) == {'original': list[int], 'new': type(None)})\nprint(get_type_hints(f) == {'arg': str | None, 'return': int})\n",
       "stdout": "True\nTrue\n"
+    },
+    {
+      "id": "native-type-display",
+      "source": "from typing import get_origin\nfrom types import MemberDescriptorType, NoneType, UnionType\nprint(get_origin(list[int]))\nprint(UnionType, NoneType, MemberDescriptorType)\nprint(str(int), repr(dict))\n",
+      "stdout": "<class 'list'>\n<class 'typing.Union'> <class 'NoneType'> <class 'member_descriptor'>\n<class 'int'> <class 'dict'>\n"
     }
   ]
 }

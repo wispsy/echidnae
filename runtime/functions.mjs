@@ -324,23 +324,25 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
         ["annotationlib/1", "spatial-ui-renderer/1"].includes(moduleContext?.libraryProfile) &&
         frame.pool.module?.name === "annotationlib" && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
     if (["_renderer_re_validate", "_renderer_re_match"].includes(name) &&
-        ["renderer-text/1", "spatial-ui-live/1", "spatial-ui-renderer/1"].includes(moduleContext?.libraryProfile) && frame.pool.module?.name === "re" &&
+        ["renderer-text/1", "spatial-ui-live/1", "spatial-ui-renderer/1", "terminal-text/1", "html-records/1"].includes(moduleContext?.libraryProfile) && frame.pool.module?.name === "re" &&
         frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
     if (name === "_spatial_utf8_length" && moduleContext?.libraryProfile === "spatial-ui-live/1" &&
         frame.pool.module?.name === "spatial_ui.live" && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
     if (name === "_json_quote" && ["spatial-ui-live/1", "spatial-ui-renderer/1"].includes(moduleContext?.libraryProfile) &&
         frame.pool.module?.name === "json" && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
-    if (name === "_json_basic_quote" && moduleContext?.libraryProfile === "json-basic/1" &&
+    if (name === "_json_basic_quote" && ["json-basic/1", "record-reflection/1"].includes(moduleContext?.libraryProfile) &&
         frame.pool.module?.name === "json" && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
     if (["_random_seed_state", "_random_real_draw", "_random_bit_draw", "_random_index"].includes(name) &&
         moduleContext?.libraryProfile === "random-seeded/1" &&
         frame.pool.module?.name === "random" && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
-    if (name === "_renderer_html_unescape" && ["renderer-text/1", "spatial-ui-renderer/1"].includes(moduleContext?.libraryProfile) &&
+    if (name === "_write_stdout" && moduleContext?.libraryProfile === "terminal-text/1" &&
+        frame.pool.module?.name === "sys" && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
+    if (name === "_renderer_html_unescape" && ["renderer-text/1", "spatial-ui-renderer/1", "html-records/1"].includes(moduleContext?.libraryProfile) &&
         frame.pool.module?.name === "html" && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
-    if (name === "_renderer_html_token" && ["renderer-text/1", "spatial-ui-renderer/1"].includes(moduleContext?.libraryProfile) &&
+    if (name === "_renderer_html_token" && ["renderer-text/1", "spatial-ui-renderer/1", "html-records/1"].includes(moduleContext?.libraryProfile) &&
         frame.pool.module?.name === "html.parser" && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
     if (["_renderer_urlsplit", "_renderer_url_hostinfo"].includes(name) &&
-        ["renderer-text/1", "spatial-ui-renderer/1"].includes(moduleContext?.libraryProfile) && frame.pool.module?.name === "urllib.parse" &&
+        ["renderer-text/1", "spatial-ui-renderer/1", "html-records/1"].includes(moduleContext?.libraryProfile) && frame.pool.module?.name === "urllib.parse" &&
         frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
     const namespace = frame.callable.builtins === undefined ? moduleContext?.defaultBuiltins : frame.callable.builtins;
     let dictionary = namespace instanceof Environment ? namespace.dictionary : namespace;

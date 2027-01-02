@@ -203,9 +203,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   const sourceDisplay = () => state.frames.at(-1)?.pool.code.version >= 4;
   const containerDisplay = value => sourceDisplay() &&
     (values.representationKind(value) !== null || protocolProxyOwner(value) !== null);
+  const nativeClassDisplay = value => sourceDisplay() && value instanceof BuiltinValue && classes.isType(value);
   const requiresDisplay = value => userProtocol(value) || exceptionDisplay(value) || containerDisplay(value) ||
     value instanceof GenericAliasValue || value instanceof UnionValue || value instanceof TypeAliasValue || value instanceof TypeVarValue ||
-    value instanceof NoDefaultValue || typeExpressionType(value) || values.isTemplateValue(value) || templateType(value);
+    value instanceof NoDefaultValue || nativeClassDisplay(value) || typeExpressionType(value) || values.isTemplateValue(value) || templateType(value);
   const typeExpressionType = value => value instanceof BuiltinValue && Object.hasOwn(TYPE_EXPRESSION_MODULES, value.name);
   const templateType = value => value instanceof BuiltinValue && TEMPLATE_TYPE_NAMES.includes(value.name);
   const unionOperand = value => value === null || classes.isType(value) || value instanceof GenericAliasValue ||
@@ -5461,9 +5462,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               if (["UnicodeEncodeError", "UnicodeDecodeError"].includes(value.name)) { task = codecMessage(value, site, completion, depth); continue; }
               task = exceptionString(value, site, completion, depth, matchesException(value.name, "ImportError") ? "ImportError" : value.name); continue;
             }
-            if (typeExpressionType(value) || templateType(value)) {
-              const module = TYPE_EXPRESSION_MODULES[value.name] ?? "string.templatelib";
-              task = valueTask(values.string(Array.from("<class '" + module + "." + value.name + "'>",
+            if (nativeClassDisplay(value) || typeExpressionType(value) || templateType(value)) {
+              const module = TYPE_EXPRESSION_MODULES[value.name] ?? (templateType(value) ? "string.templatelib" : "builtins");
+              const name = module === "builtins" ? value.name : module + "." + value.name;
+              task = valueTask(values.string(Array.from("<class '" + name + "'>",
                 char => char.codePointAt(0))), site, completion); continue;
             }
             if (value instanceof GenericAliasValue || value instanceof UnionValue || value instanceof TypeAliasValue || value instanceof TypeVarValue || value instanceof ParamSpecPartValue || value instanceof NoDefaultValue) {
@@ -5701,6 +5703,15 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               }
             }
             task = valueTask(result, site, completion); continue;
+          }
+          if (callable.name === "_write_stdout") {
+            const text = values.text(classes.payload(args[0]));
+            if (args.length !== 1 || keywords.length || text === null)
+              python("TypeError", "stdout.write() requires a string");
+            const length = Array.from(text).length;
+            charge(length);
+            write(text);
+            task = valueTask(values.int(BigInt(length)), site, completion); continue;
           }
           if (callable.name === "_renderer_html_unescape") {
             const text = values.text(classes.payload(args[0]));

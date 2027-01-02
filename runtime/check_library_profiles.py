@@ -48,9 +48,19 @@ def check_inspection_library(target, channel, name):
             ('urllib', True, 'library/urllib/__init__.py', 'licenses/POCKET-PYTHON.txt'),
             ('urllib.parse', False, 'library/urllib/parse.py', 'licenses/POCKET-PYTHON.txt'),
         ), 'import re'),
+        'terminal-text': (tuple(
+            (module, False, f'library/{module}-output.py', 'licenses/POCKET-PYTHON.txt')
+            for module in ('os', 'sys', 'ctypes')
+        ) + (
+            ('re', False, 'library/re.py', 'licenses/POCKET-PYTHON.txt'),
+            ('typing', False, 'library/typing.py', 'licenses/POCKET-PYTHON.txt'),
+        ), 'import ctypes'),
         'record-reflection': (tuple(
             (module, False, f'library/{module}.py', 'licenses/POCKET-PYTHON.txt')
             for module in ('inspect', 'types', 'typing')
+        ) + (
+            ('dataclasses', False, 'library/dataclasses.py', 'licenses/POCKET-PYTHON.txt'),
+            ('json', False, 'library/json-basic.py', 'licenses/POCKET-PYTHON.txt'),
         ), 'import inspect'),
         'dataclass-records': ((
             ('dataclasses', False, 'library/dataclasses.py', 'licenses/POCKET-PYTHON.txt'),
@@ -286,6 +296,7 @@ if __name__ == '__main__':
     selection.add_argument('--operator-practical', action='store_const', dest='inspection', const='operator-practical')
     selection.add_argument('--record-tools', action='store_const', dest='inspection', const='record-tools')
     selection.add_argument('--renderer-text', action='store_const', dest='inspection', const='renderer-text')
+    selection.add_argument('--terminal-text', action='store_const', dest='inspection', const='terminal-text')
     selection.add_argument('--record-reflection', action='store_const', dest='inspection', const='record-reflection')
     selection.add_argument('--dataclass-records', action='store_const', dest='inspection', const='dataclass-records')
     selection.add_argument('--bisect-search', action='store_const', dest='inspection', const='bisect-search')

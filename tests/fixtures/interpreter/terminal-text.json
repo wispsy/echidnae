@@ -1,0 +1,16 @@
+{
+  "suite": "terminal-text/1",
+  "reference_version": "3.14.7",
+  "cases": [
+    {
+      "id": "offline-terminal-facts",
+      "source": "import ctypes\nimport os\nimport sys\nfrom typing import TextIO\nprint(os.name in ('posix', 'nt'), os.environ.get('ECHIDNAE_PROBE_ABSENT_7CE4'))\nprint(hasattr(ctypes, 'WinDLL') if os.name == 'posix' else False)\nprint(sys.stdout.isatty(), TextIO.__name__)\n",
+      "stdout": "True None\nFalse\nFalse TextIO\n"
+    },
+    {
+      "id": "stdout-write-and-print",
+      "source": "import sys\ncount = sys.stdout.write('\ud83d\ude42:')\nprint('count', count, file=sys.stdout, sep='=', end='; ', flush=True)\nprint('done')\n",
+      "stdout": "\ud83d\ude42:count=2; done\n"
+    }
+  ]
+}

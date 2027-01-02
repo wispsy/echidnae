@@ -149,6 +149,19 @@ def catalog():
         ]},
     ]
     by_id = {profile['id']: profile for profile in profiles}
+    by_id['record-reflection/1']['modules'].extend(
+        module for profile in ('dataclass-records/1', 'json-basic/1') for module in by_id[profile]['modules'])
+    renderer_text = by_id['renderer-text/1']['modules']
+    terminal_modules = [
+        {'name': name, 'package': False, 'imports': [],
+         'source': descriptor(f'library/{name}-output.py'), 'notice': notice}
+        for name in ('os', 'sys', 'ctypes')
+    ]
+    terminal_modules.extend(module for module in renderer_text if module['name'] == 're')
+    terminal_modules.extend(module for module in by_id['record-reflection/1']['modules'] if module['name'] == 'typing')
+    profiles.append({'id': 'terminal-text/1', 'language_profile': 'classes-source/1', 'modules': terminal_modules})
+    html_records = [*renderer_text, *by_id['dataclass-records/1']['modules'], *by_id['bisect-search/1']['modules']]
+    profiles.append({'id': 'html-records/1', 'language_profile': 'classes-source/1', 'modules': html_records})
     renderer_sources = ('pattern-abcs/1', 'renderer-text/1', 'spatial-ui-layout/1', 'templatelib/1', 'annotationlib/1')
     renderer = [module for name in renderer_sources for module in by_id[name]['modules']
                 if not module['name'].startswith('spatial_ui')]

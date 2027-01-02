@@ -80,6 +80,27 @@ profiles. NotImplementedError follows RuntimeError ancestry for source-raised
 and profile-refusal exceptions. Wider codecs, equal-size set iteration mutation,
 general owned-key algebra, future compiler directives, unselected library APIs
 and ambient host modules remain outside this bounded milestone.
+The probe library profiles target selected portable workflows.
+
+- `bisect-search/1` supplies left and right searches with integer bounds and
+  optional key callbacks through explicit module grants.
+- `record-reflection/1` supplies record inspection, Python-function
+  signatures, native type exports and already-resolved type hints. Member
+  enumeration covers ordinary names outside the reserved double-underscore
+  namespace. String type-hint resolution requires a later profile.
+- `html-records/1` combines bounded renderer text, HTML character references
+  and parser positions with binary searches and ordinary dataclass records.
+  Dataclass inheritance covers one non-slotted record base with matching
+  frozen settings.
+- `terminal-text/1` uses an interpreter-owned, noninteractive stdout,
+  deterministic `os.name = 'posix'`, and session-local `os.environ`
+  initialized empty. The portable `ctypes` import exposes no native calls.
+  Regex matching and substitution cover reviewed patterns and literal or
+  callable replacements.
+
+`print()` accepts `sep`, `end`, `file`, and `flush`. Explicit streams use
+their owned `write` and `flush` methods.
+
 Native extensions and ambient browser or OS
 capabilities remain outside the runtime. See the
 [language scope](https://github.com/wispsy/echidnae/blob/main/docs/interpreter-source.md),

@@ -114,6 +114,118 @@ export const LIBRARY_CATALOG = {
       }
     ]
   },
+  "html-records/1": {
+    "fingerprint": "5b5c8a0d6cdd38a9d082bc1a409e0392dea4562f307579c569f07b61e5ff9aa0",
+    "id": "html-records/1",
+    "language_profile": "classes-source/1",
+    "modules": [
+      {
+        "imports": [],
+        "name": "re",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/re.py",
+          "sha256": "8c6970497ddaa20dcff9a8ca93fa8a9c5c65904cd71bcb0d6b733eace6d30def",
+          "size_bytes": 3873
+        }
+      },
+      {
+        "imports": [],
+        "name": "html",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": true,
+        "source": {
+          "path": "library/html/__init__.py",
+          "sha256": "639f5f2d3e042a6b201b1ea349376455c3783aece9b6790242715cc87dd3083c",
+          "size_bytes": 368
+        }
+      },
+      {
+        "imports": [],
+        "name": "html.parser",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/html/parser.py",
+          "sha256": "22034f000e25fd8d8b4169276b8c2d8fbe3429fa2abc63a3bf8807eb0025d74d",
+          "size_bytes": 2803
+        }
+      },
+      {
+        "imports": [],
+        "name": "urllib",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": true,
+        "source": {
+          "path": "library/urllib/__init__.py",
+          "sha256": "c51178949aaaf23a522136d5d76065d6ab32b39dd6a284ea60ff3da48b60ac65",
+          "size_bytes": 36
+        }
+      },
+      {
+        "imports": [],
+        "name": "urllib.parse",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/urllib/parse.py",
+          "sha256": "cde74a999d3fbfb8b9f2bae4af0320e6a5cb5ad7a6726b2c0e5fc8d6d9ee1e5d",
+          "size_bytes": 1591
+        }
+      },
+      {
+        "imports": [],
+        "name": "dataclasses",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/dataclasses.py",
+          "sha256": "e16f154d39ff7e25b0e90e2c4a5659483afb324efdbbb31d0d9bef18ac07f9dd",
+          "size_bytes": 9228
+        }
+      },
+      {
+        "imports": [],
+        "name": "bisect",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/bisect.py",
+          "sha256": "1a93486e5dd8476a4b6387bb8402182c092c9bb7426ef327d618f03ff942023b",
+          "size_bytes": 938
+        }
+      }
+    ]
+  },
   "itertools-recipes/1": {
     "fingerprint": "639ceeab580de40b58848a489a501ed9149096f2856a3198ff359b5c12d2535f",
     "id": "itertools-recipes/1",
@@ -277,7 +389,7 @@ export const LIBRARY_CATALOG = {
     ]
   },
   "record-reflection/1": {
-    "fingerprint": "3f141b89d3828dba671b5b796588bfc3ba8d077a2ef2937ef3b35ccc8c1a1804",
+    "fingerprint": "8522b308d31ac901eef08f13bc0555fe124ffae99c4b59c61b06f7d476b448e7",
     "id": "record-reflection/1",
     "language_profile": "classes-source/1",
     "modules": [
@@ -322,8 +434,38 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/typing.py",
-          "sha256": "54fdc70cd4bfb1012dfd9ee336ceb8fd5964dcf58935817929ce318e002b6041",
-          "size_bytes": 2600
+          "sha256": "ff7124fa2aef961e1d5d389692b28fb36e642832d6f7534eb24c4d26beb8f35d",
+          "size_bytes": 2624
+        }
+      },
+      {
+        "imports": [],
+        "name": "dataclasses",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/dataclasses.py",
+          "sha256": "e16f154d39ff7e25b0e90e2c4a5659483afb324efdbbb31d0d9bef18ac07f9dd",
+          "size_bytes": 9228
+        }
+      },
+      {
+        "imports": [],
+        "name": "json",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/json-basic.py",
+          "sha256": "81e94216b78430114e30231123891e4d7e0dc0312a2816925204542c36e10d79",
+          "size_bytes": 11798
         }
       }
     ]
@@ -795,7 +937,7 @@ export const LIBRARY_CATALOG = {
     ]
   },
   "spatial-ui-renderer/1": {
-    "fingerprint": "7a3d1a1775938ecc9b4b19dfe5308229563679349b9000b3bc51d3c1914a7fa8",
+    "fingerprint": "881a9433bf928c30e8727a46da1ea7c2fff78e1deb37002d02cfe7bdfd3ac7c7",
     "id": "spatial-ui-renderer/1",
     "language_profile": "classes-source/1",
     "modules": [
@@ -1054,8 +1196,8 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/typing.py",
-          "sha256": "54fdc70cd4bfb1012dfd9ee336ceb8fd5964dcf58935817929ce318e002b6041",
-          "size_bytes": 2600
+          "sha256": "ff7124fa2aef961e1d5d389692b28fb36e642832d6f7534eb24c4d26beb8f35d",
+          "size_bytes": 2624
         }
       }
     ]
@@ -1092,6 +1234,88 @@ export const LIBRARY_CATALOG = {
           "path": "library/string/templatelib.py",
           "sha256": "5e12c94ff92bec55bdc1a2c72a5407ad641a9714cecb9066a354c71aa6f3d867",
           "size_bytes": 681
+        }
+      }
+    ]
+  },
+  "terminal-text/1": {
+    "fingerprint": "6472ae94bef6fc93cfaa8a9dc6afa9219858fd1f81228dcbfda4f181c3689373",
+    "id": "terminal-text/1",
+    "language_profile": "classes-source/1",
+    "modules": [
+      {
+        "imports": [],
+        "name": "os",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/os-output.py",
+          "sha256": "dea10c942cf8fb06ae0764f71268190e8aed0947427c330b8fd6b3222f90e028",
+          "size_bytes": 92
+        }
+      },
+      {
+        "imports": [],
+        "name": "sys",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/sys-output.py",
+          "sha256": "b98e76e17649c32d954a12b125c5f5382ae994c28880661d6666f64dd0ad4836",
+          "size_bytes": 235
+        }
+      },
+      {
+        "imports": [],
+        "name": "ctypes",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/ctypes-output.py",
+          "sha256": "177535e8d90317cde1e49b83fe6902c1014bf572afc18055d795ab74b3b069ab",
+          "size_bytes": 78
+        }
+      },
+      {
+        "imports": [],
+        "name": "re",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/re.py",
+          "sha256": "8c6970497ddaa20dcff9a8ca93fa8a9c5c65904cd71bcb0d6b733eace6d30def",
+          "size_bytes": 3873
+        }
+      },
+      {
+        "imports": [],
+        "name": "typing",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/typing.py",
+          "sha256": "ff7124fa2aef961e1d5d389692b28fb36e642832d6f7534eb24c4d26beb8f35d",
+          "size_bytes": 2624
         }
       }
     ]
