@@ -204,7 +204,8 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
     "binary-join-installed-report", "binary-affix-installed-report", "binary-trim-installed-report",
     "binary-split-installed-report", "binary-ascii-classification-installed-report",
     "binary-case-installed-report",
-    "binary-padding-installed-report"].map(id => {
+    "binary-padding-installed-report",
+    "binary-lines-installed-report"].map(id => {
     const fixture = valueCorpus.cases.find(item => item.id === id);
     assert.ok(fixture, "Installed value-family fixture is missing: " + id);
     return fixture;

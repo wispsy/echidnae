@@ -310,6 +310,8 @@ export function completion(kind, fields = {}) {
     case "reverse-bound": case "reverse-length": record = {kind, receiver: fields.receiver, depth: fields.depth, after}; break;
     case "reverse-item": case "reverse-hint": record = {kind, receiver: fields.receiver, index: fields.index, after}; break;
     case "next-default": record = {kind, receiver: fields.receiver, default: fields.default, after}; break;
+    case "binary-expand-tabs": case "binary-split-lines":
+      record = {kind, receiver: fields.receiver, after}; break;
     case "binary-padding-width":
       record = {kind, receiver: fields.receiver, name: fields.name, fill: fields.fill, after}; break;
     case "binary-split-count":
@@ -722,6 +724,7 @@ function visit(record) {
     case "reverse-bound": case "reverse-length": case "iter-result": case "indexed-result": case "callable-result": return [record.receiver, ...completionRoots(record.after)];
     case "reverse-item": case "reverse-hint": return [record.receiver, record.index, ...completionRoots(record.after)];
     case "next-default": return [record.receiver, record.default, ...completionRoots(record.after)];
+    case "binary-expand-tabs": case "binary-split-lines": return [record.receiver, ...completionRoots(record.after)];
     case "binary-padding-width": return [record.receiver, record.fill ?? null, ...completionRoots(record.after)];
     case "binary-split-count": return [record.receiver, record.separator, ...completionRoots(record.after)];
     case "binary-hex-group": case "binary-hex-separator":

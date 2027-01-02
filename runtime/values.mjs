@@ -1027,7 +1027,7 @@ export class ValueRuntime {
   }
   binaryMethod(value, name) {
     if (BINARY_ASCII_METHODS.has(name) || BINARY_PADDING_METHODS.has(name)) return;
-    if (["decode", "hex", "fromhex", "maketrans", "translate", "join", "startswith", "endswith", "removeprefix", "removesuffix", "strip", "lstrip", "rstrip", "partition", "rpartition", "split", "rsplit"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
+    if (["decode", "hex", "fromhex", "expandtabs", "splitlines", "maketrans", "translate", "join", "startswith", "endswith", "removeprefix", "removesuffix", "strip", "lstrip", "rstrip", "partition", "rpartition", "split", "rsplit"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
     if (["replace", "find", "count", "index"].includes(name))
       this.fail("UnsupportedOperationError", "This binary method requires a later value stage.", "UNSUPPORTED");
     this.fail("AttributeError", "Binary value has no attribute '" + name + "'");
@@ -1137,6 +1137,43 @@ export class ValueRuntime {
     if (name !== "rstrip") while (start < stop && trimmable(value.items[start])) start++;
     if (name !== "lstrip") while (stop > start && trimmable(value.items[stop - 1])) stop--;
     return this.binarySliceResult(value, start, stop, preserveIdentity);
+  }
+  binaryExpandTabs(value, tabsize, exactBytes) {
+    if (exactBytes && value.items.length === 0) return value;
+    const result = [];
+    let lineStart = 0;
+    for (const byte of value.items) {
+      this.charge(1);
+      if (byte === 9) {
+        if (tabsize <= 0) continue;
+        const start = result.length, spaces = tabsize - (start - lineStart) % tabsize;
+        this.limit(start + spaces <= VALUE_LIMITS.text, "Binary length budget exceeded.");
+        this.charge(spaces);
+        result.length = start + spaces;
+        result.fill(32, start);
+      } else {
+        this.limit(result.length < VALUE_LIMITS.text, "Binary length budget exceeded.");
+        result.push(byte);
+        if (byte === 10 || byte === 13) lineStart = result.length;
+      }
+    }
+    return this.binaryValue(result, value.mutable);
+  }
+  *binaryLineRanges(items, keepends) {
+    let start = 0;
+    for (let index = 0; index < items.length; index++) {
+      this.charge(1);
+      const newline = items[index];
+      if (newline !== 10 && newline !== 13) continue;
+      const stop = index;
+      if (newline === 13 && items[index + 1] === 10) {
+        this.charge(1);
+        index++;
+      }
+      yield [start, keepends ? index + 1 : stop];
+      start = index + 1;
+    }
+    if (start < items.length) yield [start, items.length];
   }
   *binarySplitRanges(items, separator, maxsplit, reverse) {
     const length = items.length;

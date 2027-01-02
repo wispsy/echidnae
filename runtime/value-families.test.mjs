@@ -533,3 +533,15 @@ test('binary padding rejects oversized output before allocation', async () => {
   assert.equal(result.error.message, 'Binary length budget exceeded.');
   closed(result);
 });
+
+test('binary line methods bound expanded bytes and the number of split lines', async () => {
+  for (const [source, message] of [
+    ['bytearray(b"\\t").expandtabs(2147483647)\n', 'Binary length budget exceeded.'],
+    ['(b"\\n" * 1025).splitlines()\n', 'Container length budget exceeded.'],
+  ]) {
+    const result = await run(source);
+    assert.equal(result.ok, false);
+    assert.equal(result.error.message, message);
+    closed(result);
+  }
+});

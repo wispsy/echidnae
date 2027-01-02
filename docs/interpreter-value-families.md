@@ -135,6 +135,13 @@ an owned index method. `zfill` inserts zeros after a leading ASCII sign.
 No-op padding retains exact bytes identity. Bytearray padding returns an
 independent base value, and new output is bounded by the binary length limit.
 
+`expandtabs(tabsize=8)` converts the tab size through the integer-index
+protocol. CR and LF reset the byte column, and nonpositive sizes remove tabs.
+`splitlines(keepends=False)` splits at CR, LF and CRLF, with no trailing
+empty piece after a final separator. The keep-ends option uses owned truth
+conversion before inspecting the input. Both methods return independent
+bytearray storage and enforce the existing binary and container limits.
+
 UTF-8, ASCII and Latin-1 use strict conversion with Python Unicode error classes.
 Lone surrogates must raise UnicodeEncodeError; a host encoder must not silently
 replace them. Malformed UTF-8 raises UnicodeDecodeError. Codec names are normalized

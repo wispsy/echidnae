@@ -2182,6 +2182,32 @@
       "stage": "V2",
       "source": "class Buffer(bytearray):\n    pass\ndata = Buffer(b'-2')\nview = memoryview(data)\nfiller = bytearray(b'?')\nclass Width:\n    def __index__(self):\n        print('width')\n        filler[0] = 33\n        data[1] = 51\n        return 6\npadded = bytearray.center(data, Width(), filler)\nzeroed = data.zfill(5)\nprint(padded, zeroed, bytes(view))\nview.release()\ndata.clear()\nprint(type(padded).__name__, padded, len(data))\ntry:\n    data.center(Width(), b'')\nexcept IndexError as error:\n    print(str(error))\n",
       "stdout": "width\nbytearray(b'!!-3!!') bytearray(b'-0003') b'-3'\nbytearray bytearray(b'!!-3!!') 0\nwidth\nbytearray index out of range\n"
+    },
+    {
+      "id": "binary-lines-tab-and-newline-boundaries",
+      "stage": "V2",
+      "source": "for maker in (bytes, bytearray):\n    value = maker(b'a\\t\\rb\\tc\\n\\td\\r\\nd\\v\\x85\\x1c\\t')\n    print(value.expandtabs(), value.expandtabs(tabsize=4), value.expandtabs(-1))\n    print(value.splitlines(), value.splitlines(keepends=True))\n    for raw in (b'', b'abc', b'\\r\\n', b'\\n\\r\\r\\n', b'last\\n'):\n        original = maker(raw)\n        parts = original.splitlines()\n        kept = original.splitlines(True)\n        print(parts, kept, bool(kept) and kept[0] is original)\n    empty = maker()\n    print(empty.expandtabs() is empty)\n",
+      "stdout": "b'a       \\rb       c\\n        d\\r\\nd\\x0b\\x85\\x1c    ' b'a   \\rb   c\\n    d\\r\\nd\\x0b\\x85\\x1c    ' b'a\\rbc\\nd\\r\\nd\\x0b\\x85\\x1c'\n[b'a\\t', b'b\\tc', b'\\td', b'd\\x0b\\x85\\x1c\\t'] [b'a\\t\\r', b'b\\tc\\n', b'\\td\\r\\n', b'd\\x0b\\x85\\x1c\\t']\n[] [] False\n[b'abc'] [b'abc'] True\n[b''] [b'\\r\\n'] True\n[b'', b'', b''] [b'\\n', b'\\r', b'\\r\\n'] False\n[b'last'] [b'last\\n'] True\nTrue\nbytearray(b'a       \\rb       c\\n        d\\r\\nd\\x0b\\x85\\x1c    ') bytearray(b'a   \\rb   c\\n    d\\r\\nd\\x0b\\x85\\x1c    ') bytearray(b'a\\rbc\\nd\\r\\nd\\x0b\\x85\\x1c')\n[bytearray(b'a\\t'), bytearray(b'b\\tc'), bytearray(b'\\td'), bytearray(b'd\\x0b\\x85\\x1c\\t')] [bytearray(b'a\\t\\r'), bytearray(b'b\\tc\\n'), bytearray(b'\\td\\r\\n'), bytearray(b'd\\x0b\\x85\\x1c\\t')]\n[] [] False\n[bytearray(b'abc')] [bytearray(b'abc')] False\n[bytearray(b'')] [bytearray(b'\\r\\n')] False\n[bytearray(b''), bytearray(b''), bytearray(b'')] [bytearray(b'\\n'), bytearray(b'\\r'), bytearray(b'\\r\\n')] False\n[bytearray(b'last')] [bytearray(b'last\\n')] False\nFalse\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-lines-native-signatures",
+      "stage": "V2",
+      "source": "for value in (b'a', bytearray(b'a')):\n    for fn in (value.expandtabs, value.splitlines):\n        try:\n            fn(1, 2)\n        except TypeError as error:\n            print(str(error))\n        try:\n            fn(foo=False)\n        except TypeError as error:\n            print(str(error))\n    try:\n        value.expandtabs(2**31)\n    except OverflowError as error:\n        print(str(error))\n    try:\n        value.expandtabs(None)\n    except TypeError as error:\n        print(str(error))\n",
+      "stdout": "expandtabs() takes at most 1 argument (2 given)\nexpandtabs() got an unexpected keyword argument 'foo'\nsplitlines() takes at most 1 argument (2 given)\nsplitlines() got an unexpected keyword argument 'foo'\nPython int too large to convert to C int\n'NoneType' object cannot be interpreted as an integer\nexpandtabs() takes at most 1 argument (2 given)\nexpandtabs() got an unexpected keyword argument 'foo'\nsplitlines() takes at most 1 argument (2 given)\nsplitlines() got an unexpected keyword argument 'foo'\nPython int too large to convert to C int\n'NoneType' object cannot be interpreted as an integer\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-lines-installed-report",
+      "stage": "V2",
+      "source": "class Data(bytearray):\n    pass\ndata = Data(b'a\\tb\\r\\nc')\nview = memoryview(data)\nclass Width:\n    def __index__(self):\n        print('tabsize')\n        data[0] = 88\n        return 3\nclass Keep:\n    def __bool__(self):\n        print('keepends')\n        data[-1] = 89\n        return True\nexpanded = bytearray.expandtabs(data, tabsize=Width())\nlines = data.splitlines(keepends=Keep())\nview.release()\ndata.clear()\nprint(expanded, lines, len(data))\ntry:\n    class Bad:\n        def __bool__(self):\n            raise ValueError('keep failed')\n    b'a'.splitlines(Bad())\nexcept ValueError as error:\n    print(str(error))\n",
+      "stdout": "tabsize\nkeepends\nbytearray(b'X  b\\r\\nc') [bytearray(b'X\\tb\\r\\n'), bytearray(b'Y')] 0\nkeep failed\n"
     }
   ]
 }
