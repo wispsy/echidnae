@@ -63,7 +63,8 @@
     "LA-766",
     "LA-767",
     "LA-768",
-    "LA-769"
+    "LA-769",
+    "LA-770"
   ],
   "cases": [
     {
@@ -3317,6 +3318,22 @@
       "stage": "LA-769",
       "source": "class Text(str):\n    pass\nvalue=Text('\\u0391\\u03a3\\u0301 \\u0130 a\\u0345\\u03a3')\nprint(str.lower(value).encode().hex(), type(value.lower()).__name__)\ntry:\n    value.lower(flag=True)\nexcept TypeError as error:\n    print(str(error))\n",
       "stdout": "ceb1cf82cc812069cc872061cd85cf82 str\nstr.lower() takes no keyword arguments\n"
+    },
+    {
+      "id": "text-full-title-capitalize-swapcase",
+      "stage": "LA-770",
+      "source": "for value in ('', '\\xdf', '\\ufb03', '\\u01c4\\u01c5\\u01c6', 'foo\\'s BAR', '123abc',\n              '\\u0130STANBUL', '\\u0391\\u03a3', '\\u0391\\u03a3\\u0301\\u0391', 'a\\u0345\\u03a3',\n              '\\U00010400\\U00010428', '\\U0001f600A', '\\ud800\\u03a3'):\n    print(repr(value.title()), repr(value.capitalize()), repr(value.swapcase()))\n",
+      "stdout": "'' '' ''\n'Ss' 'Ss' 'SS'\n'Ffi' 'Ffi' 'FFI'\n'\u01c5\u01c6\u01c6' '\u01c5\u01c6\u01c6' '\u01c6\u01c5\u01c4'\n\"Foo'S Bar\" \"Foo's bar\" \"FOO'S bar\"\n'123Abc' '123abc' '123ABC'\n'\u0130stanbul' '\u0130stanbul' 'i\u0307stanbul'\n'\u0391\u03c2' '\u0391\u03c2' '\u03b1\u03c2'\n'\u0391\u03c3\u0301\u0391' '\u0391\u03c3\u0301\u03b1' '\u03b1\u03c3\u0301\u03b1'\n'A\u0345\u03c2' 'A\u0345\u03c2' 'A\u0399\u03c2'\n'\ud801\udc00\ud801\udc28' '\ud801\udc00\ud801\udc28' '\ud801\udc28\ud801\udc00'\n'\ud83d\ude00A' '\ud83d\ude00a' '\ud83d\ude00a'\n'\\ud800\u03a3' '\\ud800\u03c3' '\\ud800\u03c3'\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-title-swapcase-installed-report",
+      "stage": "LA-770",
+      "source": "class Text(str):\n    pass\nvalue=Text('\\xdf\\u01c5 \\u0391\\u03a3\\u0301\\u0391')\nprint(str.title(value).encode().hex(), type(value.title()).__name__)\nprint(value.capitalize().encode().hex(), value.swapcase().encode().hex())\ntry:\n    value.title(1)\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "5373c78620ce91cf83cc81ce91 str\n5373c78620ceb1cf83cc81ceb1 5353c78520ceb1cf83cc81ceb1\nstr.title() takes no arguments (1 given)\n"
     }
   ]
 }

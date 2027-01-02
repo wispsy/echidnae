@@ -7,7 +7,7 @@ import unicodedata
 
 from generate_identifiers import ranges
 
-METHODS = ("upper", "casefold", "lower")
+METHODS = ("upper", "casefold", "lower", "title")
 
 
 def mapping_entries(method):
