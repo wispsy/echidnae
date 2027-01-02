@@ -7,6 +7,9 @@ export const VALUE_LIMITS = Object.freeze({digits: 4096, text: 65536, items: 102
 export const REAL_FORMAT_PRESENTATIONS = "eEfFgG%";
 const FORMAT_ALIGNMENTS = new Map([[60, "left"], [62, "right"], [94, "center"], [61, "sign"]]);
 const FORMAT_GROUPINGS = new Map([[44, ","], [95, "_"]]);
+const binaryLineBreak = point => point === 10 || point === 13;
+const textLineBreak = point => (point >= 10 && point <= 13) || (point >= 28 && point <= 30) ||
+  point === 0x85 || point === 0x2028 || point === 0x2029;
 const binaryWhitespace = byte => byte === 32 || byte >= 9 && byte <= 13;
 const asciiUpper = byte => byte >= 65 && byte <= 90;
 const asciiLower = byte => byte >= 97 && byte <= 122;
@@ -30,7 +33,7 @@ const BINARY_CASE_MAPPERS = Object.freeze({
 });
 const BINARY_CASE_CHECKS = new Set(["islower", "isupper", "istitle"]);
 export const SEQUENCE_SEARCH_METHODS = new Set(["find", "rfind", "index", "rindex", "count"]);
-export const BINARY_PADDING_METHODS = new Set(["center", "ljust", "rjust", "zfill"]);
+export const SEQUENCE_PADDING_METHODS = new Set(["center", "ljust", "rjust", "zfill"]);
 export const BINARY_ASCII_METHODS = new Set([
   ...Object.keys(BINARY_ASCII_PREDICATES), ...Object.keys(BINARY_CASE_MAPPERS), ...BINARY_CASE_CHECKS,
 ]);
@@ -1006,7 +1009,7 @@ export class ValueRuntime {
     return null;
   }
   binaryMethod(value, name) {
-    if (BINARY_ASCII_METHODS.has(name) || BINARY_PADDING_METHODS.has(name) || SEQUENCE_SEARCH_METHODS.has(name)) return;
+    if (BINARY_ASCII_METHODS.has(name) || SEQUENCE_PADDING_METHODS.has(name) || SEQUENCE_SEARCH_METHODS.has(name)) return;
     if (["decode", "hex", "fromhex", "expandtabs", "splitlines", "maketrans", "translate", "join", "startswith", "endswith", "removeprefix", "removesuffix", "strip", "lstrip", "rstrip", "partition", "rpartition", "split", "rsplit", "replace"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
     this.fail("AttributeError", "Binary value has no attribute '" + name + "'");
   }
@@ -1079,9 +1082,17 @@ export class ValueRuntime {
     return this.binaryValue(value.items.slice(start, stop), value.mutable);
   }
   binaryPad(value, name, width, fill, preserveIdentity) {
-    const items = value.items, length = items.length;
-    if (width <= BigInt(length)) return this.binarySliceResult(value, 0, length, preserveIdentity);
-    this.limit(width <= BigInt(VALUE_LIMITS.text), "Binary length budget exceeded.");
+    const result = this.padSequence(value.items, name, width, fill, "Binary length budget exceeded.");
+    return preserveIdentity && result === value.items ? value : this.binaryValue(result, value.mutable);
+  }
+  textPad(value, name, width, fill, exact) {
+    const result = this.padSequence(value.points, name, width, fill, "String length budget exceeded.");
+    return exact && result === value.points ? value : this.string(result);
+  }
+  padSequence(items, name, width, fill, limitMessage) {
+    const length = items.length;
+    if (width <= BigInt(length)) return items;
+    this.limit(width <= BigInt(VALUE_LIMITS.text), limitMessage);
     const size = Number(width), padding = size - length;
     this.charge(size);
     const result = new Array(size).fill(fill);
@@ -1092,7 +1103,7 @@ export class ValueRuntime {
       result[0] = items[0];
       result[offset] = fill;
     }
-    return this.binaryValue(result, value.mutable);
+    return result;
   }
   binaryRemoveAffix(value, affix, suffix, preserveIdentity) {
     const length = value.items.length;
@@ -1141,31 +1152,46 @@ export class ValueRuntime {
   }
   binaryExpandTabs(value, tabsize, exactBytes) {
     if (exactBytes && value.items.length === 0) return value;
+    const result = this.expandTabs(value.items, tabsize, "Binary length budget exceeded.");
+    return this.binaryValue(result, value.mutable);
+  }
+  textExpandTabs(value, tabsize, exact) {
+    const result = this.expandTabs(value.points, tabsize, "String length budget exceeded.");
+    return exact && result === value.points ? value : this.string(result);
+  }
+  expandTabs(items, tabsize, limitMessage) {
     const result = [];
-    let lineStart = 0;
-    for (const byte of value.items) {
+    let lineStart = 0, changed = false;
+    for (const point of items) {
       this.charge(1);
-      if (byte === 9) {
+      if (point === 9) {
+        changed = true;
         if (tabsize <= 0) continue;
         const start = result.length, spaces = tabsize - (start - lineStart) % tabsize;
-        this.limit(start + spaces <= VALUE_LIMITS.text, "Binary length budget exceeded.");
+        this.limit(start + spaces <= VALUE_LIMITS.text, limitMessage);
         this.charge(spaces);
         result.length = start + spaces;
         result.fill(32, start);
       } else {
-        this.limit(result.length < VALUE_LIMITS.text, "Binary length budget exceeded.");
-        result.push(byte);
-        if (byte === 10 || byte === 13) lineStart = result.length;
+        this.limit(result.length < VALUE_LIMITS.text, limitMessage);
+        result.push(point);
+        if (binaryLineBreak(point)) lineStart = result.length;
       }
     }
-    return this.binaryValue(result, value.mutable);
+    return changed ? result : items;
   }
-  *binaryLineRanges(items, keepends) {
+  binaryLineRanges(items, keepends) {
+    return this.lineRanges(items, keepends, binaryLineBreak);
+  }
+  textLineRanges(points, keepends) {
+    return this.lineRanges(points, keepends, textLineBreak);
+  }
+  *lineRanges(items, keepends, isLineBreak) {
     let start = 0;
     for (let index = 0; index < items.length; index++) {
       this.charge(1);
       const newline = items[index];
-      if (newline !== 10 && newline !== 13) continue;
+      if (!isLineBreak(newline)) continue;
       const stop = index;
       if (newline === 13 && items[index + 1] === 10) {
         this.charge(1);

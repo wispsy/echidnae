@@ -854,17 +854,18 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                         busy = 'try: compile("if","retained.py","exec")\nexcept SyntaxError as e:\n e.args=()\n print("entered")\n while True: e._metadata[2]\n'
                     busy_sources = [busy]
                     if containers:
-                        search = next(case for case in text_cases if case['id'] == 'text-search-installed-report')
-                        busy_sources.append(search['source'].replace(
-                            "        print('bound', self.value)",
-                            '        print("entered")\n        while True: pass',
-                        ))
-                    if containers:
-                        split = next(case for case in text_cases if case['id'] == 'text-rsplit-installed-report')
-                        busy_sources.append(split['source'].replace(
-                            "        print('maxsplit')",
-                            '        print("entered")\n        while True: pass',
-                        ))
+                        for fixture_id, entry in (
+                            ('text-search-installed-report', "print('bound', self.value)"),
+                            ('text-rsplit-installed-report', "print('maxsplit')"),
+                            ('text-splitlines-installed-report', "print('keepends')"),
+                            ('text-expandtabs-installed-report', "print('tabsize')"),
+                            ('text-padding-installed-report', "print('width')"),
+                        ):
+                            case = next(case for case in text_cases if case['id'] == fixture_id)
+                            busy_sources.append(case['source'].replace(
+                                '        ' + entry,
+                                '        print("entered")\n        while True: pass',
+                            ))
                     if syntax_errors:
                         busy_sources += [
                             "try: compile('f(*else)','iterable-operand.py','exec')\nexcept SyntaxError as e:\n e.args=()\n print('entered')\n while True: e._metadata[2]\n",
@@ -1116,7 +1117,8 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
               'reduced-profile-update', 'old-cache-removed', 'core-source-boundary']
     if containers:
         checks = ['fresh-offline-container-source', 'container-callback-errors', 'runnable-example',
-                  'stop-after-container-hash-entry', 'stop-during-text-search-bound', 'stop-during-text-split-count', 'restart-fresh-owner', 'reduced-profile-update',
+                  'stop-after-container-hash-entry', 'stop-during-text-search-bound', 'stop-during-text-split-count', 'stop-during-text-line-truth', 'stop-during-text-tab-size',
+                  'stop-during-text-padding-width', 'restart-fresh-owner', 'reduced-profile-update',
                   'old-cache-removed', 'core-container-apis', 'core-source-boundary']
     if exceptions:
         checks = ['fresh-offline-exception-source', 'original-dynamic-diagnostics', 'runnable-example',
