@@ -1055,9 +1055,9 @@
     },
     {
       "path": "runtime/operation-runtime.mjs",
-      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Dictionary input to str.maketrans requires the dictionary translation stage.\");",
+      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Structural changes during str.maketrans key callbacks are outside the dictionary translation contract.\");",
       "owner": "#116",
-      "boundary": "The text forms of str.maketrans are adopted. Dictionary key and value handling has its own translation contract."
+      "boundary": "An exact dictionary may invoke owned integer-key callbacks while constructing its translation table. Structural source mutations during those callbacks require separate traversal qualification."
     }
   ],
   "native_tables": {

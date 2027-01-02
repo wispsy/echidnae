@@ -65,7 +65,8 @@
     "LA-768",
     "LA-769",
     "LA-770",
-    "LA-771"
+    "LA-771",
+    "LA-772"
   ],
   "cases": [
     {
@@ -3351,6 +3352,22 @@
       "stage": "LA-771",
       "source": "class Text(str):\n    pass\nvalue=Text('\\U0001f600a\\U0001f600')\nmapping=value.maketrans(value,Text('XYZ'),Text('a\\u03a9'))\nprint(list(mapping.items()), type(mapping).__name__)\ntry:\n    Text('').maketrans(x='a',y='b')\nexcept TypeError as error:\n    print(str(error))\n",
       "stdout": "[(128512, 90), (97, None), (937, None)] dict\nstr.maketrans() takes no keyword arguments\n"
+    },
+    {
+      "id": "text-maketrans-dictionary-shape-and-key-errors",
+      "stage": "LA-772",
+      "source": "value=[]\nsource={'a':value,97:'overridden','\\U0001f600':value,False:None,-4:7,2**80:5}\nconverted=str.maketrans(source)\nprint(list(converted), list(converted.values()))\nprint(source is converted, converted[128512] is value, list(converted)[2] is False)\nprint(str.maketrans({}))\nfor bad in ({'ab':None},{'':1},{None:2},{1.5:5}):\n    try:\n        str.maketrans(bad)\n    except (TypeError,ValueError) as error:\n        print(str(error))\n",
+      "stdout": "[97, 128512, False, -4, 1208925819614629174706176] ['overridden', [], None, 7, 5]\nFalse True True\n{}\nstring keys in translatetable must be of length 1\nstring keys in translatetable must be of length 1\nkeys in translate table mustbe strings or integers\nkeys in translate table mustbe strings or integers\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-maketrans-dictionary-installed-report",
+      "stage": "LA-772",
+      "source": "class Key(int):\n    def __hash__(self):\n        print('hash',int(self))\n        return int(self)\nclass Text(str):\n    pass\nclass Table(dict):\n    pass\nkey=Key(91)\nsaved=[]\noriginal={key:saved, Text('\\u03a9'):'set'}\ntable=str.maketrans(original)\nprint(list(table)[0] is key, list(table.values())[0] is saved, table[937])\ntry:\n    str.maketrans(Table({'a':5}))\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "hash 91\nhash 91\nTrue True set\nif you give only one argument to maketrans it must be a dict\n"
     }
   ]
 }
