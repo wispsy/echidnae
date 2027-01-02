@@ -114,6 +114,11 @@
       "instance_case": "instance-RuntimeError"
     },
     {
+      "type": "NotImplementedError",
+      "type_case": "type-NotImplementedError",
+      "instance_case": "instance-NotImplementedError"
+    },
+    {
       "type": "StopAsyncIteration",
       "type_case": "type-StopAsyncIteration",
       "instance_case": "instance-StopAsyncIteration"

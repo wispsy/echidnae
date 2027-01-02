@@ -70,7 +70,17 @@ generators and selected frame/type reflection and throw behavior. Native
 exception groups, ordered except* clauses and constructed traceback fields
 are supported within the documented profiles. See the
 [async contract](https://github.com/wispsy/echidnae/blob/main/docs/interpreter-coroutines.md)
-and [exception contract](https://github.com/wispsy/echidnae/blob/main/docs/interpreter-exceptions.md). Native extensions and ambient browser or OS
+and [exception contract](https://github.com/wispsy/echidnae/blob/main/docs/interpreter-exceptions.md). Alpha.14 expands the practical playground profile with bounded binary and Unicode
+operations, named set operations, owned mapping probes and translation, frozen
+member hashing, range keys and searches, and an
+[intermediate Python curriculum](https://github.com/wispsy/echidnae/blob/main/docs/interpreter-intermediate-curriculum.md).
+Selected lazy iterator recipes, record callbacks, real-number screening, JSON
+decoder hooks and operator adapters are qualified through explicit library
+profiles. NotImplementedError follows RuntimeError ancestry for source-raised
+and profile-refusal exceptions. Wider codecs, equal-size set iteration mutation,
+general owned-key algebra, future compiler directives, unselected library APIs
+and ambient host modules remain outside this bounded milestone.
+Native extensions and ambient browser or OS
 capabilities remain outside the runtime. See the
 [language scope](https://github.com/wispsy/echidnae/blob/main/docs/interpreter-source.md),
 [compatibility inventory](https://github.com/wispsy/echidnae/blob/main/docs/interpreter-compatibility.md)

@@ -242,6 +242,12 @@
       "stdout": "builtin_function_or_method str\nTrue\n"
     },
     {
+      "id": "own-NotImplementedError",
+      "stage": "O69",
+      "source": "__name__=\"app\"\nclass C:\n def method(self): pass\ndef f(): pass\nvalue=NotImplementedError\np=value.__dict__\nkeys=('__new__', '__doc__')\nprint(*[type(p[key]).__name__ for key in keys])\nprint(all(p[key] is value.__dict__[key] for key in keys))\n",
+      "stdout": "builtin_function_or_method str\nTrue\n"
+    },
+    {
       "id": "own-RecursionError",
       "stage": "O69",
       "source": "__name__=\"app\"\nclass C:\n def method(self): pass\ndef f(): pass\nvalue=RecursionError\np=value.__dict__\nkeys=('__new__', '__doc__')\nprint(*[type(p[key]).__name__ for key in keys])\nprint(all(p[key] is value.__dict__[key] for key in keys))\n",
