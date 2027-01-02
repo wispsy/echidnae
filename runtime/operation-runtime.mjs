@@ -10,7 +10,7 @@ import {dynamicCompiler} from "./dynamic-source.mjs";
 import {isPythonIdentifier} from "./source-identifiers.mjs";
 import {NATIVE_SUBCLASS_BASES, CONTAINER_METHODS, CONTAINER_METHOD_NAMES, BYTEARRAY_LOOKUP_METHODS, ASYNC_FUNCTION_METHODS} from "./class-values.mjs";
 import {ARITHMETIC_SLOTS, ORDERING_SLOTS, CLASS_PROTOCOL_NAMES, NATIVE_PROTOCOL_KEYS, allowsClassSpecial} from "./class-policy.mjs";
-import {VALUE_LIMITS, TEXT_PREDICATE_METHODS, BINARY_ASCII_METHODS, SEQUENCE_PADDING_METHODS, SEQUENCE_SEARCH_METHODS, REAL_FORMAT_PRESENTATIONS, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES, syntaxLocationSuffix} from "./values.mjs";
+import {VALUE_LIMITS, TEXT_CASE_MAPPING_METHODS, TEXT_PREDICATE_METHODS, BINARY_ASCII_METHODS, SEQUENCE_PADDING_METHODS, SEQUENCE_SEARCH_METHODS, REAL_FORMAT_PRESENTATIONS, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES, syntaxLocationSuffix} from "./values.mjs";
 import {RegistryError} from "./module-registry.mjs";
 import {ModuleValue, FrameValue, FrameLocalsValue, Environment, SOURCE_BUILTINS, environmentCell, GeneratorValue, CoroutineValue, CoroutineIteratorValue, AnextAwaitableValue, AsyncGeneratorValue, AsyncGeneratorAwaitableValue, exhaustAsyncGeneratorStep, SuspendedFunctionValue, inlineComprehension, FunctionValue, CallArguments, Cell, CodeValue, SuperValue, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_GROUP_TYPES, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, NamespaceLookupRequest, InstanceValue, BoundMethodValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
 import {completion as continuation, completionRoots, callTask, constructTask, unaryTask, valueTask, itemTask, attributeTask, instanceTask, subclassTask, sliceTask, containsTask, compareTask, dictionaryTask, dictionaryBuildTask, namespaceCreateTask, hierarchyTask, arithmeticTask, numericTask, consumeTask, operationRoots} from "./operations.mjs";
@@ -5855,16 +5855,6 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               task = exceptionRepr(args[0], site, completion, depth, nativeOwner); continue;
             }
           }
-          if (nativeOwner === "str" && nativeName === "lower" &&
-              moduleContext?.libraryProfile === "spatial-ui-renderer/1") {
-            const receiver = classes.payload(args[0]), rest = args.slice(1);
-            if (keywords.length) python("TypeError", "str.lower() takes no keyword arguments");
-            if (rest.length) python("TypeError", "str.lower() takes no arguments (" + rest.length + " given)");
-            charge(receiver.points.length);
-            if (receiver.points.some(point => point > 127)) hard("UNSUPPORTED", "UnsupportedOperationError", "Non-ASCII str.lower requires a separate text stage.");
-            task = valueTask(values.string(receiver.points.map(point => point >= 65 && point <= 90 ? point + 32 : point)), site, completion);
-            continue;
-          }
           const boundContainer = callable instanceof ValueMethod && (BYTEARRAY_LOOKUP_METHODS.has(nativeName) ?
             values.isBinary(callable.receiver) : CONTAINER_METHOD_NAMES.has(nativeName));
           const containerOwner = boundContainer ? values.typeName(classes.payload(callable.receiver)) : nativeOwner;
@@ -5912,11 +5902,13 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               continue;
             }
             if (containerOwner === "str") {
-              if (TEXT_PREDICATE_METHODS.has(nativeName)) {
+              if (TEXT_PREDICATE_METHODS.has(nativeName) || TEXT_CASE_MAPPING_METHODS.has(nativeName)) {
                 const label = "str." + nativeName + "() ";
                 if (keywords.length) python("TypeError", label + "takes no keyword arguments");
                 if (rest.length) python("TypeError", label + "takes no arguments (" + rest.length + " given)");
-                task = valueTask(values.textPredicate(receiver, nativeName), site, completion);
+                const result = TEXT_CASE_MAPPING_METHODS.has(nativeName) ?
+                  values.textCaseMapping(receiver, nativeName, receiver === original) : values.textPredicate(receiver, nativeName);
+                task = valueTask(result, site, completion);
                 continue;
               }
               if (nativeName === "format") {
