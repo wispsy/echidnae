@@ -2,7 +2,7 @@
 
 INT-11 first separates optional Python library assets from the complete source
 engine. The initial profiles are `core-only/1` (no library modules) and
-`operator/1` (the existing eleven-function Python operator implementation).
+`operator/1` (Python functions that use the adopted language operators).
 Both retain `core-source/1`, bytecode 4 and the complete JavaScript parser/VM.
 They do not select different Python arithmetic or object semantics.
 
@@ -104,3 +104,18 @@ engine, library, data, bridge and source bytes; full/reduced behavior; compressi
 policy; startup boundaries; logical arena accounting and observed browser/process
 memory. Static source counts do not prove general minimality or whole-process
 memory bounds.
+
+## Practical operator calls
+
+The [operator adapters example](../examples/interpreter_operator_adapters.py)
+passes arithmetic, comparison and mapping operations as callbacks. In
+addition to the initial scalar functions, `operator/1` supplies `truediv`,
+`pow`, `pos`, `invert`, `ne`, `le`, `gt`, `ge`, `is_`, `is_not`,
+`contains`, `setitem` and `delitem`. These calls use the normal reflected
+operator, comparison, membership and subscription machinery. The classes
+profile covers owned callbacks including reflected division and item mutation.
+
+The profile is a selected source module. Native callable metadata, aliases,
+in-place helper functions and `length_hint` remain outside its contract.
+Select `record-tools/1` for the independently reviewed callable selectors
+used by the [record curriculum](interpreter-intermediate-curriculum.md).

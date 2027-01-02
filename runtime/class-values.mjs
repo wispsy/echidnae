@@ -10,6 +10,7 @@ export const CONTAINER_METHODS = Object.freeze({
   list: Object.freeze(["copy", "clear", "reverse", "insert", "pop", "count", "index", "extend", "remove", "sort"]),
   bytearray: Object.freeze(["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"]),
   tuple: Object.freeze(["count", "index"]),
+  range: Object.freeze(["count", "index"]),
   dict: Object.freeze(["get", "setdefault", "pop", "keys", "values", "items", "copy", "clear", "popitem", "update"]),
   str: Object.freeze(["strip", "lstrip", "rstrip", ...SEQUENCE_SEARCH_METHODS, "replace", "split", "rsplit", "splitlines", "expandtabs", "partition", "rpartition", "join", "maketrans", "translate", "format", "format_map", "startswith", "endswith", "removeprefix", "removesuffix", ...SEQUENCE_PADDING_METHODS, ...TEXT_PREDICATE_METHODS, ...TEXT_CASE_MAPPING_METHODS]),
 });
@@ -1428,8 +1429,7 @@ export class ClassRuntime {
     if (owner === "type" && ["__or__", "__ror__"].includes(key)) return "#125";
     if (owner === "bytearray" && key === "__alloc__") return "#117";
     if (key === "__length_hint__") return ["reversed", "list_reverseiterator"].includes(owner) ? "#116" : "#120";
-    if (key === "__reversed__" || owner === "range" && key === "__hash__") return "#116";
-    if (["int", "float"].includes(owner) && key === "__trunc__") return "#184";
+    if (key === "__reversed__") return "#116";
     if (["str", "bytes", "bytearray"].includes(owner) && ["__mod__", "__rmod__"].includes(key)) return "#127";
     if (["__repr__", "__str__", "__format__"].includes(key)) return "#127";
     if (["__reduce__", "__reduce_ex__", "__getstate__", "__sizeof__"].includes(key)) return "#126";
