@@ -33,6 +33,9 @@ def check_inspection_library(target, channel, name):
         'annotationlib': ((
             ('annotationlib', False, 'library/annotationlib.py', 'licenses/POCKET-PYTHON.txt'),
         ), 'from annotationlib import get_annotations'),
+        'operator-practical': ((
+            ('operator', False, 'library/operator.py', 'licenses/POCKET-PYTHON.txt'),
+        ), 'from operator import truediv'),
         'record-tools': ((
             ('collections', True, 'library/collections/records.py', 'licenses/POCKET-PYTHON.txt'),
             ('functools', False, 'library/functools-records.py', 'licenses/POCKET-PYTHON.txt'),
@@ -262,6 +265,7 @@ if __name__ == '__main__':
     selection.add_argument('--colorsys', action='store_true')
     selection.add_argument('--templatelib', action='store_const', dest='inspection', const='templatelib')
     selection.add_argument('--annotationlib', action='store_const', dest='inspection', const='annotationlib')
+    selection.add_argument('--operator-practical', action='store_const', dest='inspection', const='operator-practical')
     selection.add_argument('--record-tools', action='store_const', dest='inspection', const='record-tools')
     selection.add_argument('--itertools-recipes', action='store_const', dest='inspection', const='itertools-recipes')
     selection.add_argument('--math-real', action='store_const', dest='inspection', const='math-real')
