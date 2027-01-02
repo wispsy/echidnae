@@ -718,18 +718,22 @@ export class ValueRuntime {
     }
   }
   textHasAffix(receiver, affix, lower, upper, suffix) {
+    return this.hasAffix(receiver.points, {items: affix.points, start: 0, length: affix.points.length}, lower, upper, suffix);
+  }
+  hasAffix(items, affix, lower, upper, suffix) {
     this.charge(1);
-    const length = BigInt(receiver.points.length);
+    const length = BigInt(items.length);
     const relative = index => index < -length ? 0n : index < 0n ? index + length : index;
     const start = relative(lower), stop = upper === null ? length : relative(upper);
     const end = stop > length ? length : stop;
-    const size = BigInt(affix.points.length);
+    const size = BigInt(affix.length);
     if (size > end - start) return false;
     const offset = Number(suffix ? end - size : start);
-    return affix.points.every((point, index) => {
+    for (let index = 0; index < affix.length; index++) {
       this.charge(1);
-      return receiver.points[offset + index] === point;
-    });
+      if (items[offset + index] !== affix.items[affix.start + index]) return false;
+    }
+    return true;
   }
   findText(receiver, needle, lower, upper) {
     const length = BigInt(receiver.points.length);
@@ -994,8 +998,8 @@ export class ValueRuntime {
     return null;
   }
   binaryMethod(value, name) {
-    if (["decode", "hex", "fromhex", "maketrans", "translate", "join"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
-    if (["split", "replace", "strip", "find", "count", "index", "startswith", "endswith"].includes(name))
+    if (["decode", "hex", "fromhex", "maketrans", "translate", "join", "startswith", "endswith"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
+    if (["split", "replace", "strip", "find", "count", "index"].includes(name))
       this.fail("UnsupportedOperationError", "This binary method requires a later value stage.", "UNSUPPORTED");
     this.fail("AttributeError", "Binary value has no attribute '" + name + "'");
   }

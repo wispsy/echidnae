@@ -462,3 +462,16 @@ test('binary join enforces the combined length including separators', async () =
   assert.equal(result.error.message, 'Binary length budget exceeded.');
   closed(result);
 });
+
+test('binary affix tests observe converted bounds and short-circuit candidate tuples', async () => {
+  const source = 'data=bytearray(b"abc")\n' +
+    'class Start:\n def __index__(self): data.append(100); print("start"); return -2\n' +
+    'class Stop:\n def __index__(self): print("stop"); return 100\n' +
+    'print(bytearray.startswith(data,(b"cd",None),Start(),Stop()))\n' +
+    'print(data.endswith(memoryview(b"!cd?")[1:-1]),b"abc".startswith(b"",4))\n' +
+    'try: data.endswith((None,b"d"))\nexcept TypeError as e: print(str(e))\n';
+  const result = await run(source);
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, "start\nstop\nTrue\nTrue False\na bytes-like object is required, not 'NoneType'\n");
+  closed(result);
+});

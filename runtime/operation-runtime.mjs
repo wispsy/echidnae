@@ -22,7 +22,7 @@ const NATIVE_COMPARISONS = Object.freeze({__eq__: "equal", __ne__: "not-equal",
 const MATCH_SELF_TYPES = new Set(["bool", "bytearray", "bytes", "dict", "float", "frozenset", "int", "list", "set", "str", "tuple"]);
 const EXACT_INDEX_COMPLETIONS = new Set(["coroutine-origin-depth", "traceback-constructor", "random-index", "bytearray-index", "bytearray-insert-index", "bytearray-delete-index", "bytearray-repeat-count", "binary-hex-group"]);
 const SLICE_INDEX_ERROR = "slice indices must be integers or None or have an __index__ method";
-const exactIndexError = completion => completion?.kind === "text-affix-bound" ||
+const exactIndexError = completion => completion?.kind === "affix-bound" ||
   EXACT_INDEX_COMPLETIONS.has(completion?.kind) || completion?.kind === "consume-byte" &&
   ["bytearray-extend", "bytearray-slice-source"].includes(completion.after?.kind);
 const NATIVE_ARITIES = Object.freeze({
@@ -349,6 +349,29 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (!values.isBinary(source) && !values.isView(source))
       python("TypeError", "a bytes-like object is required, not '" + classes.typeOf(operand).name + "'");
     return values.contiguousBytes(source);
+  };
+  const binaryAffix = (receiver, key, start, stop, name, site, after) => {
+    const source = classes.payload(receiver), candidate = classes.payload(key), suffix = name === "endswith";
+    if (values.isTuple(candidate)) {
+      for (const item of candidate.items) {
+        charge(1);
+        if (values.hasAffix(source.items, binaryBufferOperand(item), start, stop, suffix))
+          return valueTask(true, site, after);
+      }
+      return valueTask(false, site, after);
+    }
+    if (!values.isBinary(candidate) && !values.isView(candidate))
+      python("TypeError", name + " first arg must be bytes or a tuple of bytes, not " + classes.typeOf(key).name);
+    return valueTask(values.hasAffix(source.items, binaryBufferOperand(key), start, stop, suffix), site, after);
+  };
+  const binaryAffixTask = (name, receiver, args, keywords, site, after, depth) => {
+    if (keywords.length) python("TypeError", values.typeName(classes.payload(receiver)) + "." + name + "() takes no keyword arguments");
+    if (!args.length) python("TypeError", name + " expected at least 1 argument, got 0");
+    if (args.length > 3) python("TypeError", name + " expected at most 3 arguments, got " + args.length);
+    const [key, start, stop = null] = args;
+    if (start == null && stop === null) return binaryAffix(receiver, key, 0n, null, name, site, after);
+    return cIndexTask(start ?? 0n, site,
+      continuation("affix-bound", {receiver, key, stop, start: null, name, depth, after}), depth);
   };
   const binaryMakeTranslation = (owner, args, keywords, site, after) => {
     if (keywords.length) python("TypeError", owner + ".maketrans() takes no keyword arguments");
@@ -2785,11 +2808,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       const index = values.findText(classes.payload(receiver), key, start ?? value, start === null ? null : value);
       return valueTask(index, site, after);
     }
-    if (completion?.kind === "text-affix-bound") {
+    if (completion?.kind === "affix-bound") {
       const {receiver, key, start, stop, name, depth, after} = completion;
       if (start === null && stop !== null)
-        return textIndex(stop, site, continuation("text-affix-bound", {...completion, start: value}), depth);
-      return textAffix(receiver, key, start ?? value, start === null ? null : value, name, site, after);
+        return textIndex(stop, site, continuation("affix-bound", {...completion, start: value}), depth);
+      const matchAffix = values.isBinary(classes.payload(receiver)) ? binaryAffix : textAffix;
+      return matchAffix(receiver, key, start ?? value, start === null ? null : value, name, site, after);
     }
     if (completion?.kind === "text-replace-count") {
       const {receiver, oldText, newText, after} = completion, text = classes.payload(receiver);
@@ -5020,7 +5044,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             continue;
           }
           if (operation === "index") {
-            const indexError = completion?.kind === "text-affix-bound" || viewSliceBound(completion) ? SLICE_INDEX_ERROR :
+            const indexError = completion?.kind === "affix-bound" || viewSliceBound(completion) ? SLICE_INDEX_ERROR :
               exactIndexError(completion) ?
                 "'" + classes.typeOf(value).name + "' object cannot be interpreted as an integer" : null;
             if (!userProtocol(value)) {
@@ -5413,6 +5437,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               task = binaryMakeTranslation(nativeOwner, args, keywords, site, completion); continue;
             }
           }
+          if (["startswith", "endswith"].includes(nativeName) && (["bytes", "bytearray"].includes(nativeOwner) ||
+              callable instanceof ValueMethod && values.isBinary(callable.receiver))) {
+            const original = callable instanceof ValueMethod ? callable.receiver : args[0];
+            const operands = callable instanceof ValueMethod ? args : args.slice(1);
+            task = binaryAffixTask(nativeName, original, operands, keywords, site, completion, depth); continue;
+          }
           if (nativeName === "join" && (["bytes", "bytearray"].includes(nativeOwner) ||
               callable instanceof ValueMethod && values.isBinary(callable.receiver))) {
             const original = callable instanceof ValueMethod ? callable.receiver : args[0];
@@ -5616,7 +5646,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
                 if (rest.length > 3) python("TypeError", nativeName + " expected at most 3 arguments, got " + rest.length);
                 const [key, start, stop = null] = rest;
                 task = start == null && stop === null ? textAffix(original, key, 0n, null, nativeName, site, completion) :
-                  textIndex(start ?? 0n, site, continuation("text-affix-bound", {receiver: original, key, stop,
+                  textIndex(start ?? 0n, site, continuation("affix-bound", {receiver: original, key, stop,
                     start: null, name: nativeName, depth, after: completion}), depth);
                 continue;
               }
