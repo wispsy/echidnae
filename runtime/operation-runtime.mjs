@@ -10,7 +10,7 @@ import {dynamicCompiler} from "./dynamic-source.mjs";
 import {isPythonIdentifier} from "./source-identifiers.mjs";
 import {NATIVE_SUBCLASS_BASES, CONTAINER_METHODS, CONTAINER_METHOD_NAMES, BYTEARRAY_LOOKUP_METHODS, ASYNC_FUNCTION_METHODS} from "./class-values.mjs";
 import {ARITHMETIC_SLOTS, ORDERING_SLOTS, CLASS_PROTOCOL_NAMES, NATIVE_PROTOCOL_KEYS, allowsClassSpecial} from "./class-policy.mjs";
-import {VALUE_LIMITS, TEXT_CASE_MAPPING_METHODS, TEXT_PREDICATE_METHODS, BINARY_ASCII_METHODS, SEQUENCE_PADDING_METHODS, SEQUENCE_SEARCH_METHODS, REAL_FORMAT_PRESENTATIONS, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES, syntaxLocationSuffix} from "./values.mjs";
+import {VALUE_LIMITS, TEXT_CASE_MAPPING_METHODS, TEXT_PREDICATE_METHODS, BINARY_ASCII_METHODS, SEQUENCE_PADDING_METHODS, SEQUENCE_SEARCH_METHODS, REAL_FORMAT_PRESENTATIONS, StringValue, TextOutputBuffer, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES, syntaxLocationSuffix} from "./values.mjs";
 import {RegistryError} from "./module-registry.mjs";
 import {ModuleValue, FrameValue, FrameLocalsValue, Environment, SOURCE_BUILTINS, environmentCell, GeneratorValue, CoroutineValue, CoroutineIteratorValue, AnextAwaitableValue, AsyncGeneratorValue, AsyncGeneratorAwaitableValue, exhaustAsyncGeneratorStep, SuspendedFunctionValue, inlineComprehension, FunctionValue, CallArguments, Cell, CodeValue, SuperValue, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_GROUP_TYPES, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, NamespaceLookupRequest, InstanceValue, BoundMethodValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
 import {completion as continuation, completionRoots, callTask, constructTask, unaryTask, valueTask, itemTask, attributeTask, instanceTask, subclassTask, sliceTask, containsTask, compareTask, dictionaryTask, dictionaryBuildTask, namespaceCreateTask, hierarchyTask, arithmeticTask, numericTask, consumeTask, operationRoots} from "./operations.mjs";
@@ -1266,45 +1266,83 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (reverse) parts.reverse();
     return values.list(parts);
   };
-  const textTranslate = (original, args, keywords, site, after) => {
+  const textTranslationReplacement = item => {
+    const replacement = classes.payload(item);
+    if (replacement === null) return null;
+    if (values.isString(replacement)) return replacement.points;
+    if (typeof replacement === "bigint" || typeof replacement === "boolean") {
+      if (replacement < 0n || replacement > 0x10ffffn)
+        python("ValueError", "character mapping must be in range(0x110000)");
+      return [Number(replacement)];
+    }
+    python("TypeError", "character mapping must return integer, None or str");
+  };
+  const textTranslationNext = (record, site, position = record.position) => {
+    const {text, table, output, cache, depth, after} = record;
+    while (position < text.points.length) {
+      charge(1);
+      const point = text.points[position], cached = cache?.[point];
+      if (cached === undefined) {
+        const key = values.int(BigInt(point));
+        return itemTask(table, key, site, continuation("mapping-lookup-default", {
+          fallback: key, after: continuation("text-translate-item", {...record, position}),
+        }), depth);
+      }
+      if (cached !== null) appendTranslation(output, [cached]);
+      position++;
+    }
+    return valueTask(values.string(output.points), site, after);
+  };
+  const appendTranslation = (output, replacement) => {
+    const size = output.points.length + replacement.length;
+    values.limit(size <= VALUE_LIMITS.text, "String length budget exceeded.");
+    values.resize(output, 64 + 4 * size, []);
+    values.appendTextRange(output.points, replacement);
+  };
+  const textTranslationItem = (item, record, site) => {
+    const replacement = textTranslationReplacement(item);
+    const {position, cache, deleting, text, output} = record;
+    if (cache) {
+      // The ASCII prefix caches single ASCII results and deletions. A wider
+      // result switches to the general path and looks up this character again.
+      if (replacement !== null && (replacement.length !== 1 || replacement[0] >= 128))
+        return textTranslationNext({...record, cache: null}, site);
+      cache[text.points[position]] = replacement === null ? null : replacement[0];
+    } else if (deleting && replacement !== null) {
+      // The first character after a deletion run is looked up again.
+      return textTranslationNext({...record, deleting: false}, site);
+    }
+    if (replacement !== null) appendTranslation(output, replacement);
+    return textTranslationNext({...record, deleting: !cache && replacement === null}, site, position + 1);
+  };
+  const textTranslate = (original, args, keywords, site, after, depth) => {
     if (keywords.length) python("TypeError", "str.translate() takes no keyword arguments");
     if (args.length !== 1) python("TypeError", "str.translate() takes exactly one argument (" + args.length + " given)");
     const text = classes.payload(original), points = text.points, table = args[0];
     if (!points.length) return valueTask(original === text ? text : values.string([]), site, after);
-    if (table === null) python("TypeError", "'NoneType' object is not subscriptable");
     const dictionary = values.isDict(table);
-    const callbackKey = dictionary && table.entries.some(entry => {
-      charge(1);
-      return values.needsOwnedHash(entry.key);
-    });
-    if (callbackKey || !dictionary && !values.isList(table) && !values.isTuple(table))
-      hard("UNSUPPORTED", "UnsupportedOperationError", "str.translate requires an exact dictionary, list or tuple with primitive lookup.");
-    const result = [];
-    for (const point of points) {
-      charge(1);
-      const item = dictionary ? table.entries[values.find(table, BigInt(point))]?.value : table.items[point];
-      if (item === undefined) {
-        values.appendTextRange(result, [point]);
-        continue;
+    if (dictionary && !table.ownedKeys || values.isList(table) || values.isTuple(table)) {
+      const result = [];
+      for (const point of points) {
+        charge(1);
+        const item = dictionary ? table.entries[values.find(table, BigInt(point))]?.value : table.items[point];
+        const replacement = item === undefined ? [point] : textTranslationReplacement(item);
+        if (replacement !== null) values.appendTextRange(result, replacement);
       }
-      const replacement = classes.payload(item);
-      if (replacement === null) continue;
-      if (values.isString(replacement)) values.appendTextRange(result, replacement.points);
-      else if (typeof replacement === "bigint" || typeof replacement === "boolean") {
-        if (replacement < 0n || replacement > 0x10ffffn)
-          python("ValueError", "character mapping must be in range(0x110000)");
-        values.appendTextRange(result, [Number(replacement)]);
-      } else python("TypeError", "character mapping must return integer, None or str");
+      return valueTask(values.string(result), site, after);
     }
-    return valueTask(values.string(result), site, after);
+    charge(points.length);
+    const cache = points.every(point => point < 128) ? Array(128) : null;
+    const output = values.make(64, [], () => new TextOutputBuffer());
+    state.temporaries.push(text, table, output);
+    return textTranslationNext({text, table, output, cache, deleting: false, position: 0, depth, after}, site);
   };
   const textTranslationDictionaryNext = (record, site) => {
-    const {source, result, position, version, depth, after} = record;
-    if (source.version !== version)
-      hard("UNSUPPORTED", "UnsupportedOperationError", "Structural changes during str.maketrans key callbacks are outside the dictionary translation contract.");
-    if (position === source.entries.length) return valueTask(result, site, after);
+    const {source, result, position, depth, after} = record;
+    const index = values.dictionaryPosition(source, position);
+    if (index < 0) return valueTask(result, site, after);
     charge(1);
-    const entry = source.entries[position], key = classes.payload(entry.key);
+    const entry = source.entries[index], key = classes.payload(entry.key);
     let translated = entry.key;
     if (values.isString(key)) {
       if (key.points.length !== 1) python("ValueError", "string keys in translatetable must be of length 1");
@@ -1313,7 +1351,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       python("TypeError", "keys in translate table mustbe strings or integers");
     }
     return dictionaryTask(result, translated, site, continuation("text-maketrans-next", {
-      source, result, version, position: position + 1, depth, after,
+      source, result, position: entry.position + 1, depth, after,
     }), depth, "set", entry.value);
   };
   const textMakeTranslation = (args, keywords, site, after, depth) => {
@@ -1325,7 +1363,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (!values.isDict(source)) python("TypeError", "if you give only one argument to maketrans it must be a dict");
       const result = values.dict([]);
       state.temporaries.push(result);
-      return textTranslationDictionaryNext({source, result, position: 0, version: source.version, after, depth}, site);
+      return textTranslationDictionaryNext({source, result, position: 0, after, depth}, site);
     }
     const [from, to, deleted] = args.map(arg => classes.payload(arg));
     if (!values.isString(to))
@@ -2274,6 +2312,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         if (isException(value, "TypeError") && ["Instance has no length type slot", "Value has no len() in this stage."].includes(value.message))
           return unaryTask("binary-hex-len-error", current.separator, site, current.after);
       }
+      if (current.kind === "mapping-lookup-default" && isException(value, "LookupError"))
+        return valueTask(current.fallback, site, current.after);
       if (current.kind === "generic-instance-metadata" && isException(value, "Exception"))
         return valueTask(current.receiver, site, current.after);
       if (current.kind === "sort-inplace") sorting.restore(current);
@@ -3050,6 +3090,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         return cIndexTask(stop, site, continuation("slice-method-bound", {...completion, start: value}), depth);
       return sliceMethod(receiver, key, start ?? value, start === null ? null : value, name, site, after, depth);
     }
+    if (completion?.kind === "mapping-lookup-default") return valueTask(value, site, completion.after);
+    if (completion?.kind === "text-translate-item") return textTranslationItem(value, completion, site);
     if (completion?.kind === "text-maketrans-next") return textTranslationDictionaryNext(completion, site);
     if (completion?.kind === "text-replace-count") {
       const {receiver, oldText, newText, after} = completion, text = classes.payload(receiver);
@@ -3614,7 +3656,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       const converted = args.map((argument,index)=>index === position ? value : argument);
       return numericTask(name,converted,site,after,depth,["complex", "range"].includes(name) ? position+1 : 0);
     }
-    if (completion?.kind === "hash-result") return valueTask(values.hashResult(value), site, completion.after);
+    if (completion?.kind === "hash-result") return valueTask(values.hashResult(classes.payload(value)), site, completion.after);
     if (completion?.kind === "native-mutation-hash")
       return nativeMutationNext({...completion, hash: value, types: classes.mro(completion.types[0])}, site);
     if (completion?.kind === "native-mutation-lookup") {
@@ -3630,14 +3672,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (completion?.kind === "dict-truth") {
       if (completion.operation === "native-probe" && !value)
         hard("UNSUPPORTED", "UnsupportedOperationError", "Rejected native attribute key comparisons require the #124 sparse-probe contract.");
-      if (completion.receiver.namespace && (completion.receiver.version !== completion.version ||
-          completion.receiver.entries[completion.position]?.key !== completion.candidate))
-        return dictionaryTask(completion.receiver, completion.key, site, completion.after, completion.depth,
-          completion.operation, completion.item, completion.hash);
-      checkDictionaryCandidate(completion);
-      return value ? finishDictionary(completion, site, completion.position) :
-        dictionaryTask(completion.receiver, completion.key, site, completion.after, completion.depth,
-          completion.operation, completion.item, completion.hash, completion.position + 1);
+      const {receiver, key, after, depth, operation, item, hash} = completion;
+      const position = dictionaryCandidatePosition(completion);
+      if (position < 0) return dictionaryTask(receiver, key, site, after, depth, operation, item, hash);
+      return value ? finishDictionary(completion, site, position) :
+        dictionaryTask(receiver, key, site, after, depth, operation, item, hash, position + 1);
     }
     if (completion?.kind === "dict-build") return dictionaryBuildTask(completion.receiver, completion.parts, site,
       completion.after, completion.depth, completion.position + 2);
@@ -4359,9 +4398,15 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (position >= a.length || position >= b.length) return sequenceLength(record, site);
     return compareTask(operation, a[position], b[position], site, after, depth + 1);
   };
-  const checkDictionaryCandidate = record => {
-    if (record.receiver.version !== record.version || record.receiver.entries[record.position]?.key !== record.candidate)
-      hard("UNSUPPORTED", "UnsupportedOperationError", "Structural dictionary mutation during key comparison requires its restart stage.");
+  const dictionaryCandidatePosition = record => {
+    const {receiver, version, layoutVersion, slot, candidate, position} = record;
+    if (receiver.version === version) return position;
+    if (receiver.namespace || receiver.layoutVersion !== layoutVersion) return -1;
+    // Deleting an earlier entry can move the array index without changing
+    // this probe slot. A new occupant in a different slot requires a restart.
+    const current = values.dictionaryPosition(receiver, slot);
+    const entry = receiver.entries[current];
+    return entry?.position === slot && entry.key === candidate ? current : -1;
   };
   const finishDictionary = (record, site, position) => {
     const {receiver, key, item, hash, operation, completion: destination} = record, after = record.after ?? destination ?? null;
@@ -4975,7 +5020,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (values.dictionaryEntryHash(entry) !== task.hash) continue;
             if (entry.key === task.key) break;
             if (depth >= maxDepth) python("RecursionError", "maximum dictionary key comparison depth exceeded");
-            const finish = continuation("dict-key", {...task, position, version: task.receiver.version, candidate: entry.key, after: completion});
+            const finish = continuation("dict-key", {...task, position, version: task.receiver.version,
+              layoutVersion: task.receiver.layoutVersion, slot: entry.position, candidate: entry.key, after: completion});
             task = compareTask("equal", entry.key, task.key, site, finish, depth + 1); break;
           }
           if (task.kind === "compare") continue;
@@ -5996,7 +6042,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
                 task = sliceMethodTask(nativeName, original, rest, keywords, site, completion, depth); continue;
               }
               if (nativeName === "translate") {
-                task = textTranslate(original, rest, keywords, site, completion); continue;
+                task = textTranslate(original, rest, keywords, site, completion, depth); continue;
               }
               if (nativeName === "replace") {
                 if (rest.length < 2) python("TypeError", "replace() takes at least two positional arguments");
@@ -6240,7 +6286,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             } else task = valueTask(nativeComparison === "equal" ? values.equal(receiver, other) : !values.equal(receiver, other), site, completion);
             continue;
           }
-          if (nativeName === "__hash__" && ["method", "builtin_function_or_method", "method-wrapper", "code", "NoneType"].includes(nativeOwner)) {
+          if (nativeName === "__hash__" && ["method", "builtin_function_or_method", "method-wrapper", "code", "NoneType", "range"].includes(nativeOwner)) {
             if (keywords.length || args.length !== 1) python("TypeError", "__hash__ takes no arguments");
             task = nativeOwner === "method" ? unaryTask("hash", args[0].callable, site,
               continuation("native-method-hash", {receiver: args[0], after: completion}), depth) : valueTask(values.pythonHash(args[0]), site, completion); continue;

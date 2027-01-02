@@ -67,7 +67,10 @@
     "LA-770",
     "LA-771",
     "LA-772",
-    "LA-773"
+    "LA-773",
+    "LA-774",
+    "LA-775",
+    "LA-776"
   ],
   "cases": [
     {
@@ -3072,7 +3075,7 @@
         "core-source/1",
         "classes-source/1"
       ],
-      "source": "s = '😀aé😀'\nprint(s.startswith('aé', 1, -1), s.endswith('aé', 1, -1))\nprint(s.startswith('😀', -100), s.endswith('😀', None, None))\nprint(s.startswith('', 4), s.startswith('', 5), s.endswith('', 4), s.endswith('', 5))\nprint(s.startswith('', -1, -2), s.endswith('', -1, -2))\nprint(s.startswith('😀', -2**100, 2**100), s.endswith('😀', -2**100, 2**100))\nprint(s.startswith('😀', True), s.endswith('😀', False, -1))\n",
+      "source": "s = '\ud83d\ude00a\u00e9\ud83d\ude00'\nprint(s.startswith('a\u00e9', 1, -1), s.endswith('a\u00e9', 1, -1))\nprint(s.startswith('\ud83d\ude00', -100), s.endswith('\ud83d\ude00', None, None))\nprint(s.startswith('', 4), s.startswith('', 5), s.endswith('', 4), s.endswith('', 5))\nprint(s.startswith('', -1, -2), s.endswith('', -1, -2))\nprint(s.startswith('\ud83d\ude00', -2**100, 2**100), s.endswith('\ud83d\ude00', -2**100, 2**100))\nprint(s.startswith('\ud83d\ude00', True), s.endswith('\ud83d\ude00', False, -1))\n",
       "stdout": "True True\nTrue True\nTrue False True False\nFalse False\nTrue True\nFalse False\n"
     },
     {
@@ -3082,7 +3085,7 @@
         "core-source/1",
         "classes-source/1"
       ],
-      "source": "s = '😀abc'\nprint(s.startswith(()), s.endswith(()))\nprint(s.startswith(('z', '😀', 1)), s.endswith(('z', 'c', 1)))\nfor method in (s.startswith, s.endswith):\n    for operands in ((('z', 1, ''),), (1,), (1, 1.0), (), ('a', 0, 4, 5)):\n        try:\n            method(*operands)\n        except TypeError as error:\n            print(error)\n    try:\n        method(prefix='a')\n    except TypeError as error:\n        print(error)\n",
+      "source": "s = '\ud83d\ude00abc'\nprint(s.startswith(()), s.endswith(()))\nprint(s.startswith(('z', '\ud83d\ude00', 1)), s.endswith(('z', 'c', 1)))\nfor method in (s.startswith, s.endswith):\n    for operands in ((('z', 1, ''),), (1,), (1, 1.0), (), ('a', 0, 4, 5)):\n        try:\n            method(*operands)\n        except TypeError as error:\n            print(error)\n    try:\n        method(prefix='a')\n    except TypeError as error:\n        print(error)\n",
       "stdout": "False False\nTrue True\ntuple for startswith must only contain str, not int\nstartswith first arg must be str or a tuple of str, not int\nslice indices must be integers or None or have an __index__ method\nstartswith expected at least 1 argument, got 0\nstartswith expected at most 3 arguments, got 4\nstr.startswith() takes no keyword arguments\ntuple for endswith must only contain str, not int\nendswith first arg must be str or a tuple of str, not int\nslice indices must be integers or None or have an __index__ method\nendswith expected at least 1 argument, got 0\nendswith expected at most 3 arguments, got 4\nstr.endswith() takes no keyword arguments\n"
     },
     {
@@ -3091,7 +3094,7 @@
       "profiles": [
         "classes-source/1"
       ],
-      "source": "class Bound:\n    def __init__(self, label, value):\n        self.label = label\n        self.value = value\n    def __index__(self):\n        print(self.label)\n        return self.value\nclass Broken:\n    def __index__(self):\n        print('broken')\n        raise ValueError('bound failure')\nfor affix in ('😀ab'.startswith, 'ab😀'.endswith):\n    print(affix(('q', '😀', 1), Bound('start', -9), Bound('stop', 9)))\n    try:\n        affix(1, Bound('first', 0), Bound('second', 1))\n    except TypeError as error:\n        print(error)\n    try:\n        affix('a', Broken(), Bound('never', 2))\n    except ValueError as error:\n        print(error)\n    try:\n        affix('a', Bound('bad return', 'bad'))\n    except TypeError as error:\n        print(error)\n",
+      "source": "class Bound:\n    def __init__(self, label, value):\n        self.label = label\n        self.value = value\n    def __index__(self):\n        print(self.label)\n        return self.value\nclass Broken:\n    def __index__(self):\n        print('broken')\n        raise ValueError('bound failure')\nfor affix in ('\ud83d\ude00ab'.startswith, 'ab\ud83d\ude00'.endswith):\n    print(affix(('q', '\ud83d\ude00', 1), Bound('start', -9), Bound('stop', 9)))\n    try:\n        affix(1, Bound('first', 0), Bound('second', 1))\n    except TypeError as error:\n        print(error)\n    try:\n        affix('a', Broken(), Bound('never', 2))\n    except ValueError as error:\n        print(error)\n    try:\n        affix('a', Bound('bad return', 'bad'))\n    except TypeError as error:\n        print(error)\n",
       "stdout": "start\nstop\nTrue\nfirst\nsecond\nstartswith first arg must be str or a tuple of str, not int\nbroken\nbound failure\nbad return\n__index__ returned non-int (type str)\nstart\nstop\nTrue\nfirst\nsecond\nendswith first arg must be str or a tuple of str, not int\nbroken\nbound failure\nbad return\n__index__ returned non-int (type str)\n"
     },
     {
@@ -3385,6 +3388,72 @@
       "stage": "LA-773",
       "source": "class Text(str):\n    pass\nclass Point(int):\n    pass\nvalue = Text('x\\U0001f600y\\u03a9')\ntable = str.maketrans({'x':Text('xyz'),0x1f600:None,'y':Point(0xe9)})\nresult = str.translate(value,table)\nprint(result,type(result).__name__)\nprint(table[121] is not None, value.translate({}) == value, value.translate({}) is value)\n",
       "stdout": "xyz\u00e9\u03a9 str\nTrue True False\n"
+    },
+    {
+      "id": "text-translate-owned-ascii-cache-and-fallback",
+      "stage": "LA-774",
+      "source": "class Table:\n    def __init__(self, value):\n        self.value = value\n        self.calls = []\n    def __getitem__(self, key):\n        self.calls.append(chr(key))\n        if key == 97:\n            return self.value\n        raise KeyError(key)\nfor value in (None, '', 'x', 'xy', '\u00e9', 200, False):\n    for text in ('aabaa', 'aa\u00e9aa'):\n        table = Table(value)\n        print(repr(text.translate(table)), ''.join(table.calls))\n",
+      "stdout": "'b' ab\n'\u00e9' aa\u00e9\u00e9aa\n'b' aaabaa\n'\u00e9' aa\u00e9aa\n'xxbxx' ab\n'xx\u00e9xx' aa\u00e9aa\n'xyxybxyxy' aaabaa\n'xyxy\u00e9xyxy' aa\u00e9aa\n'\u00e9\u00e9b\u00e9\u00e9' aaabaa\n'\u00e9\u00e9\u00e9\u00e9\u00e9' aa\u00e9aa\n'\u00c8\u00c8b\u00c8\u00c8' aaabaa\n'\u00c8\u00c8\u00e9\u00c8\u00c8' aa\u00e9aa\n'\\x00\\x00b\\x00\\x00' ab\n'\\x00\\x00\u00e9\\x00\\x00' aa\u00e9aa\n"
+    },
+    {
+      "id": "text-translate-owned-lookup-ancestry-and-failure",
+      "stage": "LA-774",
+      "source": "class Missing(LookupError):\n    pass\nclass Failure(ValueError):\n    pass\nclass Table(dict):\n    def __missing__(self, key):\n        print('missing', key)\n        if key == 97:\n            raise Missing\n        if key == 98:\n            return 'B'\n        raise Failure(key)\ntable = Table()\ntable.__getitem__ = lambda key: 'ignored'\ntry:\n    'aabc'.translate(table)\nexcept Failure as error:\n    print(error.args)\nprint(''.translate(object()))\ntry:\n    'a'.translate(object())\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "missing 97\nmissing 98\nmissing 99\n(99,)\n\n'object' object is not subscriptable\n"
+    },
+    {
+      "id": "text-translate-owned-key-equality-and-descriptor",
+      "stage": "LA-774",
+      "source": "events = []\nclass Key:\n    def __hash__(self):\n        return 97\n    def __eq__(self, other):\n        events.append(other)\n        return other == 97\nprint('aab'.translate({Key(): 'x'}), events)\nclass Slot:\n    def __get__(self, table, owner):\n        events.append(table is not None)\n        return lambda key: 'Q'\nclass Table:\n    __getitem__ = Slot()\nprint(str.translate('aab', Table()), events)\n",
+      "stdout": "xxb [97]\nQQQ [97, True, True]\n"
+    },
+    {
+      "id": "dict-probe-deleted-candidate-restarts-with-one-query-hash",
+      "stage": "LA-775",
+      "source": "events = []\nclass Query:\n    def __hash__(self):\n        events.append('hash')\n        return 23\nclass Original:\n    def __hash__(self):\n        return 23\n    def __eq__(self, other):\n        events.append('replace')\n        del table[self]\n        table[23] = 'fresh'\n        return True\nkey = Original()\nfor action in ('get', 'set', 'delete', 'setdefault', 'pop'):\n    table = {key: 'old'}\n    q = Query()\n    Query.__eq__ = lambda self, other: other == 23\n    events.clear()\n    if action == 'get':\n        print(table[q])\n    elif action == 'set':\n        table[q] = 'new'\n    elif action == 'delete':\n        del table[q]\n    elif action == 'setdefault':\n        print(table.setdefault(q, 'default'))\n    else:\n        print(table.pop(q))\n    print(list(table.items()), events)\n",
+      "stdout": "fresh\n[(23, 'fresh')] ['hash', 'replace']\n[(23, 'new')] ['hash', 'replace']\n[] ['hash', 'replace']\nfresh\n[(23, 'fresh')] ['hash', 'replace']\nfresh\n[] ['hash', 'replace']\n"
+    },
+    {
+      "id": "dict-probe-keeps-live-candidate-after-unrelated-deletion",
+      "stage": "LA-775",
+      "source": "events = []\nclass Truth:\n    def __bool__(self):\n        events.append('truth')\n        del table[0]\n        table[key] = 'X'\n        return True\nclass Key:\n    def __hash__(self):\n        return 97\n    def __eq__(self, other):\n        events.append(other)\n        return Truth()\nkey = Key()\ntable = {0: 'earlier', key: 'old'}\nprint('aa'.translate(table), events)\nprint(list(table.values()))\n",
+      "stdout": "XX [97, 'truth']\n['X']\n"
+    },
+    {
+      "id": "dict-probe-restarts-after-compaction-and-propagates-owned-error",
+      "stage": "LA-775",
+      "source": "events = []\nclass Key:\n    def __hash__(self):\n        return 23\n    def __eq__(self, other):\n        events.append('compare')\n        if len(events) == 1:\n            table[10] = 10\n        return True\nkey = Key()\ntable = {key: 'kept', 1: 1, 2: 2, 3: 3, 4: 4}\nprint(table[23], events)\nclass Broken:\n    def __hash__(self):\n        return 23\n    def __eq__(self, other):\n        table.clear()\n        raise ValueError('owned')\ntable = {Broken(): 'old'}\ntry:\n    table.get(23)\nexcept ValueError as error:\n    print(str(error), len(table))\n",
+      "stdout": "kept ['compare', 'compare']\nowned 0\n"
+    },
+    {
+      "id": "set-probe-restarts-after-callback-clears-owner",
+      "stage": "LA-775",
+      "source": "events = []\nclass Key:\n    def __hash__(self):\n        return 23\n    def __eq__(self, other):\n        events.append(other)\n        pool.clear()\n        pool.add(23)\n        return False\npool = {Key()}\nprint(23 in pool, events, list(pool))\n",
+      "stdout": "True [23] [23]\n"
+    },
+    {
+      "id": "dict-cursor-equal-size-replacements-and-exhaustion",
+      "stage": "LA-776",
+      "source": "for mode in (0, 1, 2, 3):\n    table = {1: 'a', 2: 'b', 3: 'c'}\n    if mode == 0:\n        cursor = iter(table)\n    elif mode == 1:\n        cursor = iter(table.items())\n    elif mode == 2:\n        cursor = reversed(table)\n    else:\n        cursor = reversed(table.values())\n    print(next(cursor))\n    if mode < 2:\n        del table[1]\n    else:\n        del table[3]\n    table[4] = 'd'\n    table[2] = 'B'\n    while True:\n        try:\n            print(next(cursor))\n        except RuntimeError as e:\n            print(str(e))\n            print(next(cursor, 'done'))\n            break\n        except StopIteration:\n            print('done')\n            break\n",
+      "stdout": "1\n2\n3\ndictionary keys changed during iteration\ndone\n(1, 'a')\n(2, 'B')\n(3, 'c')\ndictionary keys changed during iteration\ndone\n3\n2\n1\ndone\nc\nB\na\ndone\n"
+    },
+    {
+      "id": "dict-cursor-live-unvisited-keys-and-sticky-size-change",
+      "stage": "LA-776",
+      "source": "table = {1: 'a', 2: 'b', 3: 'c'}\ncursor = iter(table)\nprint(next(cursor))\ndel table[2]\ntable[4] = 'd'\nprint(list(cursor))\ntable[5] = 'e'\nprint(next(cursor, 'done'))\ncursor = iter(table)\ntable[6] = 'f'\ntry:\n    next(cursor)\nexcept RuntimeError as e:\n    print(str(e))\ndel table[6]\ntry:\n    next(cursor)\nexcept RuntimeError as e:\n    print(str(e))\n",
+      "stdout": "1\n[3, 4]\ndone\ndictionary changed size during iteration\ndictionary changed size during iteration\n"
+    },
+    {
+      "id": "text-maketrans-follows-live-dictionary-cursor",
+      "stage": "LA-776",
+      "source": "class Key(int):\n    def __hash__(self):\n        if active:\n            print('hash', int(self))\n            del source['b']\n            source['c'] = 'C'\n        return int(self)\nactive = False\nkey = Key(97)\nsource = {key: 'A', 'b': 'B'}\nactive = True\nresult = str.maketrans(source)\nactive = False\nprint('abc'.translate(result), list(source.values()))\n",
+      "stdout": "hash 97\nAbC ['A', 'C']\n"
+    },
+    {
+      "id": "text-maketrans-keeps-current-entry-across-source-clear",
+      "stage": "LA-776",
+      "source": "class Key(int):\n    def __hash__(self):\n        if active:\n            print('clear')\n            source.clear()\n            source['z'] = 'Z'\n        return int(self)\nactive = False\nkey = Key(97)\nsource = {key: 'A', 'b': 'B'}\nactive = True\nresult = str.maketrans(source)\nactive = False\nprint('abz'.translate(result), list(source))\n",
+      "stdout": "clear\nAbz ['z']\n"
     }
   ]
 }

@@ -3407,17 +3407,16 @@
       }
     },
     {
-      "id": "function-dictionaries-dictionary-structural-collision-deferred",
+      "id": "function-dictionaries-dictionary-structural-collision-restarts",
       "source": "def f(): return 7\nd=f.__dict__\nclass Key:\n def __hash__(self): return hash(\"tag\")\n def __eq__(self,other):\n  del f.__dict__[self]\n  return True\nf.__dict__={Key():7}\ngetattr(f,\"tag\",99)\n",
-      "classification": "deferred",
+      "classification": "supported",
       "reference": {
         "stdout": "",
         "error_type": null
       },
       "engine": {
         "stdout": "",
-        "code": "UNSUPPORTED",
-        "phase": "execute"
+        "error_type": null
       }
     },
     {
@@ -3823,17 +3822,16 @@
       }
     },
     {
-      "id": "instance-dictionaries-structural-collision-deferred",
+      "id": "instance-dictionaries-structural-collision-restarts",
       "source": "class C: pass\nc=C()\nclass Key:\n def __hash__(self): return hash(\"tag\")\n def __eq__(self,other):\n  del c.__dict__[self]\n  return True\nc.__dict__={Key():7}\nprint(getattr(c,\"tag\",99))\n",
-      "classification": "deferred",
+      "classification": "supported",
       "reference": {
         "stdout": "99\n",
         "error_type": null
       },
       "engine": {
-        "stdout": "",
-        "code": "UNSUPPORTED",
-        "phase": "execute"
+        "stdout": "99\n",
+        "error_type": null
       }
     },
     {

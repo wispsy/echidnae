@@ -1,0 +1,48 @@
+{
+  "schema_version": 1,
+  "suite": "itertools-recipes/1",
+  "reference_version": "3.14.7",
+  "cases": [
+    {
+      "id": "sensor-uploads",
+      "example": "interpreter_iterator_recipes.py",
+      "stdout": "ready\nmorning\n10\nafternoon\n[(12, 15, 13), (16,)]\n2\n3\n-2\npartial upload\n"
+    },
+    {
+      "id": "pairwise-errors",
+      "source": "from itertools import pairwise\nfor value in ([], [None], [None, 2, 3]):\n    pairs = pairwise(value)\n    print(iter(pairs) is pairs, list(pairs), list(pairs))\n",
+      "stdout": "True [] []\nTrue [] []\nTrue [(None, 2), (2, 3)] []\n"
+    },
+    {
+      "id": "chain-laziness",
+      "source": "from itertools import chain\nclass Chunks:\n    def __iter__(self):\n        print('outer')\n        yield 'ab'\n        print('empty')\n        yield []\n        print('last')\n        yield [3]\nitems = chain.from_iterable(Chunks())\nprint(next(items), next(items))\nprint(list(items), list(items))\n",
+      "stdout": "outer\na b\nempty\nlast\n[3] []\n"
+    },
+    {
+      "id": "batched-index",
+      "source": "from itertools import batched\nclass Size:\n    def __index__(self):\n        print(\"size\")\n        return 2\nbatches = batched(iter([1, 2, 3]), Size())\nprint(iter(batches) is batches, next(batches), list(batches), list(batches))\n",
+      "stdout": "size\nTrue (1, 2) [(3,)] []\n"
+    },
+    {
+      "id": "zero-size",
+      "source": "from itertools import batched\nbatched([], 0)\n",
+      "error_type": "ValueError",
+      "error_message": "n must be at least one",
+      "stdout": ""
+    },
+    {
+      "id": "strict-incomplete",
+      "source": "from itertools import batched\nprint(list(batched([1], 2, strict=True)))\n",
+      "error_type": "ValueError",
+      "error_message": "batched(): incomplete batch",
+      "stdout": ""
+    },
+    {
+      "id": "overflow-size",
+      "source": "from itertools import batched\nbatched([], 2**63)\n",
+      "error_type": "OverflowError",
+      "error_message": "Python int too large to convert to C ssize_t",
+      "stdout": ""
+    }
+  ]
+}

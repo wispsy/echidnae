@@ -6,7 +6,8 @@
   "implemented_stages": [
     "V1",
     "V2",
-    "V3"
+    "V3",
+    "LA-777"
   ],
   "cases": [
     {
@@ -2292,6 +2293,24 @@
       "stage": "V2",
       "source": "class Text(str):\n    pass\nvalue = Text('lead\\ud800\\udfff\\xe9trail')\nprint(type(str.encode(value, errors='replace')).__name__, str.encode(value, errors='replace').hex())\nmutable = bytearray(value, encoding='ascii', errors='replace')\noriginal = bytes(value, 'ascii', 'ignore')\nmutable[0] = 88\nprint(mutable.hex(), original.hex())\nfor codec in ('ascii', 'latin-1', 'utf8'):\n    try:\n        value.encode(codec)\n    except UnicodeEncodeError as error:\n        print(error.encoding, error.object is value, error.start, error.end, error.reason)\n",
       "stdout": "bytes 6c6561643f3fc3a9747261696c\n586561643f3f3f747261696c 6c656164747261696c\nascii True 4 7 ordinal not in range(128)\nlatin-1 True 4 6 ordinal not in range(256)\nutf-8 True 4 6 surrogates not allowed\n"
+    },
+    {
+      "id": "frozenset-uses-stored-user-hashes-recursively",
+      "stage": "LA-777",
+      "source": "events = []\nclass Key:\n    def __init__(self, value):\n        self.value = value\n    def __hash__(self):\n        events.append(self.value)\n        return self.value\n    def __eq__(self, other):\n        return self.value == other.value\none = frozenset([Key(3), Key(7)])\ntwo = frozenset([Key(7), Key(3)])\nprint(events)\nevents.clear()\ndef fail(self):\n    raise RuntimeError('hash rerun')\nKey.__hash__ = fail\nprint(one == two, hash(one) == hash(two), events)\nprint(hash((one,)) == hash((two,)), hash(frozenset([one])) == hash(frozenset([two])))\nmapping = {(one,): 'tuple', slice(one, None): 'slice'}\nprint(mapping[(two,)], mapping[slice(two, None)], events)\n",
+      "stdout": "[3, 7, 7, 3]\nTrue True []\nTrue True\ntuple slice []\n"
+    },
+    {
+      "id": "owned-hash-normalizes-real-integer-subclass-result",
+      "stage": "LA-777",
+      "source": "events = []\nclass Number(int):\n    def __index__(self):\n        events.append('index')\n        return 7\n    def __hash__(self):\n        events.append('hash number')\n        return 8\nclass Key:\n    def __init__(self, value):\n        self.value = value\n    def __hash__(self):\n        return Number(self.value)\n    def __eq__(self, other):\n        return self.value == other.value\nfor value in (-1, 47, 2**90, -(2**90)):\n    key = Key(value)\n    print(hash(key) == (-2 if value == -1 else hash(value)), {key: 'mapped'}[Key(value)])\nprint(events)\nclass Bad:\n    def __hash__(self):\n        return 3.5\ntry:\n    hash(Bad())\nexcept TypeError as e:\n    print(str(e))\n",
+      "stdout": "True mapped\nTrue mapped\nTrue mapped\nTrue mapped\n[]\n__hash__ method should return an integer\n"
+    },
+    {
+      "id": "frozenset-hash-keeps-insertion-time-instance-hash",
+      "stage": "LA-777",
+      "source": "events = []\nclass Key:\n    def __hash__(self):\n        events.append('stored')\n        return 23\n    def __eq__(self, other):\n        return other == 23\nfirst = frozenset([Key()])\nexpected = frozenset([23])\nprint(hash(first) == hash(expected), first == expected)\nKey.__hash__ = None\nprint(hash(first) == hash(expected), events)\nprint({first: 'stored'}[expected])\n",
+      "stdout": "True True\nTrue ['stored']\nstored\n"
     }
   ]
 }

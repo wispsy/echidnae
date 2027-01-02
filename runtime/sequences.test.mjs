@@ -91,7 +91,7 @@ test('range work, allocation and cancellation failures release owned values',asy
   assert.equal(cancel.error.code,'CANCELLED');closed(cancel);
   const oom=await run('held=[]\nwhile True: held.append(range(10**100))\n',{maxSteps:100000,maxWork:20000000},{maxBytes:16000});
   assert.equal(oom.error.code,'OOM');closed(oom);
-  for(const source of ['hash(range(3))\n','repr(range(3))\n','range(3).count(1)\n']){
+  for(const source of ['repr(range(3))\n','range(3).count(1)\n']){
     const result=await run(source);assert.equal(result.error.code,'UNSUPPORTED');closed(result);
   }
 });

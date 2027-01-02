@@ -1,6 +1,6 @@
 import {decimalDigit} from "./numeric.mjs";
 import {attributeTask, completion, callTask, itemTask, unaryTask, valueTask} from "./operations.mjs";
-import {TextFormatBuffer, VALUE_LIMITS} from "./values.mjs";
+import {TextOutputBuffer, VALUE_LIMITS} from "./values.mjs";
 
 const OPEN = 123, CLOSE = 125, DOT = 46, LEFT = 91, RIGHT = 93, BANG = 33, COLON = 58;
 const MAX_INDEX = (1n << 63n) - 1n;
@@ -68,7 +68,7 @@ export function textFormatting({state: execution, values, classes, charge, pytho
   };
 
   const buffer = () => {
-    const output = values.make(64, [], () => new TextFormatBuffer());
+    const output = values.make(64, [], () => new TextOutputBuffer());
     execution.temporaries.push(output);
     return output;
   };

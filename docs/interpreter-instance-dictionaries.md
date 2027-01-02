@@ -65,6 +65,11 @@ explicit refusals, including structural dictionary mutation during comparison.
 Lifecycle checks detach receivers, dictionaries and class descriptors during
 parked callbacks, then finish, cancel or close with zero logical owners remaining.
 
+LA-775 reuses the probe restart for structural mutations during key equality
+or truth conversion. A removed candidate or a replaced table restarts lookup
+with the original query hash. A retained slot reads the current value.
+The earlier O48 verification counts below predate LA-775.
+
 All 67 pinned source cases (61 comparisons and six explicit refusals) pass through
 Node and Chromium drain, instruction-boundary and parked execution: 402
 observations with 402 zero logical teardowns. Retained reports verify 348 current

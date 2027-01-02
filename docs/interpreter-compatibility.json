@@ -265,7 +265,7 @@
         "function-dictionaries-nested-method-custom-dictionary",
         "function-dictionaries-method-live-marker-native-bypass",
         "function-dictionaries-method-native-get-deferred",
-        "function-dictionaries-dictionary-structural-collision-deferred",
+        "function-dictionaries-dictionary-structural-collision-restarts",
         "function-dictionaries-explicit-name-identity-ordinary",
         "function-dictionaries-explicit-name-identity-native",
         "function-dictionaries-equal-name-retains-first-key",
@@ -321,10 +321,8 @@
         "tests/fixtures/interpreter/function-dictionaries.json:equal-name-retains-first-key",
         "tests/fixtures/interpreter/function-dictionaries.json:collision-retains-supplied-lookup-key",
         "tests/fixtures/interpreter/function-dictionaries.json:method-retains-supplied-lookup-key",
-        "tests/fixtures/interpreter/generator-frames.json:frame-mapping-keyword-owned-equality-collision"
-      ],
-      "boundary_evidence": [
-        "tests/fixtures/interpreter/function-dictionaries.json:dictionary-structural-collision-deferred"
+        "tests/fixtures/interpreter/generator-frames.json:frame-mapping-keyword-owned-equality-collision",
+        "tests/fixtures/interpreter/function-dictionaries.json:dictionary-structural-collision-restarts"
       ]
     },
     {
@@ -570,7 +568,7 @@
         "function-dictionaries-nested-method-custom-dictionary",
         "function-dictionaries-method-live-marker-native-bypass",
         "function-dictionaries-method-native-get-deferred",
-        "function-dictionaries-dictionary-structural-collision-deferred",
+        "function-dictionaries-dictionary-structural-collision-restarts",
         "function-dictionaries-explicit-name-identity-ordinary",
         "function-dictionaries-explicit-name-identity-native",
         "function-dictionaries-equal-name-retains-first-key",
@@ -675,10 +673,8 @@
         "tests/fixtures/interpreter/function-dictionaries.json:equal-name-retains-first-key",
         "tests/fixtures/interpreter/function-dictionaries.json:collision-retains-supplied-lookup-key",
         "tests/fixtures/interpreter/function-dictionaries.json:method-retains-supplied-lookup-key",
-        "tests/fixtures/interpreter/property-names.json:diagnostic-nested"
-      ],
-      "boundary_evidence": [
-        "tests/fixtures/interpreter/function-dictionaries.json:dictionary-structural-collision-deferred"
+        "tests/fixtures/interpreter/property-names.json:diagnostic-nested",
+        "tests/fixtures/interpreter/function-dictionaries.json:dictionary-structural-collision-restarts"
       ]
     },
     {
@@ -786,7 +782,7 @@
       "id": "user-equality-hash",
       "status": "partial",
       "scope": "Owned __eq__/__ne__/__hash__, NotImplemented, reflected priority, bounded container equality and user dictionary keys. Four rich ordering methods and bounded list/tuple/slice comparisons use the owned machine. Ordinary Python bound methods and finite native methods have stable receiver/operation hashes. Raw slice fields and callback-bearing tuple keys use owned sequential hashes.",
-      "gaps": "Structural dictionary mutation during comparison and range hashing remain #116; user-key set ordering/algebra remains #117.",
+      "gaps": "Structural dictionary mutation during comparison remains #116; user-key set ordering/algebra remains #117.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -1774,7 +1770,7 @@
         "function-dictionaries-nested-method-custom-dictionary",
         "function-dictionaries-method-live-marker-native-bypass",
         "function-dictionaries-method-native-get-deferred",
-        "function-dictionaries-dictionary-structural-collision-deferred",
+        "function-dictionaries-dictionary-structural-collision-restarts",
         "function-dictionaries-explicit-name-identity-ordinary",
         "function-dictionaries-explicit-name-identity-native",
         "function-dictionaries-equal-name-retains-first-key",
@@ -2366,10 +2362,8 @@
         "tests/fixtures/interpreter/dynamic-compile.json:mode-exec",
         "tests/fixtures/interpreter/dynamic-eval.json:explicit-namespaces",
         "tests/fixtures/interpreter/dynamic-exec.json:closure-cells",
-        "tests/fixtures/interpreter/dynamic-imports.json:dynamic-exec"
-      ],
-      "boundary_evidence": [
-        "tests/fixtures/interpreter/function-dictionaries.json:dictionary-structural-collision-deferred"
+        "tests/fixtures/interpreter/dynamic-imports.json:dynamic-exec",
+        "tests/fixtures/interpreter/function-dictionaries.json:dictionary-structural-collision-restarts"
       ]
     },
     {
@@ -4663,7 +4657,7 @@
       "id": "frozenset",
       "status": "partial",
       "scope": "Zero/one positional iterable construction, set displays, membership/equality/iteration, variadic union, intersection and difference, symmetric difference, disjointness, subset and superset checks, other finite methods and primitive algebra; owned iterator/hash/equality callbacks in classes-source/1.",
-      "gaps": "Broader methods, set-algebra callbacks, recursive user-key frozen hashing and comprehensions remain deferred.",
+      "gaps": "Broader methods, set-algebra callbacks and comprehensions remain deferred.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -4676,6 +4670,7 @@
         "builtin-frozenset"
       ],
       "evidence": [
+        "tests/fixtures/interpreter/value-families.json:frozenset-uses-stored-user-hashes-recursively",
         "tests/fixtures/interpreter/value-families.json:set-symmetric-difference-installed-report",
         "tests/fixtures/interpreter/value-families.json:set-difference-installed-report",
         "tests/fixtures/interpreter/value-families.json:set-intersection-installed-report",
@@ -4805,7 +4800,7 @@
       "id": "hash",
       "status": "partial",
       "scope": "hash(value), positional-only in classes-source/1; numeric/string/primitive tuple hashes, user __hash__ and owned default identities. Ordinary Python bound methods and finite native methods have stable receiver/operation hashes. Raw slice fields and callback-bearing tuple keys use owned sequential hashes.",
-      "gaps": "Range hashing remains #116 and user-key frozen-set hashing #117; owned descriptor/method/slice hashing is delivered. Exact numeric hash values are not cross-process guarantees.",
+      "gaps": "Owned descriptor, method, slice, range and frozen-set hashing is delivered. Exact numeric hash values are not cross-process guarantees.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -5409,7 +5404,7 @@
       "id": "range",
       "status": "partial",
       "scope": "One to three positional integer/index arguments; bounded range values with attributes, truth, length, indexing, slicing, equality and iteration in both source profiles. Class index/equality callbacks use owned frames.",
-      "gaps": "Additional methods and range hashing retain #116; expanded display #127 and serialization #126. Finite native layout/attribute reflection is delivered.",
+      "gaps": "Additional methods retain #116; expanded display #127 and serialization #126. Finite native layout/attribute reflection is delivered.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -5496,7 +5491,7 @@
       "id": "set",
       "status": "partial",
       "scope": "Zero/one positional iterable construction, set displays, membership/equality/iteration, variadic union, intersection and difference, symmetric difference, arbitrary-element pop, mutable update methods, disjointness, subset and superset checks, other finite methods and primitive algebra; owned iterator/hash/equality callbacks in classes-source/1.",
-      "gaps": "Broader methods, set-algebra callbacks, recursive user-key frozen hashing and comprehensions remain deferred.",
+      "gaps": "Broader methods, set-algebra callbacks and comprehensions remain deferred.",
       "reference_version": "3.14.7",
       "targets": [
         "node",

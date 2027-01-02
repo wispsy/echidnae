@@ -27,5 +27,10 @@ binding and callback frames. Errors stop before later fields; callbacks share
 the activation's instruction, work, recursion and allocation limits. Pure
 primitive tuple hashing retains its existing path and costs.
 
+LA-777 uses the insertion-time member hashes of frozen sets, including user
+keys and nested frozen sets. A callback returning an integer subtype contributes
+its stored integer, with normal signed hash handling. Tuple, slice and mapping
+probes compose with this behavior.
+
 Namespace reflection, builtin layouts, metaclass protocols and dynamic source
 admission remain under #123; native asynchronous language work remains under #34.
