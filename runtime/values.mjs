@@ -8,6 +8,16 @@ export const REAL_FORMAT_PRESENTATIONS = "eEfFgG%";
 const FORMAT_ALIGNMENTS = new Map([[60, "left"], [62, "right"], [94, "center"], [61, "sign"]]);
 const FORMAT_GROUPINGS = new Map([[44, ","], [95, "_"]]);
 const binaryWhitespace = byte => byte === 32 || byte >= 9 && byte <= 13;
+const asciiAlpha = byte => byte >= 65 && byte <= 90 || byte >= 97 && byte <= 122;
+const asciiDigit = byte => byte >= 48 && byte <= 57;
+const BINARY_ASCII_PREDICATES = Object.freeze({
+  isascii: byte => byte < 128,
+  isalpha: asciiAlpha,
+  isalnum: byte => asciiAlpha(byte) || asciiDigit(byte),
+  isdigit: asciiDigit,
+  isspace: binaryWhitespace,
+});
+export const BINARY_ASCII_METHODS = new Set(Object.keys(BINARY_ASCII_PREDICATES));
 
 function codePointEscape(point) {
   const width = point <= 255 ? 2 : point <= 65535 ? 4 : 8;
@@ -1001,8 +1011,9 @@ export class ValueRuntime {
     return null;
   }
   binaryMethod(value, name) {
-    if (["decode", "hex", "fromhex", "maketrans", "translate", "join", "startswith", "endswith", "removeprefix", "removesuffix", "strip", "lstrip", "rstrip", "partition", "rpartition"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
-    if (["split", "replace", "find", "count", "index"].includes(name))
+    if (BINARY_ASCII_METHODS.has(name)) return;
+    if (["decode", "hex", "fromhex", "maketrans", "translate", "join", "startswith", "endswith", "removeprefix", "removesuffix", "strip", "lstrip", "rstrip", "partition", "rpartition", "split", "rsplit"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
+    if (["replace", "find", "count", "index"].includes(name))
       this.fail("UnsupportedOperationError", "This binary method requires a later value stage.", "UNSUPPORTED");
     this.fail("AttributeError", "Binary value has no attribute '" + name + "'");
   }
@@ -1038,6 +1049,15 @@ export class ValueRuntime {
     for (let index = 0; index < from.length; index++) table[from.items[from.start + index]] = to.items[to.start + index];
     return this.binaryValue(table);
   }
+  binaryAsciiCheck(value, name) {
+    if (name !== "isascii" && value.items.length === 0) return false;
+    const predicate = BINARY_ASCII_PREDICATES[name];
+    for (const byte of value.items) {
+      this.charge(1);
+      if (!predicate(byte)) return false;
+    }
+    return true;
+  }
   binarySliceResult(value, start, stop, preserveIdentity) {
     if (start === 0 && stop === value.items.length)
       return preserveIdentity ? value : this.binaryValue(value.items, value.mutable);
@@ -1064,6 +1084,39 @@ export class ValueRuntime {
     if (name !== "rstrip") while (start < stop && trimmable(value.items[start])) start++;
     if (name !== "lstrip") while (stop > start && trimmable(value.items[stop - 1])) stop--;
     return this.binarySliceResult(value, start, stop, preserveIdentity);
+  }
+  *binarySplitRanges(items, separator, maxsplit, reverse) {
+    const length = items.length;
+    let remaining = maxsplit < 0n ? Infinity : Number(maxsplit);
+    if (separator !== null) {
+      if (!separator.length) this.fail("ValueError", "empty separator");
+      let start = 0, stop = length;
+      if (remaining) for (const match of this.sequenceMatches(items, separator, 0, length, reverse)) {
+        if (reverse) {
+          yield [match + separator.length, stop];
+          stop = match;
+        } else {
+          yield [start, match];
+          start = match + separator.length;
+        }
+        if (--remaining === 0) break;
+      }
+      yield [start, stop];
+      return;
+    }
+    const whitespaceAt = index => {
+      this.charge(1);
+      return binaryWhitespace(items[reverse ? length - index - 1 : index]);
+    };
+    for (let cursor = 0; cursor < length;) {
+      while (cursor < length && whitespaceAt(cursor)) cursor++;
+      if (cursor === length) break;
+      const start = cursor;
+      if (remaining === 0) cursor = length;
+      else while (cursor < length && !whitespaceAt(cursor)) cursor++;
+      yield reverse ? [length - cursor, length - start] : [start, cursor];
+      if (remaining-- === 0) break;
+    }
   }
   binaryJoin(separator, parts) {
     const length = parts.reduce((count, part) => count + part.length, Math.max(0, parts.length - 1) * separator.items.length);
