@@ -182,21 +182,24 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
   });
   const mathCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/math-real.json"), "utf8"));
   const mathCases = ["sqrt-finite-and-negative-zero", "floor-ceil-finite-and-exact-integers",
-    "installed-math-real-report", "sqrt-negative-input", "ceil-nan"].map(id => {
+    "installed-math-real-report", "installed-math-real-screening", "sqrt-negative-input", "ceil-nan"].map(id => {
     const fixture = mathCorpus.cases.find(item => item.id === id);
     assert.ok(fixture, "Installed math fixture is missing: " + id);
-    return fixture;
+    return fixture.example ? {...fixture, source: readFileSync(resolve(root, "examples", fixture.example), "utf8")} : fixture;
   });
   const jsonCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/json-basic.json"), "utf8"));
-  const jsonCases = ["installed-json-basic-report", "loads-trailing-comma-array"].map(id => {
+  const jsonCases = ["installed-json-basic-report", "installed-json-decoder-hooks", "loads-trailing-comma-array"].map(id => {
     const fixture = jsonCorpus.cases.find(item => item.id === id);
     assert.ok(fixture, "Installed JSON fixture is missing: " + id);
-    return fixture;
+    return fixture.example ? {...fixture, source: readFileSync(resolve(root, "examples", fixture.example), "utf8")} : fixture;
   });
   const randomCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/random-seeded.json"), "utf8"));
   const randomCase = randomCorpus.cases.find(item => item.id === "installed-random-seeded-report");
   assert.ok(randomCase, "Installed seeded random fixture is missing");
   const valueCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/value-families.json"), "utf8"));
+  const curriculum = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/intermediate-curriculum.json"), "utf8"));
+  const rangeCases = curriculum.cases.filter(item => ["LA-780", "LA-785"].includes(item.stage)).map(item =>
+    item.example ? {...item, source: readFileSync(resolve(root, "examples", item.example), "utf8")} : item);
   const valueFamilyCases = ["bytearray-composed-installed-report", "bytearray-resize-installed-report",
     "bytearray-copy-live-export-and-independent-storage", "bytearray-extend-view-and-export-guards",
     "bytearray-slice-installed-report", "bytearray-extend-general-installed-report",
@@ -365,7 +368,7 @@ const libraryAsset = path => readFileSync(new URL('lib/' + path, import.meta.res
 const loadLibraries = profile => libraryProfile(profile).modules.map(({name, package: package_, imports, source, notice}) =>
   ({name, package: package_, imports, source: libraryAsset(source.path), notice: libraryAsset(notice.path)}));
 const selectedReports = ${JSON.stringify([...recipeReports, ["math-real/1", mathCases], ["json-basic/1", jsonCases],
-  ["random-seeded/1", [randomCase]], ["core-only/1", valueFamilyCases]])};
+  ["random-seeded/1", [randomCase]], ["core-only/1", [...valueFamilyCases, ...rangeCases]]])};
 for (const [profile, fixtures] of selectedReports) {
   const libraries = loadLibraries(profile);
   for (const fixture of fixtures) {

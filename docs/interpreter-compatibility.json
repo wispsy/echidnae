@@ -2369,7 +2369,7 @@
     {
       "id": "selected-library-apis",
       "status": "partial",
-      "scope": "core-only/1 has no library modules. operator/1 includes add, sub, mul, floordiv, mod, eq, lt, neg, not_, truth and getitem. colorsys-hsv/1 includes rgb_to_hsv and hsv_to_rgb from CPython 3.14.7. templatelib/1 exposes the selected Template, Interpolation and convert APIs. math-real/1 exposes sqrt, isfinite, floor and ceil with selected real-number and rounding hooks. json-basic/1 exposes bounded dumps and text loads with positioned JSONDecodeError diagnostics. random-seeded/1 exposes integer-seeded Random with random, getrandbits, randrange and choice.",
+      "scope": "core-only/1 has no library modules. operator/1 includes add, sub, mul, floordiv, mod, eq, lt, neg, not_, truth and getitem. colorsys-hsv/1 includes rgb_to_hsv and hsv_to_rgb from CPython 3.14.7. templatelib/1 exposes the selected Template, Interpolation and convert APIs. math-real/1 exposes sqrt, finite/infinite/NaN classification, fabs, floor, ceil and trunc with selected real-number and rounding hooks. json-basic/1 exposes bounded dumps and text loads with positioned JSONDecodeError diagnostics and owned decoder hooks. random-seeded/1 exposes integer-seeded Random with random, getrandbits, randrange and choice.",
       "gaps": "Other colorsys and math APIs, JSON binary input and customization, and broader random APIs require qualification. collections/itertools/functools/dataclasses/typing remain later API-selection decisions.",
       "reference_version": "3.14.7",
       "targets": [
@@ -5403,7 +5403,7 @@
     {
       "id": "range",
       "status": "partial",
-      "scope": "One to three positional integer/index arguments; bounded range values with attributes, truth, length, indexing, slicing, equality and iteration in both source profiles. Class index/equality callbacks use owned frames.",
+      "scope": "One to three positional integer/index arguments; bounded range values with attributes, truth, length, indexing, slicing, equality, iteration, count and index in both source profiles. Class index/equality callbacks use owned frames.",
       "gaps": "Additional methods retain #116; expanded display #127 and serialization #126. Finite native layout/attribute reflection is delivered.",
       "reference_version": "3.14.7",
       "targets": [
