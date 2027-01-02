@@ -10,7 +10,7 @@ _FACTORY = object()
 
 
 class Field:
-    def __init__(self, default, default_factory, init, repr, compare):
+    def __init__(self, default, default_factory, init, repr, compare, kw_only):
         self.name = None
         self.type = None
         self.default = default
@@ -18,12 +18,13 @@ class Field:
         self.init = init
         self.repr = repr
         self.compare = compare
+        self.kw_only = kw_only
 
 
-def field(*, default=MISSING, default_factory=MISSING, init=True, repr=True, compare=True):
+def field(*, default=MISSING, default_factory=MISSING, init=True, repr=True, compare=True, kw_only=MISSING):
     if default is not MISSING and default_factory is not MISSING:
         raise ValueError('cannot specify both default and default_factory')
-    return Field(default, default_factory, init, repr, compare)
+    return Field(default, default_factory, init, repr, compare, kw_only)
 
 
 def fields(record):
@@ -34,15 +35,7 @@ def fields(record):
 
 
 def _identifier(name):
-    if type(name) is not str or not name:
-        return False
-    letters = '_abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ'
-    if name[0] not in letters:
-        return False
-    for character in name:
-        if character not in letters + '0123456789':
-            return False
-    return True
+    return type(name) is str and name.isascii() and name.isidentifier()
 
 
 def _init_function(cls, members, slots, frozen):
@@ -51,40 +44,47 @@ def _init_function(cls, members, slots, frozen):
     while receiver in names:
         receiver += '_'
     parameters = [receiver]
+    keyword_parameters = []
     body = []
     environment = {'_factory': _FACTORY, '_set': object.__setattr__}
     seen_default = False
     for index, member in enumerate(members):
         name = member.name
-        default_name = '_default_' + str(index)
-        factory_name = '_factory_' + str(index)
         value = name
-        if member.init:
-            if member.default_factory is not MISSING:
-                parameters.append(name + '=_factory')
-                environment[factory_name] = member.default_factory
-                value = factory_name + '() if ' + name + ' is _factory else ' + name
-                seen_default = True
-            elif member.default is not MISSING:
-                parameters.append(name + '=' + default_name)
-                environment[default_name] = member.default
-                seen_default = True
+        parameter = name
+        has_default = member.default is not MISSING or member.default_factory is not MISSING
+        if member.default_factory is not MISSING:
+            binding = '_factory_' + str(index)
+            environment[binding] = member.default_factory
+            value = binding + '()'
+            if member.init:
+                parameter += '=_factory'
+                value += ' if ' + name + ' is _factory else ' + name
+        elif member.default is not MISSING and (member.init or slots):
+            binding = '_default_' + str(index)
+            environment[binding] = member.default
+            if member.init:
+                parameter += '=' + binding
             else:
-                if seen_default:
-                    raise TypeError("non-default argument '" + name + "' follows default argument")
-                parameters.append(name)
-        elif member.default_factory is not MISSING:
-            environment[factory_name] = member.default_factory
-            value = factory_name + '()'
-        elif slots and member.default is not MISSING:
-            environment[default_name] = member.default
-            value = default_name
-        else:
+                value = binding
+        elif not member.init:
             continue
+        if not member.init and member.default_factory is MISSING and not slots:
+            continue
+        if member.init:
+            if member.kw_only:
+                keyword_parameters.append(parameter)
+            else:
+                if seen_default and not has_default:
+                    raise TypeError("non-default argument '" + name + "' follows default argument")
+                seen_default = has_default
+                parameters.append(parameter)
         if frozen:
             body.append('    _set(' + receiver + ', ' + repr(name) + ', ' + value + ')')
         else:
             body.append('    ' + receiver + '.' + name + ' = ' + value)
+    if keyword_parameters:
+        parameters += ['*'] + keyword_parameters
     if hasattr(cls, '__post_init__'):
         body.append('    ' + receiver + '.__post_init__()')
     if not body:
@@ -98,11 +98,19 @@ def _init_function(cls, members, slots, frozen):
     return environment['__init__']
 
 
-def dataclass(cls=None, /, *, init=True, repr=True, eq=True, frozen=False, slots=False, match_args=True):
+def dataclass(cls=None, /, *, init=True, repr=True, eq=True, frozen=False, slots=False, match_args=True, kw_only=False):
     def decorate(record):
         namespace = record.__dict__
+        members = {}
         if record.__bases__ != (object,):
-            raise TypeError('the selected dataclass profile requires a direct object base')
+            bases = record.__bases__
+            if len(bases) != 1 or not hasattr(bases[0], '__dataclass_fields__') or slots or hasattr(bases[0], '__slots__'):
+                raise TypeError('the selected dataclass profile requires an ordinary dataclass base')
+            if frozen != bases[0]._dataclass_frozen:
+                if frozen:
+                    raise TypeError('cannot inherit frozen dataclass from a non-frozen one')
+                raise TypeError('cannot inherit non-frozen dataclass from a frozen one')
+            members.update(bases[0].__dataclass_fields__)
         if slots and '__slots__' in namespace:
             raise TypeError(record.__name__ + ' already specifies __slots__')
         try:
@@ -115,14 +123,15 @@ def dataclass(cls=None, /, *, init=True, repr=True, eq=True, frozen=False, slots
             # The renderer only consumes the ordered field names and
             # defaults when a record refers to its own class.
             annotations = get_annotations(record, format=Format.STRING)
-        members = {}
         for name in annotations:
             if not _identifier(name) or (name[:2] == '__' and name[-2:] == '__'):
                 raise TypeError('unsupported dataclass field name: ' + str(name))
-            item = namespace.get(name, MISSING)
+            item = getattr(record, name, MISSING)
             member = item if isinstance(item, Field) else field(default=item)
             member.name = name
             member.type = annotations[name]
+            if member.kw_only is MISSING:
+                member.kw_only = kw_only
             if member.default is not MISSING and type(member.default).__hash__ is None:
                 raise ValueError('mutable default ' + str(type(member.default)) + ' for field ' + name + ' is not allowed: use default_factory')
             members[name] = member
@@ -145,11 +154,12 @@ def dataclass(cls=None, /, *, init=True, repr=True, eq=True, frozen=False, slots
                         setattr(record, name, default)
 
         record.__dataclass_fields__ = members
+        record._dataclass_frozen = frozen
         ordered = tuple(members.values())
         if init and '__init__' not in namespace:
             record.__init__ = _init_function(record, ordered, slots, frozen)
         if match_args and '__match_args__' not in namespace:
-            record.__match_args__ = tuple(member.name for member in ordered if member.init)
+            record.__match_args__ = tuple(member.name for member in ordered if member.init and not member.kw_only)
 
         if repr and '__repr__' not in namespace:
             def record_repr(self):

@@ -1,0 +1,33 @@
+{
+  "suite": "dataclass-records/1",
+  "reference_version": "3.14.7",
+  "cases": [
+    {
+      "id": "keyword-only",
+      "source": "from dataclasses import dataclass\n\n\n@dataclass(frozen=True, kw_only=True)\nclass Node:\n    source: str | None = None\n\n\nprint(Node().source)\n",
+      "stdout": "None\n"
+    },
+    {
+      "id": "inheritance",
+      "source": "from dataclasses import dataclass\n\n\n@dataclass(frozen=True)\nclass Base:\n    source: str | None = None\n\n\n@dataclass(frozen=True)\nclass Text(Base):\n    value: str = \"\"\n\n\nprint(Text(value=\"hi\").value)\n",
+      "stdout": "hi\n"
+    },
+    {
+      "id": "inherited-keyword-only-and-override",
+      "source": "from dataclasses import dataclass, field, fields\n@dataclass(frozen=True, kw_only=True)\nclass Node:\n    source: str = ''\n    span: int = 0\n@dataclass(frozen=True)\nclass Text(Node):\n    value: str\n    span: int = field(default=9, kw_only=True)\n    tokens: list = field(default_factory=list, kw_only=True)\ntext = Text('hi', source='file')\nprint(text, Text.__match_args__)\nprint(tuple((item.name, item.kw_only) for item in fields(Text)))\nprint(text.tokens is Text('hi').tokens)\n",
+      "stdout": "Text(source='file', span=9, value='hi', tokens=[]) ('value',)\n(('source', True), ('span', True), ('value', False), ('tokens', True))\nFalse\n"
+    },
+    {
+      "id": "frozen-mismatch",
+      "source": "from dataclasses import dataclass\n@dataclass(frozen=True)\nclass Base:\n    x: int\n@dataclass\nclass Derived(Base):\n    y: int\n",
+      "stdout": "",
+      "error_type": "TypeError",
+      "error_message": "cannot inherit non-frozen dataclass from a frozen one"
+    },
+    {
+      "id": "four-frozen-records",
+      "source": "from dataclasses import dataclass, field\n\n\n@dataclass(frozen=True)\nclass SourceSpan:\n    start: int\n    end: int\n    line: int\n    column: int\n    end_line: int\n    end_column: int\n\n    def __post_init__(self) -> None:\n        if self.start < 0 or self.end < self.start:\n            raise ValueError(\"Invalid source span.\")\n\n\n@dataclass(frozen=True)\nclass Attribute:\n    name: str\n    value: str\n    span: SourceSpan | None = field(default=None, compare=False, repr=False)\n    source: str | None = field(default=None, compare=False, repr=False)\n\n    def __post_init__(self) -> None:\n        if not isinstance(self.name, str) or not isinstance(self.value, str):\n            raise TypeError(\"Attribute name and value must be strings.\")\n\n\n@dataclass(frozen=True)\nclass Header:\n    name: str\n    value: str\n    span: SourceSpan | None = field(default=None, compare=False, repr=False)\n\n\n@dataclass(frozen=True)\nclass Meta:\n    key: str\n    value: str\n    span: SourceSpan | None = field(default=None, compare=False, repr=False)\n\n\nprint(Attribute(\"href\", \"https://example.com\"), Header(\"x\", \"y\"), Meta(\"k\", \"v\"))\n",
+      "stdout": "Attribute(name='href', value='https://example.com') Header(name='x', value='y') Meta(key='k', value='v')\n"
+    }
+  ]
+}

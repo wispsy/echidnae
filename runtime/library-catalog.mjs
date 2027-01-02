@@ -93,7 +93,7 @@ export const LIBRARY_CATALOG = {
     ]
   },
   "dataclass-records/1": {
-    "fingerprint": "eaf7fc9d9df1faf3821957c1b2492e692e3cb537cb9d0803d4ca9a56555bc0ff",
+    "fingerprint": "0ba3567190e2edcb94b2c59be384cfab26130f13822da7d64d8093b7c140a8d8",
     "id": "dataclass-records/1",
     "language_profile": "classes-source/1",
     "modules": [
@@ -108,8 +108,8 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/dataclasses.py",
-          "sha256": "c5527af5273b7bfa27b2f9ee28cd7d19a11b4be6a265225d735fe5f910589482",
-          "size_bytes": 8524
+          "sha256": "e16f154d39ff7e25b0e90e2c4a5659483afb324efdbbb31d0d9bef18ac07f9dd",
+          "size_bytes": 9228
         }
       }
     ]
@@ -411,7 +411,7 @@ export const LIBRARY_CATALOG = {
     ]
   },
   "spatial-ui-layout/1": {
-    "fingerprint": "bd821997a54ae297ba89b5919a27ab6d1ecaf825f340962a9c524008d96829c5",
+    "fingerprint": "f0a834d3cb13112a21bc81194fc34c17974417dd980b1f9b2a3e5523c1e3b2e0",
     "id": "spatial-ui-layout/1",
     "language_profile": "classes-source/1",
     "modules": [
@@ -426,8 +426,8 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/dataclasses.py",
-          "sha256": "c5527af5273b7bfa27b2f9ee28cd7d19a11b4be6a265225d735fe5f910589482",
-          "size_bytes": 8524
+          "sha256": "e16f154d39ff7e25b0e90e2c4a5659483afb324efdbbb31d0d9bef18ac07f9dd",
+          "size_bytes": 9228
         }
       },
       {
@@ -495,7 +495,7 @@ export const LIBRARY_CATALOG = {
     ]
   },
   "spatial-ui-live/1": {
-    "fingerprint": "87ed3270af42de4e22f7b4d4521a8510e521d3f5908512f040fce762e5ce1ff9",
+    "fingerprint": "0f03c7b61a6ebf1b712e499939ed0a6f23bc07bcf149de42e6026674abe96156",
     "id": "spatial-ui-live/1",
     "language_profile": "classes-source/1",
     "modules": [
@@ -510,8 +510,8 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/dataclasses.py",
-          "sha256": "c5527af5273b7bfa27b2f9ee28cd7d19a11b4be6a265225d735fe5f910589482",
-          "size_bytes": 8524
+          "sha256": "e16f154d39ff7e25b0e90e2c4a5659483afb324efdbbb31d0d9bef18ac07f9dd",
+          "size_bytes": 9228
         }
       },
       {
@@ -671,7 +671,7 @@ export const LIBRARY_CATALOG = {
     ]
   },
   "spatial-ui-records/1": {
-    "fingerprint": "72bbec3cda8e55d2cc3bdf8f5dca862b417a5af2b27ef1da5d7f8f62a254bb7c",
+    "fingerprint": "efb67c9376f89c90101d10bbf16ec5557a7e7807577d24fef43727f22dde7e59",
     "id": "spatial-ui-records/1",
     "language_profile": "classes-source/1",
     "modules": [
@@ -686,8 +686,8 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/dataclasses.py",
-          "sha256": "c5527af5273b7bfa27b2f9ee28cd7d19a11b4be6a265225d735fe5f910589482",
-          "size_bytes": 8524
+          "sha256": "e16f154d39ff7e25b0e90e2c4a5659483afb324efdbbb31d0d9bef18ac07f9dd",
+          "size_bytes": 9228
         }
       },
       {
@@ -743,7 +743,7 @@ export const LIBRARY_CATALOG = {
     ]
   },
   "spatial-ui-renderer/1": {
-    "fingerprint": "211708df30194c024272bf1f453431c367dfd81b7d25dba324f22c75d27f3ba6",
+    "fingerprint": "bcc8126dab48bee2ad46f17cac0b54272cdcd04569bf1496d223dcc0084a7437",
     "id": "spatial-ui-renderer/1",
     "language_profile": "classes-source/1",
     "modules": [
@@ -882,8 +882,8 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/dataclasses.py",
-          "sha256": "c5527af5273b7bfa27b2f9ee28cd7d19a11b4be6a265225d735fe5f910589482",
-          "size_bytes": 8524
+          "sha256": "e16f154d39ff7e25b0e90e2c4a5659483afb324efdbbb31d0d9bef18ac07f9dd",
+          "size_bytes": 9228
         }
       },
       {
