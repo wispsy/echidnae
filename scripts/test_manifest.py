@@ -236,6 +236,8 @@ def checks(costs_path=None):
             '--templatelib', '--target', target, '--report', f'build/templatelib-{target}-report.json', seconds=10)
         add(f'annotationlib-{target}', suite, 'python', 'runtime/check_library_profiles.py',
             '--annotationlib', '--target', target, '--report', f'build/annotationlib-{target}-report.json', seconds=10)
+        add(f'itertools-recipes-{target}', suite, 'python', 'runtime/check_library_profiles.py',
+            '--itertools-recipes', '--target', target, '--report', f'build/itertools-recipes-{target}-report.json', seconds=10)
         add(f'math-real-{target}', suite, 'python', 'runtime/check_library_profiles.py',
             '--math-real', '--target', target, '--report', f'build/math-real-{target}-report.json', seconds=10)
         add(f'json-basic-{target}', suite, 'python', 'runtime/check_library_profiles.py',
@@ -261,6 +263,8 @@ def checks(costs_path=None):
         '--pattern-abcs', '--report', 'build/pattern-abc-console-browser-report.json', seconds=30)
     add('colorsys-console-browser', 'browser-integration', 'python', 'scripts/library_profiles_browser_smoke.py',
         '--colorsys', '--report', 'build/colorsys-console-browser-report.json', seconds=30)
+    add('itertools-recipes-console-browser', 'browser-integration', 'python', 'scripts/library_profiles_browser_smoke.py',
+        '--itertools-recipes', '--report', 'build/itertools-recipes-console-browser-report.json', seconds=30)
     add('math-real-console-browser', 'browser-integration', 'python', 'scripts/library_profiles_browser_smoke.py',
         '--math-real', '--report', 'build/math-real-console-browser-report.json', seconds=30)
     add('json-basic-console-browser', 'browser-integration', 'python', 'scripts/library_profiles_browser_smoke.py',

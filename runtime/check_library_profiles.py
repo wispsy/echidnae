@@ -33,6 +33,9 @@ def check_inspection_library(target, channel, name):
         'annotationlib': ((
             ('annotationlib', False, 'library/annotationlib.py', 'licenses/POCKET-PYTHON.txt'),
         ), 'from annotationlib import get_annotations'),
+        'itertools-recipes': ((
+            ('itertools', False, 'library/itertools-recipes.py', 'licenses/POCKET-PYTHON.txt'),
+        ), 'from itertools import batched'),
         'math-real': ((
             ('math', False, 'library/math-real.py', 'licenses/POCKET-PYTHON.txt'),
         ), 'from math import sqrt'),
@@ -54,14 +57,16 @@ def check_inspection_library(target, channel, name):
     ]
     requests, expected = [], {}
     for case in corpus['cases']:
-        oracle = reference(case['source'], 'sources/app.py')
+        source = ((PROJECT / 'examples' / case['example']).read_text(encoding='utf-8')
+                  if 'example' in case else case['source'])
+        oracle = reference(source, 'sources/app.py')
         outcome = (oracle['stdout'], oracle.get('error', {}).get('type'), oracle.get('error', {}).get('message'))
         if outcome != (case['stdout'], case.get('error_type'), case.get('error_message')):
             raise ValueError(f"CPython observation changed for {case['id']}: {outcome}")
         for language in case.get('profiles', ('classes-source/1',)):
             for mode, quantum in [('drain', None), ('parked', 8)]:
                 identity = f"{case['id']}:{language}:{mode}"
-                requests.append({'id': identity, 'source': case['source'], 'profile': corpus['suite'],
+                requests.append({'id': identity, 'source': source, 'profile': corpus['suite'],
                                  'libraries': libraries, 'compileOptions': {'languageProfile': language},
                                  'options': {'maxSteps': 50000, 'maxWork': 20000000}, 'quantum': quantum})
                 expected[identity] = outcome
@@ -252,6 +257,7 @@ if __name__ == '__main__':
     selection.add_argument('--colorsys', action='store_true')
     selection.add_argument('--templatelib', action='store_const', dest='inspection', const='templatelib')
     selection.add_argument('--annotationlib', action='store_const', dest='inspection', const='annotationlib')
+    selection.add_argument('--itertools-recipes', action='store_const', dest='inspection', const='itertools-recipes')
     selection.add_argument('--math-real', action='store_const', dest='inspection', const='math-real')
     selection.add_argument('--json-basic', action='store_const', dest='inspection', const='json-basic')
     selection.add_argument('--random-seeded', action='store_const', dest='inspection', const='random-seeded')

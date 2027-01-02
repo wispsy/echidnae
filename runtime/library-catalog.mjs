@@ -92,6 +92,28 @@ export const LIBRARY_CATALOG = {
       }
     ]
   },
+  "itertools-recipes/1": {
+    "fingerprint": "639ceeab580de40b58848a489a501ed9149096f2856a3198ff359b5c12d2535f",
+    "id": "itertools-recipes/1",
+    "language_profile": "classes-source/1",
+    "modules": [
+      {
+        "imports": [],
+        "name": "itertools",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/itertools-recipes.py",
+          "sha256": "f324eef0237c86978f50d3254be388a01effc0b80a32fca2022a222db0cde801",
+          "size_bytes": 2566
+        }
+      }
+    ]
+  },
   "json-basic/1": {
     "fingerprint": "78a4eeaf422b2c5db14ddf7eb52ea53e6ed6f3b03c3e2c046cbca995f16129de",
     "id": "json-basic/1",

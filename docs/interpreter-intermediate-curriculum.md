@@ -33,3 +33,23 @@ the pinned reference and currently refuses in the independent engine. The
 [owned hashing contract](interpreter-object-hashing.md) track related adopted
 primitives. The [compatibility inventory](interpreter-compatibility.md) tracks
 the broader source and value families.
+
+## Lazy sensor uploads
+
+Select `itertools-recipes/1` with `classes-source/1` to run the
+[sensor example](../examples/interpreter_iterator_recipes.py). It flattens
+multiple readings with `chain.from_iterable`, sends fixed-size batches with
+`batched`, and compares adjacent readings with `pairwise`. The example shows
+when each source is read and how strict batching handles a partial upload.
+
+The profile supplies `chain` (including `from_iterable`), `pairwise` and
+`batched` as owned Python iterators. Reading, index conversion and truth
+conversion run under the session budgets. The supported workload covers
+single-pass sources and ordinary exhaustion. The rest of itertools, native
+introspection and serialization, reentry into the same iterator, and exact
+constructor argument diagnostics are outside this profile.
+
+```sh
+python3.14 runtime/check_library_profiles.py --itertools-recipes --target node
+python3.14 runtime/check_library_profiles.py --itertools-recipes --target browser
+```

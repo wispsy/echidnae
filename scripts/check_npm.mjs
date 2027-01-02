@@ -175,6 +175,9 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
   const annotationlibCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/annotationlib.json"), "utf8"));
   const annotationlibCases = annotationlibCorpus.cases.filter(item => item.id.startsWith("installed-"));
   assert.ok(annotationlibCases.length, "Installed annotation fixtures are missing");
+  const recipes = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/itertools-recipes.json"), "utf8"));
+  const recipeCases = recipes.cases.map(item => item.example ?
+    {...item, source: readFileSync(resolve(root, "examples", item.example), "utf8")} : item);
   const mathCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/math-real.json"), "utf8"));
   const mathCases = ["sqrt-finite-and-negative-zero", "floor-ceil-finite-and-exact-integers",
     "installed-math-real-report", "sqrt-negative-input", "ceil-nan"].map(id => {
@@ -359,7 +362,7 @@ const abcProfile = 'pattern-abcs/1';
 const libraryAsset = path => readFileSync(new URL('lib/' + path, import.meta.resolve('@echidnae/python')), 'utf8');
 const loadLibraries = profile => libraryProfile(profile).modules.map(({name, package: package_, imports, source, notice}) =>
   ({name, package: package_, imports, source: libraryAsset(source.path), notice: libraryAsset(notice.path)}));
-const selectedReports = ${JSON.stringify([["math-real/1", mathCases], ["json-basic/1", jsonCases],
+const selectedReports = ${JSON.stringify([[recipes.suite, recipeCases], ["math-real/1", mathCases], ["json-basic/1", jsonCases],
   ["random-seeded/1", [randomCase]], ["core-only/1", valueFamilyCases]])};
 for (const [profile, fixtures] of selectedReports) {
   const libraries = loadLibraries(profile);
