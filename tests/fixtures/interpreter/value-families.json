@@ -1958,6 +1958,38 @@
       "stage": "V2",
       "source": "owner = bytearray(b'! 01 26 ff ?')\nview = memoryview(owner)[1:-1]\nclass Packet(bytearray):\n    def __init__(self, decoded):\n        super().__init__(decoded)\npacket = Packet.fromhex(view)\nprint(type(packet).__name__, packet.hex(':'))\nview.release()\nowner.clear()\nprint(bytes.fromhex(packet.hex()) == bytes(packet), len(owner))\ntry:\n    bytearray.fromhex(b'00 2z')\nexcept ValueError as error:\n    print(str(error))\n",
       "stdout": "Packet 01:26:ff\nTrue 0\nnon-hexadecimal number found in fromhex() arg at position 4\n"
+    },
+    {
+      "id": "binary-translation-table-construction",
+      "stage": "V2",
+      "source": "a = bytearray(b'!aab?')\nb = bytearray(b'!XYZ?')\nf, t = memoryview(a)[1:-1], memoryview(b)[1:-1]\nstrided = f[::2]\nfor make in (bytes.maketrans, bytearray.maketrans, b''.maketrans, bytearray().maketrans):\n    table = make(f, t)\n    print(len(table), table[97], table[98], table[99], make(b'', b'') == bytes(range(256)))\n    for pair in ((), (b'a',), (b'a', b'b', b'c'), (b'a', b'bc'), (b'a', None), (strided, b'ab')):\n        try:\n            make(*pair)\n        except (ValueError, TypeError, BufferError) as error:\n            print(str(error))\n    try:\n        make(frm=b'a', to=b'b')\n    except TypeError as error:\n        print(str(error))\nstrided.release(); f.release(); t.release(); a.clear(); b.clear()\nprint(table[97], table[98], len(a), len(b))\n",
+      "stdout": "256 89 90 99 True\nmaketrans expected 2 arguments, got 0\nmaketrans expected 2 arguments, got 1\nmaketrans expected 2 arguments, got 3\nmaketrans arguments must have same length\na bytes-like object is required, not 'NoneType'\nmemoryview: underlying buffer is not C-contiguous\nbytes.maketrans() takes no keyword arguments\n256 89 90 99 True\nmaketrans expected 2 arguments, got 0\nmaketrans expected 2 arguments, got 1\nmaketrans expected 2 arguments, got 3\nmaketrans arguments must have same length\na bytes-like object is required, not 'NoneType'\nmemoryview: underlying buffer is not C-contiguous\nbytearray.maketrans() takes no keyword arguments\n256 89 90 99 True\nmaketrans expected 2 arguments, got 0\nmaketrans expected 2 arguments, got 1\nmaketrans expected 2 arguments, got 3\nmaketrans arguments must have same length\na bytes-like object is required, not 'NoneType'\nmemoryview: underlying buffer is not C-contiguous\nbytes.maketrans() takes no keyword arguments\n256 89 90 99 True\nmaketrans expected 2 arguments, got 0\nmaketrans expected 2 arguments, got 1\nmaketrans expected 2 arguments, got 3\nmaketrans arguments must have same length\na bytes-like object is required, not 'NoneType'\nmemoryview: underlying buffer is not C-contiguous\nbytearray.maketrans() takes no keyword arguments\n89 90 0 0\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-translation-table-and-delete-order",
+      "stage": "V2",
+      "source": "table = bytearray(b'!')\ntable.extend(bytes.maketrans(b'abc', b'bcd'))\ntable.append(63)\nwindow = memoryview(table)[1:-1]\nfor data in (b'abcabc', bytearray(b'abcabc')):\n    print(data.translate(window), data.translate(window, b'b'), data.translate(window, delete=b'c'))\n    print(data.translate(None, delete=b'ac'), data.translate(None) is data)\n    print(data.translate(bytes(range(256))) is data)\n    for args in ((), (b'', None), (None, None), (window[::2],), (None, window[::2]), (None, b'', 7)):\n        try:\n            data.translate(*args)\n        except (ValueError, TypeError, BufferError) as error:\n            print(str(error))\n    try:\n        data.translate(table=window)\n    except TypeError as error:\n        print(str(error))\n    try:\n        data.translate(window, other=b'')\n    except TypeError as error:\n        print(str(error))\nwindow.release()\ntry:\n    b'abc'.translate(window)\nexcept ValueError as error:\n    print(str(error))\n",
+      "stdout": "b'bcdbcd' b'bdbd' b'bcbc'\nb'bb' True\nTrue\ntranslate() takes at least 1 positional argument (0 given)\ntranslation table must be 256 characters long\na bytes-like object is required, not 'NoneType'\nmemoryview: underlying buffer is not C-contiguous\nmemoryview: underlying buffer is not C-contiguous\ntranslate() takes at most 2 arguments (3 given)\ntranslate() takes at least 1 positional argument (0 given)\ntranslate() got an unexpected keyword argument 'other'\nbytearray(b'bcdbcd') bytearray(b'bdbd') bytearray(b'bcbc')\nbytearray(b'bb') False\nFalse\ntranslate() takes at least 1 positional argument (0 given)\ntranslation table must be 256 characters long\na bytes-like object is required, not 'NoneType'\nmemoryview: underlying buffer is not C-contiguous\nmemoryview: underlying buffer is not C-contiguous\ntranslate() takes at most 2 arguments (3 given)\ntranslate() takes at least 1 positional argument (0 given)\ntranslate() got an unexpected keyword argument 'other'\noperation forbidden on released memoryview object\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-translation-derived-receivers-and-live-exports",
+      "stage": "V2",
+      "source": "class Fixed(bytes):\n    pass\nclass Mutable(bytearray):\n    pass\nfor original in (Fixed(b'ab'), Mutable(b'ab')):\n    table = original.maketrans(b'a', b'c')\n    print(type(table).__name__, table[97])\n    result = original.translate(None)\n    print(type(result).__name__, result is original, result)\noriginal = Mutable(b'ab')\nview = memoryview(original)\nresult = bytearray.translate(original, bytes.maketrans(view, b'xy'), delete=view[1:])\nprint(type(result).__name__, result, bytes(view))\nview.release()\noriginal.clear()\nprint(result, len(original))\n",
+      "stdout": "bytes 99\nbytes False b'ab'\nbytes 99\nbytearray False bytearray(b'ab')\nbytearray bytearray(b'x') b'ab'\nbytearray(b'x') 0\n"
+    },
+    {
+      "id": "binary-translation-installed-report",
+      "stage": "V2",
+      "source": "owner = bytearray.fromhex('61 62 63 61')\nview = memoryview(owner)\ntable = bytearray.maketrans(view[:3], b'xyz')\nfirst = owner.translate(table, view[1:2])\nprint(first.hex(':'), bytes(view))\nsecond = first.translate(None, delete=b'x')\nprint(second.hex(), owner.hex())\nview.release()\nowner.clear()\nprint(len(table), len(owner))\n",
+      "stdout": "78:7a:78 b'abca'\n7a 61626361\n256 0\n"
     }
   ]
 }
