@@ -190,7 +190,7 @@ class SliceValue {
 }
 class DictValue {
   constructor(size = 0) {
-    this.entries = []; this.version = 0; this.ownedKeys = false;
+    this.entries = []; this.version = 0; this.layoutVersion = 0; this.ownedKeys = false;
     this.capacity = 8;
     while (Math.floor(this.capacity * 2 / 3) < size) this.capacity *= 2;
     this.slots = 0; this.usable = Math.floor(this.capacity * 2 / 3);
@@ -1988,7 +1988,7 @@ export class ValueRuntime {
   clearSet(value) {
     if (!value.storage.entries.length) return null;
     this.charge(value.storage.entries.length + 1); this.resize(value.storage, 96, []);
-    value.storage.entries = []; value.storage.version++; return null;
+    value.storage.entries = []; value.storage.version++; value.storage.layoutVersion++; return null;
   }
   replaceSetContents(receiver, result) {
     const destination = receiver.storage, source = result.storage;
@@ -2025,7 +2025,7 @@ export class ValueRuntime {
       if (operation === "bit-or" || this.findSet(left, entry.key) < 0) add(entry);
     if (!inplace || left.frozen) return result;
     this.resize(left.storage, valueLayout(result.storage).bytes, valueLayout(result.storage).children);
-    left.storage.entries = result.storage.entries; left.storage.version++; left.storage.ownedKeys = true; return left;
+    left.storage.entries = result.storage.entries; left.storage.version++; left.storage.layoutVersion++; left.storage.ownedKeys = true; return left;
   }
   comparisonSequence(value) {
     if (value instanceof SliceValue) return [value.start, value.stop, value.step];
@@ -2534,7 +2534,10 @@ export class ValueRuntime {
     return {capacity, slots: dictionary.entries.length, usable: Math.floor(capacity * 2 / 3) - dictionary.entries.length, compact: true};
   }
   commitDictionarySlot(dictionary, plan) {
-    if (plan.compact) dictionary.entries.forEach((entry, position) => { entry.position = position; });
+    if (plan.compact) {
+      dictionary.entries.forEach((entry, position) => { entry.position = position; });
+      dictionary.layoutVersion++;
+    }
     dictionary.capacity = plan.capacity; dictionary.slots = plan.slots + 1; dictionary.usable = plan.usable - 1;
     return plan.slots;
   }
@@ -2580,7 +2583,10 @@ export class ValueRuntime {
   clearDictionary(dictionary) {
     this.charge(dictionary.entries.length + 1);
     this.resize(dictionary, 96 + (dictionary.namespace ? 16 : 0), []);
-    if (dictionary.entries.length) dictionary.version++;
+    if (dictionary.entries.length) {
+      dictionary.version++;
+      dictionary.layoutVersion++;
+    }
     dictionary.entries = [];
     dictionary.capacity = 8;
     dictionary.slots = 0;
@@ -2601,6 +2607,7 @@ export class ValueRuntime {
     destination.usable = source.usable;
     destination.ownedKeys ||= source.ownedKeys;
     destination.version++;
+    destination.layoutVersion++;
     if (namespace) namespace.serial += entries.length;
   }
   popDictionaryItem(dictionary) {

@@ -284,11 +284,13 @@ export function completion(kind, fields = {}) {
       break;
     case "dict-hash": case "dict-key": case "dict-truth":
       record = {kind, receiver: fields.receiver, key: fields.key, item: fields.item, operation: dictionaryOperation(fields.operation), depth: fields.depth, after,
-        hash: fields.hash ?? null, position: fields.position ?? 0, version: fields.version ?? 0, candidate: fields.candidate ?? null};
+        hash: fields.hash ?? null, position: fields.position ?? 0, version: fields.version ?? 0,
+        layoutVersion: fields.layoutVersion ?? 0, slot: fields.slot ?? 0, candidate: fields.candidate ?? null};
       depthCheck(record.depth);
       if (record.hash !== null && typeof record.hash !== "bigint" || kind !== "dict-hash" && record.hash === null ||
           !Number.isSafeInteger(record.position) || record.position < 0 || record.position > 1024 ||
-          !Number.isSafeInteger(record.version) || record.version < 0) throw new TypeError("Invalid dictionary continuation phase.");
+          !Number.isSafeInteger(record.version) || record.version < 0 || !Number.isSafeInteger(record.layoutVersion) || record.layoutVersion < 0 ||
+          !Number.isSafeInteger(record.slot) || record.slot < 0) throw new TypeError("Invalid dictionary continuation phase.");
       break;
     case "dict-build":
       record = {kind, receiver: fields.receiver, parts: operands(fields.parts), position: fields.position, depth: fields.depth, after};

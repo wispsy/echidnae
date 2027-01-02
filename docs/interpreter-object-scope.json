@@ -104,12 +104,6 @@
       "boundary": "Annotation and type-parameter metadata/evaluation."
     },
     {
-      "corpus": "tests/fixtures/interpreter/function-dictionaries.json",
-      "case": "dictionary-structural-collision-deferred",
-      "owner": "#116",
-      "boundary": "Structural mutation during general dictionary-key comparison requires restart semantics."
-    },
-    {
       "corpus": "tests/fixtures/interpreter/generators.json",
       "case": "async-generator-core-boundary",
       "owner": "#34",
@@ -120,12 +114,6 @@
       "case": "generator-reflection-core-boundary",
       "owner": "profile:core-source/1",
       "boundary": "Generator/code/frame reflection is admitted only by classes-source/1; core remains explicitly reduced."
-    },
-    {
-      "corpus": "tests/fixtures/interpreter/instance-dictionaries.json",
-      "case": "structural-collision-deferred",
-      "owner": "#116",
-      "boundary": "Structural mutation during general dictionary-key comparison requires restart semantics."
     },
     {
       "corpus": "tests/fixtures/interpreter/iterator-directories.json",
@@ -480,12 +468,6 @@
     {
       "path": "runtime/operation-runtime.mjs",
       "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Structural source dictionary mutation during keyword expansion requires its restart stage.\");",
-      "owner": "#116",
-      "boundary": "Expanded sequence APIs, length-hint consumers and dictionary restart semantics."
-    },
-    {
-      "path": "runtime/operation-runtime.mjs",
-      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Structural dictionary mutation during key comparison requires its restart stage.\");",
       "owner": "#116",
       "boundary": "Expanded sequence APIs, length-hint consumers and dictionary restart semantics."
     },

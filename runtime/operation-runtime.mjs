@@ -3673,14 +3673,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (completion?.kind === "dict-truth") {
       if (completion.operation === "native-probe" && !value)
         hard("UNSUPPORTED", "UnsupportedOperationError", "Rejected native attribute key comparisons require the #124 sparse-probe contract.");
-      if (completion.receiver.namespace && (completion.receiver.version !== completion.version ||
-          completion.receiver.entries[completion.position]?.key !== completion.candidate))
-        return dictionaryTask(completion.receiver, completion.key, site, completion.after, completion.depth,
-          completion.operation, completion.item, completion.hash);
-      checkDictionaryCandidate(completion);
-      return value ? finishDictionary(completion, site, completion.position) :
-        dictionaryTask(completion.receiver, completion.key, site, completion.after, completion.depth,
-          completion.operation, completion.item, completion.hash, completion.position + 1);
+      const {receiver, key, after, depth, operation, item, hash} = completion;
+      const position = dictionaryCandidatePosition(completion);
+      if (position < 0) return dictionaryTask(receiver, key, site, after, depth, operation, item, hash);
+      return value ? finishDictionary(completion, site, position) :
+        dictionaryTask(receiver, key, site, after, depth, operation, item, hash, position + 1);
     }
     if (completion?.kind === "dict-build") return dictionaryBuildTask(completion.receiver, completion.parts, site,
       completion.after, completion.depth, completion.position + 2);
@@ -4402,9 +4399,15 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (position >= a.length || position >= b.length) return sequenceLength(record, site);
     return compareTask(operation, a[position], b[position], site, after, depth + 1);
   };
-  const checkDictionaryCandidate = record => {
-    if (record.receiver.version !== record.version || record.receiver.entries[record.position]?.key !== record.candidate)
-      hard("UNSUPPORTED", "UnsupportedOperationError", "Structural dictionary mutation during key comparison requires its restart stage.");
+  const dictionaryCandidatePosition = record => {
+    const {receiver, version, layoutVersion, slot, candidate, position} = record;
+    if (receiver.version === version) return position;
+    if (receiver.namespace || receiver.layoutVersion !== layoutVersion) return -1;
+    // Deleting an earlier entry can move the array index without changing
+    // this probe slot. A new occupant in a different slot requires a restart.
+    const current = values.dictionaryPosition(receiver, slot);
+    const entry = receiver.entries[current];
+    return entry?.position === slot && entry.key === candidate ? current : -1;
   };
   const finishDictionary = (record, site, position) => {
     const {receiver, key, item, hash, operation, completion: destination} = record, after = record.after ?? destination ?? null;
@@ -5018,7 +5021,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (values.dictionaryEntryHash(entry) !== task.hash) continue;
             if (entry.key === task.key) break;
             if (depth >= maxDepth) python("RecursionError", "maximum dictionary key comparison depth exceeded");
-            const finish = continuation("dict-key", {...task, position, version: task.receiver.version, candidate: entry.key, after: completion});
+            const finish = continuation("dict-key", {...task, position, version: task.receiver.version,
+              layoutVersion: task.receiver.layoutVersion, slot: entry.position, candidate: entry.key, after: completion});
             task = compareTask("equal", entry.key, task.key, site, finish, depth + 1); break;
           }
           if (task.kind === "compare") continue;

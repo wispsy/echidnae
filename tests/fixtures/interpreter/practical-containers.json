@@ -68,7 +68,8 @@
     "LA-771",
     "LA-772",
     "LA-773",
-    "LA-774"
+    "LA-774",
+    "LA-775"
   ],
   "cases": [
     {
@@ -3404,6 +3405,30 @@
       "stage": "LA-774",
       "source": "events = []\nclass Key:\n    def __hash__(self):\n        return 97\n    def __eq__(self, other):\n        events.append(other)\n        return other == 97\nprint('aab'.translate({Key(): 'x'}), events)\nclass Slot:\n    def __get__(self, table, owner):\n        events.append(table is not None)\n        return lambda key: 'Q'\nclass Table:\n    __getitem__ = Slot()\nprint(str.translate('aab', Table()), events)\n",
       "stdout": "xxb [97]\nQQQ [97, True, True]\n"
+    },
+    {
+      "id": "dict-probe-deleted-candidate-restarts-with-one-query-hash",
+      "stage": "LA-775",
+      "source": "events = []\nclass Query:\n    def __hash__(self):\n        events.append('hash')\n        return 23\nclass Original:\n    def __hash__(self):\n        return 23\n    def __eq__(self, other):\n        events.append('replace')\n        del table[self]\n        table[23] = 'fresh'\n        return True\nkey = Original()\nfor action in ('get', 'set', 'delete', 'setdefault', 'pop'):\n    table = {key: 'old'}\n    q = Query()\n    Query.__eq__ = lambda self, other: other == 23\n    events.clear()\n    if action == 'get':\n        print(table[q])\n    elif action == 'set':\n        table[q] = 'new'\n    elif action == 'delete':\n        del table[q]\n    elif action == 'setdefault':\n        print(table.setdefault(q, 'default'))\n    else:\n        print(table.pop(q))\n    print(list(table.items()), events)\n",
+      "stdout": "fresh\n[(23, 'fresh')] ['hash', 'replace']\n[(23, 'new')] ['hash', 'replace']\n[] ['hash', 'replace']\nfresh\n[(23, 'fresh')] ['hash', 'replace']\nfresh\n[] ['hash', 'replace']\n"
+    },
+    {
+      "id": "dict-probe-keeps-live-candidate-after-unrelated-deletion",
+      "stage": "LA-775",
+      "source": "events = []\nclass Truth:\n    def __bool__(self):\n        events.append('truth')\n        del table[0]\n        table[key] = 'X'\n        return True\nclass Key:\n    def __hash__(self):\n        return 97\n    def __eq__(self, other):\n        events.append(other)\n        return Truth()\nkey = Key()\ntable = {0: 'earlier', key: 'old'}\nprint('aa'.translate(table), events)\nprint(list(table.values()))\n",
+      "stdout": "XX [97, 'truth']\n['X']\n"
+    },
+    {
+      "id": "dict-probe-restarts-after-compaction-and-propagates-owned-error",
+      "stage": "LA-775",
+      "source": "events = []\nclass Key:\n    def __hash__(self):\n        return 23\n    def __eq__(self, other):\n        events.append('compare')\n        if len(events) == 1:\n            table[10] = 10\n        return True\nkey = Key()\ntable = {key: 'kept', 1: 1, 2: 2, 3: 3, 4: 4}\nprint(table[23], events)\nclass Broken:\n    def __hash__(self):\n        return 23\n    def __eq__(self, other):\n        table.clear()\n        raise ValueError('owned')\ntable = {Broken(): 'old'}\ntry:\n    table.get(23)\nexcept ValueError as error:\n    print(str(error), len(table))\n",
+      "stdout": "kept ['compare', 'compare']\nowned 0\n"
+    },
+    {
+      "id": "set-probe-restarts-after-callback-clears-owner",
+      "stage": "LA-775",
+      "source": "events = []\nclass Key:\n    def __hash__(self):\n        return 23\n    def __eq__(self, other):\n        events.append(other)\n        pool.clear()\n        pool.add(23)\n        return False\npool = {Key()}\nprint(23 in pool, events, list(pool))\n",
+      "stdout": "True [23] [23]\n"
     }
   ]
 }

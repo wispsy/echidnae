@@ -265,7 +265,7 @@
         "function-dictionaries-nested-method-custom-dictionary",
         "function-dictionaries-method-live-marker-native-bypass",
         "function-dictionaries-method-native-get-deferred",
-        "function-dictionaries-dictionary-structural-collision-deferred",
+        "function-dictionaries-dictionary-structural-collision-restarts",
         "function-dictionaries-explicit-name-identity-ordinary",
         "function-dictionaries-explicit-name-identity-native",
         "function-dictionaries-equal-name-retains-first-key",
@@ -321,10 +321,8 @@
         "tests/fixtures/interpreter/function-dictionaries.json:equal-name-retains-first-key",
         "tests/fixtures/interpreter/function-dictionaries.json:collision-retains-supplied-lookup-key",
         "tests/fixtures/interpreter/function-dictionaries.json:method-retains-supplied-lookup-key",
-        "tests/fixtures/interpreter/generator-frames.json:frame-mapping-keyword-owned-equality-collision"
-      ],
-      "boundary_evidence": [
-        "tests/fixtures/interpreter/function-dictionaries.json:dictionary-structural-collision-deferred"
+        "tests/fixtures/interpreter/generator-frames.json:frame-mapping-keyword-owned-equality-collision",
+        "tests/fixtures/interpreter/function-dictionaries.json:dictionary-structural-collision-restarts"
       ]
     },
     {
@@ -570,7 +568,7 @@
         "function-dictionaries-nested-method-custom-dictionary",
         "function-dictionaries-method-live-marker-native-bypass",
         "function-dictionaries-method-native-get-deferred",
-        "function-dictionaries-dictionary-structural-collision-deferred",
+        "function-dictionaries-dictionary-structural-collision-restarts",
         "function-dictionaries-explicit-name-identity-ordinary",
         "function-dictionaries-explicit-name-identity-native",
         "function-dictionaries-equal-name-retains-first-key",
@@ -675,10 +673,8 @@
         "tests/fixtures/interpreter/function-dictionaries.json:equal-name-retains-first-key",
         "tests/fixtures/interpreter/function-dictionaries.json:collision-retains-supplied-lookup-key",
         "tests/fixtures/interpreter/function-dictionaries.json:method-retains-supplied-lookup-key",
-        "tests/fixtures/interpreter/property-names.json:diagnostic-nested"
-      ],
-      "boundary_evidence": [
-        "tests/fixtures/interpreter/function-dictionaries.json:dictionary-structural-collision-deferred"
+        "tests/fixtures/interpreter/property-names.json:diagnostic-nested",
+        "tests/fixtures/interpreter/function-dictionaries.json:dictionary-structural-collision-restarts"
       ]
     },
     {
@@ -1774,7 +1770,7 @@
         "function-dictionaries-nested-method-custom-dictionary",
         "function-dictionaries-method-live-marker-native-bypass",
         "function-dictionaries-method-native-get-deferred",
-        "function-dictionaries-dictionary-structural-collision-deferred",
+        "function-dictionaries-dictionary-structural-collision-restarts",
         "function-dictionaries-explicit-name-identity-ordinary",
         "function-dictionaries-explicit-name-identity-native",
         "function-dictionaries-equal-name-retains-first-key",
@@ -2366,10 +2362,8 @@
         "tests/fixtures/interpreter/dynamic-compile.json:mode-exec",
         "tests/fixtures/interpreter/dynamic-eval.json:explicit-namespaces",
         "tests/fixtures/interpreter/dynamic-exec.json:closure-cells",
-        "tests/fixtures/interpreter/dynamic-imports.json:dynamic-exec"
-      ],
-      "boundary_evidence": [
-        "tests/fixtures/interpreter/function-dictionaries.json:dictionary-structural-collision-deferred"
+        "tests/fixtures/interpreter/dynamic-imports.json:dynamic-exec",
+        "tests/fixtures/interpreter/function-dictionaries.json:dictionary-structural-collision-restarts"
       ]
     },
     {
