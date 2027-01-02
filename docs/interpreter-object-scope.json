@@ -1052,6 +1052,18 @@
       "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Exception group partitioning requires native list or tuple note sequences.\");",
       "owner": "#124",
       "boundary": "Partitioning clones exact list or tuple notes. Other note sequences retain separate conversion and ownership scope."
+    },
+    {
+      "path": "runtime/operation-runtime.mjs",
+      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Structural changes during str.maketrans key callbacks are outside the dictionary translation contract.\");",
+      "owner": "#116",
+      "boundary": "An exact dictionary may invoke owned integer-key callbacks while constructing its translation table. Structural source mutations during those callbacks require separate traversal qualification."
+    },
+    {
+      "path": "runtime/operation-runtime.mjs",
+      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"str.translate requires an exact dictionary, list or tuple with primitive lookup.\");",
+      "owner": "#116",
+      "boundary": "Primitive dictionary lookup and exact list or tuple indexing are adopted. Callback-bearing translation lookup and other table layouts retain their own source profile."
     }
   ],
   "native_tables": {

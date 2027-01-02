@@ -10,7 +10,7 @@ export const VALUE_LIMITS = Object.freeze({digits: 4096, text: 65536, items: 102
 export const REAL_FORMAT_PRESENTATIONS = "eEfFgG%";
 const FORMAT_ALIGNMENTS = new Map([[60, "left"], [62, "right"], [94, "center"], [61, "sign"]]);
 const FORMAT_GROUPINGS = new Map([[44, ","], [95, "_"]]);
-export const TEXT_CASE_MAPPING_METHODS = new Set(["upper", "casefold", "lower"]);
+export const TEXT_CASE_MAPPING_METHODS = new Set(["upper", "casefold", "lower", "title", "capitalize", "swapcase"]);
 export const TEXT_PREDICATE_METHODS = new Set(["isascii", "isspace", "isprintable", "isidentifier", ...Object.keys(STRING_PROPERTY_MASKS)]);
 const TEXT_CASE_PREDICATES = new Set(["islower", "isupper", "istitle"]);
 const TEXT_CASED_MASK = STRING_PROPERTY_MASKS.islower | STRING_PROPERTY_MASKS.isupper | STRING_PROPERTY_MASKS.istitle;
@@ -756,27 +756,52 @@ export class ValueRuntime {
       }
     }
   }
+  textMakeTranslation(from, to, deleted) {
+    if (from.points.length !== to.points.length)
+      this.fail("ValueError", "the first two maketrans arguments must have equal length");
+    const entries = new Map();
+    const remember = (point, replacement) => {
+      this.charge(1);
+      this.limit(entries.has(point) || entries.size < VALUE_LIMITS.items, "Container length budget exceeded.");
+      entries.set(point, replacement);
+    };
+    for (let index = 0; index < from.points.length; index++) remember(from.points[index], to.points[index]);
+    for (const point of deleted?.points ?? []) remember(point, null);
+    return this.dict([...entries].map(([point, replacement]) =>
+      [this.int(BigInt(point)), replacement === null ? null : this.int(BigInt(replacement))]));
+  }
   textCaseMapping(value, name, exact) {
-    const points = value.points, lower = name === "lower";
+    const points = value.points;
     if (exact && points.length === 0) return value;
-    if (lower) {
+    if (name === "lower") {
       this.charge(points.length);
       if (points.every(point => point < 128)) return this.string(points.map(lowerByte));
     }
     const result = [], charge = amount => this.charge(amount);
-    let precededByCased = false;
+    const contextual = name !== "upper" && name !== "casefold";
+    let previousCased = false, precededByCased = false;
     for (let index = 0; index < points.length; index++) {
       const point = points[index];
-      const finalSigma = lower && point === 0x3a3 && precededByCased && !this.followingCased(points, index + 1, charge);
-      const mapped = finalSigma ? [0x3c2] : unicodeCaseMapping(point, name, charge);
+      const flags = contextual ? unicodeStringFlags(point, charge) : 0;
+      let mapping = name;
+      if (name === "capitalize") mapping = index === 0 ? "title" : "lower";
+      else if (name === "title") mapping = previousCased ? "lower" : "title";
+      else if (name === "swapcase") {
+        if (flags & STRING_PROPERTY_MASKS.isupper) mapping = "lower";
+        else if (flags & STRING_PROPERTY_MASKS.islower) mapping = "upper";
+        else mapping = null;
+      }
+      const finalSigma = mapping === "lower" && point === 0x3a3 && precededByCased &&
+        !this.followingCased(points, index + 1, charge);
+      const mapped = finalSigma ? [0x3c2] : mapping === null ? null : unicodeCaseMapping(point, mapping, charge);
       if (mapped) this.appendTextRange(result, mapped);
       else {
         this.limit(result.length < VALUE_LIMITS.text, "String length budget exceeded.");
         this.charge(1);
         result.push(point);
       }
-      if (lower && !unicodeCaseIgnorable(point, charge))
-        precededByCased = (unicodeStringFlags(point, charge) & TEXT_CASED_MASK) !== 0;
+      previousCased = (flags & TEXT_CASED_MASK) !== 0;
+      if (contextual && !unicodeCaseIgnorable(point, charge)) precededByCased = previousCased;
     }
     return this.string(result);
   }
