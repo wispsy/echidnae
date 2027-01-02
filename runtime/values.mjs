@@ -7,6 +7,7 @@ export const VALUE_LIMITS = Object.freeze({digits: 4096, text: 65536, items: 102
 export const REAL_FORMAT_PRESENTATIONS = "eEfFgG%";
 const FORMAT_ALIGNMENTS = new Map([[60, "left"], [62, "right"], [94, "center"], [61, "sign"]]);
 const FORMAT_GROUPINGS = new Map([[44, ","], [95, "_"]]);
+const binaryWhitespace = byte => byte === 32 || byte >= 9 && byte <= 13;
 
 function codePointEscape(point) {
   const width = point <= 255 ? 2 : point <= 65535 ? 4 : 8;
@@ -718,18 +719,22 @@ export class ValueRuntime {
     }
   }
   textHasAffix(receiver, affix, lower, upper, suffix) {
+    return this.hasAffix(receiver.points, {items: affix.points, start: 0, length: affix.points.length}, lower, upper, suffix);
+  }
+  hasAffix(items, affix, lower, upper, suffix) {
     this.charge(1);
-    const length = BigInt(receiver.points.length);
+    const length = BigInt(items.length);
     const relative = index => index < -length ? 0n : index < 0n ? index + length : index;
     const start = relative(lower), stop = upper === null ? length : relative(upper);
     const end = stop > length ? length : stop;
-    const size = BigInt(affix.points.length);
+    const size = BigInt(affix.length);
     if (size > end - start) return false;
     const offset = Number(suffix ? end - size : start);
-    return affix.points.every((point, index) => {
+    for (let index = 0; index < affix.length; index++) {
       this.charge(1);
-      return receiver.points[offset + index] === point;
-    });
+      if (items[offset + index] !== affix.items[affix.start + index]) return false;
+    }
+    return true;
   }
   findText(receiver, needle, lower, upper) {
     const length = BigInt(receiver.points.length);
@@ -821,7 +826,7 @@ export class ValueRuntime {
   borrowView(value) {
     if (!(value instanceof MemoryViewValue)) return this.view(value);
     this.liveView(value);
-    // The transient export roots the source view across owned slice-bound callbacks.
+    // The transient export roots the source view across owned callbacks.
     const borrow = this.viewValue(value.owner, value.offset, value.stride, value.length, value.readonly, value);
     this.borrowedViews.add(value);
     return borrow;
@@ -832,8 +837,8 @@ export class ValueRuntime {
     return items;
   }
   viewMethod(name) {
-    if (["release", "tobytes", "tolist", "toreadonly", "__enter__", "__exit__"].includes(name)) return true;
-    if (["cast", "hex", "count", "index"].includes(name))
+    if (["release", "tobytes", "tolist", "toreadonly", "hex", "__enter__", "__exit__"].includes(name)) return true;
+    if (["cast", "count", "index"].includes(name))
       this.fail("UnsupportedOperationError", "This buffer-view API requires a later value stage.", "UNSUPPORTED");
     return false;
   }
@@ -994,10 +999,132 @@ export class ValueRuntime {
     return null;
   }
   binaryMethod(value, name) {
-    if (name === "decode" || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
-    if (["hex", "fromhex", "join", "split", "replace", "strip", "find", "count", "index", "startswith", "endswith"].includes(name))
+    if (["decode", "hex", "fromhex", "maketrans", "translate", "join", "startswith", "endswith", "removeprefix", "removesuffix", "strip", "lstrip", "rstrip"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
+    if (["split", "replace", "find", "count", "index"].includes(name))
       this.fail("UnsupportedOperationError", "This binary method requires a later value stage.", "UNSUPPORTED");
     this.fail("AttributeError", "Binary value has no attribute '" + name + "'");
+  }
+  binaryHex(value, separator, group) {
+    const view = this.isView(value);
+    if (view) this.liveView(value);
+    const items = view ? value.owner.items : value.items;
+    const length = view ? value.length : items.length;
+    const width = separator === null ? 0 : Math.abs(group);
+    const separators = width && length ? Math.floor((length - 1) / width) : 0;
+    this.limit(2 * length + separators <= VALUE_LIMITS.text, "String length budget exceeded.");
+    this.charge(length);
+    const digits = "0123456789abcdef", points = [];
+    let offset = view ? Number(value.offset) : 0;
+    const stride = view ? Number(value.stride) : 1;
+    for (let i = 0; i < length; i++, offset += stride) {
+      if (width && i && (group < 0 ? i : length - i) % width === 0) points.push(separator);
+      const byte = items[offset];
+      points.push(digits.charCodeAt(byte >> 4), digits.charCodeAt(byte & 15));
+    }
+    return this.string(points);
+  }
+  contiguousBytes(value) {
+    if (!this.isView(value)) return {items: value.items, start: 0, length: value.items.length};
+    this.liveView(value);
+    if (!this.supportsContiguousExport(value)) this.fail("BufferError", "memoryview: underlying buffer is not C-contiguous");
+    return {items: value.owner.items, start: Number(value.offset), length: value.length};
+  }
+  binaryMakeTranslation(from, to) {
+    if (from.length !== to.length) this.fail("ValueError", "maketrans arguments must have same length");
+    this.charge(256 + from.length);
+    const table = Array.from({length: 256}, (_, index) => index);
+    for (let index = 0; index < from.length; index++) table[from.items[from.start + index]] = to.items[to.start + index];
+    return this.binaryValue(table);
+  }
+  binarySliceResult(value, start, stop, preserveIdentity) {
+    if (start === 0 && stop === value.items.length)
+      return preserveIdentity ? value : this.binaryValue(value.items, value.mutable);
+    return this.binaryValue(value.items.slice(start, stop), value.mutable);
+  }
+  binaryRemoveAffix(value, affix, suffix, preserveIdentity) {
+    const length = value.items.length;
+    const removed = affix.length && this.hasAffix(value.items, affix, 0n, null, suffix) ? affix.length : 0;
+    const start = suffix ? 0 : removed, stop = suffix ? length - removed : length;
+    return this.binarySliceResult(value, start, stop, preserveIdentity);
+  }
+  binaryTrim(value, chars, name, preserveIdentity) {
+    let start = 0, stop = value.items.length;
+    if (chars?.length === 0) return this.binarySliceResult(value, start, stop, preserveIdentity);
+    const selected = chars === null ? null : new Uint8Array(256);
+    if (selected) {
+      this.charge(selected.length + chars.length);
+      for (let index = 0; index < chars.length; index++) selected[chars.items[chars.start + index]] = 1;
+    }
+    const trimmable = byte => {
+      this.charge(1);
+      return selected ? selected[byte] : binaryWhitespace(byte);
+    };
+    if (name !== "rstrip") while (start < stop && trimmable(value.items[start])) start++;
+    if (name !== "lstrip") while (stop > start && trimmable(value.items[stop - 1])) stop--;
+    return this.binarySliceResult(value, start, stop, preserveIdentity);
+  }
+  binaryJoin(separator, parts) {
+    const length = parts.reduce((count, part) => count + part.length, Math.max(0, parts.length - 1) * separator.items.length);
+    this.limit(length <= VALUE_LIMITS.text, "Binary length budget exceeded.");
+    this.charge(parts.length + length);
+    const result = new Array(length);
+    let position = 0;
+    for (let index = 0; index < parts.length; index++) {
+      if (index) for (const byte of separator.items) result[position++] = byte;
+      const {items, start, length: size} = parts[index];
+      for (let offset = 0; offset < size; offset++) result[position++] = items[start + offset];
+    }
+    return this.binaryValue(result, separator.mutable);
+  }
+  binaryTranslate(value, table, deleted, preserveIdentity) {
+    const removed = deleted === null ? null : new Uint8Array(256);
+    if (removed) {
+      this.charge(removed.length + deleted.length);
+      for (let index = 0; index < deleted.length; index++) removed[deleted.items[deleted.start + index]] = 1;
+    }
+    this.charge(value.items.length);
+    const output = [];
+    let unchanged = true;
+    for (const byte of value.items) {
+      if (removed?.[byte]) {
+        unchanged = false;
+        continue;
+      }
+      const next = table === null ? byte : table.items[table.start + byte];
+      if (next !== byte) unchanged = false;
+      output.push(next);
+    }
+    return unchanged && preserveIdentity ? value : this.binaryValue(output, value.mutable);
+  }
+  binaryFromHex(value, mutable) {
+    const text = value instanceof StringValue;
+    const {items, start, length} = text ? {items: value.points, start: 0, length: value.points.length} : this.contiguousBytes(value);
+    const end = start + length;
+    const invalid = index => this.fail("ValueError", "non-hexadecimal number found in fromhex() arg at position " + (index - start));
+    const digit = point => {
+      if (point >= 48 && point <= 57) return point - 48;
+      if (point >= 65 && point <= 70) return point - 55;
+      if (point >= 97 && point <= 102) return point - 87;
+      return -1;
+    };
+    this.charge(length + 1);
+    if (text) {
+      const nonAscii = items.findIndex(point => point > 127);
+      if (nonAscii >= 0) invalid(nonAscii);
+    }
+    const result = [];
+    for (let index = start; index < end;) {
+      const point = items[index];
+      if (binaryWhitespace(point)) { index++; continue; }
+      const high = digit(point);
+      if (high < 0) invalid(index);
+      if (++index === end) this.fail("ValueError", "fromhex() arg must contain an even number of hexadecimal digits");
+      const low = digit(items[index]);
+      if (low < 0) invalid(index);
+      result.push((high << 4) | low);
+      index++;
+    }
+    return this.binaryValue(result, mutable);
   }
   codecName(encoding, errors) {
     if (errors !== undefined) {
@@ -1543,10 +1670,9 @@ export class ValueRuntime {
   }
   setLookupKey(value) { return value instanceof SetValue && !value.frozen ? this.newSet(true, value.storage) : value; }
   setMethod(value, name) {
-    if (["copy", "union", "intersection", "isdisjoint", "issuperset", "issubset"].includes(name) || !value.frozen && ["add", "discard", "remove", "clear", "update", "intersection_update"].includes(name)) return;
-    if (["difference", "symmetric_difference", "difference_update",
-        "symmetric_difference_update", "pop"].includes(name))
-      this.fail("UnsupportedOperationError", "This set method requires a later value stage.", "UNSUPPORTED");
+    if (["copy", "union", "intersection", "difference", "symmetric_difference", "isdisjoint", "issuperset", "issubset"].includes(name) ||
+        !value.frozen && ["add", "discard", "remove", "pop", "clear", "update", "intersection_update",
+          "difference_update", "symmetric_difference_update"].includes(name)) return;
     this.fail("AttributeError", "Set value has no attribute '" + name + "'");
   }
   copySet(value, frozen = value.frozen) {
@@ -1556,6 +1682,16 @@ export class ValueRuntime {
       this.charge(1); this.commitDictionary(result.storage, entry.key, null, this.dictionaryEntryHash(entry), -1);
     }
     return result;
+  }
+  popSet(value) {
+    const storage = value.storage, position = storage.entries.length - 1;
+    if (position < 0) return undefined;
+    const {key} = storage.entries[position];
+    const leave = this.memory?.enter(() => [storage, key]);
+    try {
+      this.commitDictionary(storage, key, null, null, position, true);
+      return key;
+    } finally { leave?.(); }
   }
   clearSet(value) {
     if (!value.storage.entries.length) return null;
