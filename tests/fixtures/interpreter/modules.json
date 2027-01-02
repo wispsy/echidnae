@@ -428,13 +428,22 @@
       "stdout": ""
     },
     {
+      "id": "text-lowercase-in-module",
+      "features": ["module.registry", "str.lower"],
+      "modules": {
+        "app": {
+          "source": "print(\"text\".lower())\n"
+        }
+      }
+    },
+    {
       "id": "reject-nonmodule-attribute",
       "features": [
         "module.authority"
       ],
       "modules": {
         "app": {
-          "source": "print(\"text\".lower())\n"
+          "source": "print(\"text\".__dict__)\n"
         }
       },
       "code": "UNSUPPORTED",
