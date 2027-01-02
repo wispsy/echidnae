@@ -998,7 +998,7 @@ export class ValueRuntime {
     return null;
   }
   binaryMethod(value, name) {
-    if (["decode", "hex", "fromhex", "maketrans", "translate", "join", "startswith", "endswith"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
+    if (["decode", "hex", "fromhex", "maketrans", "translate", "join", "startswith", "endswith", "removeprefix", "removesuffix"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
     if (["split", "replace", "strip", "find", "count", "index"].includes(name))
       this.fail("UnsupportedOperationError", "This binary method requires a later value stage.", "UNSUPPORTED");
     this.fail("AttributeError", "Binary value has no attribute '" + name + "'");
@@ -1034,6 +1034,14 @@ export class ValueRuntime {
     const table = Array.from({length: 256}, (_, index) => index);
     for (let index = 0; index < from.length; index++) table[from.items[from.start + index]] = to.items[to.start + index];
     return this.binaryValue(table);
+  }
+  binaryRemoveAffix(value, affix, suffix, preserveIdentity) {
+    const items = value.items;
+    if (affix.length && this.hasAffix(items, affix, 0n, null, suffix)) {
+      const result = suffix ? items.slice(0, items.length - affix.length) : items.slice(affix.length);
+      return this.binaryValue(result, value.mutable);
+    }
+    return preserveIdentity ? value : this.binaryValue(items.slice(), value.mutable);
   }
   binaryJoin(separator, parts) {
     const length = parts.reduce((count, part) => count + part.length, Math.max(0, parts.length - 1) * separator.items.length);

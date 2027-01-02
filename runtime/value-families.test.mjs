@@ -475,3 +475,15 @@ test('binary affix tests observe converted bounds and short-circuit candidate tu
   assert.equal(result.stdout, "start\nstop\nTrue\nTrue False\na bytes-like object is required, not 'NoneType'\n");
   closed(result);
 });
+
+test('binary affix removal consumes whole matches and preserves no-op bytes identity', async () => {
+  const source = 'data=bytearray(b"abcabc"); view=memoryview(data)\n' +
+    'prefix=memoryview(b"!ab?")[1:-1]\n' +
+    'first=bytearray.removeprefix(data,prefix); second=data.removesuffix(view[-3:])\n' +
+    'fixed=b"abc"; print(first,second,fixed.removesuffix(b"x") is fixed,fixed.removeprefix(b"") is fixed)\n' +
+    'view.release(); data.clear(); print(first,second,len(data))\n';
+  const result = await run(source);
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, "bytearray(b'cabc') bytearray(b'abc') True True\nbytearray(b'cabc') bytearray(b'abc') 0\n");
+  closed(result);
+});
