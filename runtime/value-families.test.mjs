@@ -429,3 +429,14 @@ test('binary maketrans keeps the last duplicate mapping and returns a detached b
   assert.equal(result.stdout, 'bytes 256 121 122 99\nmaketrans arguments must have same length\n');
   closed(result);
 });
+
+test('binary translation deletes original bytes and preserves exact unchanged immutable receivers', async () => {
+  const result = await run('table=bytes.maketrans(b"ab",b"ba"); fixed=b"abc"\n' +
+    'print(fixed.translate(None) is fixed,fixed.translate(table,delete=b"b"))\n' +
+    'owned=bytearray(fixed); view=memoryview(owned); result=owned.translate(table,view[1:2])\n' +
+    'print(result,bytes(view),owned.translate(None) is owned)\n' +
+    'view.release(); owned.clear(); print(result)\n');
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, "True b'bc'\nbytearray(b'bc') b'abc' False\nbytearray(b'bc')\n");
+  closed(result);
+});

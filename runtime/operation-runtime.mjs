@@ -356,6 +356,19 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const from = binaryBufferOperand(args[0]), to = binaryBufferOperand(args[1]);
     return valueTask(values.binaryMakeTranslation(from, to), site, after);
   };
+  const binaryTranslateTask = (original, args, keywords, keywordValues, site, after) => {
+    const count = args.length + keywords.length;
+    if (count > 2) python("TypeError", "translate() takes at most 2 arguments (" + count + " given)");
+    if (!args.length) python("TypeError", "translate() takes at least 1 positional argument (0 given)");
+    if (keywords.length && keywords[0] !== "delete")
+      python("TypeError", "translate() got an unexpected keyword argument '" + keywords[0] + "'");
+    const table = args[0] === null ? null : binaryBufferOperand(args[0]);
+    if (table !== null && table.length !== 256) python("ValueError", "translation table must be 256 characters long");
+    const operand = keywords.length ? keywordValues[0] : args[1];
+    const deleted = operand === undefined ? null : binaryBufferOperand(operand);
+    const preserveIdentity = classes.typeOf(original) === classes.builtin("bytes");
+    return valueTask(values.binaryTranslate(classes.payload(original), table, deleted, preserveIdentity), site, after);
+  };
   const binaryFromHexTask = (owner, receiver, args, keywords, site, after, depth) => {
     const label = owner + ".fromhex() ";
     if (keywords.length) python("TypeError", label + "takes no keyword arguments");
@@ -5372,6 +5385,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (["bytes", "bytearray"].includes(nativeOwner)) {
               task = binaryMakeTranslation(nativeOwner, args, keywords, site, completion); continue;
             }
+          }
+          if (nativeName === "translate" && (["bytes", "bytearray"].includes(nativeOwner) ||
+              callable instanceof ValueMethod && values.isBinary(callable.receiver))) {
+            const original = callable instanceof ValueMethod ? callable.receiver : args[0];
+            const operands = callable instanceof ValueMethod ? args : args.slice(1);
+            task = binaryTranslateTask(original, operands, keywords, keywordValues, site, completion); continue;
           }
           if (nativeName === "fromhex") {
             if (callable instanceof ValueMethod && values.isBinary(callable.receiver)) {

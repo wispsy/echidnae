@@ -994,7 +994,7 @@ export class ValueRuntime {
     return null;
   }
   binaryMethod(value, name) {
-    if (["decode", "hex", "fromhex", "maketrans"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
+    if (["decode", "hex", "fromhex", "maketrans", "translate"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
     if (["join", "split", "replace", "strip", "find", "count", "index", "startswith", "endswith"].includes(name))
       this.fail("UnsupportedOperationError", "This binary method requires a later value stage.", "UNSUPPORTED");
     this.fail("AttributeError", "Binary value has no attribute '" + name + "'");
@@ -1030,6 +1030,26 @@ export class ValueRuntime {
     const table = Array.from({length: 256}, (_, index) => index);
     for (let index = 0; index < from.length; index++) table[from.items[from.start + index]] = to.items[to.start + index];
     return this.binaryValue(table);
+  }
+  binaryTranslate(value, table, deleted, preserveIdentity) {
+    const removed = deleted === null ? null : new Uint8Array(256);
+    if (removed) {
+      this.charge(removed.length + deleted.length);
+      for (let index = 0; index < deleted.length; index++) removed[deleted.items[deleted.start + index]] = 1;
+    }
+    this.charge(value.items.length);
+    const output = [];
+    let unchanged = true;
+    for (const byte of value.items) {
+      if (removed?.[byte]) {
+        unchanged = false;
+        continue;
+      }
+      const next = table === null ? byte : table.items[table.start + byte];
+      if (next !== byte) unchanged = false;
+      output.push(next);
+    }
+    return unchanged && preserveIdentity ? value : this.binaryValue(output, value.mutable);
   }
   binaryFromHex(value, mutable) {
     const text = value instanceof StringValue;
