@@ -1833,7 +1833,8 @@ export class ValueRuntime {
         return [start, stop, step].some(item => item < minimum || item > maximum) || length > maximum ||
           length > 0n && (step > 0n ? stop > maximum - (step - 1n) : stop < minimum + (-1n - step)) ? "longrange_iterator" : "range_iterator";
       }
-      if (value.value instanceof DictValue) return 'dict_' + (value.reverse ? 'reverse' : '') + ['key', 'value', 'item'][value.dictionaryKind ?? 0] + 'iterator';
+      // Plain dictionary iterators drop their storage on exhaustion.
+      if (value.value === null || value.value instanceof DictValue) return "dict_keyiterator";
       return {list: "list_iterator", tuple: "tuple_iterator", dict: "dict_keyiterator",
         set: "set_iterator", frozenset: "set_iterator", bytes: "bytes_iterator", bytearray: "bytearray_iterator", memoryview: "memory_iterator"}[this.typeName(value.value)];
     }
