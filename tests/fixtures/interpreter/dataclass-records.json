@@ -27,7 +27,8 @@
     {
       "id": "four-frozen-records",
       "source": "from dataclasses import dataclass, field\n\n\n@dataclass(frozen=True)\nclass SourceSpan:\n    start: int\n    end: int\n    line: int\n    column: int\n    end_line: int\n    end_column: int\n\n    def __post_init__(self) -> None:\n        if self.start < 0 or self.end < self.start:\n            raise ValueError(\"Invalid source span.\")\n\n\n@dataclass(frozen=True)\nclass Attribute:\n    name: str\n    value: str\n    span: SourceSpan | None = field(default=None, compare=False, repr=False)\n    source: str | None = field(default=None, compare=False, repr=False)\n\n    def __post_init__(self) -> None:\n        if not isinstance(self.name, str) or not isinstance(self.value, str):\n            raise TypeError(\"Attribute name and value must be strings.\")\n\n\n@dataclass(frozen=True)\nclass Header:\n    name: str\n    value: str\n    span: SourceSpan | None = field(default=None, compare=False, repr=False)\n\n\n@dataclass(frozen=True)\nclass Meta:\n    key: str\n    value: str\n    span: SourceSpan | None = field(default=None, compare=False, repr=False)\n\n\nprint(Attribute(\"href\", \"https://example.com\"), Header(\"x\", \"y\"), Meta(\"k\", \"v\"))\n",
-      "stdout": "Attribute(name='href', value='https://example.com') Header(name='x', value='y') Meta(key='k', value='v')\n"
+      "stdout": "Attribute(name='href', value='https://example.com') Header(name='x', value='y') Meta(key='k', value='v')\n",
+      "options": {}
     }
   ]
 }

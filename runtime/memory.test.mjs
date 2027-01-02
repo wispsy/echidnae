@@ -40,3 +40,23 @@ test('read-only live-limit validation checks roots without changing collection o
     roots.pop(); assert.deepEqual(memory.stats(), before);
   } finally { leave(); memory.close(); }
 });
+
+test("integer headroom falls back to exact accounting at the live byte limit", () => {
+  const memory = new MemoryArena({maxBytes: 700}), roots = [];
+  const leave = memory.enter(() => roots);
+  const values = new ValueRuntime({memory});
+  const integer = BigInt("9".repeat(220));
+  try {
+    const before = memory.stats().collections;
+    roots.push(values.int(integer));
+    assert.equal(memory.stats().collections, before);
+    assert.throws(() => values.int(integer), {code: "OOM"});
+    roots.pop();
+    assert.equal(values.int(integer), integer);
+    assert.ok(memory.stats().collections > before);
+  } finally {
+    leave();
+    assert.equal(memory.stats().bytes, 0);
+    memory.close();
+  }
+});

@@ -225,7 +225,12 @@ export class MemoryArena {
     if (!this.#records.has(value) || !this.#reserve(bytes, 0, children))
       this.collect([value], {replacement: {value, bytes, children}});
   }
-  primitive(value) { this.collect([value]); return value; }
+  primitive(value) {
+    // Scalar layouts cannot add graph edges. Reserve their accounted bytes
+    // through the same conservative path as other fresh values.
+    if (typeof value !== "bigint" || !this.#reserve(0, 0, [value])) this.collect([value]);
+    return value;
+  }
 
   pin(roots) {
     this.active();

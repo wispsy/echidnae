@@ -265,12 +265,12 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
   };
   const classNamespace = frame => {
     if (frame.namespaceEnvironment) return frame.namespaceEnvironment.dictionary;
-    const environment = allocate(Environment); state.temporaries.push(environment);
+    const environment = frame.localRoots;
     if (frame.namespaceOrder.has("__firstlineno__") && !frame.locals.get("__firstlineno__")?.bound) {
       const first = allocate(Cell); state.temporaries.push(first); setCell(first, values.int(BigInt(frame.fn.firstLine ?? frame.callsite?.location?.span[0] ?? 1)));
-      frame.locals.set("__firstlineno__", first);
+      addCell(environment, "__firstlineno__", first);
     }
-    environment.cells = frame.locals; environment.order = frame.namespaceOrder;
+    environment.order = frame.namespaceOrder;
     const layout = valueLayout(environment); memory.resize(environment, layout.bytes, layout.children);
     const dictionary = values.environmentDictionary(environment);
     frame.namespaceEnvironment = environment; return dictionary;
@@ -625,13 +625,19 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     if (state.frames.length >= Math.min(maxDepth, memory.limits.maxFrames - 1) || memory.stats().frames >= memory.limits.maxFrames) python("RecursionError", "maximum recursion depth exceeded");
     const fn = executable.pool.code.functions[executable.index];
     const saved = executable instanceof SuspendedFunctionValue ? executable.reflector : null;
+    const localRoots = executable.index === 0 ? callable.globals : allocate(Environment);
+    if (saved) {
+      localRoots.cells = saved.locals;
+      const layout = valueLayout(localRoots);
+      memory.resize(localRoots, layout.bytes, layout.children);
+    }
     const frame = {fn, callable, pool: executable.pool, index: executable.index, closure: executable.closure,
-      locals: saved?.locals ?? (executable.index === 0 ? callable.globals.cells : new Map()), reflector: saved, parent: state.frames.at(-1) ?? null,
+      locals: localRoots.cells, localRoots, reflector: saved, parent: state.frames.at(-1) ?? null,
       inlineFrames: [], inlineVersion: 0, inlineParent: null, currentSite: null, active: true,
       tasks: [], activeException: state.frames.at(-1)?.activeException || inheritedException, callsite,
       completion, namespaceOrder: fn.kind === "class" ? new Set() : null, returnInstruction: state.current?.instruction ?? null};
     frame.leave = frameScope(frame, () => [callable, ...(frame.pool === callable.pool ? [] : [frame.pool]),
-      ...(frame.closure === callable.closure ? [] : frame.closure.values()), ...frame.locals.values(), ...(frame.activeException ? [frame.activeException] : []),
+      ...(frame.closure === callable.closure ? [] : frame.closure.values()), frame.localRoots, ...(frame.activeException ? [frame.activeException] : []),
       ...frame.tasks.flatMap(controlRoots), ...(frame.namespaceEnvironment ? [frame.namespaceEnvironment] : []), ...(frame.generator ? [frame.generator] : []), ...(frame.reflector ? [frame.reflector] : []), ...completionRoots(frame.completion, true)]);
     state.frames.push(frame);
     // Keep the established cell allocation/root order; source local order is
@@ -641,7 +647,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       let cell = frame.locals.get(key);
       if (!cell) {
         cell = allocate(Cell);
-        if (frame.index === 0) addCell(callable.globals, key, cell); else frame.locals.set(key, cell);
+        addCell(localRoots, key, cell);
       }
       if (!saved && bindings.has(key)) setCell(cell, bindings.get(key));
     }

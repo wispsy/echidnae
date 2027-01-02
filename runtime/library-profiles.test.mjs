@@ -291,3 +291,44 @@ for action in (lambda: re.compile("abc"), lambda: re.compile("abc", 1)):
   const result = await run(source, {profile, libraries: await supplied(profile), languageProfile: "classes-source/1"});
   assert.equal(result.stdout, "NotImplementedError True True\n".repeat(2));
 });
+
+
+test("four frozen renderer records fit the default execution budgets", async () => {
+  const corpus = JSON.parse(await text("../tests/fixtures/interpreter/dataclass-records.json"));
+  const fixture = corpus.cases.find(item => item.id === "four-frozen-records");
+  const profile = "spatial-ui-renderer/1";
+  const result = await runLibraryProfileRequest({source: fixture.source, profile, libraries: await supplied(profile),
+    compileOptions: {languageProfile: "classes-source/1"}, quantum: 16});
+  assert.equal(result.ok, true, result.error?.message);
+  assert.equal(result.stdout, fixture.stdout);
+  for (const key of ["bytes", "roots", "frames", "external"]) assert.equal(result.closed[key], 0);
+});
+
+test("forward class hints resolve in each defining namespace across modules", async () => {
+  const unit = (name, source, imports = []) => ({name, package: false, source, imports, notice: "Forward annotation fixture"});
+  const profile = "record-reflection/1";
+  const result = await runLibraryProfileRequest({profile, libraries: await supplied(profile), quantum: 8,
+    compileOptions: {languageProfile: "classes-source/1"}, modules: [
+      unit("app", `from typing import get_type_hints
+from record_unit import Record
+from base_unit import BaseName
+print(get_type_hints(Record) == {'original': BaseName, 'own': Record})
+Record.__module__ = 'base_unit'
+print(get_type_hints(Record)['own'] is Record)
+`, ["typing", "record_unit", "base_unit"]),
+      unit("record_unit", `from __future__ import annotations
+from base_unit import Base
+class Record(Base):
+    own: Record
+`, ["base_unit"]),
+      unit("base_unit", `from __future__ import annotations
+class Base:
+    original: BaseName
+class BaseName:
+    pass
+`),
+    ]});
+  assert.equal(result.ok, true, result.error?.message);
+  assert.equal(result.stdout, "True\nTrue\n");
+  assert.equal(result.closed.objects, 0);
+});

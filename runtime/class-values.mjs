@@ -354,7 +354,7 @@ export class ClassRuntime {
         this.fail("UnsupportedOperationError", "Further metaclass special protocols require a separate stage", "UNSUPPORTED");
     }
   }
-  create(name, qualname, module, bases, namespace, root, {dynamic = false, metaclass = null, firstLine = 1, staticAttributes = [], namespaceEntries = null, protocolNames = null, slotNames = null} = {}) {
+  create(name, qualname, module, bases, namespace, root, {dynamic = false, metaclass = null, firstLine = 1, staticAttributes = [], namespaceEntries = null, protocolNames = null, slotNames = null, annotationGlobals = null} = {}) {
     this.key(name);
     if (!dynamic && !isPythonIdentifier(name)) throw new TypeError("Invalid class name.");
     this.bounded(typeof qualname === "string" && qualname.length <= 256 && typeof module === "string" && module.length <= 192,
@@ -405,6 +405,7 @@ export class ClassRuntime {
       const kind = this.matchKind(base);
       if (kind) { type.abcMatchKind = kind; break; }
     }
+    if (annotationGlobals !== null) type.annotationGlobals = annotationGlobals;
     type.storage = this.storageLayout(name, bases, namespace, slotNames);
     type.mroPending = customMro; type.customMro = customMro;
     type.protocolNames = protocolNames?.length ? [...protocolNames] : null;

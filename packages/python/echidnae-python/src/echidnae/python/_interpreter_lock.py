@@ -1,17 +1,17 @@
 """Known source-console assets, canonical LF bytes; refresh with scripts/lock_interpreter.py."""
 
-ENGINE_FINGERPRINT = '7fe0177abd770a424d487d9a9138871c3a4e3b22ca058164b0e879942fb30212'
+ENGINE_FINGERPRINT = '47a78fd92264909a18f56221380d6c3a329e5574903ca151740b31af558b6780'
 ENGINE_FILES = (
     ('browser-protocol.mjs', 12885, 'a80e231ccb8b28d55a554eb405a16709ed384300cd01ccf5cbb16249946ca819'),
     ('bytecode.mjs', 6836, 'e76fabeea879bc1da8016283f7e74df5974479666b100199c2d3c31a53b8ecf4'),
     ('class-policy.mjs', 6710, '3a35d7534594afe634c83172db6991c3cb9f73cc7c5f02add049257e7360ac39'),
-    ('class-values.mjs', 182351, 'cfa3501ce239e799b1ee8a801c9c49023b22301e3c01d4cbd17fa39eb488e806'),
+    ('class-values.mjs', 182457, 'ca4f040dfd773fb692f586af5e8853313f40647374a144efc7387081d7a403cc'),
     ('dynamic-evaluation.mjs', 6820, '44ad82dae7fa185c524e163440a96db953e800e96baa372249dd5e9d613b9eca'),
     ('dynamic-imports.mjs', 9307, '9996c3f3f7e82cd440cf16244176d37e9456c8dd9bbac2e5ac675cf22497c951'),
     ('dynamic-source.mjs', 7877, '063e09f86e566a21185cf79fc93bcdff955070a97fccd11afc8e42d769a4431f'),
     ('function-bytecode.mjs', 33562, '9a66dbea213f4634c2fe44d7611bc0aac4d8ffe39f61884b311ff87faf2a803b'),
     ('function-objects.mjs', 16534, '56e08d335d9895138388d9f6fc66df6c1285bfd3601394213429bbb8d3f4667b'),
-    ('functions.mjs', 145434, '8e1e75d1b9456bd725869f88268232554453b7ace847ea4f11d62157d6ac1123'),
+    ('functions.mjs', 145503, 'da84fa0b1d8decd4d830acecb6c0462728b0b8b4e34078d1c0664871ccaf1777'),
     ('html-entities.mjs', 53546, 'b4b2657e2eefad08bc83f47a0a556f7ef4a86214cc80d0ba992fe21c2696bab8'),
     ('interpreter-host.mjs', 7318, '4afadfd987000afa6221ee73dcd64e9c00a2d13c4324718248d396302a39296d'),
     ('interpreter-worker.mjs', 9246, 'c3d8f7b923a04f95d486979530413eea9d86c3e7b504bd1e6ec7e1a2249a7b56'),
@@ -21,13 +21,13 @@ ENGINE_FILES = (
     ('licenses/CPYTHON.txt', 13804, 'b0e25a78cffb43f4d92de8b61ccfa1f1f98ecbc22330b54b5251e7b6ba010231'),
     ('licenses/POCKET-PYTHON.txt', 1066, '30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85'),
     ('licenses/UNICODE.txt', 1995, 'e7a93b009565cfce55919a381437ac4db883e9da2126fa28b91d12732bc53d96'),
-    ('memory.mjs', 12773, '43917215c12e37b7872de7e98f758600adaa8f627c9581a1e78385d1d6549904'),
+    ('memory.mjs', 12988, '5692eef35fdcc3e4323737c237825f1bf26ee115afeb02f910701e4806847dad'),
     ('module-context.mjs', 11008, '7d2a6f7c904dfc088e15cd05d4fff5d369bc4d576de928fd8208ab529bf681d5'),
     ('module-registry.mjs', 10868, 'a0f986af9319b2f4713f9cfe0fb1e2f5963220197da7e54dca3d784fc845fab7'),
     ('module-session.mjs', 12883, 'b7b7859d18ecfee53cc79fbb3eb92820eabe0ad67ea97f5d317d5c59bd0619f1'),
     ('native-namespaces.mjs', 231664, '6f4bc6c67683b8e1c2cb64a5494acfa0f520a9fc2044f253e4864db453c45fde'),
     ('numeric.mjs', 20301, '31bd6f8a327fe9fa4140db11902cccecea7845a253573a1f64adbcd916e6d793'),
-    ('operation-runtime.mjs', 578161, '18d838459946f972d2665aeb7fb69fc69527f546d463a3addcd7aece1c25ecc0'),
+    ('operation-runtime.mjs', 578379, 'f51f9c0b54307f902633961cd2565ee19990fdd8da75858f4ad50340d3e7437d'),
     ('operations.mjs', 89622, '0fd93e0cf0fa19f43dd46bc2a60ede63eda42eefa5cf29b55d1df047eaebe500'),
     ('random-state.mjs', 3346, '578fd5e26e6ccced49228c5061c351970caa56105fe970d01050562c068db267'),
     ('renderer-text.mjs', 11156, '8bda9171a0338e6c12051800a318a70b1b372d895d34f884763a57d32cca6430'),
@@ -41,7 +41,7 @@ ENGINE_FILES = (
     ('string-printability.mjs', 13287, '355a086a142e06822eff821dd0ac6a2ca70c4e06f4ec659236dc3cea1ddd639f'),
     ('string-properties.mjs', 46018, 'd4037cbd7b305743054d3043a66765b31b73728bef13c238d5cf7875e744ddb0'),
     ('text-formatting.mjs', 10500, 'cd094e86216fa0f64dfdb97872230a4b084adab6f4f4098863b4acb94f166db6'),
-    ('values.mjs', 207202, 'ddcdc1425c27a204ce43085c004edfa40dac06a6d4dafb14ca1aa7f96053a819'),
+    ('values.mjs', 207301, 'f28634494796f150afd75fe554fcf2e4916aecaac25e1a2bd6ff9f3742a9ed7b'),
     ('vm.mjs', 6080, '796eaac2848ee7aa2d740797eb2afbdb3e577918866a88a9f25e5adbc55e985d'),
 )
 ENGINE_IMPORTS = (

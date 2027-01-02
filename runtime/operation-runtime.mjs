@@ -4663,9 +4663,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             }
             const namespace = new Map(dictionary.entries.map(entry => [values.text(entry.key) ?? entry.key, entry.value]));
             if (!task.slotsDone && (namespace.has("__slots__") || task.protocolNames?.includes("__slots__"))) { task = probe("__slots__", "slots", "probe"); continue; }
+            const annotationGlobals = !task.dynamic && namespace.has("__annotations__") ? state.frames.at(-1).callable.globals : null;
             const type = classes.create(task.name, task.qualname ?? task.name, values.text(task.moduleObject) ?? task.module, task.bases, namespace, classes.builtin("object"),
               {dynamic: task.dynamic, metaclass: task.metaclass ?? null, firstLine: task.firstLine ?? null,
-                staticAttributes: task.staticAttributes ?? null, namespaceEntries: dictionary.entries, protocolNames: task.protocolNames, slotNames: task.slotNames ?? null});
+                staticAttributes: task.staticAttributes ?? null, namespaceEntries: dictionary.entries, protocolNames: task.protocolNames,
+                slotNames: task.slotNames ?? null, annotationGlobals});
             state.temporaries.push(type);
             // Wrap source __new__/__init_subclass__ once, preserving their stored keys.
             for (const entry of dictionary.entries) {
@@ -7015,7 +7017,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             const owner = args[0] instanceof BoundMethodValue ? args[0].callable : args[0];
             const environment = owner instanceof FunctionValue ? owner.globals :
               owner instanceof ModuleValue ? owner.environment :
-              owner instanceof ClassValue ? moduleContext.module(owner.module)?.environment : null;
+              owner instanceof ClassValue ? owner.annotationGlobals ?? classes.ownNamespaceEntry(owner, "__annotate_func__").value?.globals : null;
             task = valueTask(environment ? values.environmentDictionary(environment) : values.dict([]), site, completion);
             continue;
           }
