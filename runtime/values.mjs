@@ -1,14 +1,28 @@
 // Independent Python values. Native Number is used only inside explicit floats.
 import {GeneratorValue, CoroutineValue, CoroutineIteratorValue, AnextAwaitableValue, AsyncGeneratorValue, AsyncGeneratorAwaitableValue, SuspendedFunctionValue, FrameValue, FrameLocalsValue, generatorRoots, Cell, Environment, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, ClassValue, HierarchyTransaction, ListSortStorage, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, IntegerIdentityRecord, TracebackValue} from "./function-objects.mjs";
+import {unicodeCaseIgnorable, unicodeCaseMapping} from "./string-mappings.mjs";
 import {isPrintable} from "./string-printability.mjs";
+import {STRING_PROPERTY_MASKS, unicodeStringFlags} from "./string-properties.mjs";
+import {isIdentifierStart, isIdentifierContinue} from "./source-identifiers.mjs";
 import {SeededRandomState} from "./random-state.mjs";
 import {divideIntegers, powerIntegers, powerReals, modularPower, roundInteger, roundReal, reprReal, reprComplex, fixedRealDigits, scientificRealDigits, generalRealDigits, shortestRealDigits, decimalDigit, parseInteger, parseReal, parseComplex, complexArithmetic, complexPower} from "./numeric.mjs";
 export const VALUE_LIMITS = Object.freeze({digits: 4096, text: 65536, items: 1024, depth: 32});
 export const REAL_FORMAT_PRESENTATIONS = "eEfFgG%";
 const FORMAT_ALIGNMENTS = new Map([[60, "left"], [62, "right"], [94, "center"], [61, "sign"]]);
 const FORMAT_GROUPINGS = new Map([[44, ","], [95, "_"]]);
+export const TEXT_CASE_MAPPING_METHODS = new Set(["upper", "casefold", "lower", "title", "capitalize", "swapcase"]);
+export const TEXT_PREDICATE_METHODS = new Set(["isascii", "isspace", "isprintable", "isidentifier", ...Object.keys(STRING_PROPERTY_MASKS)]);
+const TEXT_CASE_PREDICATES = new Set(["islower", "isupper", "istitle"]);
+const TEXT_CASED_MASK = STRING_PROPERTY_MASKS.islower | STRING_PROPERTY_MASKS.isupper | STRING_PROPERTY_MASKS.istitle;
+const binaryLineBreak = point => point === 10 || point === 13;
+const textLineBreak = point => (point >= 10 && point <= 13) || (point >= 28 && point <= 30) ||
+  point === 0x85 || point === 0x2028 || point === 0x2029;
 const binaryWhitespace = byte => byte === 32 || byte >= 9 && byte <= 13;
-const asciiAlpha = byte => byte >= 65 && byte <= 90 || byte >= 97 && byte <= 122;
+const asciiUpper = byte => byte >= 65 && byte <= 90;
+const asciiLower = byte => byte >= 97 && byte <= 122;
+const asciiAlpha = byte => asciiUpper(byte) || asciiLower(byte);
+const lowerByte = byte => asciiUpper(byte) ? byte + 32 : byte;
+const upperByte = byte => asciiLower(byte) ? byte - 32 : byte;
 const asciiDigit = byte => byte >= 48 && byte <= 57;
 const BINARY_ASCII_PREDICATES = Object.freeze({
   isascii: byte => byte < 128,
@@ -17,7 +31,19 @@ const BINARY_ASCII_PREDICATES = Object.freeze({
   isdigit: asciiDigit,
   isspace: binaryWhitespace,
 });
-export const BINARY_ASCII_METHODS = new Set(Object.keys(BINARY_ASCII_PREDICATES));
+const BINARY_CASE_MAPPERS = Object.freeze({
+  lower: lowerByte,
+  upper: upperByte,
+  capitalize: (byte, index) => index === 0 ? upperByte(byte) : lowerByte(byte),
+  title: (byte, index, items) => asciiAlpha(items[index - 1]) ? lowerByte(byte) : upperByte(byte),
+  swapcase: byte => asciiUpper(byte) ? lowerByte(byte) : upperByte(byte),
+});
+const BINARY_CASE_CHECKS = new Set(["islower", "isupper", "istitle"]);
+export const SEQUENCE_SEARCH_METHODS = new Set(["find", "rfind", "index", "rindex", "count"]);
+export const SEQUENCE_PADDING_METHODS = new Set(["center", "ljust", "rjust", "zfill"]);
+export const BINARY_ASCII_METHODS = new Set([
+  ...Object.keys(BINARY_ASCII_PREDICATES), ...Object.keys(BINARY_CASE_MAPPERS), ...BINARY_CASE_CHECKS,
+]);
 
 function codePointEscape(point) {
   const width = point <= 255 ? 2 : point <= 65535 ? 4 : 8;
@@ -83,7 +109,7 @@ export class StringValue {
     Object.freeze(this);
   }
 }
-export class TextFormatBuffer {
+export class TextOutputBuffer {
   constructor() { this.points = []; this.first = null; }
 }
 class TemplateValue {
@@ -164,7 +190,7 @@ class SliceValue {
 }
 class DictValue {
   constructor(size = 0) {
-    this.entries = []; this.version = 0; this.ownedKeys = false;
+    this.entries = []; this.version = 0; this.layoutVersion = 0; this.ownedKeys = false;
     this.capacity = 8;
     while (Math.floor(this.capacity * 2 / 3) < size) this.capacity *= 2;
     this.slots = 0; this.usable = Math.floor(this.capacity * 2 / 3);
@@ -195,7 +221,6 @@ export class IteratorValue {
     if (value instanceof DictValue || value instanceof SetValue) {
       const storage = value instanceof SetValue ? value.storage : value;
       this.remaining = storage.entries.length;
-      if (storage.namespace) { this.serial = reverse ? storage.namespace.serial - 1 : 0; }
       this.size = storage.entries.length; this.version = storage.version;
     }
   }
@@ -730,6 +755,95 @@ export class ValueRuntime {
       }
     }
   }
+  textMakeTranslation(from, to, deleted) {
+    if (from.points.length !== to.points.length)
+      this.fail("ValueError", "the first two maketrans arguments must have equal length");
+    const entries = new Map();
+    const remember = (point, replacement) => {
+      this.charge(1);
+      this.limit(entries.has(point) || entries.size < VALUE_LIMITS.items, "Container length budget exceeded.");
+      entries.set(point, replacement);
+    };
+    for (let index = 0; index < from.points.length; index++) remember(from.points[index], to.points[index]);
+    for (const point of deleted?.points ?? []) remember(point, null);
+    return this.dict([...entries].map(([point, replacement]) =>
+      [this.int(BigInt(point)), replacement === null ? null : this.int(BigInt(replacement))]));
+  }
+  textCaseMapping(value, name, exact) {
+    const points = value.points;
+    if (exact && points.length === 0) return value;
+    if (name === "lower") {
+      this.charge(points.length);
+      if (points.every(point => point < 128)) return this.string(points.map(lowerByte));
+    }
+    const result = [], charge = amount => this.charge(amount);
+    const contextual = name !== "upper" && name !== "casefold";
+    let previousCased = false, precededByCased = false;
+    for (let index = 0; index < points.length; index++) {
+      const point = points[index];
+      const flags = contextual ? unicodeStringFlags(point, charge) : 0;
+      let mapping = name;
+      if (name === "capitalize") mapping = index === 0 ? "title" : "lower";
+      else if (name === "title") mapping = previousCased ? "lower" : "title";
+      else if (name === "swapcase") {
+        if (flags & STRING_PROPERTY_MASKS.isupper) mapping = "lower";
+        else if (flags & STRING_PROPERTY_MASKS.islower) mapping = "upper";
+        else mapping = null;
+      }
+      const finalSigma = mapping === "lower" && point === 0x3a3 && precededByCased &&
+        !this.followingCased(points, index + 1, charge);
+      const mapped = finalSigma ? [0x3c2] : mapping === null ? null : unicodeCaseMapping(point, mapping, charge);
+      if (mapped) this.appendTextRange(result, mapped);
+      else {
+        this.limit(result.length < VALUE_LIMITS.text, "String length budget exceeded.");
+        this.charge(1);
+        result.push(point);
+      }
+      previousCased = (flags & TEXT_CASED_MASK) !== 0;
+      if (contextual && !unicodeCaseIgnorable(point, charge)) precededByCased = previousCased;
+    }
+    return this.string(result);
+  }
+  followingCased(points, start, charge) {
+    for (let index = start; index < points.length; index++) {
+      const point = points[index];
+      if (!unicodeCaseIgnorable(point, charge))
+        return (unicodeStringFlags(point, charge) & TEXT_CASED_MASK) !== 0;
+    }
+    return false;
+  }
+  textPredicate(value, name) {
+    const points = value.points;
+    const charge = amount => this.charge(amount);
+    if (name === "isprintable") return points.every(point => isPrintable(point, charge));
+    if (points.length === 0) return name === "isascii";
+    if (TEXT_CASE_PREDICATES.has(name)) return this.textCasePredicate(points, name, charge);
+    if (Object.hasOwn(STRING_PROPERTY_MASKS, name)) {
+      const mask = STRING_PROPERTY_MASKS[name];
+      return points.every(point => (unicodeStringFlags(point, charge) & mask) !== 0);
+    }
+    const matches = name === "isascii" ? point => point < 128 :
+      name === "isspace" ? pythonWhitespace :
+      (point, index) => index === 0 ? isIdentifierStart(point) : isIdentifierContinue(point);
+    return points.every((point, index) => {
+      this.charge(1);
+      return matches(point, index);
+    });
+  }
+  textCasePredicate(points, name, charge) {
+    let sawCased = false, previousCased = false;
+    for (const point of points) {
+      const flags = unicodeStringFlags(point, charge);
+      const cased = (flags & TEXT_CASED_MASK) !== 0;
+      if (cased) {
+        const expected = name === "istitle" && previousCased ? STRING_PROPERTY_MASKS.islower : STRING_PROPERTY_MASKS[name];
+        if (!(flags & expected)) return false;
+        sawCased = true;
+      }
+      previousCased = cased;
+    }
+    return sawCased;
+  }
   textHasAffix(receiver, affix, lower, upper, suffix) {
     return this.hasAffix(receiver.points, {items: affix.points, start: 0, length: affix.points.length}, lower, upper, suffix);
   }
@@ -748,13 +862,23 @@ export class ValueRuntime {
     }
     return true;
   }
-  findText(receiver, needle, lower, upper) {
-    const length = BigInt(receiver.points.length);
+  sequenceSearch(items, needle, lower, upper, name, missingMessage) {
+    const length = BigInt(items.length);
     const relative = index => index < -length ? 0n : index < 0n ? index + length : index;
-    const start = relative(lower), end = relative(upper ?? length);
-    if (start > length || start > end) return this.int(-1n);
-    const matches = this.sequenceMatches(receiver.points, needle.points, Number(start), Number(end > length ? length : end));
-    return this.int(BigInt(matches.next().value ?? -1));
+    const start = relative(lower), stop = relative(upper ?? length);
+    const end = stop > length ? length : stop;
+    const reverse = name === "rfind" || name === "rindex";
+    if (name === "count" && needle.length === 0 && start <= end) return this.int(end - start + 1n);
+    const matches = this.sequenceMatches(items, needle, Number(start > length ? length + 1n : start), Number(end), reverse);
+    if (name === "count") {
+      let count = 0n;
+      for (const match of matches) count++;
+      return this.int(count);
+    }
+    const match = matches.next().value;
+    if (match === undefined && (name === "index" || name === "rindex"))
+      this.fail("ValueError", missingMessage);
+    return this.int(BigInt(match ?? -1));
   }
   appendTextRange(result, points, start = 0, end = points.length) {
     this.limit(result.length + end - start <= VALUE_LIMITS.text, "String length budget exceeded.");
@@ -778,39 +902,8 @@ export class ValueRuntime {
     this.appendTextRange(result, points, offset);
     return this.string(result);
   }
-  *textSplitRanges(points, separator, count) {
-    if (separator !== null) {
-      let start = 0;
-      if (count !== 0n) {
-        for (const match of this.sequenceMatches(points, separator.points, 0, points.length)) {
-          yield [start, match];
-          start = match + separator.points.length;
-          if (count > 0n && --count === 0n) break;
-        }
-      }
-      yield [start, points.length];
-      return;
-    }
-    const skip = (cursor, whitespace) => {
-      while (cursor < points.length) {
-        this.charge(1);
-        if (pythonWhitespace(points[cursor]) !== whitespace) break;
-        cursor++;
-      }
-      return cursor;
-    };
-    let cursor = 0;
-    while (cursor < points.length) {
-      const start = skip(cursor, true);
-      if (start === points.length) return;
-      if (count === 0n) {
-        yield [start, points.length];
-        return;
-      }
-      cursor = skip(start, false);
-      yield [start, cursor];
-      if (count > 0n) count--;
-    }
+  textSplitRanges(points, separator, count, reverse) {
+    return this.splitRanges(points, separator?.points ?? null, count, reverse, pythonWhitespace);
   }
   isBinary(value) { return value instanceof BinaryValue; }
   isView(value) { return value instanceof MemoryViewValue; }
@@ -1011,10 +1104,8 @@ export class ValueRuntime {
     return null;
   }
   binaryMethod(value, name) {
-    if (BINARY_ASCII_METHODS.has(name)) return;
-    if (["decode", "hex", "fromhex", "maketrans", "translate", "join", "startswith", "endswith", "removeprefix", "removesuffix", "strip", "lstrip", "rstrip", "partition", "rpartition", "split", "rsplit"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
-    if (["replace", "find", "count", "index"].includes(name))
-      this.fail("UnsupportedOperationError", "This binary method requires a later value stage.", "UNSUPPORTED");
+    if (BINARY_ASCII_METHODS.has(name) || SEQUENCE_PADDING_METHODS.has(name) || SEQUENCE_SEARCH_METHODS.has(name)) return;
+    if (["decode", "hex", "fromhex", "expandtabs", "splitlines", "maketrans", "translate", "join", "startswith", "endswith", "removeprefix", "removesuffix", "strip", "lstrip", "rstrip", "partition", "rpartition", "split", "rsplit", "replace"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
     this.fail("AttributeError", "Binary value has no attribute '" + name + "'");
   }
   binaryHex(value, separator, group) {
@@ -1049,7 +1140,14 @@ export class ValueRuntime {
     for (let index = 0; index < from.length; index++) table[from.items[from.start + index]] = to.items[to.start + index];
     return this.binaryValue(table);
   }
-  binaryAsciiCheck(value, name) {
+  binaryAsciiMethod(value, name, exactBytes) {
+    if (Object.hasOwn(BINARY_CASE_MAPPERS, name)) {
+      if (exactBytes && value.items.length === 0) return value;
+      this.charge(value.items.length);
+      return this.binaryValue(value.items.map(BINARY_CASE_MAPPERS[name]), value.mutable);
+    }
+    if (BINARY_CASE_CHECKS.has(name)) return this.binaryCaseCheck(value.items, name);
+
     if (name !== "isascii" && value.items.length === 0) return false;
     const predicate = BINARY_ASCII_PREDICATES[name];
     for (const byte of value.items) {
@@ -1058,10 +1156,49 @@ export class ValueRuntime {
     }
     return true;
   }
+  binaryCaseCheck(items, name) {
+    let previousCased = false, sawCased = false;
+    for (const byte of items) {
+      this.charge(1);
+      const upper = asciiUpper(byte), lower = asciiLower(byte);
+      const cased = upper || lower;
+      if (cased) {
+        const expectedUpper = name === "isupper" || name === "istitle" && !previousCased;
+        if (upper !== expectedUpper) return false;
+        sawCased = true;
+      }
+      previousCased = cased;
+    }
+    return sawCased;
+  }
   binarySliceResult(value, start, stop, preserveIdentity) {
     if (start === 0 && stop === value.items.length)
       return preserveIdentity ? value : this.binaryValue(value.items, value.mutable);
     return this.binaryValue(value.items.slice(start, stop), value.mutable);
+  }
+  binaryPad(value, name, width, fill, preserveIdentity) {
+    const result = this.padSequence(value.items, name, width, fill, "Binary length budget exceeded.");
+    return preserveIdentity && result === value.items ? value : this.binaryValue(result, value.mutable);
+  }
+  textPad(value, name, width, fill, exact) {
+    const result = this.padSequence(value.points, name, width, fill, "String length budget exceeded.");
+    return exact && result === value.points ? value : this.string(result);
+  }
+  padSequence(items, name, width, fill, limitMessage) {
+    const length = items.length;
+    if (width <= BigInt(length)) return items;
+    this.limit(width <= BigInt(VALUE_LIMITS.text), limitMessage);
+    const size = Number(width), padding = size - length;
+    this.charge(size);
+    const result = new Array(size).fill(fill);
+    let offset = name === "ljust" ? 0 : padding;
+    if (name === "center") offset = Math.floor(padding / 2) + (padding & size & 1);
+    for (let index = 0; index < length; index++) result[offset + index] = items[index];
+    if (name === "zfill" && (items[0] === 43 || items[0] === 45)) {
+      result[0] = items[0];
+      result[offset] = fill;
+    }
+    return result;
   }
   binaryRemoveAffix(value, affix, suffix, preserveIdentity) {
     const length = value.items.length;
@@ -1085,7 +1222,85 @@ export class ValueRuntime {
     if (name !== "lstrip") while (stop > start && trimmable(value.items[stop - 1])) stop--;
     return this.binarySliceResult(value, start, stop, preserveIdentity);
   }
-  *binarySplitRanges(items, separator, maxsplit, reverse) {
+  binaryReplace(value, oldBytes, newBytes, count, preserveIdentity) {
+    const items = value.items;
+    const unchanged = () => this.binarySliceResult(value, 0, items.length, preserveIdentity);
+    if (count === 0n || (!oldBytes.length && !newBytes.length)) return unchanged();
+    const result = [];
+    const append = (source, start, stop) => {
+      const length = stop - start;
+      this.limit(result.length + length <= VALUE_LIMITS.text, "Binary length budget exceeded.");
+      this.charge(length);
+      for (let index = start; index < stop; index++) result.push(source[index]);
+    };
+    let offset = 0, changed = false;
+    for (const match of this.sequenceMatches(items, oldBytes, 0, items.length)) {
+      append(items, offset, match);
+      append(newBytes, 0, newBytes.length);
+      offset = match + oldBytes.length;
+      changed = true;
+      if (count > 0n && --count === 0n) break;
+    }
+    if (!changed) return unchanged();
+    append(items, offset, items.length);
+    return this.binaryValue(result, value.mutable);
+  }
+  binaryExpandTabs(value, tabsize, exactBytes) {
+    if (exactBytes && value.items.length === 0) return value;
+    const result = this.expandTabs(value.items, tabsize, "Binary length budget exceeded.");
+    return this.binaryValue(result, value.mutable);
+  }
+  textExpandTabs(value, tabsize, exact) {
+    const result = this.expandTabs(value.points, tabsize, "String length budget exceeded.");
+    return exact && result === value.points ? value : this.string(result);
+  }
+  expandTabs(items, tabsize, limitMessage) {
+    const result = [];
+    let lineStart = 0, changed = false;
+    for (const point of items) {
+      this.charge(1);
+      if (point === 9) {
+        changed = true;
+        if (tabsize <= 0) continue;
+        const start = result.length, spaces = tabsize - (start - lineStart) % tabsize;
+        this.limit(start + spaces <= VALUE_LIMITS.text, limitMessage);
+        this.charge(spaces);
+        result.length = start + spaces;
+        result.fill(32, start);
+      } else {
+        this.limit(result.length < VALUE_LIMITS.text, limitMessage);
+        result.push(point);
+        if (binaryLineBreak(point)) lineStart = result.length;
+      }
+    }
+    return changed ? result : items;
+  }
+  binaryLineRanges(items, keepends) {
+    return this.lineRanges(items, keepends, binaryLineBreak);
+  }
+  textLineRanges(points, keepends) {
+    return this.lineRanges(points, keepends, textLineBreak);
+  }
+  *lineRanges(items, keepends, isLineBreak) {
+    let start = 0;
+    for (let index = 0; index < items.length; index++) {
+      this.charge(1);
+      const newline = items[index];
+      if (!isLineBreak(newline)) continue;
+      const stop = index;
+      if (newline === 13 && items[index + 1] === 10) {
+        this.charge(1);
+        index++;
+      }
+      yield [start, keepends ? index + 1 : stop];
+      start = index + 1;
+    }
+    if (start < items.length) yield [start, items.length];
+  }
+  binarySplitRanges(items, separator, maxsplit, reverse) {
+    return this.splitRanges(items, separator, maxsplit, reverse, binaryWhitespace);
+  }
+  *splitRanges(items, separator, maxsplit, reverse, isWhitespace) {
     const length = items.length;
     let remaining = maxsplit < 0n ? Infinity : Number(maxsplit);
     if (separator !== null) {
@@ -1106,7 +1321,7 @@ export class ValueRuntime {
     }
     const whitespaceAt = index => {
       this.charge(1);
-      return binaryWhitespace(items[reverse ? length - index - 1 : index]);
+      return isWhitespace(items[reverse ? length - index - 1 : index]);
     };
     for (let cursor = 0; cursor < length;) {
       while (cursor < length && whitespaceAt(cursor)) cursor++;
@@ -1181,12 +1396,14 @@ export class ValueRuntime {
     }
     return this.binaryValue(result, mutable);
   }
-  codecName(encoding, errors) {
-    if (errors !== undefined) {
-      const policy = this.text(errors);
-      if (policy === null) this.fail("TypeError", "errors must be a string");
-      if (policy !== "strict") this.fail("UnsupportedOperationError", "This codec error policy requires a later value stage.", "UNSUPPORTED");
-    }
+  codecErrorPolicy(errors) {
+    const policy = errors === undefined ? "strict" : this.text(errors);
+    if (policy === null) this.fail("TypeError", "errors must be a string");
+    if (!["strict", "ignore", "replace"].includes(policy))
+      this.fail("UnsupportedOperationError", "This codec error policy requires a later value stage.", "UNSUPPORTED");
+    return policy;
+  }
+  codecName(encoding) {
     const name = encoding === undefined ? "utf8" : this.text(encoding);
     if (name === null) this.fail("TypeError", "encoding must be a string");
     this.charge(name.length + 1);
@@ -1199,30 +1416,32 @@ export class ValueRuntime {
     this.fail("LookupError", "unknown encoding: " + name);
   }
   encodeText(value, encoding, errors, mutable = false, original = value, countOnly = false) {
-    const codec = this.codecName(encoding, errors), result = [];
+    const policy = this.codecErrorPolicy(errors);
+    const codec = this.codecName(encoding), result = [];
     let size = 0;
     if (!(value instanceof StringValue)) this.fail("TypeError", "Encoding requires a string");
+    const utf8 = codec === "utf8", limit = codec === "ascii" ? 128 : 256;
+    const rejected = utf8 ? point => point >= 0xd800 && point <= 0xdfff : point => point >= limit;
     for (let index = 0; index < value.points.length; index++) {
-      const point = value.points[index];
+      let point = value.points[index];
       this.charge(1);
-      if (codec !== "utf8" && point >= (codec === "ascii" ? 128 : 256)) {
-        let end = index + 1;
-        while (end < value.points.length && value.points[end] >= (codec === "ascii" ? 128 : 256)) { this.charge(1); end++; }
-        this.fail("UnicodeEncodeError", "Character cannot be encoded by the selected strict codec", "PYTHON", null,
-          {encoding: codec === "ascii" ? "ascii" : "latin-1", object: original, start: index, end,
-            reason: "ordinal not in range(" + (codec === "ascii" ? 128 : 256) + ")"});
-      }
-      if (point >= 0xd800 && point <= 0xdfff) {
-        let end = index + 1;
-        while (end < value.points.length && value.points[end] >= 0xd800 && value.points[end] <= 0xdfff) { this.charge(1); end++; }
-        this.fail("UnicodeEncodeError", "Character cannot be encoded by the selected strict codec", "PYTHON", null,
-          {encoding: "utf-8", object: original, start: index, end, reason: "surrogates not allowed"});
+      if (rejected(point)) {
+        if (policy === "ignore") continue;
+        if (policy === "strict") {
+          let end = index + 1;
+          while (end < value.points.length && rejected(value.points[end])) { this.charge(1); end++; }
+          const encoding = utf8 ? "utf-8" : codec === "ascii" ? "ascii" : "latin-1";
+          const reason = utf8 ? "surrogates not allowed" : "ordinal not in range(" + limit + ")";
+          this.fail("UnicodeEncodeError", "Character cannot be encoded by the selected strict codec", "PYTHON", null,
+            {encoding, object: original, start: index, end, reason});
+        }
+        point = 63;
       }
       if (countOnly) {
-        size += codec !== "utf8" || point < 128 ? 1 : point < 2048 ? 2 : point < 65536 ? 3 : 4;
+        size += !utf8 || point < 128 ? 1 : point < 2048 ? 2 : point < 65536 ? 3 : 4;
         continue;
       }
-      const bytes = codec !== "utf8" || point < 128 ? [point] : point < 2048 ? [192 | point >> 6, 128 | point & 63] :
+      const bytes = !utf8 || point < 128 ? [point] : point < 2048 ? [192 | point >> 6, 128 | point & 63] :
         point < 65536 ? [224 | point >> 12, 128 | point >> 6 & 63, 128 | point & 63] :
         [240 | point >> 18, 128 | point >> 12 & 63, 128 | point >> 6 & 63, 128 | point & 63];
       this.limit(result.length + bytes.length <= VALUE_LIMITS.text, "Binary length budget exceeded."); result.push(...bytes);
@@ -1230,22 +1449,39 @@ export class ValueRuntime {
     return countOnly ? this.int(BigInt(size)) : this.binaryValue(result, mutable);
   }
   decodeBinary(value, encoding, errors) {
-    const codec = this.codecName(encoding, errors), points = [], bytes = value.items;
-    const invalid = (start, end, reason) => this.fail("UnicodeDecodeError", "Invalid input for the selected strict codec", "PYTHON", null,
-      {encoding: codec === "ascii" ? "ascii" : "utf-8", object: this.binaryValue(bytes), start, end, reason});
-    for (let index = 0; index < bytes.length;) {
+    const policy = this.codecErrorPolicy(errors);
+    const codec = this.codecName(encoding), points = [], bytes = value.items;
+    const invalid = (start, end, reason) => {
+      if (policy === "strict")
+        this.fail("UnicodeDecodeError", "Invalid input for the selected strict codec", "PYTHON", null,
+          {encoding: codec === "ascii" ? "ascii" : "utf-8", object: this.binaryValue(bytes), start, end, reason});
+      if (policy === "replace") points.push(0xfffd);
+    };
+    sequence: for (let index = 0; index < bytes.length;) {
       this.charge(1); const start = index, byte = bytes[index++];
       if (codec === "latin1" || byte < 128) { points.push(byte); continue; }
-      if (codec === "ascii") invalid(start, index, "ordinal not in range(128)");
+      if (codec === "ascii") {
+        invalid(start, index, "ordinal not in range(128)");
+        continue;
+      }
       const count = byte >= 194 && byte <= 223 ? 1 : byte >= 224 && byte <= 239 ? 2 : byte >= 240 && byte <= 244 ? 3 : 0;
-      if (!count) invalid(start, index, "invalid start byte");
+      if (!count) {
+        invalid(start, index, "invalid start byte");
+        continue;
+      }
       let point = byte & (count === 1 ? 31 : count === 2 ? 15 : 7);
       for (let offset = 0; offset < count; offset++) {
-        if (index === bytes.length) invalid(start, index, "unexpected end of data");
+        if (index === bytes.length) {
+          invalid(start, index, "unexpected end of data");
+          break sequence;
+        }
         this.charge(1); const next = bytes[index];
         const minimum = offset === 0 && (byte === 224 || byte === 240) ? byte === 224 ? 160 : 144 : 128;
         const maximum = offset === 0 && (byte === 237 || byte === 244) ? byte === 237 ? 159 : 143 : 191;
-        if (next < minimum || next > maximum) invalid(start, index, "invalid continuation byte");
+        if (next < minimum || next > maximum) {
+          invalid(start, index, "invalid continuation byte");
+          continue sequence;
+        }
         index++; point = point * 64 + (next & 63);
       }
       points.push(point);
@@ -1751,7 +1987,7 @@ export class ValueRuntime {
   clearSet(value) {
     if (!value.storage.entries.length) return null;
     this.charge(value.storage.entries.length + 1); this.resize(value.storage, 96, []);
-    value.storage.entries = []; value.storage.version++; return null;
+    value.storage.entries = []; value.storage.version++; value.storage.layoutVersion++; return null;
   }
   replaceSetContents(receiver, result) {
     const destination = receiver.storage, source = result.storage;
@@ -1788,7 +2024,7 @@ export class ValueRuntime {
       if (operation === "bit-or" || this.findSet(left, entry.key) < 0) add(entry);
     if (!inplace || left.frozen) return result;
     this.resize(left.storage, valueLayout(result.storage).bytes, valueLayout(result.storage).children);
-    left.storage.entries = result.storage.entries; left.storage.version++; left.storage.ownedKeys = true; return left;
+    left.storage.entries = result.storage.entries; left.storage.version++; left.storage.layoutVersion++; left.storage.ownedKeys = true; return left;
   }
   comparisonSequence(value) {
     if (value instanceof SliceValue) return [value.start, value.stop, value.step];
@@ -2297,7 +2533,10 @@ export class ValueRuntime {
     return {capacity, slots: dictionary.entries.length, usable: Math.floor(capacity * 2 / 3) - dictionary.entries.length, compact: true};
   }
   commitDictionarySlot(dictionary, plan) {
-    if (plan.compact) dictionary.entries.forEach((entry, position) => { entry.position = position; });
+    if (plan.compact) {
+      dictionary.entries.forEach((entry, position) => { entry.position = position; });
+      dictionary.layoutVersion++;
+    }
     dictionary.capacity = plan.capacity; dictionary.slots = plan.slots + 1; dictionary.usable = plan.usable - 1;
     return plan.slots;
   }
@@ -2343,7 +2582,10 @@ export class ValueRuntime {
   clearDictionary(dictionary) {
     this.charge(dictionary.entries.length + 1);
     this.resize(dictionary, 96 + (dictionary.namespace ? 16 : 0), []);
-    if (dictionary.entries.length) dictionary.version++;
+    if (dictionary.entries.length) {
+      dictionary.version++;
+      dictionary.layoutVersion++;
+    }
     dictionary.entries = [];
     dictionary.capacity = 8;
     dictionary.slots = 0;
@@ -2364,6 +2606,7 @@ export class ValueRuntime {
     destination.usable = source.usable;
     destination.ownedKeys ||= source.ownedKeys;
     destination.version++;
+    destination.layoutVersion++;
     if (namespace) namespace.serial += entries.length;
   }
   popDictionaryItem(dictionary) {
@@ -2742,8 +2985,11 @@ export class ValueRuntime {
   }
   isIterator(value) { this.charge(1); return value instanceof GeneratorValue || value instanceof CoroutineIteratorValue || value instanceof IteratorValue || value instanceof ProtocolIteratorValue; }
   finishDictionaryIterator(iterator, name = "StopIteration", message = "") {
-    if (iterator.dictionaryKind !== undefined) { this.resize(iterator, 96, []); iterator.value = null; delete iterator.owner; }
-    iterator.exhausted = true; this.fail(name, message);
+    this.resize(iterator, iterator.dictionaryKind === undefined ? 64 : 96, []);
+    iterator.value = null;
+    delete iterator.owner;
+    iterator.exhausted = true;
+    this.fail(name, message);
   }
   next(iterator) {
     if (!(iterator instanceof IteratorValue)) this.fail("TypeError", "next requires an iterator.");
@@ -2778,8 +3024,8 @@ export class ValueRuntime {
       if (iterator.invalidated || iterator.size !== storage.entries.length) {
         iterator.invalidated = true; this.fail("RuntimeError", label + " changed size during iteration");
       }
-      if (storage.namespace) {
-        if (iterator.dictionaryKind === undefined) {
+      if (value instanceof DictValue) {
+        if (storage.namespace && iterator.dictionaryKind === undefined) {
           this.resize(iterator, 96, [value]); iterator.dictionaryKind = 0; iterator.reverse = false;
         }
         const index = this.dictionaryPosition(storage, iterator.index, iterator.reverse);
@@ -2787,9 +3033,11 @@ export class ValueRuntime {
         if (!entry) return this.finishDictionaryIterator(iterator);
         if (!iterator.reverse && iterator.remaining === 0) return this.finishDictionaryIterator(iterator, "RuntimeError", "dictionary keys changed during iteration");
         const item = iterator.dictionaryKind === 1 ? entry.value : iterator.dictionaryKind === 2 ? this.tuple([entry.key, entry.value]) : entry.key;
-        iterator.serial = entry.serial + (iterator.reverse ? -1 : 1); iterator.index = entry.position + (iterator.reverse ? -1 : 1); iterator.remaining--; return item;
+        iterator.index = entry.position + (iterator.reverse ? -1 : 1);
+        iterator.remaining--;
+        return item;
       }
-      if (iterator.version !== storage.version) this.fail("UnsupportedOperationError", "Equal-size key mutation during iteration is deferred.", "UNSUPPORTED");
+      if (iterator.version !== storage.version) this.fail("UnsupportedOperationError", "Equal-size set mutation during iteration is deferred.", "UNSUPPORTED");
       const index = this.dictionaryPosition(storage, iterator.index);
       if (index < 0) { iterator.exhausted = true; this.fail("StopIteration", ""); }
       iterator.index = storage.entries[index].position + 1; iterator.remaining--; return storage.entries[index].key;
@@ -3110,7 +3358,7 @@ const vmLayouts = new Map([
   }],
   [TemplateValue.prototype, value => ({bytes: 80, children: [value.strings, value.interpolations]})],
   [InterpolationValue.prototype, value => ({bytes: 96, children: [value.value, value.expression, value.conversion, value.format_spec]})],
-  [TextFormatBuffer.prototype, value => ({bytes: 64 + 4 * value.points.length, children: value.first === null ? [] : [value.first]})],
+  [TextOutputBuffer.prototype, value => ({bytes: 64 + 4 * value.points.length, children: value.first === null ? [] : [value.first]})],
   [ListSortStorage.prototype, value => ({bytes: 96, children: [value.owner, value.working]})],
   [IntegerIdentityRecord.prototype, value => ({bytes: 64 + 2 * (value.integer.toString().length + value.identity.toString().length), children: []})],
   [FloatValue.prototype, value => ({bytes: 64, children: []})],
@@ -3123,7 +3371,7 @@ const vmLayouts = new Map([
   [DictionaryViewValue.prototype, value => ({bytes: value.owner === undefined ? 56 : 64,
     children: value.owner === undefined ? [value.dictionary] : [value.dictionary, value.owner]})],
   [IteratorValue.prototype, value => value.dictionaryKind !== undefined ? {bytes: value.owner === undefined ? 96 : 104,
-    children: value.value === null ? [] : value.owner === undefined ? [value.value] : [value.value, value.owner]} : value.value?.namespace ? {bytes: 80, children: [value.value]} : value.value instanceof RangeValue ? {bytes: 80, children: [value.value, value.index]} : {bytes: 64, children: [value.value]}],
+    children: value.value === null ? [] : value.owner === undefined ? [value.value] : [value.value, value.owner]} : value.value?.namespace ? {bytes: 80, children: [value.value]} : value.value instanceof RangeValue ? {bytes: 80, children: [value.value, value.index]} : {bytes: 64, children: value.value === null ? [] : [value.value]}],
   [AnextAwaitableValue.prototype, value => ({bytes: 48, children: [value.awaitable, value.fallback]})],
   [CoroutineIteratorValue.prototype, value => ({bytes: 40, children: [value.coroutine]})],
   [AsyncGeneratorAwaitableValue.prototype, value => ({

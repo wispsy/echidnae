@@ -11,7 +11,8 @@
     "O71",
     "O72",
     "O73",
-    "O90"
+    "O90",
+    "LA-775"
   ],
   "cases": [
     {
@@ -508,12 +509,10 @@
       "stdout": ""
     },
     {
-      "id": "dictionary-structural-collision-deferred",
-      "stage": "Future",
+      "id": "dictionary-structural-collision-restarts",
+      "stage": "LA-775",
       "source": "def f(): return 7\nd=f.__dict__\nclass Key:\n def __hash__(self): return hash(\"tag\")\n def __eq__(self,other):\n  del f.__dict__[self]\n  return True\nf.__dict__={Key():7}\ngetattr(f,\"tag\",99)\n",
-      "stdout": "",
-      "owner": "#116",
-      "boundary": "Structural mutation during general dictionary-key comparison requires restart semantics."
+      "stdout": ""
     },
     {
       "id": "explicit-name-identity-ordinary",
