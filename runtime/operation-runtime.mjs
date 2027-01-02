@@ -10,7 +10,7 @@ import {dynamicCompiler} from "./dynamic-source.mjs";
 import {isPythonIdentifier} from "./source-identifiers.mjs";
 import {NATIVE_SUBCLASS_BASES, CONTAINER_METHODS, CONTAINER_METHOD_NAMES, BYTEARRAY_LOOKUP_METHODS, ASYNC_FUNCTION_METHODS} from "./class-values.mjs";
 import {ARITHMETIC_SLOTS, ORDERING_SLOTS, CLASS_PROTOCOL_NAMES, NATIVE_PROTOCOL_KEYS, allowsClassSpecial} from "./class-policy.mjs";
-import {VALUE_LIMITS, BINARY_ASCII_METHODS, REAL_FORMAT_PRESENTATIONS, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES, syntaxLocationSuffix} from "./values.mjs";
+import {VALUE_LIMITS, TEXT_CASE_MAPPING_METHODS, TEXT_PREDICATE_METHODS, BINARY_ASCII_METHODS, SEQUENCE_PADDING_METHODS, SEQUENCE_SEARCH_METHODS, REAL_FORMAT_PRESENTATIONS, StringValue, TextOutputBuffer, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES, syntaxLocationSuffix} from "./values.mjs";
 import {RegistryError} from "./module-registry.mjs";
 import {ModuleValue, FrameValue, FrameLocalsValue, Environment, SOURCE_BUILTINS, environmentCell, GeneratorValue, CoroutineValue, CoroutineIteratorValue, AnextAwaitableValue, AsyncGeneratorValue, AsyncGeneratorAwaitableValue, exhaustAsyncGeneratorStep, SuspendedFunctionValue, inlineComprehension, FunctionValue, CallArguments, Cell, CodeValue, SuperValue, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_GROUP_TYPES, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, NamespaceLookupRequest, InstanceValue, BoundMethodValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
 import {completion as continuation, completionRoots, callTask, constructTask, unaryTask, valueTask, itemTask, attributeTask, instanceTask, subclassTask, sliceTask, containsTask, compareTask, dictionaryTask, dictionaryBuildTask, namespaceCreateTask, hierarchyTask, arithmeticTask, numericTask, consumeTask, operationRoots} from "./operations.mjs";
@@ -20,9 +20,10 @@ export class Raised { constructor(value) { this.value = value; } }
 const NATIVE_COMPARISONS = Object.freeze({__eq__: "equal", __ne__: "not-equal",
   ...Object.fromEntries(Object.entries(ORDERING_SLOTS).map(([op, slots]) => [slots[0], op]))});
 const MATCH_SELF_TYPES = new Set(["bool", "bytearray", "bytes", "dict", "float", "frozenset", "int", "list", "set", "str", "tuple"]);
-const EXACT_INDEX_COMPLETIONS = new Set(["coroutine-origin-depth", "traceback-constructor", "random-index", "bytearray-index", "bytearray-insert-index", "bytearray-delete-index", "bytearray-repeat-count", "binary-hex-group", "binary-split-count"]);
+const EXACT_INDEX_COMPLETIONS = new Set(["coroutine-origin-depth", "traceback-constructor", "random-index", "bytearray-index", "bytearray-insert-index", "bytearray-delete-index", "bytearray-repeat-count", "binary-hex-group",
+  "binary-split-count", "text-split-count", "expand-tabs", "padding-width", "binary-search-byte", "binary-replace-count"]);
 const SLICE_INDEX_ERROR = "slice indices must be integers or None or have an __index__ method";
-const exactIndexError = completion => completion?.kind === "affix-bound" ||
+const exactIndexError = completion => completion?.kind === "slice-method-bound" ||
   EXACT_INDEX_COMPLETIONS.has(completion?.kind) || completion?.kind === "consume-byte" &&
   ["bytearray-extend", "bytearray-slice-source"].includes(completion.after?.kind);
 const NATIVE_ARITIES = Object.freeze({
@@ -354,6 +355,24 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     }
     return values.contiguousBytes(source);
   };
+  const binaryAsciiMethod = (owner, name, original, count, keywords, site, after) => {
+    const label = owner + "." + name + "() ";
+    if (keywords.length) python("TypeError", label + "takes no keyword arguments");
+    if (count) python("TypeError", label + "takes no arguments (" + count + " given)");
+    const exactBytes = classes.typeOf(original) === classes.builtin("bytes");
+    return valueTask(values.binaryAsciiMethod(classes.payload(original), name, exactBytes), site, after);
+  };
+  const paddingTask = (owner, name, receiver, args, keywords, site, after, depth) => {
+    const label = owner + "." + name + "() ";
+    if (keywords.length) python("TypeError", label + "takes no keyword arguments");
+    if (name === "zfill") {
+      if (args.length !== 1) python("TypeError", label + "takes exactly one argument (" + args.length + " given)");
+    } else {
+      if (!args.length) python("TypeError", name + " expected at least 1 argument, got 0");
+      if (args.length > 2) python("TypeError", name + " expected at most 2 arguments, got " + args.length);
+    }
+    return cIndexTask(args[0], site, continuation("padding-width", {receiver, name, fill: args[1], after}), depth);
+  };
   const binaryPartition = (name, original, args, keywords, site, after) => {
     const receiver = classes.payload(original), label = values.typeName(receiver) + "." + name + "() ";
     if (keywords.length) python("TypeError", label + "takes no keyword arguments");
@@ -393,14 +412,73 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       python("TypeError", name + " first arg must be bytes or a tuple of bytes, not " + classes.typeOf(key).name);
     return valueTask(values.hasAffix(source.items, binaryBufferOperand(key), start, stop, suffix), site, after);
   };
-  const binaryAffixTask = (name, receiver, args, keywords, site, after, depth) => {
-    if (keywords.length) python("TypeError", values.typeName(classes.payload(receiver)) + "." + name + "() takes no keyword arguments");
+  const binarySequence = operand => {
+    const {items, start, length} = binaryBufferOperand(operand);
+    if (start === 0 && length === items.length) return items;
+    charge(length);
+    return items.slice(start, start + length);
+  };
+  const finishBinaryReplace = (receiver, sources, count, site, after) => {
+    const limit = textCount(count);
+    const [oldBytes, newBytes] = sources.map(binarySequence);
+    const exactBytes = classes.typeOf(receiver) === classes.builtin("bytes");
+    return valueTask(values.binaryReplace(classes.payload(receiver), oldBytes, newBytes, limit, exactBytes), site, after);
+  };
+  const binaryReplaceTask = (owner, receiver, args, keywords, site, after, depth) => {
+    if (keywords.length) python("TypeError", owner + ".replace() takes no keyword arguments");
+    if (args.length < 2) python("TypeError", "replace expected at least 2 arguments, got " + args.length);
+    if (args.length > 3) python("TypeError", "replace expected at most 3 arguments, got " + args.length);
+    const [oldBytes, newBytes, count] = args, sources = [oldBytes, newBytes];
+    // Validate both buffer arguments before invoking the count's index slot.
+    for (const operand of sources) binaryBufferOperand(operand);
+    if (count === undefined) return finishBinaryReplace(receiver, sources, -1n, site, after);
+    const borrows = [];
+    try {
+      for (let index = 0; index < sources.length; index++) {
+        const source = classes.payload(sources[index]);
+        if (!values.isView(source) && !source.mutable) continue;
+        const borrow = values.borrowView(source);
+        state.temporaries.push(borrow);
+        borrows.push(borrow);
+        sources[index] = borrow;
+      }
+      return cIndexTask(count, site, continuation("binary-replace-count", {receiver, sources, borrows, after}), depth);
+    } catch (error) {
+      for (const borrow of borrows) values.releaseView(borrow);
+      throw error;
+    }
+  };
+  const binarySearch = (receiver, key, start, stop, name, site, after, depth) => {
+    const original = classes.payload(receiver), needle = classes.payload(key);
+    if (values.isBinary(needle) || values.isView(needle))
+      return valueTask(values.sequenceSearch(original.items, binarySequence(key), start, stop, name, "subsection not found"), site, after);
+    const direct = typeof needle === "bigint" || typeof needle === "boolean";
+    if (!direct && !(userProtocol(key) && classes.hasSlot(classes.checkingType(key), "__index__")))
+      python("TypeError", "argument should be integer or bytes-like object, not '" + classes.typeOf(key).name + "'");
+    return cIndexTask(key, site, continuation("binary-search-byte", {receiver, name, start, stop, after}), depth);
+  };
+  const sliceMethod = (receiver, key, start, stop, name, site, after, depth) => {
+    const payload = classes.payload(receiver), binary = values.isBinary(payload);
+    if (SEQUENCE_SEARCH_METHODS.has(name)) {
+      if (binary) return binarySearch(receiver, key, start, stop, name, site, after, depth);
+      const needle = classes.payload(key);
+      const result = values.sequenceSearch(payload.points, needle.points, start, stop, name, "substring not found");
+      return valueTask(result, site, after);
+    }
+    const affix = binary ? binaryAffix : textAffix;
+    return affix(receiver, key, start, stop, name, site, after);
+  };
+  const sliceMethodTask = (name, receiver, args, keywords, site, after, depth) => {
+    const payload = classes.payload(receiver);
+    if (keywords.length) python("TypeError", values.typeName(payload) + "." + name + "() takes no keyword arguments");
     if (!args.length) python("TypeError", name + " expected at least 1 argument, got 0");
     if (args.length > 3) python("TypeError", name + " expected at most 3 arguments, got " + args.length);
     const [key, start, stop = null] = args;
-    if (start == null && stop === null) return binaryAffix(receiver, key, 0n, null, name, site, after);
+    if (values.isString(payload) && SEQUENCE_SEARCH_METHODS.has(name) && !values.isString(classes.payload(key)))
+      python("TypeError", name + "() argument 1 must be str, not " + (key === null ? "None" : classes.typeOf(key).name));
+    if (start == null && stop === null) return sliceMethod(receiver, key, 0n, null, name, site, after, depth);
     return cIndexTask(start ?? 0n, site,
-      continuation("affix-bound", {receiver, key, stop, start: null, name, depth, after}), depth);
+      continuation("slice-method-bound", {receiver, key, stop, start: null, name, depth, after}), depth);
   };
   const binaryMakeTranslation = (owner, args, keywords, site, after) => {
     if (keywords.length) python("TypeError", owner + ".maketrans() takes no keyword arguments");
@@ -434,9 +512,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     state.temporaries.push(decoded);
     return callTask(receiver, [decoded], [], [], site, after, depth);
   };
-  const bindBinaryOptions = (method, labels, args, keywords, keywordValues) => {
+  const bindClinicOptions = (method, labels, args, keywords, keywordValues) => {
     const label = method + "()", count = args.length + keywords.length;
-    if (count > labels.length) python("TypeError", label + " takes at most " + labels.length + " arguments (" + count + " given)");
+    if (count > labels.length) {
+      const argumentsLabel = labels.length === 1 ? " argument (" : " arguments (";
+      python("TypeError", label + " takes at most " + labels.length + argumentsLabel + count + " given)");
+    }
     const operands = [...args];
     for (let index = 0; index < keywords.length; index++) {
       const name = keywords[index], position = labels.indexOf(name);
@@ -455,18 +536,22 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       separator = source.items.slice(source.start, source.start + source.length);
     }
     const preserveIdentity = classes.typeOf(original) === classes.builtin("bytes") && (source !== null || count !== 0n);
+    const ranges = values.binarySplitRanges(receiver.items, separator, count, reverse);
+    return valueTask(binaryParts(receiver, ranges, preserveIdentity, reverse), site, after);
+  };
+  const binaryParts = (receiver, ranges, preserveIdentity, reverse = false) => {
     const parts = [];
-    for (const [start, stop] of values.binarySplitRanges(receiver.items, separator, count, reverse)) {
+    for (const [start, stop] of ranges) {
       if (parts.length >= VALUE_LIMITS.items) hard("BUDGET", "ExecutionLimitError", "Container length budget exceeded.");
       const part = values.binarySliceResult(receiver, start, stop, preserveIdentity);
       state.temporaries.push(part);
       parts.push(part);
     }
     if (reverse) parts.reverse();
-    return valueTask(values.list(parts), site, after);
+    return values.list(parts);
   };
   const binaryHexTask = (receiver, args, keywords, keywordValues, site, after, depth) => {
-    const [separator, group] = bindBinaryOptions("hex", ["sep", "bytes_per_sep"], args, keywords, keywordValues);
+    const [separator, group] = bindClinicOptions("hex", ["sep", "bytes_per_sep"], args, keywords, keywordValues);
     if (group === undefined) return binaryHexStart(receiver, separator, 1, site, after, depth);
     return cIndexTask(group, site, continuation("binary-hex-group", {receiver, separator, depth, after}), depth);
   };
@@ -1169,6 +1254,148 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const raw = classes.payload(operand);
     if (typeof raw === "bigint") return valueTask(raw, site, after);
     return unaryTask("index", operand, site, after, depth);
+  };
+  const textParts = (text, ranges, preserve, reverse = false) => {
+    const parts = [];
+    for (const [start, end] of ranges) {
+      if (parts.length >= VALUE_LIMITS.items) hard("BUDGET", "ExecutionLimitError", "Container length budget exceeded.");
+      const part = preserve && start === 0 && end === text.points.length ? text : values.string(text.points.slice(start, end));
+      parts.push(part);
+      state.temporaries.push(part);
+    }
+    if (reverse) parts.reverse();
+    return values.list(parts);
+  };
+  const textTranslationReplacement = item => {
+    const replacement = classes.payload(item);
+    if (replacement === null) return null;
+    if (values.isString(replacement)) return replacement.points;
+    if (typeof replacement === "bigint" || typeof replacement === "boolean") {
+      if (replacement < 0n || replacement > 0x10ffffn)
+        python("ValueError", "character mapping must be in range(0x110000)");
+      return [Number(replacement)];
+    }
+    python("TypeError", "character mapping must return integer, None or str");
+  };
+  const textTranslationNext = (record, site, position = record.position) => {
+    const {text, table, output, cache, depth, after} = record;
+    while (position < text.points.length) {
+      charge(1);
+      const point = text.points[position], cached = cache?.[point];
+      if (cached === undefined) {
+        const key = values.int(BigInt(point));
+        return itemTask(table, key, site, continuation("mapping-lookup-default", {
+          fallback: key, after: continuation("text-translate-item", {...record, position}),
+        }), depth);
+      }
+      if (cached !== null) appendTranslation(output, [cached]);
+      position++;
+    }
+    return valueTask(values.string(output.points), site, after);
+  };
+  const appendTranslation = (output, replacement) => {
+    const size = output.points.length + replacement.length;
+    values.limit(size <= VALUE_LIMITS.text, "String length budget exceeded.");
+    values.resize(output, 64 + 4 * size, []);
+    values.appendTextRange(output.points, replacement);
+  };
+  const textTranslationItem = (item, record, site) => {
+    const replacement = textTranslationReplacement(item);
+    const {position, cache, deleting, text, output} = record;
+    if (cache) {
+      // The ASCII prefix caches single ASCII results and deletions. A wider
+      // result switches to the general path and looks up this character again.
+      if (replacement !== null && (replacement.length !== 1 || replacement[0] >= 128))
+        return textTranslationNext({...record, cache: null}, site);
+      cache[text.points[position]] = replacement === null ? null : replacement[0];
+    } else if (deleting && replacement !== null) {
+      // The first character after a deletion run is looked up again.
+      return textTranslationNext({...record, deleting: false}, site);
+    }
+    if (replacement !== null) appendTranslation(output, replacement);
+    return textTranslationNext({...record, deleting: !cache && replacement === null}, site, position + 1);
+  };
+  const textTranslate = (original, args, keywords, site, after, depth) => {
+    if (keywords.length) python("TypeError", "str.translate() takes no keyword arguments");
+    if (args.length !== 1) python("TypeError", "str.translate() takes exactly one argument (" + args.length + " given)");
+    const text = classes.payload(original), points = text.points, table = args[0];
+    if (!points.length) return valueTask(original === text ? text : values.string([]), site, after);
+    const dictionary = values.isDict(table);
+    if (dictionary && !table.ownedKeys || values.isList(table) || values.isTuple(table)) {
+      const result = [];
+      for (const point of points) {
+        charge(1);
+        const item = dictionary ? table.entries[values.find(table, BigInt(point))]?.value : table.items[point];
+        const replacement = item === undefined ? [point] : textTranslationReplacement(item);
+        if (replacement !== null) values.appendTextRange(result, replacement);
+      }
+      return valueTask(values.string(result), site, after);
+    }
+    charge(points.length);
+    const cache = points.every(point => point < 128) ? Array(128) : null;
+    const output = values.make(64, [], () => new TextOutputBuffer());
+    state.temporaries.push(text, table, output);
+    return textTranslationNext({text, table, output, cache, deleting: false, position: 0, depth, after}, site);
+  };
+  const textTranslationDictionaryNext = (record, site) => {
+    const {source, result, position, depth, after} = record;
+    const index = values.dictionaryPosition(source, position);
+    if (index < 0) return valueTask(result, site, after);
+    charge(1);
+    const entry = source.entries[index], key = classes.payload(entry.key);
+    let translated = entry.key;
+    if (values.isString(key)) {
+      if (key.points.length !== 1) python("ValueError", "string keys in translatetable must be of length 1");
+      translated = values.int(BigInt(key.points[0]));
+    } else if (typeof key !== "bigint" && typeof key !== "boolean") {
+      python("TypeError", "keys in translate table mustbe strings or integers");
+    }
+    return dictionaryTask(result, translated, site, continuation("text-maketrans-next", {
+      source, result, position: entry.position + 1, depth, after,
+    }), depth, "set", entry.value);
+  };
+  const textMakeTranslation = (args, keywords, site, after, depth) => {
+    if (keywords.length) python("TypeError", "str.maketrans() takes no keyword arguments");
+    if (!args.length) python("TypeError", "maketrans expected at least 1 argument, got 0");
+    if (args.length > 3) python("TypeError", "maketrans expected at most 3 arguments, got " + args.length);
+    if (args.length === 1) {
+      const source = args[0];
+      if (!values.isDict(source)) python("TypeError", "if you give only one argument to maketrans it must be a dict");
+      const result = values.dict([]);
+      state.temporaries.push(result);
+      return textTranslationDictionaryNext({source, result, position: 0, after, depth}, site);
+    }
+    const [from, to, deleted] = args.map(arg => classes.payload(arg));
+    if (!values.isString(to))
+      python("TypeError", "maketrans() argument 2 must be str, not " + (args[1] === null ? "None" : classes.typeOf(args[1]).name));
+    if (deleted !== undefined && !values.isString(deleted))
+      python("TypeError", "maketrans() argument 3 must be str, not " + (args[2] === null ? "None" : classes.typeOf(args[2]).name));
+    if (!values.isString(from)) python("TypeError", "first maketrans argument must be a string if there is a second argument");
+    return valueTask(values.textMakeTranslation(from, to, deleted), site, after);
+  };
+  const textPartition = (name, original, args, keywords, site, after) => {
+    const label = "str." + name + "() ";
+    if (keywords.length) python("TypeError", label + "takes no keyword arguments");
+    if (args.length !== 1) python("TypeError", label + "takes exactly one argument (" + args.length + " given)");
+    const separator = classes.payload(args[0]);
+    if (!values.isString(separator)) python("TypeError", "must be str, not " + classes.typeOf(args[0]).name);
+    const needle = separator.points;
+    if (!needle.length) python("ValueError", "empty separator");
+    const text = classes.payload(original), points = text.points, reverse = name === "rpartition";
+    const match = values.sequenceMatches(points, needle, 0, points.length, reverse).next().value;
+    let empty = points.length === 0 && original === text ? original : null;
+    const piece = (start, stop) => {
+      if (start === stop && empty !== null) return empty;
+      const part = values.string(points.slice(start, stop));
+      state.temporaries.push(part);
+      if (start === stop) empty = part;
+      return part;
+    };
+    if (match === undefined) {
+      const missing = piece(0, 0);
+      return valueTask(values.tuple(reverse ? [missing, missing, original] : [original, missing, missing]), site, after);
+    }
+    return valueTask(values.tuple([piece(0, match), args[0], piece(match + needle.length, points.length)]), site, after);
   };
   const textAffix = (receiver, key, start, stop, name, site, after) => {
     const suffix = name === "endswith", text = classes.payload(receiver), operand = classes.payload(key);
@@ -2077,11 +2304,16 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const binding = bindingRecovery(value, completion, site);
     if (binding) return binding;
     for (let current = completion; current; current = current.after) {
+      if (current.kind === "binary-replace-count") {
+        for (const borrow of current.borrows) values.releaseView(borrow);
+      }
       if (current.kind === "binary-hex-separator") {
         if (current.borrow) values.releaseView(current.borrow);
         if (isException(value, "TypeError") && ["Instance has no length type slot", "Value has no len() in this stage."].includes(value.message))
           return unaryTask("binary-hex-len-error", current.separator, site, current.after);
       }
+      if (current.kind === "mapping-lookup-default" && isException(value, "LookupError"))
+        return valueTask(current.fallback, site, current.after);
       if (current.kind === "generic-instance-metadata" && isException(value, "Exception"))
         return valueTask(current.receiver, site, current.after);
       if (current.kind === "sort-inplace") sorting.restore(current);
@@ -2852,40 +3084,33 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       const [start, stop] = bounds.map(bound => bound < 0n ? bound + length < 0n ? 0n : bound + length : bound);
       return sequenceScan({receiver, key, name: "index", position: Number(start), stop, count: 0, candidate: null, depth, after}, site);
     }
-    if (completion?.kind === "text-find-bound") {
-      const {receiver, key, start, stop, depth, after} = completion;
-      if (start === null && stop !== null)
-        return textIndex(stop, site, continuation("text-find-bound", {...completion, start: value}), depth);
-      const index = values.findText(classes.payload(receiver), key, start ?? value, start === null ? null : value);
-      return valueTask(index, site, after);
-    }
-    if (completion?.kind === "affix-bound") {
+    if (completion?.kind === "slice-method-bound") {
       const {receiver, key, start, stop, name, depth, after} = completion;
       if (start === null && stop !== null)
-        return textIndex(stop, site, continuation("affix-bound", {...completion, start: value}), depth);
-      const matchAffix = values.isBinary(classes.payload(receiver)) ? binaryAffix : textAffix;
-      return matchAffix(receiver, key, start ?? value, start === null ? null : value, name, site, after);
+        return cIndexTask(stop, site, continuation("slice-method-bound", {...completion, start: value}), depth);
+      return sliceMethod(receiver, key, start ?? value, start === null ? null : value, name, site, after, depth);
     }
+    if (completion?.kind === "mapping-lookup-default") return valueTask(value, site, completion.after);
+    if (completion?.kind === "text-translate-item") return textTranslationItem(value, completion, site);
+    if (completion?.kind === "text-maketrans-next") return textTranslationDictionaryNext(completion, site);
     if (completion?.kind === "text-replace-count") {
       const {receiver, oldText, newText, after} = completion, text = classes.payload(receiver);
       const result = values.replaceText(text, classes.payload(oldText), classes.payload(newText),
         textCount(value), receiver === text, oldText === newText);
       return valueTask(result, site, after);
     }
-    if (completion?.kind === "text-split-count") {
+    if (completion?.kind === "text-split-lines") {
       const {receiver, after} = completion, text = classes.payload(receiver);
+      return valueTask(textParts(text, values.textLineRanges(text.points, value), text === receiver), site, after);
+    }
+    if (completion?.kind === "text-split-count") {
+      const {receiver, reverse, after} = completion, text = classes.payload(receiver);
       const count = textCount(value), separator = classes.payload(completion.separator);
-      if (separator !== null && !values.isString(separator)) python("TypeError", "split separator must be str or None");
-      if (separator?.points.length === 0) python("ValueError", "empty separator");
+      if (separator !== null && !values.isString(separator))
+        python("TypeError", "must be str or None, not " + classes.typeOf(completion.separator).name);
       const preserve = text === receiver && (separator !== null || count !== 0n);
-      const parts = [];
-      for (const [start, end] of values.textSplitRanges(text.points, separator, count)) {
-        if (parts.length >= VALUE_LIMITS.items) hard("BUDGET", "ExecutionLimitError", "Container length budget exceeded.");
-        const part = preserve && start === 0 && end === text.points.length ? text : values.string(text.points.slice(start, end));
-        parts.push(part);
-        state.temporaries.push(part);
-      }
-      return valueTask(values.list(parts), site, after);
+      const ranges = values.textSplitRanges(text.points, separator, count, reverse);
+      return valueTask(textParts(text, ranges, preserve, reverse), site, after);
     }
     if (completion?.kind === "join-invalid") python("TypeError", "can only join an iterable");
     if (completion?.kind === "join-iter") {
@@ -3294,6 +3519,54 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       values.appendByte(completion.result, value);
       return consumeNext(completion.name, completion.receiver, completion.result, site, completion.after, completion.depth);
     }
+    if (completion?.kind === "binary-replace-count") {
+      const {receiver, sources, borrows, after} = completion;
+      try { return finishBinaryReplace(receiver, sources, value, site, after); }
+      finally { for (const borrow of borrows) values.releaseView(borrow); }
+    }
+    if (completion?.kind === "binary-search-byte") {
+      if (value < 0n || value > 255n) python("ValueError", "byte must be in range(0, 256)");
+      const {receiver, name, start, stop, after} = completion;
+      return valueTask(values.sequenceSearch(classes.payload(receiver).items, [Number(value)], start, stop, name, "subsection not found"), site, after);
+    }
+    if (completion?.kind === "expand-tabs" || completion?.kind === "binary-split-lines") {
+      const {receiver, kind, after} = completion;
+      const payload = classes.payload(receiver), exactBytes = classes.typeOf(receiver) === classes.builtin("bytes");
+      if (kind === "expand-tabs") {
+        const tabsize = cIntValue(value);
+        const result = values.isString(payload) ? values.textExpandTabs(payload, tabsize, payload === receiver) :
+          values.binaryExpandTabs(payload, tabsize, exactBytes);
+        return valueTask(result, site, after);
+      }
+      const ranges = values.binaryLineRanges(payload.items, value);
+      return valueTask(binaryParts(payload, ranges, exactBytes), site, after);
+    }
+    if (completion?.kind === "padding-width") {
+      const {receiver, name, fill, after} = completion;
+      const width = textCount(value), payload = classes.payload(receiver);
+      const text = values.isString(payload);
+      let point = name === "zfill" ? 48 : 32;
+      if (fill !== undefined) {
+        const item = classes.payload(fill);
+        if (text) {
+          if (!values.isString(item))
+            python("TypeError", "The fill character must be a unicode character, not " + classes.typeOf(fill).name);
+          if (item.points.length !== 1) python("TypeError", "The fill character must be exactly one character long");
+          point = item.points[0];
+        } else {
+          const expected = name + "() argument 2 must be a byte string of length 1";
+          if (!values.isBinary(item))
+            python("TypeError", expected + ", not " + (fill === null ? "None" : classes.typeOf(fill).name));
+          if (item.items.length !== 1)
+            python("TypeError", name + "(): argument 2 must be a byte string of length 1, not a " +
+              values.typeName(item) + " object of length " + item.items.length);
+          point = item.items[0];
+        }
+      }
+      const exact = payload === receiver && (text || !payload.mutable);
+      const result = text ? values.textPad(payload, name, width, point, exact) : values.binaryPad(payload, name, width, point, exact);
+      return valueTask(result, site, after);
+    }
     if (completion?.kind === "binary-split-count")
       return binarySplit(completion.receiver, completion.separator, value, completion.reverse, site, completion.after);
     if (completion?.kind === "binary-hex-group")
@@ -3383,7 +3656,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       const converted = args.map((argument,index)=>index === position ? value : argument);
       return numericTask(name,converted,site,after,depth,["complex", "range"].includes(name) ? position+1 : 0);
     }
-    if (completion?.kind === "hash-result") return valueTask(values.hashResult(value), site, completion.after);
+    if (completion?.kind === "hash-result") return valueTask(values.hashResult(classes.payload(value)), site, completion.after);
     if (completion?.kind === "native-mutation-hash")
       return nativeMutationNext({...completion, hash: value, types: classes.mro(completion.types[0])}, site);
     if (completion?.kind === "native-mutation-lookup") {
@@ -3399,14 +3672,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (completion?.kind === "dict-truth") {
       if (completion.operation === "native-probe" && !value)
         hard("UNSUPPORTED", "UnsupportedOperationError", "Rejected native attribute key comparisons require the #124 sparse-probe contract.");
-      if (completion.receiver.namespace && (completion.receiver.version !== completion.version ||
-          completion.receiver.entries[completion.position]?.key !== completion.candidate))
-        return dictionaryTask(completion.receiver, completion.key, site, completion.after, completion.depth,
-          completion.operation, completion.item, completion.hash);
-      checkDictionaryCandidate(completion);
-      return value ? finishDictionary(completion, site, completion.position) :
-        dictionaryTask(completion.receiver, completion.key, site, completion.after, completion.depth,
-          completion.operation, completion.item, completion.hash, completion.position + 1);
+      const {receiver, key, after, depth, operation, item, hash} = completion;
+      const position = dictionaryCandidatePosition(completion);
+      if (position < 0) return dictionaryTask(receiver, key, site, after, depth, operation, item, hash);
+      return value ? finishDictionary(completion, site, position) :
+        dictionaryTask(receiver, key, site, after, depth, operation, item, hash, position + 1);
     }
     if (completion?.kind === "dict-build") return dictionaryBuildTask(completion.receiver, completion.parts, site,
       completion.after, completion.depth, completion.position + 2);
@@ -4128,9 +4398,15 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (position >= a.length || position >= b.length) return sequenceLength(record, site);
     return compareTask(operation, a[position], b[position], site, after, depth + 1);
   };
-  const checkDictionaryCandidate = record => {
-    if (record.receiver.version !== record.version || record.receiver.entries[record.position]?.key !== record.candidate)
-      hard("UNSUPPORTED", "UnsupportedOperationError", "Structural dictionary mutation during key comparison requires its restart stage.");
+  const dictionaryCandidatePosition = record => {
+    const {receiver, version, layoutVersion, slot, candidate, position} = record;
+    if (receiver.version === version) return position;
+    if (receiver.namespace || receiver.layoutVersion !== layoutVersion) return -1;
+    // Deleting an earlier entry can move the array index without changing
+    // this probe slot. A new occupant in a different slot requires a restart.
+    const current = values.dictionaryPosition(receiver, slot);
+    const entry = receiver.entries[current];
+    return entry?.position === slot && entry.key === candidate ? current : -1;
   };
   const finishDictionary = (record, site, position) => {
     const {receiver, key, item, hash, operation, completion: destination} = record, after = record.after ?? destination ?? null;
@@ -4744,7 +5020,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (values.dictionaryEntryHash(entry) !== task.hash) continue;
             if (entry.key === task.key) break;
             if (depth >= maxDepth) python("RecursionError", "maximum dictionary key comparison depth exceeded");
-            const finish = continuation("dict-key", {...task, position, version: task.receiver.version, candidate: entry.key, after: completion});
+            const finish = continuation("dict-key", {...task, position, version: task.receiver.version,
+              layoutVersion: task.receiver.layoutVersion, slot: entry.position, candidate: entry.key, after: completion});
             task = compareTask("equal", entry.key, task.key, site, finish, depth + 1); break;
           }
           if (task.kind === "compare") continue;
@@ -5097,7 +5374,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             continue;
           }
           if (operation === "index") {
-            const indexError = completion?.kind === "affix-bound" || viewSliceBound(completion) ? SLICE_INDEX_ERROR :
+            const indexError = completion?.kind === "slice-method-bound" || viewSliceBound(completion) ? SLICE_INDEX_ERROR :
               exactIndexError(completion) ?
                 "'" + classes.typeOf(value).name + "' object cannot be interpreted as an integer" : null;
             if (!userProtocol(value)) {
@@ -5483,6 +5760,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             task = namedSetMerge(nativeName, classes.payload(args[0]), args.slice(1), keywords, site, completion, depth); continue;
           }
           if (nativeName === "maketrans") {
+            if (nativeOwner === "str" || callable instanceof ValueMethod && values.isString(callable.receiver)) {
+              task = textMakeTranslation(args, keywords, site, completion, depth); continue;
+            }
             if (callable instanceof ValueMethod && values.isBinary(callable.receiver)) {
               task = binaryMakeTranslation(values.typeName(callable.receiver), args, keywords, site, completion); continue;
             }
@@ -5492,18 +5772,37 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           }
           if (BINARY_ASCII_METHODS.has(nativeName) && (["bytes", "bytearray"].includes(nativeOwner) ||
               callable instanceof ValueMethod && values.isBinary(callable.receiver))) {
-            const receiver = classes.payload(callable instanceof ValueMethod ? callable.receiver : args[0]);
-            const count = callable instanceof ValueMethod ? args.length : args.length - 1;
-            const label = values.typeName(receiver) + "." + nativeName + "() ";
-            if (keywords.length) python("TypeError", label + "takes no keyword arguments");
-            if (count) python("TypeError", label + "takes no arguments (" + count + " given)");
-            task = valueTask(values.binaryAsciiCheck(receiver, nativeName), site, completion); continue;
+            const bound = callable instanceof ValueMethod;
+            const original = bound ? callable.receiver : args[0];
+            const owner = bound ? values.typeName(original) : nativeOwner;
+            task = binaryAsciiMethod(owner, nativeName, original, args.length - (bound ? 0 : 1), keywords, site, completion);
+            continue;
+          }
+          if (["expandtabs", "splitlines"].includes(nativeName) && (["bytes", "bytearray"].includes(nativeOwner) ||
+              callable instanceof ValueMethod && values.isBinary(callable.receiver))) {
+            const bound = callable instanceof ValueMethod;
+            const receiver = bound ? callable.receiver : args[0];
+            const operands = bound ? args : args.slice(1);
+            const expand = nativeName === "expandtabs";
+            const [option = expand ? 8n : false] = bindClinicOptions(nativeName,
+              [expand ? "tabsize" : "keepends"], operands, keywords, keywordValues);
+            task = expand ? cIndexTask(option, site, continuation("expand-tabs", {receiver, after: completion}), depth) :
+              unaryTask("truth", option, site, continuation("binary-split-lines", {receiver, after: completion}), depth);
+            continue;
+          }
+          if (SEQUENCE_PADDING_METHODS.has(nativeName) && (["bytes", "bytearray"].includes(nativeOwner) ||
+              callable instanceof ValueMethod && values.isBinary(callable.receiver))) {
+            const bound = callable instanceof ValueMethod;
+            const original = bound ? callable.receiver : args[0];
+            const owner = bound ? values.typeName(original) : nativeOwner;
+            task = paddingTask(owner, nativeName, original, bound ? args : args.slice(1), keywords, site, completion, depth);
+            continue;
           }
           if (["split", "rsplit"].includes(nativeName) && (["bytes", "bytearray"].includes(nativeOwner) ||
               callable instanceof ValueMethod && values.isBinary(callable.receiver))) {
             const original = callable instanceof ValueMethod ? callable.receiver : args[0];
             const operands = callable instanceof ValueMethod ? args : args.slice(1);
-            const [separator = null, count] = bindBinaryOptions(nativeName, ["sep", "maxsplit"], operands, keywords, keywordValues);
+            const [separator = null, count] = bindClinicOptions(nativeName, ["sep", "maxsplit"], operands, keywords, keywordValues);
             const reverse = nativeName === "rsplit";
             task = count === undefined ? binarySplit(original, separator, -1n, reverse, site, completion) :
               cIndexTask(count, site, continuation("binary-split-count", {receiver: original, separator, reverse, after: completion}), depth);
@@ -5537,11 +5836,20 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             const result = values.binaryRemoveAffix(receiver, affix, nativeName === "removesuffix", preserveIdentity);
             task = valueTask(result, site, completion); continue;
           }
-          if (["startswith", "endswith"].includes(nativeName) && (["bytes", "bytearray"].includes(nativeOwner) ||
+          if (nativeName === "replace" && (["bytes", "bytearray"].includes(nativeOwner) ||
+              callable instanceof ValueMethod && values.isBinary(callable.receiver))) {
+            const bound = callable instanceof ValueMethod;
+            const original = bound ? callable.receiver : args[0];
+            const owner = bound ? values.typeName(original) : nativeOwner;
+            task = binaryReplaceTask(owner, original, bound ? args : args.slice(1), keywords, site, completion, depth);
+            continue;
+          }
+          if ((SEQUENCE_SEARCH_METHODS.has(nativeName) || ["startswith", "endswith"].includes(nativeName)) &&
+              (["bytes", "bytearray"].includes(nativeOwner) ||
               callable instanceof ValueMethod && values.isBinary(callable.receiver))) {
             const original = callable instanceof ValueMethod ? callable.receiver : args[0];
             const operands = callable instanceof ValueMethod ? args : args.slice(1);
-            task = binaryAffixTask(nativeName, original, operands, keywords, site, completion, depth); continue;
+            task = sliceMethodTask(nativeName, original, operands, keywords, site, completion, depth); continue;
           }
           if (nativeName === "join" && (["bytes", "bytearray"].includes(nativeOwner) ||
               callable instanceof ValueMethod && values.isBinary(callable.receiver))) {
@@ -5666,25 +5974,6 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               task = exceptionRepr(args[0], site, completion, depth, nativeOwner); continue;
             }
           }
-          if (nativeOwner === "str" && nativeName === "lower" &&
-              moduleContext?.libraryProfile === "spatial-ui-renderer/1") {
-            const receiver = classes.payload(args[0]), rest = args.slice(1);
-            if (keywords.length) python("TypeError", "str.lower() takes no keyword arguments");
-            if (rest.length) python("TypeError", "str.lower() takes no arguments (" + rest.length + " given)");
-            charge(receiver.points.length);
-            if (receiver.points.some(point => point > 127)) hard("UNSUPPORTED", "UnsupportedOperationError", "Non-ASCII str.lower requires a separate text stage.");
-            task = valueTask(values.string(receiver.points.map(point => point >= 65 && point <= 90 ? point + 32 : point)), site, completion);
-            continue;
-          }
-          if (nativeOwner === "str" && nativeName === "isascii" &&
-              moduleContext?.libraryProfile === "spatial-ui-renderer/1") {
-            const receiver = classes.payload(args[0]);
-            if (keywords.length) python("TypeError", "str.isascii() takes no keyword arguments");
-            if (args.length !== 1) python("TypeError", "str.isascii() takes no arguments");
-            charge(receiver.points.length);
-            task = valueTask(receiver.points.every(point => point < 128), site, completion);
-            continue;
-          }
           const boundContainer = callable instanceof ValueMethod && (BYTEARRAY_LOOKUP_METHODS.has(nativeName) ?
             values.isBinary(callable.receiver) : CONTAINER_METHOD_NAMES.has(nativeName));
           const containerOwner = boundContainer ? values.typeName(classes.payload(callable.receiver)) : nativeOwner;
@@ -5732,6 +6021,15 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               continue;
             }
             if (containerOwner === "str") {
+              if (TEXT_PREDICATE_METHODS.has(nativeName) || TEXT_CASE_MAPPING_METHODS.has(nativeName)) {
+                const label = "str." + nativeName + "() ";
+                if (keywords.length) python("TypeError", label + "takes no keyword arguments");
+                if (rest.length) python("TypeError", label + "takes no arguments (" + rest.length + " given)");
+                const result = TEXT_CASE_MAPPING_METHODS.has(nativeName) ?
+                  values.textCaseMapping(receiver, nativeName, receiver === original) : values.textPredicate(receiver, nativeName);
+                task = valueTask(result, site, completion);
+                continue;
+              }
               if (nativeName === "format") {
                 task = textFormat.start(original, rest, keywords, keywordValues, site, completion, depth); continue;
               }
@@ -5740,23 +6038,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
                 if (rest.length !== 1) python("TypeError", "str.format_map() takes exactly one argument (" + rest.length + " given)");
                 task = textFormat.start(original, [], [], [], site, completion, depth, rest[0]); continue;
               }
-              if (nativeName === "startswith" || nativeName === "endswith") {
-                if (keywords.length) python("TypeError", "str." + nativeName + "() takes no keyword arguments");
-                if (!rest.length) python("TypeError", nativeName + " expected at least 1 argument, got 0");
-                if (rest.length > 3) python("TypeError", nativeName + " expected at most 3 arguments, got " + rest.length);
-                const [key, start, stop = null] = rest;
-                task = start == null && stop === null ? textAffix(original, key, 0n, null, nativeName, site, completion) :
-                  textIndex(start ?? 0n, site, continuation("affix-bound", {receiver: original, key, stop,
-                    start: null, name: nativeName, depth, after: completion}), depth);
-                continue;
+              if (SEQUENCE_SEARCH_METHODS.has(nativeName) || nativeName === "startswith" || nativeName === "endswith") {
+                task = sliceMethodTask(nativeName, original, rest, keywords, site, completion, depth); continue;
               }
-              if (nativeName === "find") {
-                if (keywords.length || rest.length < 1 || rest.length > 3) python("TypeError", "Invalid find() arguments");
-                const key = classes.payload(rest[0]);
-                if (!values.isString(key)) python("TypeError", "find() argument 1 must be str");
-                task = textIndex(rest[1] ?? 0n, site,
-                  continuation("text-find-bound", {receiver: original, key, stop: rest[2] ?? null, depth, after: completion}), depth);
-                continue;
+              if (nativeName === "translate") {
+                task = textTranslate(original, rest, keywords, site, completion, depth); continue;
               }
               if (nativeName === "replace") {
                 if (rest.length < 2) python("TypeError", "replace() takes at least two positional arguments");
@@ -5768,10 +6054,43 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
                   continuation("text-replace-count", {receiver: original, oldText, newText, after: completion}), depth);
                 continue;
               }
-              if (nativeName === "split") {
-                const bound = bindNamed(["sep", "maxsplit"], rest, keywords, keywordValues);
-                task = textIndex(bound.has("maxsplit") ? bound.get("maxsplit") : -1n, site,
-                  continuation("text-split-count", {receiver: original, separator: bound.get("sep") ?? null, after: completion}), depth);
+              if (nativeName === "removeprefix" || nativeName === "removesuffix") {
+                const label = "str." + nativeName + "() ";
+                if (keywords.length) python("TypeError", label + "takes no keyword arguments");
+                if (rest.length !== 1) python("TypeError", label + "takes exactly one argument (" + rest.length + " given)");
+                const affix = classes.payload(rest[0]);
+                if (!values.isString(affix))
+                  python("TypeError", nativeName + "() argument must be str, not " + (rest[0] === null ? "None" : classes.typeOf(rest[0]).name));
+                const points = receiver.points, suffix = nativeName === "removesuffix";
+                const needle = {items: affix.points, start: 0, length: affix.points.length};
+                const removed = needle.length && values.hasAffix(points, needle, 0n, null, suffix) ? needle.length : 0;
+                const start = suffix ? 0 : removed, stop = suffix ? points.length - removed : points.length;
+                task = valueTask(!removed && receiver === original ? original : values.string(points.slice(start, stop)), site, completion);
+                continue;
+              }
+              if (nativeName === "partition" || nativeName === "rpartition") {
+                task = textPartition(nativeName, original, rest, keywords, site, completion); continue;
+              }
+              if (SEQUENCE_PADDING_METHODS.has(nativeName)) {
+                task = paddingTask("str", nativeName, original, rest, keywords, site, completion, depth);
+                continue;
+              }
+              if (nativeName === "expandtabs") {
+                const [tabsize = 8n] = bindClinicOptions(nativeName, ["tabsize"], rest, keywords, keywordValues);
+                task = cIndexTask(tabsize, site, continuation("expand-tabs", {receiver: original, after: completion}), depth);
+                continue;
+              }
+              if (nativeName === "splitlines") {
+                const [keepends = false] = bindClinicOptions(nativeName, ["keepends"], rest, keywords, keywordValues);
+                task = unaryTask("truth", keepends, site,
+                  continuation("text-split-lines", {receiver: original, after: completion}), depth);
+                continue;
+              }
+              if (nativeName === "split" || nativeName === "rsplit") {
+                const [separator = null, count = -1n] = bindClinicOptions(nativeName, ["sep", "maxsplit"], rest, keywords, keywordValues);
+                task = cIndexTask(count, site, continuation("text-split-count", {
+                  receiver: original, separator, reverse: nativeName === "rsplit", after: completion,
+                }), depth);
                 continue;
               }
               if (nativeName === "join") {
