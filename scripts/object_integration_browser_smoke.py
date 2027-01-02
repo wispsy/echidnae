@@ -103,7 +103,7 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                         'bytearray-slice-', 'bytearray-delete-', 'bytearray-inplace-', 'view-slice-write-',
                                         'view-context-', 'binary-hex-', 'view-hex-', 'binary-fromhex-', 'binary-translation-', 'binary-join-',
                                         'binary-affix-', 'binary-trim-', 'binary-partition-', 'binary-split-', 'binary-ascii-',
-                                        'binary-case-', 'binary-padding-', 'binary-lines-')
+                                        'binary-case-', 'binary-padding-', 'binary-lines-', 'binary-search-')
                         if set_mutations:
                             prefixes = ('set-update-', 'set-union-', 'set-isdisjoint-', 'set-containment-',
                                         'set-intersection-', 'set-difference-', 'set-symmetric-difference-', 'set-pop-')
@@ -367,6 +367,13 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                 f"        print('{marker}')\n        while True: pass\n        return True",
                             )
                             stop_restart(lines, busy, marker, 'tabsize\nkeepends\n', 'binary-lines-offline-stop-restart')
+                            searched = next(case for case in selected_cases if case['id'] == 'binary-search-installed-report')
+                            marker = 'binary search retaining bounds and own buffer'
+                            busy = searched['source'].replace(
+                                '        return 99',
+                                f"        print('{marker}')\n        while True: pass\n        return 99",
+                            )
+                            stop_restart(searched, busy, marker, 'start\nstop\nneedle\n', 'binary-search-offline-stop-restart')
                             view_context = next(case for case in selected_cases if case['id'] == 'view-context-installed-report')
                             marker = 'memoryview context retaining parent and child exports'
                             busy = view_context['source'].replace(

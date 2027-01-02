@@ -142,6 +142,12 @@ empty piece after a final separator. The keep-ends option uses owned truth
 conversion before inspecting the input. Both methods return independent
 bytearray storage and enforce the existing binary and container limits.
 
+`find`, `rfind`, `index`, `rindex` and `count` accept a contiguous owned
+binary operand or byte integer. Optional positional slice bounds convert
+before an owned needle's index method. Searches honor directional overlaps,
+while `count` advances by each complete match. Empty needles match byte
+boundaries in the selected range. Missing index results raise `ValueError`.
+
 UTF-8, ASCII and Latin-1 use strict conversion with Python Unicode error classes.
 Lone surrogates must raise UnicodeEncodeError; a host encoder must not silently
 replace them. Malformed UTF-8 raises UnicodeDecodeError. Codec names are normalized
