@@ -40,7 +40,7 @@ native ownership report does not invoke or certify every listed library method.
 
 | Form | Owner or boundary |
 | --- | --- |
-| General sequence constructors/methods, iterable length-hint consumers, reversed protocols, range hashing, structural dictionary restart semantics | #116 |
+| General sequence constructors/methods, iterable length-hint consumers, reversed protocols, structural dictionary restart semantics | #116 |
 | User-key set algebra/hashing, binary/buffer/codec APIs and bytearray resizing | #117 |
 | Function-default expression grammar beyond the admitted literal forms | #118 |
 | Other unadopted source grammar, AST/future/incomplete compilation modes | #119, with annotation modes #125 and async modes #34 |

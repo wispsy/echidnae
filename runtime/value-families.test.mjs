@@ -95,11 +95,13 @@ test('set growth, work and allocation failures release every logical owner', asy
   }
 });
 
-test('deferred set algebra and structural key mutation fail without leaking callbacks', async () => {
+test('set algebra refusal and reentrant membership release callback owners', async () => {
   const algebra = await run('class K:\n def __hash__(self): print("hash"); return 1\na=K(); s={a}; print("ready"); s|set()\n');
   assert.equal(algebra.error.code, 'UNSUPPORTED'); assert.equal(algebra.stdout, 'hash\nready\n'); closed(algebra);
-  const mutation = await run('class K:\n def __hash__(self): return 1\n def __eq__(self,o):\n  s.clear()\n  return True\ns={K()}; K() in s\n');
-  assert.equal(mutation.error.code, 'UNSUPPORTED'); closed(mutation);
+  const mutation = await run('class K:\n def __hash__(self): return 1\n def __eq__(self,o):\n  s.clear()\n  return True\ns={K()}; print(K() in s)\n');
+  assert.equal(mutation.error, undefined);
+  assert.equal(mutation.stdout, 'False\n');
+  closed(mutation);
 });
 
 test('binary constants snapshot bytes, preserve scalar transport and reject malformed or mutable constants', () => {
@@ -559,6 +561,18 @@ test('binary encoding error policies preserve the UTF-8 output limit', async () 
   assert.equal(result.ok, false);
   assert.equal(result.error.message, 'Binary length budget exceeded.');
   closed(result);
+});
+
+test('codec escape policies bound expansion on both sides of the text boundary', async () => {
+  for (const [source, message] of [
+    ['("\\u2600" * 12000).encode("ascii", "backslashreplace")\n', 'Binary length budget exceeded.'],
+    ['(b"\\xff" * 17000).decode("ascii", "backslashreplace")\n', 'String length budget exceeded.'],
+  ]) {
+    const result = await run(source);
+    assert.equal(result.error.code, 'BUDGET');
+    assert.equal(result.error.message, message);
+    closed(result);
+  }
 });
 
 test('text padding and tab expansion enforce the shared string length limit', async () => {

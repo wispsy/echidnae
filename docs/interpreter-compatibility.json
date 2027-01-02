@@ -782,7 +782,7 @@
       "id": "user-equality-hash",
       "status": "partial",
       "scope": "Owned __eq__/__ne__/__hash__, NotImplemented, reflected priority, bounded container equality and user dictionary keys. Four rich ordering methods and bounded list/tuple/slice comparisons use the owned machine. Ordinary Python bound methods and finite native methods have stable receiver/operation hashes. Raw slice fields and callback-bearing tuple keys use owned sequential hashes.",
-      "gaps": "Structural dictionary mutation during comparison and range hashing remain #116; user-key set ordering/algebra remains #117.",
+      "gaps": "Structural dictionary mutation during comparison remains #116; user-key set ordering/algebra remains #117.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -2369,7 +2369,7 @@
     {
       "id": "selected-library-apis",
       "status": "partial",
-      "scope": "core-only/1 has no library modules. operator/1 includes add, sub, mul, floordiv, mod, eq, lt, neg, not_, truth and getitem. colorsys-hsv/1 includes rgb_to_hsv and hsv_to_rgb from CPython 3.14.7. templatelib/1 exposes the selected Template, Interpolation and convert APIs. math-real/1 exposes sqrt, isfinite, floor and ceil with selected real-number and rounding hooks. json-basic/1 exposes bounded dumps and text loads with positioned JSONDecodeError diagnostics. random-seeded/1 exposes integer-seeded Random with random, getrandbits, randrange and choice.",
+      "scope": "core-only/1 has no library modules. operator/1 includes selected arithmetic, comparisons, identity, truth, membership and indexed reads, writes and deletion. colorsys-hsv/1 includes rgb_to_hsv and hsv_to_rgb from CPython 3.14.7. templatelib/1 exposes the selected Template, Interpolation and convert APIs. math-real/1 exposes sqrt, finite/infinite/NaN classification, fabs, floor, ceil and trunc with selected real-number and rounding hooks. json-basic/1 exposes bounded dumps and text loads with positioned JSONDecodeError diagnostics and owned decoder hooks. random-seeded/1 exposes integer-seeded Random with random, getrandbits, randrange and choice.",
       "gaps": "Other colorsys and math APIs, JSON binary input and customization, and broader random APIs require qualification. collections/itertools/functools/dataclasses/typing remain later API-selection decisions.",
       "reference_version": "3.14.7",
       "targets": [
@@ -4657,7 +4657,7 @@
       "id": "frozenset",
       "status": "partial",
       "scope": "Zero/one positional iterable construction, set displays, membership/equality/iteration, variadic union, intersection and difference, symmetric difference, disjointness, subset and superset checks, other finite methods and primitive algebra; owned iterator/hash/equality callbacks in classes-source/1.",
-      "gaps": "Broader methods, set-algebra callbacks, recursive user-key frozen hashing and comprehensions remain deferred.",
+      "gaps": "Broader methods, set-algebra callbacks and comprehensions remain deferred.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -4670,6 +4670,7 @@
         "builtin-frozenset"
       ],
       "evidence": [
+        "tests/fixtures/interpreter/value-families.json:frozenset-uses-stored-user-hashes-recursively",
         "tests/fixtures/interpreter/value-families.json:set-symmetric-difference-installed-report",
         "tests/fixtures/interpreter/value-families.json:set-difference-installed-report",
         "tests/fixtures/interpreter/value-families.json:set-intersection-installed-report",
@@ -4799,7 +4800,7 @@
       "id": "hash",
       "status": "partial",
       "scope": "hash(value), positional-only in classes-source/1; numeric/string/primitive tuple hashes, user __hash__ and owned default identities. Ordinary Python bound methods and finite native methods have stable receiver/operation hashes. Raw slice fields and callback-bearing tuple keys use owned sequential hashes.",
-      "gaps": "Range hashing remains #116 and user-key frozen-set hashing #117; owned descriptor/method/slice hashing is delivered. Exact numeric hash values are not cross-process guarantees.",
+      "gaps": "Owned descriptor, method, slice, range and frozen-set hashing is delivered. Exact numeric hash values are not cross-process guarantees.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -5402,8 +5403,8 @@
     {
       "id": "range",
       "status": "partial",
-      "scope": "One to three positional integer/index arguments; bounded range values with attributes, truth, length, indexing, slicing, equality and iteration in both source profiles. Class index/equality callbacks use owned frames.",
-      "gaps": "Additional methods and range hashing retain #116; expanded display #127 and serialization #126. Finite native layout/attribute reflection is delivered.",
+      "scope": "One to three positional integer/index arguments; bounded range values with attributes, truth, length, indexing, slicing, equality, iteration, count and index in both source profiles. Class index/equality callbacks use owned frames.",
+      "gaps": "Additional methods retain #116; expanded display #127 and serialization #126. Finite native layout/attribute reflection is delivered.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -5424,7 +5425,7 @@
     {
       "id": "repr",
       "status": "partial",
-      "scope": "repr(x), exactly one positional argument: None/bool/int/str or adopted user __repr__. Bytes/bytearray use finite binary representations. LA-190 adds shortest-round-trip binary64 repr/str/print, Python exponent thresholds, signed zero and non-finite spellings in both source profiles. LA-191 adds owned recursive list/tuple/dict representations, cycle markers, live traversal, captured dictionary pairs and repr callbacks. Native complex representations use shortest binary64 component digits. Ordinary source instances admit default identity representations, and exceptions use their class name and stored arguments.",
+      "scope": "repr(x), exactly one positional argument: None/bool/int/str or adopted user __repr__. Bytes/bytearray use finite binary representations. Explicit encoding or errors options decode bytes, bytearray and contiguous logical byte views. LA-190 adds shortest-round-trip binary64 repr/str/print, Python exponent thresholds, signed zero and non-finite spellings in both source profiles. LA-191 adds owned recursive list/tuple/dict representations, cycle markers, live traversal, captured dictionary pairs and repr callbacks. Native complex representations use shortest binary64 component digits. Ordinary source instances admit default identity representations, and exceptions use their class name and stored arguments.",
       "gaps": "Set, view and range representations and other native display families remain under #127.",
       "reference_version": "3.14.7",
       "targets": [
@@ -5490,7 +5491,7 @@
       "id": "set",
       "status": "partial",
       "scope": "Zero/one positional iterable construction, set displays, membership/equality/iteration, variadic union, intersection and difference, symmetric difference, arbitrary-element pop, mutable update methods, disjointness, subset and superset checks, other finite methods and primitive algebra; owned iterator/hash/equality callbacks in classes-source/1.",
-      "gaps": "Broader methods, set-algebra callbacks, recursive user-key frozen hashing and comprehensions remain deferred.",
+      "gaps": "Broader methods, set-algebra callbacks and comprehensions remain deferred.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -5664,7 +5665,7 @@
     {
       "id": "str",
       "status": "partial",
-      "scope": "str() and str(x) for None/bool/int/str/adopted exceptions and user slots; existing/returned strings retain identity. Bytes/bytearray use finite binary representations. LA-190 adds shortest-round-trip binary64 repr/str/print, Python exponent thresholds, signed zero and non-finite spellings in both source profiles. LA-191 adds owned recursive list/tuple/dict representations, cycle markers, live traversal, captured dictionary pairs and repr callbacks.",
+      "scope": "str() and str(x) for None/bool/int/str/adopted exceptions and user slots; existing/returned strings retain identity. Bytes/bytearray use finite binary representations. Explicit encoding or errors options decode bytes, bytearray and contiguous logical byte views. LA-190 adds shortest-round-trip binary64 repr/str/print, Python exponent thresholds, signed zero and non-finite spellings in both source profiles. LA-191 adds owned recursive list/tuple/dict representations, cycle markers, live traversal, captured dictionary pairs and repr callbacks.",
       "gaps": "Default-object displays, object= keyword and encoding forms.",
       "reference_version": "3.14.7",
       "targets": [

@@ -69,7 +69,8 @@
     "LA-772",
     "LA-773",
     "LA-774",
-    "LA-775"
+    "LA-775",
+    "LA-776"
   ],
   "cases": [
     {
@@ -3429,6 +3430,30 @@
       "stage": "LA-775",
       "source": "events = []\nclass Key:\n    def __hash__(self):\n        return 23\n    def __eq__(self, other):\n        events.append(other)\n        pool.clear()\n        pool.add(23)\n        return False\npool = {Key()}\nprint(23 in pool, events, list(pool))\n",
       "stdout": "True [23] [23]\n"
+    },
+    {
+      "id": "dict-cursor-equal-size-replacements-and-exhaustion",
+      "stage": "LA-776",
+      "source": "for mode in (0, 1, 2, 3):\n    table = {1: 'a', 2: 'b', 3: 'c'}\n    if mode == 0:\n        cursor = iter(table)\n    elif mode == 1:\n        cursor = iter(table.items())\n    elif mode == 2:\n        cursor = reversed(table)\n    else:\n        cursor = reversed(table.values())\n    print(next(cursor))\n    if mode < 2:\n        del table[1]\n    else:\n        del table[3]\n    table[4] = 'd'\n    table[2] = 'B'\n    while True:\n        try:\n            print(next(cursor))\n        except RuntimeError as e:\n            print(str(e))\n            print(next(cursor, 'done'))\n            break\n        except StopIteration:\n            print('done')\n            break\n",
+      "stdout": "1\n2\n3\ndictionary keys changed during iteration\ndone\n(1, 'a')\n(2, 'B')\n(3, 'c')\ndictionary keys changed during iteration\ndone\n3\n2\n1\ndone\nc\nB\na\ndone\n"
+    },
+    {
+      "id": "dict-cursor-live-unvisited-keys-and-sticky-size-change",
+      "stage": "LA-776",
+      "source": "table = {1: 'a', 2: 'b', 3: 'c'}\ncursor = iter(table)\nprint(next(cursor))\ndel table[2]\ntable[4] = 'd'\nprint(list(cursor))\ntable[5] = 'e'\nprint(next(cursor, 'done'))\ncursor = iter(table)\ntable[6] = 'f'\ntry:\n    next(cursor)\nexcept RuntimeError as e:\n    print(str(e))\ndel table[6]\ntry:\n    next(cursor)\nexcept RuntimeError as e:\n    print(str(e))\n",
+      "stdout": "1\n[3, 4]\ndone\ndictionary changed size during iteration\ndictionary changed size during iteration\n"
+    },
+    {
+      "id": "text-maketrans-follows-live-dictionary-cursor",
+      "stage": "LA-776",
+      "source": "class Key(int):\n    def __hash__(self):\n        if active:\n            print('hash', int(self))\n            del source['b']\n            source['c'] = 'C'\n        return int(self)\nactive = False\nkey = Key(97)\nsource = {key: 'A', 'b': 'B'}\nactive = True\nresult = str.maketrans(source)\nactive = False\nprint('abc'.translate(result), list(source.values()))\n",
+      "stdout": "hash 97\nAbC ['A', 'C']\n"
+    },
+    {
+      "id": "text-maketrans-keeps-current-entry-across-source-clear",
+      "stage": "LA-776",
+      "source": "class Key(int):\n    def __hash__(self):\n        if active:\n            print('clear')\n            source.clear()\n            source['z'] = 'Z'\n        return int(self)\nactive = False\nkey = Key(97)\nsource = {key: 'A', 'b': 'B'}\nactive = True\nresult = str.maketrans(source)\nactive = False\nprint('abz'.translate(result), list(source))\n",
+      "stdout": "clear\nAbz ['z']\n"
     }
   ]
 }

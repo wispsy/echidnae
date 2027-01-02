@@ -129,24 +129,6 @@
     },
     {
       "corpus": "tests/fixtures/interpreter/native-protocols.json",
-      "case": "hash-range-bound",
-      "owner": "#116",
-      "boundary": "Range hashing remains a separate sequence API."
-    },
-    {
-      "corpus": "tests/fixtures/interpreter/native-protocols.json",
-      "case": "hash-range-unbound",
-      "owner": "#116",
-      "boundary": "Range hashing remains a separate sequence API."
-    },
-    {
-      "corpus": "tests/fixtures/interpreter/native-protocols.json",
-      "case": "hash-range-rebound",
-      "owner": "#116",
-      "boundary": "Range hashing remains a separate sequence API."
-    },
-    {
-      "corpus": "tests/fixtures/interpreter/native-protocols.json",
       "case": "display-set__repr__",
       "owner": "#127",
       "boundary": "Unadopted native float/complex/container display signatures."
@@ -737,7 +719,7 @@
     },
     {
       "path": "runtime/values.mjs",
-      "site": "if (this.hasUserEquality(value)) this.fail(\"UnsupportedOperationError\", \"Set algebra and frozen hashing with user keys require a later value stage.\", \"UNSUPPORTED\");",
+      "site": "if (this.hasUserEquality(value)) this.fail(\"UnsupportedOperationError\", \"Set algebra with user keys requires a later value stage.\", \"UNSUPPORTED\");",
       "owner": "#117",
       "boundary": "Expanded binary/buffer/set/codec value APIs."
     },
@@ -779,12 +761,6 @@
     },
     {
       "path": "runtime/values.mjs",
-      "site": "if (value instanceof RangeValue) this.fail(\"UnsupportedOperationError\", \"Range hashing requires a later sequence stage.\", \"UNSUPPORTED\");",
-      "owner": "#116",
-      "boundary": "Expanded sequence APIs, length-hint consumers and dictionary restart semantics."
-    },
-    {
-      "path": "runtime/values.mjs",
       "site": "this.fail(\"UnsupportedOperationError\", \"This hash value family requires its separate protocol stage.\", \"UNSUPPORTED\");",
       "owner": "boundary:execution-interface",
       "boundary": "Internal synchronous/legacy helpers cannot drive owned callbacks; current source uses the owned execution machine."
@@ -815,9 +791,9 @@
     },
     {
       "path": "runtime/values.mjs",
-      "site": "if (iterator.version !== storage.version) this.fail(\"UnsupportedOperationError\", \"Equal-size key mutation during iteration is deferred.\", \"UNSUPPORTED\");",
-      "owner": "#116",
-      "boundary": "Expanded sequence APIs, length-hint consumers and dictionary restart semantics."
+      "site": "if (iterator.version !== storage.version) this.fail(\"UnsupportedOperationError\", \"Equal-size set mutation during iteration is deferred.\", \"UNSUPPORTED\");",
+      "owner": "#117",
+      "boundary": "Equal-size mutation of sets retains separate hash-table iteration semantics."
     },
     {
       "path": "runtime/values.mjs",
@@ -1034,12 +1010,6 @@
       "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Exception group partitioning requires native list or tuple note sequences.\");",
       "owner": "#124",
       "boundary": "Partitioning clones exact list or tuple notes. Other note sequences retain separate conversion and ownership scope."
-    },
-    {
-      "path": "runtime/operation-runtime.mjs",
-      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Structural changes during str.maketrans key callbacks are outside the dictionary translation contract.\");",
-      "owner": "#116",
-      "boundary": "An exact dictionary may invoke owned integer-key callbacks while constructing its translation table. Structural source mutations during those callbacks require separate traversal qualification."
     }
   ],
   "native_tables": {

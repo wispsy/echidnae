@@ -124,9 +124,14 @@ def _digits(text, index):
 
 
 class _Decoder:
-    def __init__(self, doc):
+    def __init__(self, doc, object_hook, parse_float, parse_int, parse_constant, object_pairs_hook):
         self.doc = doc
         self.position = 0
+        self.object_hook = object_hook
+        self.parse_float = float if parse_float is None else parse_float
+        self.parse_int = int if parse_int is None else parse_int
+        self.parse_constant = parse_constant
+        self.object_pairs_hook = object_pairs_hook
 
     def error(self, message, position):
         raise JSONDecodeError(message, self.doc, position)
@@ -154,6 +159,8 @@ class _Decoder:
         for literal, value in _LITERALS:
             if char == literal[0] and self.doc.startswith(literal, self.position):
                 self.position += len(literal)
+                if self.parse_constant is not None and type(value) is float:
+                    return self.parse_constant(literal)
                 return value
         return self.number()
 
@@ -164,19 +171,19 @@ class _Decoder:
         if not _digit(doc, position):
             self.error('Expecting value', start)
         position = position + 1 if doc[position] == '0' else _digits(doc, position)
-        kind = int
+        convert = self.parse_int
         if position < len(doc) and doc[position] == '.' and _digit(doc, position + 1):
             position = _digits(doc, position + 1)
-            kind = float
+            convert = self.parse_float
         if position < len(doc) and doc[position] in 'eE':
             exponent = position + 1
             if exponent < len(doc) and doc[exponent] in '+-':
                 exponent += 1
             if _digit(doc, exponent):
                 position = _digits(doc, exponent)
-                kind = float
+                convert = self.parse_float
         self.position = position
-        return kind(doc[start:position])
+        return convert(doc[start:position])
 
     def unicode_unit(self, position):
         digits = self.doc[position + 1:position + 5]
@@ -247,13 +254,21 @@ class _Decoder:
             if self.peek() == ']':
                 self.error('Illegal trailing comma before end of array', comma)
 
+    def finish_object(self, values, pairs):
+        if pairs is not None:
+            return self.object_pairs_hook(pairs)
+        if self.object_hook is not None:
+            return self.object_hook(values)
+        return values
+
     def object(self, depth):
         self.position += 1
         self.whitespace()
         values = {}
+        pairs = None if self.object_pairs_hook is None else []
         if self.peek() == '}':
             self.position += 1
-            return values
+            return self.finish_object(values, pairs)
         while True:
             if self.peek() != '"':
                 self.error('Expecting property name enclosed in double quotes', self.position)
@@ -263,12 +278,16 @@ class _Decoder:
                 self.error("Expecting ':' delimiter", self.position)
             self.position += 1
             self.whitespace()
-            values[key] = self.value(depth + 1)
+            value = self.value(depth + 1)
+            if pairs is None:
+                values[key] = value
+            else:
+                pairs.append((key, value))
             self.whitespace()
             char = self.peek()
             if char == '}':
                 self.position += 1
-                return values
+                return self.finish_object(values, pairs)
             if char != ',':
                 self.error("Expecting ',' delimiter", self.position)
             comma = self.position
@@ -284,12 +303,11 @@ def loads(s, *, cls=None, object_hook=None, parse_float=None, parse_int=None,
         raise NotImplementedError('Binary JSON input is outside json-basic/1')
     if type(s) is not str:
         raise TypeError('the JSON object must be str, bytes or bytearray, not ' + type(s).__name__)
-    if (cls is not None or object_hook is not None or parse_float is not None or parse_int is not None
-            or parse_constant is not None or object_pairs_hook is not None):
-        raise NotImplementedError('Custom decoders and callbacks are outside json-basic/1')
+    if cls is not None:
+        raise NotImplementedError('Custom decoder classes are outside json-basic/1')
     if s.startswith('\ufeff'):
         raise JSONDecodeError('Unexpected UTF-8 BOM (decode using utf-8-sig)', s, 0)
-    decoder = _Decoder(s)
+    decoder = _Decoder(s, object_hook, parse_float, parse_int, parse_constant, object_pairs_hook)
     decoder.whitespace()
     result = decoder.value(0)
     decoder.whitespace()

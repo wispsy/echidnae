@@ -28,7 +28,7 @@ pass locally; installed offline composition runs in CI.
 
 `NATIVE_PROTOCOL_KEYS` is the finite explicit slot inventory. It does not admit
 an unrelated library API because its name appears in a native namespace.
-Range hashing and general reversed/constructor forms retain #116; user-key set
+Range hashing also supports bound, unbound and rebound calls. General reversed/constructor forms retain #116; user-key set
 algebra and broader buffer forms retain #117; native iterator length-hint/state
 APIs retain #120; generic aliases retain #125; serialization retains #126;
 numeric floor/ceil/truncation helpers retain #184. Code/function constructors
