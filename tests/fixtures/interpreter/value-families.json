@@ -2018,6 +2018,118 @@
       "stage": "V2",
       "source": "separator = bytearray(b':')\nowner = bytearray.fromhex('61 62 63')\nview = memoryview(owner)[1:]\ndef chunks():\n    try:\n        separator.append(33)\n    except BufferError as error:\n        print(str(error))\n    separator[0] = 45\n    yield view\n    yield b'd'\nreport = separator.join(chunks())\nprint(report, separator, bytes(view))\nview.release()\nseparator.clear()\nprint(report.hex(), len(separator))\n",
       "stdout": "Existing exports of data: object cannot be re-sized\nbytearray(b'bc-d') bytearray(b'-') b'bc'\n62632d64 0\n"
+    },
+    {
+      "id": "binary-affix-bounds-and-tuple-order",
+      "stage": "V2",
+      "source": "for value in (b'aabbcc', bytearray(b'aabbcc')):\n    for match in (value.startswith, value.endswith):\n        print(match(()), match(b''), match(b'', 6), match(b'', 7), match(b'', 0, -100))\n        print(match((b'aa', b'cc', None)), match(b'bb', 2, -2), match(b'bb', -4, -2))\n        print(match(b'aa', -10**100, None), match(b'cc', None, 10**100), match(b'', False, True))\n        for args in ((), (None,), ((None, b'aa'),), ([],), (b'aa', 2.5), (b'aa', 0, '2'), (b'aa', 0, 3, 5)):\n            try:\n                match(*args)\n            except TypeError as error:\n                print(str(error))\n        try:\n            match(b'aa', start=0)\n        except TypeError as error:\n            print(str(error))\n    print(value.startswith(memoryview(b'!aa?')[1:3]), value.endswith(bytearray(b'cc')))\n",
+      "stdout": "False True True False True\nTrue True True\nTrue False True\nstartswith expected at least 1 argument, got 0\nstartswith first arg must be bytes or a tuple of bytes, not NoneType\na bytes-like object is required, not 'NoneType'\nstartswith first arg must be bytes or a tuple of bytes, not list\nslice indices must be integers or None or have an __index__ method\nslice indices must be integers or None or have an __index__ method\nstartswith expected at most 3 arguments, got 4\nbytes.startswith() takes no keyword arguments\nFalse True True False True\nTrue True True\nFalse True True\nendswith expected at least 1 argument, got 0\nendswith first arg must be bytes or a tuple of bytes, not NoneType\na bytes-like object is required, not 'NoneType'\nendswith first arg must be bytes or a tuple of bytes, not list\nslice indices must be integers or None or have an __index__ method\nslice indices must be integers or None or have an __index__ method\nendswith expected at most 3 arguments, got 4\nbytes.endswith() takes no keyword arguments\nTrue True\nFalse True True False True\nTrue True True\nTrue False True\nstartswith expected at least 1 argument, got 0\nstartswith first arg must be bytes or a tuple of bytes, not NoneType\na bytes-like object is required, not 'NoneType'\nstartswith first arg must be bytes or a tuple of bytes, not list\nslice indices must be integers or None or have an __index__ method\nslice indices must be integers or None or have an __index__ method\nstartswith expected at most 3 arguments, got 4\nbytearray.startswith() takes no keyword arguments\nFalse True True False True\nTrue True True\nFalse True True\nendswith expected at least 1 argument, got 0\nendswith first arg must be bytes or a tuple of bytes, not NoneType\na bytes-like object is required, not 'NoneType'\nendswith first arg must be bytes or a tuple of bytes, not list\nslice indices must be integers or None or have an __index__ method\nslice indices must be integers or None or have an __index__ method\nendswith expected at most 3 arguments, got 4\nbytearray.endswith() takes no keyword arguments\nTrue True\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-affix-removal-identities-and-buffers",
+      "stage": "V2",
+      "source": "base = b'aabbcc'\ndata = bytearray(base)\nview = memoryview(data)\nfor value in (base, data):\n    print(value.removeprefix(view[:2]), value.removesuffix(view[-2:]))\n    print(value.removeprefix(b'') is value, value.removesuffix(b'z') is value)\n    print(value.removeprefix(value), value.removesuffix(value))\n    for method in (value.removeprefix, value.removesuffix):\n        for args in ((), (None,), ((b'aa', b'cc'),), (view[::2],)):\n            try:\n                method(*args)\n            except (TypeError, BufferError) as error:\n                print(str(error))\n        try:\n            method(item=b'aa')\n        except TypeError as error:\n            print(str(error))\nview.release()\nprint(data)\n",
+      "stdout": "b'bbcc' b'aabb'\nTrue True\nb'' b''\nbytes.removeprefix() takes exactly one argument (0 given)\na bytes-like object is required, not 'NoneType'\na bytes-like object is required, not 'tuple'\nmemoryview: underlying buffer is not C-contiguous\nbytes.removeprefix() takes no keyword arguments\nbytes.removesuffix() takes exactly one argument (0 given)\na bytes-like object is required, not 'NoneType'\na bytes-like object is required, not 'tuple'\nmemoryview: underlying buffer is not C-contiguous\nbytes.removesuffix() takes no keyword arguments\nbytearray(b'bbcc') bytearray(b'aabb')\nFalse False\nbytearray(b'') bytearray(b'')\nbytearray.removeprefix() takes exactly one argument (0 given)\na bytes-like object is required, not 'NoneType'\na bytes-like object is required, not 'tuple'\nmemoryview: underlying buffer is not C-contiguous\nbytearray.removeprefix() takes no keyword arguments\nbytearray.removesuffix() takes exactly one argument (0 given)\na bytes-like object is required, not 'NoneType'\na bytes-like object is required, not 'tuple'\nmemoryview: underlying buffer is not C-contiguous\nbytearray.removesuffix() takes no keyword arguments\nbytearray(b'aabbcc')\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-affix-owned-bounds-and-derived-results",
+      "stage": "V2",
+      "source": "class Fixed(bytes):\n    pass\nclass Mutable(bytearray):\n    pass\ndata = Mutable(b'abc')\nclass Start:\n    def __index__(self):\n        print('start')\n        data.append(88)\n        return -2\nclass Stop:\n    def __index__(self):\n        print('stop')\n        return 500\nprint(bytearray.startswith(data, (b'cX', None), Start(), Stop()))\ntry:\n    data.startswith(None, Start(), Stop())\nexcept TypeError as error:\n    print(str(error))\nfixed = Fixed(b'abc')\nprint(type(fixed.removesuffix(b'' )).__name__, fixed.removesuffix(b'') is fixed)\nresult = bytearray.removeprefix(data, b'a')\nprint(type(result).__name__, result, data)\nview = memoryview(data)\nview.release()\ntry:\n    data.endswith(view)\nexcept ValueError as error:\n    print(str(error))\n",
+      "stdout": "start\nstop\nTrue\nstart\nstop\nstartswith first arg must be bytes or a tuple of bytes, not NoneType\nbytes False\nbytearray bytearray(b'bcXX') Mutable(b'abcXX')\noperation forbidden on released memoryview object\n"
+    },
+    {
+      "id": "binary-affix-installed-report",
+      "stage": "V2",
+      "source": "owner = bytearray(b'!abc?')\nclass Start:\n    def __index__(self):\n        owner[1] = 88\n        return 1\nview = memoryview(b'!Xb?')[1:3]\nprint(owner.startswith((view, None), Start(), -1), owner.endswith(b'c', 1, -1))\ncropped = owner.removeprefix(b'!').removesuffix(b'?')\nprint(cropped.hex(), bytes(owner))\nprint(bytes.fromhex(cropped.hex()).endswith(b'bc'))\n",
+      "stdout": "True True\n586263 b'!Xbc?'\nTrue\n"
+    },
+    {
+      "id": "binary-trim-whitespace-and-selected-bytes",
+      "stage": "V2",
+      "source": "trim = memoryview(b'!x\\xff?')[1:-1]\nfor data in (b'\\t\\v\\n\\r\\f abc \\r', bytearray(b'\\t\\v\\n\\r\\f abc \\r'), b'', bytearray()):\n    print(data.strip().hex(), data.lstrip().hex(), data.rstrip().hex(), data.strip(None).hex())\n    print(data.strip(b'') is data, data.strip(b'z') is data)\nfor data in (b'xx\\xffabxyx',bytearray(b'xx\\xffabxyx')):\n    for strip in (data.strip, data.lstrip, data.rstrip):\n        print(strip(trim), strip(bytearray(b'xy\\xff')))\n        for args in ((None,None), (3,), (memoryview(b'xyz')[::2],)):\n            try:\n                strip(*args)\n            except (TypeError, BufferError) as error:\n                print(str(error))\n        try:\n            strip(chars=b'x')\n        except TypeError as error:\n            print(str(error))\nprint(b'\\x1c\\xa0 abc \\x1f'.strip().hex())\n",
+      "stdout": "616263 616263200d 090b0a0d0c20616263 616263\nTrue True\n616263 616263200d 090b0a0d0c20616263 616263\nFalse False\n   \nTrue True\n   \nFalse False\nb'abxy' b'ab'\nstrip expected at most 1 argument, got 2\na bytes-like object is required, not 'int'\nmemoryview: underlying buffer is not C-contiguous\nbytes.strip() takes no keyword arguments\nb'abxyx' b'abxyx'\nlstrip expected at most 1 argument, got 2\na bytes-like object is required, not 'int'\nmemoryview: underlying buffer is not C-contiguous\nbytes.lstrip() takes no keyword arguments\nb'xx\\xffabxy' b'xx\\xffab'\nrstrip expected at most 1 argument, got 2\na bytes-like object is required, not 'int'\nmemoryview: underlying buffer is not C-contiguous\nbytes.rstrip() takes no keyword arguments\nbytearray(b'abxy') bytearray(b'ab')\nstrip expected at most 1 argument, got 2\na bytes-like object is required, not 'int'\nmemoryview: underlying buffer is not C-contiguous\nbytearray.strip() takes no keyword arguments\nbytearray(b'abxyx') bytearray(b'abxyx')\nlstrip expected at most 1 argument, got 2\na bytes-like object is required, not 'int'\nmemoryview: underlying buffer is not C-contiguous\nbytearray.lstrip() takes no keyword arguments\nbytearray(b'xx\\xffabxy') bytearray(b'xx\\xffab')\nrstrip expected at most 1 argument, got 2\na bytes-like object is required, not 'int'\nmemoryview: underlying buffer is not C-contiguous\nbytearray.rstrip() takes no keyword arguments\n1ca020616263201f\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-trim-derived-results-and-exports",
+      "stage": "V2",
+      "source": "class Fixed(bytes):\n    pass\nclass Mutable(bytearray):\n    pass\nderived = Fixed(b'abc')\nprint(type(derived.strip()).__name__, derived.strip() is derived)\nraw = Mutable(b'..abc..')\nview = memoryview(raw)\nresult = bytearray.strip(raw, view[:2])\nprint(type(result).__name__, result, bytes(view))\nview.release()\ntry:\n    raw.strip(view)\nexcept ValueError as error:\n    print(str(error))\nraw.clear()\nprint(result, len(raw))\n",
+      "stdout": "bytes False\nbytearray bytearray(b'abc') b'..abc..'\noperation forbidden on released memoryview object\nbytearray(b'abc') 0\n"
+    },
+    {
+      "id": "binary-trim-installed-report",
+      "stage": "V2",
+      "source": "raw = bytearray(b'\\r\\t --hello-- \\n')\nview = memoryview(raw)\nclean = raw.strip().strip(b'-')\nprint(clean, bytes(view))\nleft = raw.lstrip()\nright = raw.rstrip()\nprint(left.hex(), right.hex())\nview.release()\nraw.clear()\nprint(clean == b'hello', len(raw))\n",
+      "stdout": "bytearray(b'hello') b'\\r\\t --hello-- \\n'\n2d2d68656c6c6f2d2d200a 0d09202d2d68656c6c6f2d2d\nTrue 0\n"
+    },
+    {
+      "id": "binary-partition-directional-identity-and-buffers",
+      "stage": "V2",
+      "source": "fixed = b'aaaaa'\nraw = bytearray(fixed)\nview = memoryview(b'!aa?')[1:3]\nstrided = memoryview(b'a?a?')[::2]\nfor value in (fixed, raw):\n    for method in (value.partition, value.rpartition):\n        left, separator, right = method(view)\n        print(left, separator is view, right)\n        absent = method(b'z')\n        print(value is absent[0] or value is absent[2], absent[0] is absent[2])\n        try:\n            left, separator, right = method(strided)\n            print(left, separator, right, separator is strided)\n        except BufferError as error:\n            print(str(error))\n        for args in ((), (None,), (b'',), (b'a', b'a')):\n            try:\n                method(*args)\n            except (ValueError, TypeError) as error:\n                print(str(error))\n        try:\n            method(sep=b'a')\n        except TypeError as error:\n            print(str(error))\nview.release(); strided.release(); raw.clear()\n",
+      "stdout": "b'' True b'aaa'\nTrue False\nmemoryview: underlying buffer is not C-contiguous\nbytes.partition() takes exactly one argument (0 given)\na bytes-like object is required, not 'NoneType'\nempty separator\nbytes.partition() takes exactly one argument (2 given)\nbytes.partition() takes no keyword arguments\nb'aaa' True b''\nTrue False\nmemoryview: underlying buffer is not C-contiguous\nbytes.rpartition() takes exactly one argument (0 given)\na bytes-like object is required, not 'NoneType'\nempty separator\nbytes.rpartition() takes exactly one argument (2 given)\nbytes.rpartition() takes no keyword arguments\nbytearray(b'') False bytearray(b'aaa')\nFalse False\nbytearray(b'') bytearray(b'aa') bytearray(b'aaa') False\nbytearray.partition() takes exactly one argument (0 given)\na bytes-like object is required, not 'NoneType'\nempty separator\nbytearray.partition() takes exactly one argument (2 given)\nbytearray.partition() takes no keyword arguments\nbytearray(b'aaa') False bytearray(b'')\nFalse False\nbytearray(b'aaa') bytearray(b'aa') bytearray(b'') False\nbytearray.rpartition() takes exactly one argument (0 given)\na bytes-like object is required, not 'NoneType'\nempty separator\nbytearray.rpartition() takes exactly one argument (2 given)\nbytearray.rpartition() takes no keyword arguments\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-split-directional-whitespace-and-limits",
+      "stage": "V2",
+      "source": "for value in (b'  aa  bb cc  ', bytearray(b'  aa  bb cc  '), b'   ', b''):\n    for method in (value.split, value.rsplit):\n        print(method(), method(None, 0), method(maxsplit=1), method(None, -100))\n        print(method(sep=b' ', maxsplit=2), method(b' ', 0))\nfor value in (b'aaaaa', bytearray(b'aaaaa'), b'abc'):\n    print(value.split(b'aa', 1), value.rsplit(b'aa', 1), value.split(b'aa'), value.rsplit(b'aa'))\n    print(value.split(b'z')[0] is value, value.split(None, 0)[0] is value)\n    for args in ((b'', 0), (b'a', 2**63), (b'a', 2.5), (memoryview(b'a?a?')[::2], 0)):\n        try:\n            value.split(*args)\n        except (ValueError, TypeError, OverflowError, BufferError) as error:\n            print(str(error))\n    try:\n        value.rsplit(b'a', sep=b'b')\n    except TypeError as error:\n        print(str(error))\n",
+      "stdout": "[b'aa', b'bb', b'cc'] [b'aa  bb cc  '] [b'aa', b'bb cc  '] [b'aa', b'bb', b'cc']\n[b'', b'', b'aa  bb cc  '] [b'  aa  bb cc  ']\n[b'aa', b'bb', b'cc'] [b'  aa  bb cc'] [b'  aa  bb', b'cc'] [b'aa', b'bb', b'cc']\n[b'  aa  bb cc', b'', b''] [b'  aa  bb cc  ']\n[bytearray(b'aa'), bytearray(b'bb'), bytearray(b'cc')] [bytearray(b'aa  bb cc  ')] [bytearray(b'aa'), bytearray(b'bb cc  ')] [bytearray(b'aa'), bytearray(b'bb'), bytearray(b'cc')]\n[bytearray(b''), bytearray(b''), bytearray(b'aa  bb cc  ')] [bytearray(b'  aa  bb cc  ')]\n[bytearray(b'aa'), bytearray(b'bb'), bytearray(b'cc')] [bytearray(b'  aa  bb cc')] [bytearray(b'  aa  bb'), bytearray(b'cc')] [bytearray(b'aa'), bytearray(b'bb'), bytearray(b'cc')]\n[bytearray(b'  aa  bb cc'), bytearray(b''), bytearray(b'')] [bytearray(b'  aa  bb cc  ')]\n[] [] [] []\n[b'', b'', b' '] [b'   ']\n[] [] [] []\n[b' ', b'', b''] [b'   ']\n[] [] [] []\n[b''] [b'']\n[] [] [] []\n[b''] [b'']\n[b'', b'aaa'] [b'aaa', b''] [b'', b'', b'a'] [b'a', b'', b'']\nTrue False\nempty separator\nPython int too large to convert to C ssize_t\n'float' object cannot be interpreted as an integer\nmemoryview: underlying buffer is not C-contiguous\nargument for rsplit() given by name ('sep') and position (1)\n[bytearray(b''), bytearray(b'aaa')] [bytearray(b'aaa'), bytearray(b'')] [bytearray(b''), bytearray(b''), bytearray(b'a')] [bytearray(b'a'), bytearray(b''), bytearray(b'')]\nFalse False\nempty separator\nPython int too large to convert to C ssize_t\n'float' object cannot be interpreted as an integer\nmemoryview: underlying buffer is not C-contiguous\nargument for rsplit() given by name ('sep') and position (1)\n[b'abc'] [b'abc'] [b'abc'] [b'abc']\nTrue False\nempty separator\nPython int too large to convert to C ssize_t\n'float' object cannot be interpreted as an integer\nmemoryview: underlying buffer is not C-contiguous\nargument for rsplit() given by name ('sep') and position (1)\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-split-and-partition-derived-values",
+      "stage": "V2",
+      "source": "class Fixed(bytes):\n    pass\nclass Mutable(bytearray):\n    pass\nseparator = Fixed(b'ab')\nfor value in (Fixed(b'abcdab'), Mutable(b'abcdab')):\n    left, middle, right = value.rpartition(separator)\n    print(type(left).__name__, type(middle).__name__, type(right).__name__, middle is separator)\n    absent = value.partition(b'_')\n    print(absent[0] is value, type(absent[0]).__name__)\n    print(type(value.split(b'_')[0]).__name__, type(value.rsplit(b'ab')[0]).__name__)\nowner = bytearray(b'abc-aac')\nclass Count:\n    def __index__(self):\n        owner[3] = 58\n        print('index')\n        return 1\nprint(owner.split(b':', Count()), owner)\ntry:\n    owner.split(memoryview(b'!aa')[::2], Count())\nexcept BufferError as error:\n    print(str(error))\n",
+      "stdout": "bytes Fixed bytes True\nTrue Fixed\nbytes bytes\nbytearray bytearray bytearray False\nFalse bytearray\nbytearray bytearray\nindex\n[bytearray(b'abc'), bytearray(b'aac')] bytearray(b'abc:aac')\nindex\nmemoryview: underlying buffer is not C-contiguous\n"
+    },
+    {
+      "id": "binary-split-installed-report",
+      "stage": "V2",
+      "source": "owner = bytearray(b'  a b   c  ')\nlive = memoryview(owner)\nclass Count:\n    def __index__(self):\n        owner[2] = 88\n        return 1\npieces = owner.rsplit(maxsplit=Count())\nprint(pieces, bytes(live))\nseparator = memoryview(b':.:.')[::2]\nprint(bytearray(b'a::b::c').rpartition(separator))\nlive.release()\nowner.clear()\nprint(pieces[0].hex(), len(owner))\n",
+      "stdout": "[bytearray(b'  X b'), bytearray(b'c')] b'  X b   c  '\n(bytearray(b'a::b'), bytearray(b'::'), bytearray(b'c'))\n2020582062 0\n"
+    },
+    {
+      "id": "binary-ascii-classification-single-byte-exhaustive-bytes",
+      "stage": "V2",
+      "source": "constructor = bytes\ncounts = [0,0,0,0,0]\nfor number in range(256):\n    item = constructor([number])\n    for index, hit in enumerate((item.isascii(), item.isalpha(), item.isalnum(), item.isdigit(), item.isspace())):\n        if hit:\n            counts[index] += 1\nprint(counts)\nempty = constructor()\nprint(empty.isascii(),empty.isalpha(),empty.isalnum(),empty.isdigit(),empty.isspace())\n",
+      "stdout": "[128, 52, 62, 10, 6]\nTrue False False False False\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-ascii-classification-single-byte-exhaustive-bytearray",
+      "stage": "V2",
+      "source": "constructor = bytearray\ncounts = [0,0,0,0,0]\nfor number in range(256):\n    item = constructor([number])\n    for index, hit in enumerate((item.isascii(), item.isalpha(), item.isalnum(), item.isdigit(), item.isspace())):\n        if hit:\n            counts[index] += 1\nprint(counts)\nempty = constructor()\nprint(empty.isascii(),empty.isalpha(),empty.isalnum(),empty.isdigit(),empty.isspace())\n",
+      "stdout": "[128, 52, 62, 10, 6]\nTrue False False False False\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-ascii-classification-installed-report",
+      "stage": "V2",
+      "source": "class Data(bytearray):\n    pass\nvalue = Data(b'AB12')\nprint(bytearray.isalnum(value), value.isalpha(), bytes.isdigit(b'42'))\nview = memoryview(value)\nvalue[0] = 255\nprint(value.isascii(), value.isalnum(), bytes(view).hex())\nview.release()\ntry:\n    value.isalpha(1)\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "True False True\nFalse False ff423132\nbytearray.isalpha() takes no arguments (1 given)\n"
     }
   ]
 }

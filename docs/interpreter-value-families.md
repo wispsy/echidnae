@@ -12,7 +12,7 @@ V1/V2/V3 are implemented; Future cases retain explicit refusals.
 | Stage | Adopted surface |
 | --- | --- |
 | V1 | `set()` / `frozenset()` with zero or one positional iterable, set displays including starred expansion, length/truth/iteration/membership/equality, primitive subset ordering and `\| & ^ -` algebra. `add`, `discard`, `remove`, `pop`, `clear`, `copy`, `update`, `union`, `isdisjoint`, `issubset`, `issuperset`, `intersection`, `intersection_update`, `difference`, `difference_update`, `symmetric_difference`, `symmetric_difference_update`; frozen sets are immutable and hashable when their element hashes belong to the adopted primitive families. |
-| V2 | ASCII bytes literals including raw/adjacent literals and byte escapes; `bytes` / `bytearray` from no argument, a nonnegative integer, an adopted iterable of byte integers, another binary value, or text plus an explicit encoding. Integer iteration/indexing, slicing, membership, equality/order, concatenation/repetition, bytearray scalar assignment, append, pop, clear and reverse; `hex`, `fromhex`, `maketrans`, `translate`, `join`, `decode`, text `encode` and binary repr/str. |
+| V2 | ASCII bytes literals including raw/adjacent literals and byte escapes; `bytes` / `bytearray` from no argument, a nonnegative integer, an adopted iterable of byte integers, another binary value, or text plus an explicit encoding. Integer iteration/indexing, slicing, membership, equality/order, concatenation/repetition, bytearray scalar assignment, append, pop, clear and reverse; `hex`, `fromhex`, `maketrans`, `translate`, `join`, `startswith`, `endswith`, `removeprefix`, `removesuffix`, `strip`, `lstrip`, `rstrip`, `partition`, `rpartition`, `split`, `rsplit`, `decode`, text `encode` and binary repr/str. |
 | V3 | One-dimensional unsigned-byte `memoryview` over owned bytes/bytearray or another live view. Integer indexing/iteration, strided slicing, scalar and fixed-width slice writes through mutable aliases, equality, readonly hashing, synchronous context management, `release`, `tobytes`, `tolist`, `toreadonly`, `hex` and finite metadata (`obj`, `readonly`, `format`, `itemsize`, `ndim`, `nbytes`, `shape`, `strides`, `suboffsets`, contiguity flags). |
 | Future | Set comprehensions, broader set methods, set-algebra callbacks, recursive frozen-set hashing containing user objects, non-strict codec policies, additional codecs, buffer casts/formats/dimensions, native buffers remain separate slices. |
 
@@ -95,6 +95,32 @@ sources are materialized before element validation. A live mutable separator
 cannot resize during acquisition, and writes within its existing size are
 visible in the joined result. A one-item bytes join returns the exact bytes
 item when possible. Bytearray joins produce new storage.
+
+Binary `startswith(affix, start=0, end=None, /)` and the matching `endswith`
+accept a contiguous bytes-like operand or a tuple of operands. Positional bounds
+convert through owned index callbacks before matching, and tuple checks stop at
+the first match. `removeprefix(affix, /)` and `removesuffix(affix, /)` remove a
+whole nonempty match. Exact bytes retain identity without a removal. Mutable
+results have independent storage, including when no affix matches.
+
+Binary `strip(chars=None, /)`, `lstrip` and `rstrip` remove only adjacent
+selected bytes from the applicable ends. Without an explicit set they use ASCII
+whitespace. A contiguous bytes-like operand supplies an unordered trim set.
+Exact bytes retain identity for a no-op, and bytearray results have independent
+storage even when the input still has a live view.
+
+Binary `partition(sep, /)` and `rpartition(sep, /)` select the first and
+last occurrence of a nonempty separator respectively. Bytes retains the matched
+separator and preserves the original receiver on a miss. Bytearray also accepts
+strided logical separator views and returns three independent mutable pieces.
+`split(sep=None, maxsplit=-1)` and `rsplit` accept a contiguous explicit separator
+or use ASCII whitespace. Both convert the owned maxsplit index before reading
+buffers, enforce the result list limit, and preserve the unexamined remainder
+on the side opposite the scan direction.
+
+Bytes and bytearray `isascii`, `isalpha`, `isalnum`, `isdigit`, and `isspace`
+classify ASCII byte values. `isascii()` is true for empty inputs. The other
+predicates require at least one byte.
 
 UTF-8, ASCII and Latin-1 use strict conversion with Python Unicode error classes.
 Lone surrogates must raise UnicodeEncodeError; a host encoder must not silently
