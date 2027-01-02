@@ -59,7 +59,8 @@
     "LA-762",
     "LA-763",
     "LA-764",
-    "LA-765"
+    "LA-765",
+    "LA-766"
   ],
   "cases": [
     {
@@ -3249,6 +3250,22 @@
       "stage": "LA-765",
       "source": "class Text(str):\n    pass\nvalue=Text('\\u212a9')\nprint(str.isidentifier(value), value.isascii(), value.isprintable())\nprint(str.isspace(Text('\\x1c\\u3000')), Text('').isprintable(), Text('').isidentifier())\ntry:\n    value.isidentifier(1)\nexcept TypeError as error:\n    print(str(error))\ntry:\n    str.isprintable(value, flag=True)\nexcept TypeError as error:\n    print(str(error))\n",
       "stdout": "True False True\nTrue True False\nstr.isidentifier() takes no arguments (1 given)\nstr.isprintable() takes no keyword arguments\n"
+    },
+    {
+      "id": "text-classification-letters-numbers-and-empty",
+      "stage": "LA-766",
+      "source": "for value in ('', 'abc', '\\u00e9\\u4e00', 'a\\u0301', 'A1', '123', '\\u0660\\uff11',\n              '\\u00b2', '\\u2153', '\\u216b', '\\u56db', '\\u0968\\u00b2', '\\ud800', '\\U0001f600', '\\U0001e5f1'):\n    print(value.isalpha(), value.isalnum(), value.isdecimal(), value.isdigit(), value.isnumeric())\n",
+      "stdout": "False False False False False\nTrue True False False False\nTrue True False False False\nFalse False False False False\nFalse True False False False\nFalse True True True True\nFalse True True True True\nFalse True False True True\nFalse True False False True\nFalse True False False True\nTrue True False False True\nFalse True False True True\nFalse False False False False\nFalse False False False False\nFalse True True True True\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-classification-installed-report",
+      "stage": "LA-766",
+      "source": "class Text(str):\n    pass\nvalue=Text('\\u00e9\\u0968\\u00b2\\u2153')\nprint(str.isalnum(value), value.isalpha(), value.isnumeric())\nprint(Text('\\u0968').isdecimal(), Text('\\u00b2').isdigit(), Text('\\u2153').isdigit())\ntry:\n    value.isdigit(True)\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "True False False\nTrue True False\nstr.isdigit() takes no arguments (1 given)\n"
     }
   ]
 }
