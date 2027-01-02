@@ -1,17 +1,17 @@
 """Known source-console assets, canonical LF bytes; refresh with scripts/lock_interpreter.py."""
 
-ENGINE_FINGERPRINT = '3b541a6a9846ffe28833ff00c14bb0827d3d92560f10f91b11968105a155a7f5'
+ENGINE_FINGERPRINT = '86b0433d23316b93d7aa874bc97a2f9495c891466ee4eaab0ac5c6ee93bbd9a4'
 ENGINE_FILES = (
     ('browser-protocol.mjs', 12885, 'a80e231ccb8b28d55a554eb405a16709ed384300cd01ccf5cbb16249946ca819'),
     ('bytecode.mjs', 6836, 'e76fabeea879bc1da8016283f7e74df5974479666b100199c2d3c31a53b8ecf4'),
     ('class-policy.mjs', 6684, 'e1233cef8ef572e556066cf3ac51d266a2792ea77adfaa135f9c369f2183b300'),
-    ('class-values.mjs', 182046, '87cd13795676dc4578f432e4261010b75aea0aac71be70bad01ebfaec332a890'),
+    ('class-values.mjs', 182377, '529e6dec3fe06e9d9fd3d04c4be722133869c57b286817b1a81a39cba470b161'),
     ('dynamic-evaluation.mjs', 6820, '44ad82dae7fa185c524e163440a96db953e800e96baa372249dd5e9d613b9eca'),
     ('dynamic-imports.mjs', 9307, '9996c3f3f7e82cd440cf16244176d37e9456c8dd9bbac2e5ac675cf22497c951'),
     ('dynamic-source.mjs', 7550, 'aed9367c9b981e547ce78dd461de1cc30ffeb39648eb24f51a5b19ab2a4b457d'),
     ('function-bytecode.mjs', 32865, '56fb5bf4ecdf034ecee58d2bd94331901ab57d10fd9ec514989a725da16b7971'),
     ('function-objects.mjs', 16497, '5dba331f66e7f5bfd3d19ec0283e513d40fdf827ed5093a5ddacebb5b0a440fb'),
-    ('functions.mjs', 143330, '0acb617b2453cb2696bc67188963ab24aaaec761dbbece8d4b6b1d578a5045c0'),
+    ('functions.mjs', 143397, '27d3349adabc24218430bd3aacd621f25a86d28fdc4cc32a84f0d66484b730f4'),
     ('interpreter-host.mjs', 7318, '4afadfd987000afa6221ee73dcd64e9c00a2d13c4324718248d396302a39296d'),
     ('interpreter-worker.mjs', 9246, 'c3d8f7b923a04f95d486979530413eea9d86c3e7b504bd1e6ec7e1a2249a7b56'),
     ('lazy-iteration.mjs', 6946, 'd418ea65c1f0ac8a171b560f18b5d341fc2a4c16c410cdd91ada6699d3e5d748'),
@@ -26,8 +26,8 @@ ENGINE_FILES = (
     ('module-session.mjs', 12883, 'b7b7859d18ecfee53cc79fbb3eb92820eabe0ad67ea97f5d317d5c59bd0619f1'),
     ('native-namespaces.mjs', 231295, '474f7433e44f53cf85a5bc8d97615e9bb67369342c465a9c2d8404e45e9c756c'),
     ('numeric.mjs', 20301, '31bd6f8a327fe9fa4140db11902cccecea7845a253573a1f64adbcd916e6d793'),
-    ('operation-runtime.mjs', 558184, '840d05163d24aceb1485daef731cde1d5e4f0acc84a26ce4174721bfef00e094'),
-    ('operations.mjs', 87449, '667dffb77a21c1553f575deffa77ef18458cc00a9105846010fac9a43ba30642'),
+    ('operation-runtime.mjs', 566274, 'f4711b3380f09f2063abfbee893580588177f1db65b2f5ecdd89e88971f980be'),
+    ('operations.mjs', 87610, '48316b8506bcda91964acfc8e2b2327b00f595585c0c6a54a324e0c073104589'),
     ('random-state.mjs', 3346, '578fd5e26e6ccced49228c5061c351970caa56105fe970d01050562c068db267'),
     ('renderer-text.mjs', 9425, '9fd905c5dcec2592ff4dbd405001058acb8fe3e8d54d51916974d76c9f05d1ac'),
     ('sorting.mjs', 6221, '4ada6a8eed99eec1d71d438fb0d344a0debbdf0dc8fdeb610ec595b894f6339e'),
@@ -36,9 +36,11 @@ ENGINE_FILES = (
     ('source-modules.mjs', 6567, '7cc300e0e5395335a67f8dada446d05cc425dca9205f247ffc8ae676fb5c7c47'),
     ('source-parser.mjs', 122006, '5598de14053fb10cbd27a129a26fee2daaa4990206df1fb0da86d0ec2a9ec902'),
     ('source-tokens.mjs', 29439, '8b3346a159b8ddbf4f39ca495c6d55dcc3da72fa3a57e4fa6900fc55971bbdd9'),
+    ('string-mappings.mjs', 121178, 'c9a6a7afb9c6e55effbc4807ff0b07abceeb044d89d42fe6da0d313ac963ef57'),
     ('string-printability.mjs', 13287, '355a086a142e06822eff821dd0ac6a2ca70c4e06f4ec659236dc3cea1ddd639f'),
+    ('string-properties.mjs', 46018, 'd4037cbd7b305743054d3043a66765b31b73728bef13c238d5cf7875e744ddb0'),
     ('text-formatting.mjs', 10500, '4ee9173ad1ff68418c2adeb7bfae1e59f3d67c1aea735fb9a1095302ba2d69ba'),
-    ('values.mjs', 200804, 'b8f51b6be641c19ad429d69aa7cd7a334df1a09f606dca400e01d1999d1a6fee'),
+    ('values.mjs', 205440, '130f37606ffd6323e0cd537d5ffe46c2b0e601c596d85bc31209363091b841be'),
     ('vm.mjs', 6080, '796eaac2848ee7aa2d740797eb2afbdb3e577918866a88a9f25e5adbc55e985d'),
 )
 ENGINE_IMPORTS = (
@@ -138,7 +140,10 @@ ENGINE_IMPORTS = (
     ('values.mjs', 'function-objects.mjs'),
     ('values.mjs', 'numeric.mjs'),
     ('values.mjs', 'random-state.mjs'),
+    ('values.mjs', 'source-identifiers.mjs'),
+    ('values.mjs', 'string-mappings.mjs'),
     ('values.mjs', 'string-printability.mjs'),
+    ('values.mjs', 'string-properties.mjs'),
     ('vm.mjs', 'bytecode.mjs'),
     ('vm.mjs', 'memory.mjs'),
     ('vm.mjs', 'values.mjs'),
