@@ -487,3 +487,15 @@ test('binary affix removal consumes whole matches and preserves no-op bytes iden
   assert.equal(result.stdout, "bytearray(b'cabc') bytearray(b'abc') True True\nbytearray(b'cabc') bytearray(b'abc') 0\n");
   closed(result);
 });
+
+test('binary trimming uses ASCII whitespace or the selected bytes and copies mutable results', async () => {
+  const source = 'data=bytearray(b"xxabcxy"); buffer=memoryview(data)\n' +
+    'chars=memoryview(b"!xy?")[1:-1]; print(data.strip(chars),data.lstrip(chars),data.rstrip(chars))\n' +
+    'copy=data.strip(b""); buffer.release(); data.clear(); print(copy,len(data))\n' +
+    'original=b"abc"; print(original.strip() is original,b"\\x1c abc ".strip().hex(),b"\\t abc \\r".strip())\n';
+  const result = await run(source);
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, "bytearray(b'abc') bytearray(b'abcxy') bytearray(b'xxabc')\n" +
+    "bytearray(b'xxabcxy') 0\nTrue 1c20616263 b'abc'\n");
+  closed(result);
+});

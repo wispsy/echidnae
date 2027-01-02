@@ -7,6 +7,7 @@ export const VALUE_LIMITS = Object.freeze({digits: 4096, text: 65536, items: 102
 export const REAL_FORMAT_PRESENTATIONS = "eEfFgG%";
 const FORMAT_ALIGNMENTS = new Map([[60, "left"], [62, "right"], [94, "center"], [61, "sign"]]);
 const FORMAT_GROUPINGS = new Map([[44, ","], [95, "_"]]);
+const binaryWhitespace = byte => byte === 32 || byte >= 9 && byte <= 13;
 
 function codePointEscape(point) {
   const width = point <= 255 ? 2 : point <= 65535 ? 4 : 8;
@@ -998,8 +999,8 @@ export class ValueRuntime {
     return null;
   }
   binaryMethod(value, name) {
-    if (["decode", "hex", "fromhex", "maketrans", "translate", "join", "startswith", "endswith", "removeprefix", "removesuffix"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
-    if (["split", "replace", "strip", "find", "count", "index"].includes(name))
+    if (["decode", "hex", "fromhex", "maketrans", "translate", "join", "startswith", "endswith", "removeprefix", "removesuffix", "strip", "lstrip", "rstrip"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
+    if (["split", "replace", "find", "count", "index"].includes(name))
       this.fail("UnsupportedOperationError", "This binary method requires a later value stage.", "UNSUPPORTED");
     this.fail("AttributeError", "Binary value has no attribute '" + name + "'");
   }
@@ -1035,13 +1036,32 @@ export class ValueRuntime {
     for (let index = 0; index < from.length; index++) table[from.items[from.start + index]] = to.items[to.start + index];
     return this.binaryValue(table);
   }
+  binarySliceResult(value, start, stop, preserveIdentity) {
+    if (start === 0 && stop === value.items.length)
+      return preserveIdentity ? value : this.binaryValue(value.items, value.mutable);
+    return this.binaryValue(value.items.slice(start, stop), value.mutable);
+  }
   binaryRemoveAffix(value, affix, suffix, preserveIdentity) {
-    const items = value.items;
-    if (affix.length && this.hasAffix(items, affix, 0n, null, suffix)) {
-      const result = suffix ? items.slice(0, items.length - affix.length) : items.slice(affix.length);
-      return this.binaryValue(result, value.mutable);
+    const length = value.items.length;
+    const removed = affix.length && this.hasAffix(value.items, affix, 0n, null, suffix) ? affix.length : 0;
+    const start = suffix ? 0 : removed, stop = suffix ? length - removed : length;
+    return this.binarySliceResult(value, start, stop, preserveIdentity);
+  }
+  binaryTrim(value, chars, name, preserveIdentity) {
+    let start = 0, stop = value.items.length;
+    if (chars?.length === 0) return this.binarySliceResult(value, start, stop, preserveIdentity);
+    const selected = chars === null ? null : new Uint8Array(256);
+    if (selected) {
+      this.charge(selected.length + chars.length);
+      for (let index = 0; index < chars.length; index++) selected[chars.items[chars.start + index]] = 1;
     }
-    return preserveIdentity ? value : this.binaryValue(items.slice(), value.mutable);
+    const trimmable = byte => {
+      this.charge(1);
+      return selected ? selected[byte] : binaryWhitespace(byte);
+    };
+    if (name !== "rstrip") while (start < stop && trimmable(value.items[start])) start++;
+    if (name !== "lstrip") while (stop > start && trimmable(value.items[stop - 1])) stop--;
+    return this.binarySliceResult(value, start, stop, preserveIdentity);
   }
   binaryJoin(separator, parts) {
     const length = parts.reduce((count, part) => count + part.length, Math.max(0, parts.length - 1) * separator.items.length);
@@ -1095,7 +1115,7 @@ export class ValueRuntime {
     const result = [];
     for (let index = start; index < end;) {
       const point = items[index];
-      if (point === 32 || point >= 9 && point <= 13) { index++; continue; }
+      if (binaryWhitespace(point)) { index++; continue; }
       const high = digit(point);
       if (high < 0) invalid(index);
       if (++index === end) this.fail("ValueError", "fromhex() arg must contain an even number of hexadecimal digits");

@@ -5437,6 +5437,16 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               task = binaryMakeTranslation(nativeOwner, args, keywords, site, completion); continue;
             }
           }
+          if (["strip", "lstrip", "rstrip"].includes(nativeName) && (["bytes", "bytearray"].includes(nativeOwner) ||
+              callable instanceof ValueMethod && values.isBinary(callable.receiver))) {
+            const original = callable instanceof ValueMethod ? callable.receiver : args[0];
+            const receiver = classes.payload(original), operands = callable instanceof ValueMethod ? args : args.slice(1);
+            if (keywords.length) python("TypeError", values.typeName(receiver) + "." + nativeName + "() takes no keyword arguments");
+            if (operands.length > 1) python("TypeError", nativeName + " expected at most 1 argument, got " + operands.length);
+            const chars = operands[0] == null ? null : binaryBufferOperand(operands[0]);
+            const preserveIdentity = classes.typeOf(original) === classes.builtin("bytes");
+            task = valueTask(values.binaryTrim(receiver, chars, nativeName, preserveIdentity), site, completion); continue;
+          }
           if (["removeprefix", "removesuffix"].includes(nativeName) && (["bytes", "bytearray"].includes(nativeOwner) ||
               callable instanceof ValueMethod && values.isBinary(callable.receiver))) {
             const original = callable instanceof ValueMethod ? callable.receiver : args[0];
