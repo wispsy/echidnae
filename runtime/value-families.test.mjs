@@ -553,3 +553,10 @@ test('binary replacement bounds output growth and tears down borrowed operands',
   assert.equal(result.error.message, 'Binary length budget exceeded.');
   closed(result);
 });
+
+test('binary encoding error policies preserve the UTF-8 output limit', async () => {
+  const result = await run('("\\u2600" * 23000).encode("utf8", errors="replace")\n');
+  assert.equal(result.ok, false);
+  assert.equal(result.error.message, 'Binary length budget exceeded.');
+  closed(result);
+});

@@ -104,7 +104,7 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                         'view-context-', 'binary-hex-', 'view-hex-', 'binary-fromhex-', 'binary-translation-', 'binary-join-',
                                         'binary-affix-', 'binary-trim-', 'binary-partition-', 'binary-split-', 'binary-ascii-',
                                         'binary-case-', 'binary-padding-', 'binary-lines-', 'binary-search-', 'binary-replace-',
-                                        'binary-decode-policy-')
+                                        'binary-decode-policy-', 'binary-encode-policy-')
                         if set_mutations:
                             prefixes = ('set-update-', 'set-union-', 'set-isdisjoint-', 'set-containment-',
                                         'set-intersection-', 'set-difference-', 'set-symmetric-difference-', 'set-pop-')

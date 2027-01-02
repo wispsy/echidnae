@@ -1311,10 +1311,10 @@ export class ValueRuntime {
     }
     return this.binaryValue(result, mutable);
   }
-  codecErrorPolicy(errors, allowLossy = false) {
+  codecErrorPolicy(errors) {
     const policy = errors === undefined ? "strict" : this.text(errors);
     if (policy === null) this.fail("TypeError", "errors must be a string");
-    if (policy !== "strict" && !(allowLossy && (policy === "ignore" || policy === "replace")))
+    if (!["strict", "ignore", "replace"].includes(policy))
       this.fail("UnsupportedOperationError", "This codec error policy requires a later value stage.", "UNSUPPORTED");
     return policy;
   }
@@ -1331,31 +1331,32 @@ export class ValueRuntime {
     this.fail("LookupError", "unknown encoding: " + name);
   }
   encodeText(value, encoding, errors, mutable = false, original = value, countOnly = false) {
-    this.codecErrorPolicy(errors);
+    const policy = this.codecErrorPolicy(errors);
     const codec = this.codecName(encoding), result = [];
     let size = 0;
     if (!(value instanceof StringValue)) this.fail("TypeError", "Encoding requires a string");
+    const utf8 = codec === "utf8", limit = codec === "ascii" ? 128 : 256;
+    const rejected = utf8 ? point => point >= 0xd800 && point <= 0xdfff : point => point >= limit;
     for (let index = 0; index < value.points.length; index++) {
-      const point = value.points[index];
+      let point = value.points[index];
       this.charge(1);
-      if (codec !== "utf8" && point >= (codec === "ascii" ? 128 : 256)) {
-        let end = index + 1;
-        while (end < value.points.length && value.points[end] >= (codec === "ascii" ? 128 : 256)) { this.charge(1); end++; }
-        this.fail("UnicodeEncodeError", "Character cannot be encoded by the selected strict codec", "PYTHON", null,
-          {encoding: codec === "ascii" ? "ascii" : "latin-1", object: original, start: index, end,
-            reason: "ordinal not in range(" + (codec === "ascii" ? 128 : 256) + ")"});
-      }
-      if (point >= 0xd800 && point <= 0xdfff) {
-        let end = index + 1;
-        while (end < value.points.length && value.points[end] >= 0xd800 && value.points[end] <= 0xdfff) { this.charge(1); end++; }
-        this.fail("UnicodeEncodeError", "Character cannot be encoded by the selected strict codec", "PYTHON", null,
-          {encoding: "utf-8", object: original, start: index, end, reason: "surrogates not allowed"});
+      if (rejected(point)) {
+        if (policy === "ignore") continue;
+        if (policy === "strict") {
+          let end = index + 1;
+          while (end < value.points.length && rejected(value.points[end])) { this.charge(1); end++; }
+          const encoding = utf8 ? "utf-8" : codec === "ascii" ? "ascii" : "latin-1";
+          const reason = utf8 ? "surrogates not allowed" : "ordinal not in range(" + limit + ")";
+          this.fail("UnicodeEncodeError", "Character cannot be encoded by the selected strict codec", "PYTHON", null,
+            {encoding, object: original, start: index, end, reason});
+        }
+        point = 63;
       }
       if (countOnly) {
-        size += codec !== "utf8" || point < 128 ? 1 : point < 2048 ? 2 : point < 65536 ? 3 : 4;
+        size += !utf8 || point < 128 ? 1 : point < 2048 ? 2 : point < 65536 ? 3 : 4;
         continue;
       }
-      const bytes = codec !== "utf8" || point < 128 ? [point] : point < 2048 ? [192 | point >> 6, 128 | point & 63] :
+      const bytes = !utf8 || point < 128 ? [point] : point < 2048 ? [192 | point >> 6, 128 | point & 63] :
         point < 65536 ? [224 | point >> 12, 128 | point >> 6 & 63, 128 | point & 63] :
         [240 | point >> 18, 128 | point >> 12 & 63, 128 | point >> 6 & 63, 128 | point & 63];
       this.limit(result.length + bytes.length <= VALUE_LIMITS.text, "Binary length budget exceeded."); result.push(...bytes);
@@ -1363,7 +1364,7 @@ export class ValueRuntime {
     return countOnly ? this.int(BigInt(size)) : this.binaryValue(result, mutable);
   }
   decodeBinary(value, encoding, errors) {
-    const policy = this.codecErrorPolicy(errors, true);
+    const policy = this.codecErrorPolicy(errors);
     const codec = this.codecName(encoding), points = [], bytes = value.items;
     const invalid = (start, end, reason) => {
       if (policy === "strict")
