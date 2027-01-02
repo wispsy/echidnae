@@ -39,11 +39,18 @@ uv run --no-sync python scripts/run_tests.py focused browser --feature colorsys
 ## A4 real-number math profile
 
 Select `math-real/1` in either source profile to import `math.sqrt(x, /)`,
-`math.isfinite(x, /)`, `math.floor(x, /)`, and `math.ceil(x, /)`.
-They accept real numbers, including selected owned `__float__` and
+`math.isfinite(x, /)`, `math.isinf(x, /)`, `math.isnan(x, /)`,
+`math.fabs(x, /)`, `math.floor(x, /)`, `math.ceil(x, /)` and
+`math.trunc(x, /)`. The
+[sensor-screening example](../examples/interpreter_real_screening.py)
+distinguishes missing and saturated readings from measurements.
+
+Classification, magnitude and square root accept owned `__float__` and
 `__index__` conversions in classes-source/1. Floor and ceiling preserve
-exact integers and honor owned type-level `__floor__` and `__ceil__`
-before trying real conversion.
+exact integers and honor owned type-level hooks before real conversion.
+Truncation preserves exact integers and uses the type-level `__trunc__`
+slot. The rest of the math module, including transcendental functions,
+remains outside this profile.
 The CPython 3.14.7 corpus checks signed zero, subnormal and large values,
 NaN, infinity, integer conversion overflow, and positional diagnostics.
 The selected module has no imports or host capabilities.
@@ -51,7 +58,7 @@ The selected module has no imports or host capabilities.
 For an offline console, select `--library-profile math-real/1` with
 `echidnae-python interpreter-web`. The npm installation supplies the
 same reviewed module and notice to `compileProfileSource`. The installed
-checks replay the four functions and stop the offline console during an
+checks replay finite and exceptional values and stop the offline console during an
 owned number conversion before restarting it.
 
 ## A4 basic JSON profile

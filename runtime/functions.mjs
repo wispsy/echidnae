@@ -317,7 +317,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     if (["_get_coroutine_origin_tracking_depth", "_set_coroutine_origin_tracking_depth"].includes(name) &&
         moduleContext?.libraryProfile === "coroutine-origin/1" &&
         frame.pool.module?.name === "sys" && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name.slice(1))};
-    if (["_math_sqrt", "_math_isfinite", "_math_floor", "_math_ceil"].includes(name) && moduleContext?.libraryProfile === "math-real/1" &&
+    if (["_math_sqrt", "_math_isfinite", "_math_isinf", "_math_isnan", "_math_fabs", "_math_floor", "_math_ceil", "_math_trunc"].includes(name) && moduleContext?.libraryProfile === "math-real/1" &&
         frame.pool.module?.name === "math" && frame.pool.module.pool === frame.pool)
       return {value: nativeBuiltin("math." + name.slice("_math_".length))};
     if (["_annotationlib_get", "_annotationlib_globals", "_annotationlib_builtin"].includes(name) &&
@@ -1578,7 +1578,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
           else if (receiver instanceof ExceptionValue && receiver.nativeFields?.has(arg)) stack.push(classes.exceptionField(receiver, arg));
           else if (receiver instanceof ExceptionValue && arg === "value" && receiver.name === "StopIteration") stack.push(classes.exceptionValue(receiver));
           else if (values.isComplex(receiver)) stack.push(values.complexAttribute(receiver, arg));
-          else if (values.isRange(receiver)) stack.push(values.rangeAttribute(receiver, arg));
+          else if (values.isRange(receiver) && !CONTAINER_METHODS.range.includes(arg)) stack.push(values.rangeAttribute(receiver, arg));
           else if (values.isSet(receiver)) { values.setMethod(receiver, arg); stack.push(allocate(ValueMethod, receiver, arg)); }
           else if (frame.pool.code.version >= 4 && receiver instanceof BuiltinValue &&
               (["fromhex", "maketrans"].includes(arg) && ["bytes", "bytearray"].includes(receiver.name) ||

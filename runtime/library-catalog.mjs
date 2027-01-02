@@ -137,7 +137,7 @@ export const LIBRARY_CATALOG = {
     ]
   },
   "math-real/1": {
-    "fingerprint": "f174822cfa3fb446f3c7342d4e85bbf4812543000b10e81f3185ec314283d9e0",
+    "fingerprint": "7b04a5f6b03374ed9c9acf279ad44371d31b3e700391ce15fdfd24cae9c78e7f",
     "id": "math-real/1",
     "modules": [
       {
@@ -151,14 +151,14 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/math-real.py",
-          "sha256": "6c29aff8a850938f8e9bffc4af7661e9090931371e4bfe01a5749ec7364f25fd",
-          "size_bytes": 204
+          "sha256": "84c8efa40488a986f3ea1e39f30b7b8d520c32e1ff2fef96482c116227926d85",
+          "size_bytes": 317
         }
       }
     ]
   },
   "operator/1": {
-    "fingerprint": "8fae1499faa7ae0fe071de23902082c4a7c979cdc71990d877ca537e941cae40",
+    "fingerprint": "e88f9a1c65b39f5521c88def0ad8bdf16dbae8277e11bdfb4adbc67289397d77",
     "id": "operator/1",
     "modules": [
       {
@@ -172,8 +172,8 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/operator.py",
-          "sha256": "2a4fea9196b5b9b17a86ce6ac16848bdba765b27671dae3483ae7897ef49f0d7",
-          "size_bytes": 457
+          "sha256": "341c54599fab07ebb53f1d17b306845a96435f7a09d6b78a60f154921193e7ac",
+          "size_bytes": 951
         }
       }
     ]
