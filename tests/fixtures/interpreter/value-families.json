@@ -6,7 +6,10 @@
   "implemented_stages": [
     "V1",
     "V2",
-    "V3"
+    "V3",
+    "LA-777",
+    "LA-786",
+    "LA-787"
   ],
   "cases": [
     {
@@ -886,8 +889,8 @@
       "stdout": "bytearray(b'ad')\n"
     },
     {
-      "id": "future-codec-policy",
-      "stage": "Future",
+      "id": "decode-backslash-invalid-lead",
+      "stage": "LA-786",
       "source": "b\"\\xff\".decode(\"utf8\",\"backslashreplace\")\n",
       "profiles": [
         "core-source/1",
@@ -2292,6 +2295,100 @@
       "stage": "V2",
       "source": "class Text(str):\n    pass\nvalue = Text('lead\\ud800\\udfff\\xe9trail')\nprint(type(str.encode(value, errors='replace')).__name__, str.encode(value, errors='replace').hex())\nmutable = bytearray(value, encoding='ascii', errors='replace')\noriginal = bytes(value, 'ascii', 'ignore')\nmutable[0] = 88\nprint(mutable.hex(), original.hex())\nfor codec in ('ascii', 'latin-1', 'utf8'):\n    try:\n        value.encode(codec)\n    except UnicodeEncodeError as error:\n        print(error.encoding, error.object is value, error.start, error.end, error.reason)\n",
       "stdout": "bytes 6c6561643f3fc3a9747261696c\n586561643f3f3f747261696c 6c656164747261696c\nascii True 4 7 ordinal not in range(128)\nlatin-1 True 4 6 ordinal not in range(256)\nutf-8 True 4 6 surrogates not allowed\n"
+    },
+    {
+      "id": "frozenset-uses-stored-user-hashes-recursively",
+      "stage": "LA-777",
+      "source": "events = []\nclass Key:\n    def __init__(self, value):\n        self.value = value\n    def __hash__(self):\n        events.append(self.value)\n        return self.value\n    def __eq__(self, other):\n        return self.value == other.value\none = frozenset([Key(3), Key(7)])\ntwo = frozenset([Key(7), Key(3)])\nprint(events)\nevents.clear()\ndef fail(self):\n    raise RuntimeError('hash rerun')\nKey.__hash__ = fail\nprint(one == two, hash(one) == hash(two), events)\nprint(hash((one,)) == hash((two,)), hash(frozenset([one])) == hash(frozenset([two])))\nmapping = {(one,): 'tuple', slice(one, None): 'slice'}\nprint(mapping[(two,)], mapping[slice(two, None)], events)\n",
+      "stdout": "[3, 7, 7, 3]\nTrue True []\nTrue True\ntuple slice []\n"
+    },
+    {
+      "id": "owned-hash-normalizes-real-integer-subclass-result",
+      "stage": "LA-777",
+      "source": "events = []\nclass Number(int):\n    def __index__(self):\n        events.append('index')\n        return 7\n    def __hash__(self):\n        events.append('hash number')\n        return 8\nclass Key:\n    def __init__(self, value):\n        self.value = value\n    def __hash__(self):\n        return Number(self.value)\n    def __eq__(self, other):\n        return self.value == other.value\nfor value in (-1, 47, 2**90, -(2**90)):\n    key = Key(value)\n    print(hash(key) == (-2 if value == -1 else hash(value)), {key: 'mapped'}[Key(value)])\nprint(events)\nclass Bad:\n    def __hash__(self):\n        return 3.5\ntry:\n    hash(Bad())\nexcept TypeError as e:\n    print(str(e))\n",
+      "stdout": "True mapped\nTrue mapped\nTrue mapped\nTrue mapped\n[]\n__hash__ method should return an integer\n"
+    },
+    {
+      "id": "frozenset-hash-keeps-insertion-time-instance-hash",
+      "stage": "LA-777",
+      "source": "events = []\nclass Key:\n    def __hash__(self):\n        events.append('stored')\n        return 23\n    def __eq__(self, other):\n        return other == 23\nfirst = frozenset([Key()])\nexpected = frozenset([23])\nprint(hash(first) == hash(expected), first == expected)\nKey.__hash__ = None\nprint(hash(first) == hash(expected), events)\nprint({first: 'stored'}[expected])\n",
+      "stdout": "True True\nTrue ['stored']\nstored\n"
+    },
+    {
+      "id": "codec-escapes-installed-report",
+      "example": "interpreter_codec_escapes.py",
+      "stage": "LA-786",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "b'caf\\\\xe9 / \\\\u6771\\\\u4eac / \\\\U0001f34e'\nb'caf\\xe9 / &#26481;&#20140; / &#127822;'\nstart\\xe2\\x82!\\xff:end\nbytearray(b'a\\\\ud800b')\n"
+    },
+    {
+      "id": "codec-escape-encoded-widths",
+      "source": "sample = \"\\xff\\u0100\\U00010000\\ud800\"\nprint(repr(bytes(sample, \"ascii\", \"backslashreplace\")))\nprint(repr(bytearray(sample, \"latin1\", \"xmlcharrefreplace\")))\nprint(repr(sample.encode(\"utf-8\", \"backslashreplace\")))\n",
+      "stage": "LA-786",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "b'\\\\xff\\\\u0100\\\\U00010000\\\\ud800'\nbytearray(b'\\xff&#256;&#65536;&#55296;')\nb'\\xc3\\xbf\\xc4\\x80\\xf0\\x90\\x80\\x80\\\\ud800'\n"
+    },
+    {
+      "id": "codec-escape-malformed-spans",
+      "source": "for value in (b\"A\\xe2\\x82!\\xff\", b\"\\xf0\\x90\\x80\", b\"\\xed\\xa0\\x80\", b\"\\xc0\\x80\"):\n    print(repr(value.decode(\"utf8\", \"backslashreplace\")))\nprint(bytearray(b\"\\x80\\xff\").decode(\"ascii\", \"backslashreplace\"))\nprint(b\"\\xff\".decode(\"latin1\", \"xmlcharrefreplace\"))\n",
+      "stage": "LA-786",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "'A\\\\xe2\\\\x82!\\\\xff'\n'\\\\xf0\\\\x90\\\\x80'\n'\\\\xed\\\\xa0\\\\x80'\n'\\\\xc0\\\\x80'\n\\x80\\xff\n\u00ff\n"
+    },
+    {
+      "id": "codec-xml-byte-rejection",
+      "source": "print(b\"x\".decode(\"ascii\", \"xmlcharrefreplace\"))\ntry:\n    b\"x\\xff\".decode(\"ascii\", \"xmlcharrefreplace\")\nexcept TypeError as error:\n    print(str(error))\n",
+      "stage": "LA-786",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "x\ndon't know how to handle UnicodeDecodeError in error callback\n"
+    },
+    {
+      "id": "decode-text-buffer-installed-report",
+      "example": "interpreter_decode_buffer.py",
+      "stage": "LA-787",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "temp=15\u00b0C\\xff\ntemp=15\u00b0C\ufffd\ntemp=15\nready\n"
+    },
+    {
+      "id": "decode-text-arguments",
+      "source": "print(str(encoding=\"ascii\") == \"\", str(errors=\"ignore\") == \"\")\nfor args, options in [\n    ((b\"x\",), {\"encoding\": None}),\n    ((b\"x\", None), {}),\n    ((b\"x\",), {\"errors\": None}),\n    ((\"text\", \"ascii\"), {}),\n    ((42, \"ascii\"), {}),\n    ((b\"x\", \"utf8\"), {\"encoding\": \"latin1\"}),\n    ((), {\"typo\": \"latin1\"}),\n    ((b\"x\", \"ascii\", \"str\\0ict\"), {}),\n]:\n    try:\n        str(*args, **options)\n    except (TypeError, ValueError) as error:\n        print(str(error))\n",
+      "stage": "LA-787",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "True True\nstr() argument 'encoding' must be str, not None\nstr() argument 'encoding' must be str, not NoneType\nstr() argument 'errors' must be str, not None\ndecoding str is not supported\ndecoding to str: need a bytes-like object, int found\nargument for str() given by name ('encoding') and position (2)\nstr() got an unexpected keyword argument 'typo'\nembedded null character\n"
+    },
+    {
+      "id": "decode-text-views",
+      "source": "m = memoryview(b\"abcd\")\nprint(str(m[1:3], \"ascii\"), str(m[2:3:2], \"ascii\"))\nfor view in (m[::2], m):\n    if view is m:\n        m.release()\n    try:\n        str(view, \"utf-8\")\n    except TypeError as error:\n        print(str(error))\n",
+      "stage": "LA-787",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "bc c\ndecoding to str: need a bytes-like object, memoryview found\ndecoding to str: need a bytes-like object, memoryview found\n"
+    },
+    {
+      "id": "decode-text-owned-display-and-subtype",
+      "source": "class Display:\n    def __str__(self):\n        return \"owned\"\nclass Buffer(bytes):\n    def __bytes__(self):\n        raise AssertionError(\"decode must use the stored buffer\")\nprint(str(object=Display()), str(Buffer(b\"xyz\"), encoding=\"ascii\"))\n",
+      "stage": "LA-787",
+      "stdout": "owned xyz\n"
     }
   ]
 }

@@ -11,10 +11,10 @@ V1/V2/V3 are implemented; Future cases retain explicit refusals.
 
 | Stage | Adopted surface |
 | --- | --- |
-| V1 | `set()` / `frozenset()` with zero or one positional iterable, set displays including starred expansion, length/truth/iteration/membership/equality, primitive subset ordering and `\| & ^ -` algebra. `add`, `discard`, `remove`, `pop`, `clear`, `copy`, `update`, `union`, `isdisjoint`, `issubset`, `issuperset`, `intersection`, `intersection_update`, `difference`, `difference_update`, `symmetric_difference`, `symmetric_difference_update`; frozen sets are immutable and hashable when their element hashes belong to the adopted primitive families. |
+| V1 | `set()` / `frozenset()` with zero or one positional iterable, set displays including starred expansion, length/truth/iteration/membership/equality, primitive subset ordering and `\| & ^ -` algebra. `add`, `discard`, `remove`, `pop`, `clear`, `copy`, `update`, `union`, `isdisjoint`, `issubset`, `issuperset`, `intersection`, `intersection_update`, `difference`, `difference_update`, `symmetric_difference`, `symmetric_difference_update`; frozen sets are immutable and hashable using the stored hashes of their admitted elements. |
 | V2 | ASCII bytes literals including raw/adjacent literals and byte escapes; `bytes` / `bytearray` from no argument, a nonnegative integer, an adopted iterable of byte integers, another binary value, or text plus an explicit encoding. Integer iteration/indexing, slicing, membership, equality/order, concatenation/repetition, bytearray scalar assignment, append, pop, clear and reverse; `hex`, `fromhex`, `maketrans`, `translate`, `join`, `startswith`, `endswith`, `removeprefix`, `removesuffix`, `strip`, `lstrip`, `rstrip`, `partition`, `rpartition`, `split`, `rsplit`, `decode`, text `encode` and binary repr/str. |
 | V3 | One-dimensional unsigned-byte `memoryview` over owned bytes/bytearray or another live view. Integer indexing/iteration, strided slicing, scalar and fixed-width slice writes through mutable aliases, equality, readonly hashing, synchronous context management, `release`, `tobytes`, `tolist`, `toreadonly`, `hex` and finite metadata (`obj`, `readonly`, `format`, `itemsize`, `ndim`, `nbytes`, `shape`, `strides`, `suboffsets`, contiguity flags). |
-| Future | Set comprehensions, broader set methods, set-algebra callbacks, recursive frozen-set hashing containing user objects, non-strict codec policies, additional codecs, buffer casts/formats/dimensions, native buffers remain separate slices. |
+| Future | Set comprehensions, broader set methods, set-algebra callbacks, non-strict codec policies, additional codecs, buffer casts/formats/dimensions, native buffers remain separate slices. |
 
 Construction, set membership and selected set mutations use the existing owned
 iterator/hash/equality dispatch for user objects in classes-source/1. Byte
@@ -156,9 +156,14 @@ operand matches byte boundaries. Unchanged exact bytes retain identity.
 Bytearray produces independent storage.
 
 UTF-8, ASCII and Latin-1 default to strict conversion with Python Unicode
-error classes. Encoding and decoding also accept `ignore` and `replace`.
-Encoding omits or replaces each unencodable code point with the ASCII byte
-for `?`. The same policies apply to text input to bytes and bytearray.
+error classes. Encoding and decoding also accept `ignore`, `replace` and
+`backslashreplace`. Encoding accepts `xmlcharrefreplace` for decimal
+references. The same policies apply to text input to bytes and bytearray.
+The [codec logging example](../examples/interpreter_codec_escapes.py)
+shows reversible escape sequences for malformed bytes and visible
+diagnostics for unrepresentable Unicode scalars. Backslash decoding emits
+one `\xNN` per byte of the invalid span. XML references apply to encoding
+errors. An invalid byte with the XML handler raises TypeError.
 UTF-8
 recovery consumes the invalid prefix before the next byte or end of input.
 ASCII recovery consumes one invalid byte at a time. Replacement emits U+FFFD
@@ -167,6 +172,13 @@ Lone surrogates must raise UnicodeEncodeError; a host encoder must not silently
 replace them. Malformed UTF-8 raises UnicodeDecodeError. Codec names are normalized
 for the finite adopted aliases; unknown encodings raise LookupError and recognized
 unadopted policies/codecs refuse explicitly.
+
+The [packet-header example](../examples/interpreter_decode_buffer.py) uses
+`str(object, encoding, errors)` with bytes, bytearrays and contiguous logical
+byte views. This form takes an explicit encoding or errors option and uses
+the same bounded decoder as `bytes.decode()`. Released and noncontiguous
+views fail. Without encoding or errors, `str(object=...)` retains ordinary
+display dispatch. Custom buffer providers and wider codecs remain separate.
 
 Binary values contain at most 65,536 bytes; sets retain the 1024-element container
 limit. Work, logical allocation, recursion and cancellation budgets apply before
@@ -232,6 +244,13 @@ Adopted stages must additionally pass Node and Chromium in draining and
 instruction-boundary drivers, with explicit shared core cases, zero logical
 teardown and offline console source/cancellation/update checks. Existing composed
 resource baselines and package allowlists remain required.
+
+LA-777 adopts hashes of frozen sets containing owned keys. The aggregate
+uses each member's insertion-time hash, including through tuple, slice, and
+nested frozen-set hashes. Equal frozen-set dictionary keys reach owned
+comparison when their elements require it. The hash callback's result may be
+an integer subtype, whose stored value is normalized without invoking its
+conversion or hash methods.
 
 References: [sets](https://docs.python.org/3.14/builtins/stdtypes.html#set-types-set-frozenset),
 [binary sequences](https://docs.python.org/3.14/builtins/stdtypes.html#binary-sequence-types-bytes-bytearray-memoryview)

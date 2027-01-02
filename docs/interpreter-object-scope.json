@@ -129,24 +129,6 @@
     },
     {
       "corpus": "tests/fixtures/interpreter/native-protocols.json",
-      "case": "hash-range-bound",
-      "owner": "#116",
-      "boundary": "Range hashing remains a separate sequence API."
-    },
-    {
-      "corpus": "tests/fixtures/interpreter/native-protocols.json",
-      "case": "hash-range-unbound",
-      "owner": "#116",
-      "boundary": "Range hashing remains a separate sequence API."
-    },
-    {
-      "corpus": "tests/fixtures/interpreter/native-protocols.json",
-      "case": "hash-range-rebound",
-      "owner": "#116",
-      "boundary": "Range hashing remains a separate sequence API."
-    },
-    {
-      "corpus": "tests/fixtures/interpreter/native-protocols.json",
       "case": "display-set__repr__",
       "owner": "#127",
       "boundary": "Unadopted native float/complex/container display signatures."
@@ -737,7 +719,7 @@
     },
     {
       "path": "runtime/values.mjs",
-      "site": "if (this.hasUserEquality(value)) this.fail(\"UnsupportedOperationError\", \"Set algebra and frozen hashing with user keys require a later value stage.\", \"UNSUPPORTED\");",
+      "site": "if (this.hasUserEquality(value)) this.fail(\"UnsupportedOperationError\", \"Set algebra with user keys requires a later value stage.\", \"UNSUPPORTED\");",
       "owner": "#117",
       "boundary": "Expanded binary/buffer/set/codec value APIs."
     },
@@ -776,12 +758,6 @@
       "site": "this.fail(\"UnsupportedOperationError\", \"Hashing this value is deferred.\", \"UNSUPPORTED\");",
       "owner": "boundary:execution-interface",
       "boundary": "Internal synchronous/legacy helpers cannot drive owned callbacks; current source uses the owned execution machine."
-    },
-    {
-      "path": "runtime/values.mjs",
-      "site": "if (value instanceof RangeValue) this.fail(\"UnsupportedOperationError\", \"Range hashing requires a later sequence stage.\", \"UNSUPPORTED\");",
-      "owner": "#116",
-      "boundary": "Expanded sequence APIs, length-hint consumers and dictionary restart semantics."
     },
     {
       "path": "runtime/values.mjs",

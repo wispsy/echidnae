@@ -1,0 +1,51 @@
+{
+  "schema_version": 1,
+  "suite": "record-tools/1",
+  "reference_version": "3.14.7",
+  "cases": [
+    {
+      "id": "order-groups",
+      "example": "interpreter_record_tools.py",
+      "stdout": "North [18, 4]\nSouth [14]\n(5, 'North')\n('North', (4, 5))\n27\n"
+    },
+    {
+      "id": "defaultdict-factory",
+      "source": "from collections import defaultdict\ndef factory():\n    print(\"factory\")\n    return []\ngroups = defaultdict(factory, {\"first\": [1]})\nprint(groups.get(\"missing\"), \"missing\" in groups)\ngroups[\"next\"].append(2)\ncopy = groups.copy()\nprint(list(copy.items()), copy[\"next\"] is groups[\"next\"], copy.default_factory is factory)\ngroups.default_factory = None\ntry:\n    groups[\"missing\"]\nexcept KeyError as error:\n    print(error.args)\n",
+      "stdout": "None False\nfactory\n[('first', [1]), ('next', [2])] True True\n('missing',)\n"
+    },
+    {
+      "id": "defaultdict-raises",
+      "source": "from collections import defaultdict\ndef fail():\n    raise ValueError(\"rejected\")\ngroups = defaultdict(fail)\ntry:\n    groups[\"new\"]\nexcept ValueError as error:\n    print(str(error), list(groups))\n",
+      "stdout": "rejected []\n"
+    },
+    {
+      "id": "reduce-edge-cases",
+      "source": "from functools import reduce\ndef merge(a, b):\n    print(a, b)\n    return a + b\nprint(reduce(merge, [1, 2, 3]))\nprint(reduce(merge, [], initial=None))\nprint(reduce(None, [\"single\"]))\n",
+      "stdout": "1 2\n3 3\n6\nNone\nsingle\n"
+    },
+    {
+      "id": "reduce-empty",
+      "source": "from functools import reduce\nreduce(str, [])\n",
+      "error_type": "TypeError",
+      "error_message": "reduce() of empty iterable with no initial value",
+      "stdout": ""
+    },
+    {
+      "id": "dotted-and-dynamic",
+      "source": "from operator import attrgetter, itemgetter, methodcaller\nclass Row:\n    def __init__(self):\n        self.label = \"north\"\n    def __getitem__(self, key):\n        print(\"lookup\", key)\n        return key\n    def display(self, prefix, *, end):\n        return prefix + self.label + end\nclass View:\n    def __init__(self):\n        self.row = Row()\nview = View()\nget_label = attrgetter(\"row.label\")\nprint(get_label(view))\nview.row.label = \"south\"\nprint(get_label(view), methodcaller(\"display\", \"[\", end=\"]\")(view.row))\nprint(itemgetter(\"a\", \"b\")(view.row))\n",
+      "stdout": "north\nsouth [south]\nlookup a\nlookup b\n('a', 'b')\n"
+    },
+    {
+      "id": "invalid-attribute-path",
+      "source": "from operator import attrgetter\nattrgetter(4)\n",
+      "error_type": "TypeError",
+      "error_message": "attribute name must be a string",
+      "stdout": ""
+    },
+    {
+      "id": "partial-callable-object",
+      "source": "from functools import partial\nclass Scale:\n    def __call__(self, a, /, b, *, scale=1):\n        return (a + b) * scale\ncallback = partial(Scale(), 4, scale=10)\nprint(callback(3), callback(3, scale=2), callback.args, callback.keywords)\n",
+      "stdout": "70 14 (4,) {'scale': 10}\n"
+    }
+  ]
+}
