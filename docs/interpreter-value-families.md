@@ -11,9 +11,9 @@ V1/V2/V3 are implemented; Future cases retain explicit refusals.
 
 | Stage | Adopted surface |
 | --- | --- |
-| V1 | `set()` / `frozenset()` with zero or one positional iterable, set displays including starred expansion, length/truth/iteration/membership/equality, primitive subset ordering and `\| & ^ -` algebra. `add`, `discard`, `remove`, `clear`, `copy`, `update`, `union`, `isdisjoint`, `issubset`, `issuperset`, `intersection`, `intersection_update`; frozen sets are immutable and hashable when their element hashes belong to the adopted primitive families. |
-| V2 | ASCII bytes literals including raw/adjacent literals and byte escapes; `bytes` / `bytearray` from no argument, a nonnegative integer, an adopted iterable of byte integers, another binary value, or text plus an explicit encoding. Integer iteration/indexing, slicing, membership, equality/order, concatenation/repetition, bytearray scalar assignment, append, pop, clear and reverse; `decode`, text `encode` and binary repr/str. |
-| V3 | One-dimensional unsigned-byte `memoryview` over owned bytes/bytearray or another live view. Integer indexing/iteration, strided slicing, scalar and fixed-width slice writes through mutable aliases, equality, readonly hashing, synchronous context management, `release`, `tobytes`, `tolist`, `toreadonly` and finite metadata (`obj`, `readonly`, `format`, `itemsize`, `ndim`, `nbytes`, `shape`, `strides`, `suboffsets`, contiguity flags). |
+| V1 | `set()` / `frozenset()` with zero or one positional iterable, set displays including starred expansion, length/truth/iteration/membership/equality, primitive subset ordering and `\| & ^ -` algebra. `add`, `discard`, `remove`, `pop`, `clear`, `copy`, `update`, `union`, `isdisjoint`, `issubset`, `issuperset`, `intersection`, `intersection_update`, `difference`, `difference_update`, `symmetric_difference`, `symmetric_difference_update`; frozen sets are immutable and hashable when their element hashes belong to the adopted primitive families. |
+| V2 | ASCII bytes literals including raw/adjacent literals and byte escapes; `bytes` / `bytearray` from no argument, a nonnegative integer, an adopted iterable of byte integers, another binary value, or text plus an explicit encoding. Integer iteration/indexing, slicing, membership, equality/order, concatenation/repetition, bytearray scalar assignment, append, pop, clear and reverse; `hex`, `decode`, text `encode` and binary repr/str. |
+| V3 | One-dimensional unsigned-byte `memoryview` over owned bytes/bytearray or another live view. Integer indexing/iteration, strided slicing, scalar and fixed-width slice writes through mutable aliases, equality, readonly hashing, synchronous context management, `release`, `tobytes`, `tolist`, `toreadonly`, `hex` and finite metadata (`obj`, `readonly`, `format`, `itemsize`, `ndim`, `nbytes`, `shape`, `strides`, `suboffsets`, contiguity flags). |
 | Future | Set comprehensions, broader set methods, set-algebra callbacks, recursive frozen-set hashing containing user objects, non-strict codec policies, additional codecs, buffer casts/formats/dimensions, native buffers remain separate slices. |
 
 Construction, set membership and selected set mutations use the existing owned
@@ -42,6 +42,22 @@ the matched representatives from its native or iterable sources.
 `set.intersection_update(*sources)` replaces the receiver contents only
 after all sources succeed. If the same key objects survive, an existing
 iterator remains valid.
+`difference(*sources)` returns a fresh base-family result containing the receiver's
+surviving representatives. The first native set or exact dictionary may be
+probed with cached key hashes. General iterables are consumed against a copy.
+`set.difference_update(*sources)` removes elements as each source is processed.
+Earlier removals survive iterator and hashing failures, and passing the receiver
+as a source clears it at that position in source order.
+`symmetric_difference(other, /)` constructs the result from the operand before
+comparing it with the receiver. `set.symmetric_difference_update(other, /)`
+uses stored keys for native sets and exact dictionaries. Other iterables are
+consumed and deduplicated before toggling membership. Iterator callbacks may
+mutate their own aliases during acquisition. A failed acquisition leaves
+membership changes from the method unapplied.
+`set.pop()` removes an arbitrary stored key and returns that object without
+hashing or equality callbacks. Empty receivers raise `KeyError`. A removal
+invalidates existing iterators under the same size-change contract as other
+set mutations.
 
 Set order is deliberately unspecified; cases compare membership and counts rather
 than CPython's incidental iteration order. Equal numeric keys retain one element.
@@ -50,6 +66,15 @@ mutation during key equality retain the dictionary machinery's explicit refusal.
 Set algebra and subset ordering initially admit primitive keys; user-key forms
 refuse before invoking callbacks. Hash values are private implementation values:
 equality implies equal hashes, without promising CPython's salted hash numbers.
+
+`hex(sep=..., bytes_per_sep=1)` emits lowercase ASCII digits for bytes,
+bytearray and logical memoryviews. An ASCII string or byte separator is
+optional. Positive group sizes count from the right and negative sizes count
+from the left. Grouping uses a signed C-int index conversion before separator
+length validation. Contiguous views and mutable buffers retain an export
+through a separator length callback. Noncontiguous views snapshot their
+logical byte order before that callback. The text allocation limit applies
+to the complete result, including separators.
 
 UTF-8, ASCII and Latin-1 use strict conversion with Python Unicode error classes.
 Lone surrogates must raise UnicodeEncodeError; a host encoder must not silently

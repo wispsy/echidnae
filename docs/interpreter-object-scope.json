@@ -81,12 +81,6 @@
   "boundary_cases": [
     {
       "corpus": "tests/fixtures/interpreter/buffer-directories.json",
-      "case": "unread-bytes-hex",
-      "owner": "#117",
-      "boundary": "Unadopted binary/buffer library APIs."
-    },
-    {
-      "corpus": "tests/fixtures/interpreter/buffer-directories.json",
       "case": "unread-view-cast",
       "owner": "#117",
       "boundary": "Unadopted binary/buffer library APIs."
@@ -764,12 +758,6 @@
       "site": "this.fail(\"UnsupportedOperationError\", \"This slice attribute requires a later sequence stage.\", \"UNSUPPORTED\");",
       "owner": "#116",
       "boundary": "Expanded sequence APIs, length-hint consumers and dictionary restart semantics."
-    },
-    {
-      "path": "runtime/values.mjs",
-      "site": "this.fail(\"UnsupportedOperationError\", \"This set method requires a later value stage.\", \"UNSUPPORTED\");",
-      "owner": "#117",
-      "boundary": "Expanded binary/buffer/set/codec value APIs."
     },
     {
       "path": "runtime/values.mjs",
