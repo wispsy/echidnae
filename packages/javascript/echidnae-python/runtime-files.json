@@ -68,6 +68,7 @@
   "source-parser.mjs",
   "source-request.mjs",
   "source-tokens.mjs",
+  "string-mappings.mjs",
   "string-printability.mjs",
   "string-properties.mjs",
   "text-formatting.mjs",

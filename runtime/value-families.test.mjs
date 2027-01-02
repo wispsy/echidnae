@@ -569,3 +569,10 @@ test('text padding and tab expansion enforce the shared string length limit', as
     closed(result);
   }
 });
+
+test('Unicode case mappings bound multi-code-point expansion', async () => {
+  const result = await run('("\\ufb03" * 23000).casefold()\n');
+  assert.equal(result.ok, false);
+  assert.equal(result.error.message, 'String length budget exceeded.');
+  closed(result);
+});

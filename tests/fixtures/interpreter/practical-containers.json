@@ -61,7 +61,8 @@
     "LA-764",
     "LA-765",
     "LA-766",
-    "LA-767"
+    "LA-767",
+    "LA-768"
   ],
   "cases": [
     {
@@ -3283,6 +3284,22 @@
       "stage": "LA-767",
       "source": "class Text(str):\n    pass\nvalue=Text('\\u01c5uro-\\U00010400\\U00010428')\nprint(str.istitle(value), value.isupper(), value.islower())\nprint(Text('\\u0130').isupper(), Text('\\u03c2').islower(), Text('12').istitle())\ntry:\n    str.islower(value, extra=1)\nexcept TypeError as error:\n    print(str(error))\n",
       "stdout": "True False False\nTrue True False\nstr.islower() takes no keyword arguments\n"
+    },
+    {
+      "id": "text-upper-casefold-full-mappings",
+      "stage": "LA-768",
+      "source": "for value in ('', 'ascii', 'ABC', '\\xdf', '\\u0130', '\\u212a', '\\u01c5', '\\ufb03', '\\u0390',\n              '\\u039f\\u03a3', '\\u039f\\u03c2', '\\U00010428', '\\U0001f600', '\\ud800'):\n    print(repr(value.upper()), repr(value.casefold()))\nvalue='ABC'\nprint(value.upper() is value)\n",
+      "stdout": "'' ''\n'ASCII' 'ascii'\n'ABC' 'abc'\n'SS' 'ss'\n'\u0130' 'i\u0307'\n'\u212a' 'k'\n'\u01c4' '\u01c6'\n'FFI' 'ffi'\n'\u0399\u0308\u0301' '\u03b9\u0308\u0301'\n'\u039f\u03a3' '\u03bf\u03c3'\n'\u039f\u03a3' '\u03bf\u03c3'\n'\ud801\udc00' '\ud801\udc28'\n'\ud83d\ude00' '\ud83d\ude00'\n'\\ud800' '\\ud800'\nFalse\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-upper-casefold-installed-report",
+      "stage": "LA-768",
+      "source": "class Text(str):\n    pass\nvalue=Text('Stra\\xdfe \\ufb03 \\u0130 \\u03c2')\nprint(str.upper(value), type(value.upper()).__name__)\nprint(value.casefold().encode().hex())\ntry:\n    value.casefold(1)\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "STRASSE FFI \u0130 \u03a3 str\n73747261737365206666692069cc8720cf83\nstr.casefold() takes no arguments (1 given)\n"
     }
   ]
 }

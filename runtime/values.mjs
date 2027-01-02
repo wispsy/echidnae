@@ -1,5 +1,6 @@
 // Independent Python values. Native Number is used only inside explicit floats.
 import {GeneratorValue, CoroutineValue, CoroutineIteratorValue, AnextAwaitableValue, AsyncGeneratorValue, AsyncGeneratorAwaitableValue, SuspendedFunctionValue, FrameValue, FrameLocalsValue, generatorRoots, Cell, Environment, CodePool, CodeValue, ModuleValue, FunctionValue, CallArguments, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, ClassValue, HierarchyTransaction, ListSortStorage, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, InstanceValue, BoundMethodValue, SuperValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, IntegerIdentityRecord, TracebackValue} from "./function-objects.mjs";
+import {unicodeCaseMapping} from "./string-mappings.mjs";
 import {isPrintable} from "./string-printability.mjs";
 import {STRING_PROPERTY_MASKS, unicodeStringFlags} from "./string-properties.mjs";
 import {isIdentifierStart, isIdentifierContinue} from "./source-identifiers.mjs";
@@ -9,6 +10,7 @@ export const VALUE_LIMITS = Object.freeze({digits: 4096, text: 65536, items: 102
 export const REAL_FORMAT_PRESENTATIONS = "eEfFgG%";
 const FORMAT_ALIGNMENTS = new Map([[60, "left"], [62, "right"], [94, "center"], [61, "sign"]]);
 const FORMAT_GROUPINGS = new Map([[44, ","], [95, "_"]]);
+export const TEXT_CASE_MAPPING_METHODS = new Set(["upper", "casefold"]);
 export const TEXT_PREDICATE_METHODS = new Set(["isascii", "isspace", "isprintable", "isidentifier", ...Object.keys(STRING_PROPERTY_MASKS)]);
 const TEXT_CASE_PREDICATES = new Set(["islower", "isupper", "istitle"]);
 const TEXT_CASED_MASK = STRING_PROPERTY_MASKS.islower | STRING_PROPERTY_MASKS.isupper | STRING_PROPERTY_MASKS.istitle;
@@ -753,6 +755,20 @@ export class ValueRuntime {
         matched = 0;
       }
     }
+  }
+  textCaseMapping(value, name, exact) {
+    if (exact && value.points.length === 0) return value;
+    const result = [], charge = amount => this.charge(amount);
+    for (const point of value.points) {
+      const mapped = unicodeCaseMapping(point, name, charge);
+      if (mapped) this.appendTextRange(result, mapped);
+      else {
+        this.limit(result.length < VALUE_LIMITS.text, "String length budget exceeded.");
+        this.charge(1);
+        result.push(point);
+      }
+    }
+    return this.string(result);
   }
   textPredicate(value, name) {
     const points = value.points;
