@@ -1926,6 +1926,38 @@
       "stage": "V2",
       "source": "owner = bytearray(b'abcde')\nview = memoryview(owner)[::-2]\nclass Group:\n    def __index__(self):\n        owner[0] = 88\n        return -2\nprint(view.hex(b':', Group()), owner.hex(':', 2))\nview.release()\nowner.append(255)\nprint(owner.hex())\ntry:\n    view.hex()\nexcept ValueError as error:\n    print(str(error))\n",
       "stdout": "6563:58 58:6263:6465\n5862636465ff\noperation forbidden on released memoryview object\n"
+    },
+    {
+      "id": "binary-fromhex-signatures-and-positioning",
+      "stage": "V2",
+      "source": "for parse in (bytes.fromhex, bytearray.fromhex, b''.fromhex, bytearray().fromhex):\n    print(parse('  \\t\\n41  bC\\v00\\f12\\r').hex(), parse(' ').hex(), parse('ABCDEF').hex())\n    for invalid in ('F', '12  f', 'a b', '00\\x00', 'abc#', '!\u00e9', '!\ud83d\ude00', b'!\\xff', 7, None):\n        try:\n            parse(invalid)\n        except (ValueError, TypeError) as error:\n            print(str(error))\n    try:\n        parse()\n    except TypeError as error:\n        print(str(error))\n    try:\n        parse('41', '42')\n    except TypeError as error:\n        print(str(error))\n    try:\n        parse(string='41')\n    except TypeError as error:\n        print(str(error))\n",
+      "stdout": "41bc0012  abcdef\nfromhex() arg must contain an even number of hexadecimal digits\nfromhex() arg must contain an even number of hexadecimal digits\nnon-hexadecimal number found in fromhex() arg at position 1\nnon-hexadecimal number found in fromhex() arg at position 2\nnon-hexadecimal number found in fromhex() arg at position 3\nnon-hexadecimal number found in fromhex() arg at position 1\nnon-hexadecimal number found in fromhex() arg at position 1\nnon-hexadecimal number found in fromhex() arg at position 0\nfromhex() argument must be str or bytes-like, not int\nfromhex() argument must be str or bytes-like, not NoneType\nbytes.fromhex() takes exactly one argument (0 given)\nbytes.fromhex() takes exactly one argument (2 given)\nbytes.fromhex() takes no keyword arguments\n41bc0012  abcdef\nfromhex() arg must contain an even number of hexadecimal digits\nfromhex() arg must contain an even number of hexadecimal digits\nnon-hexadecimal number found in fromhex() arg at position 1\nnon-hexadecimal number found in fromhex() arg at position 2\nnon-hexadecimal number found in fromhex() arg at position 3\nnon-hexadecimal number found in fromhex() arg at position 1\nnon-hexadecimal number found in fromhex() arg at position 1\nnon-hexadecimal number found in fromhex() arg at position 0\nfromhex() argument must be str or bytes-like, not int\nfromhex() argument must be str or bytes-like, not NoneType\nbytearray.fromhex() takes exactly one argument (0 given)\nbytearray.fromhex() takes exactly one argument (2 given)\nbytearray.fromhex() takes no keyword arguments\n41bc0012  abcdef\nfromhex() arg must contain an even number of hexadecimal digits\nfromhex() arg must contain an even number of hexadecimal digits\nnon-hexadecimal number found in fromhex() arg at position 1\nnon-hexadecimal number found in fromhex() arg at position 2\nnon-hexadecimal number found in fromhex() arg at position 3\nnon-hexadecimal number found in fromhex() arg at position 1\nnon-hexadecimal number found in fromhex() arg at position 1\nnon-hexadecimal number found in fromhex() arg at position 0\nfromhex() argument must be str or bytes-like, not int\nfromhex() argument must be str or bytes-like, not NoneType\nbytes.fromhex() takes exactly one argument (0 given)\nbytes.fromhex() takes exactly one argument (2 given)\nbytes.fromhex() takes no keyword arguments\n41bc0012  abcdef\nfromhex() arg must contain an even number of hexadecimal digits\nfromhex() arg must contain an even number of hexadecimal digits\nnon-hexadecimal number found in fromhex() arg at position 1\nnon-hexadecimal number found in fromhex() arg at position 2\nnon-hexadecimal number found in fromhex() arg at position 3\nnon-hexadecimal number found in fromhex() arg at position 1\nnon-hexadecimal number found in fromhex() arg at position 1\nnon-hexadecimal number found in fromhex() arg at position 0\nfromhex() argument must be str or bytes-like, not int\nfromhex() argument must be str or bytes-like, not NoneType\nbytearray.fromhex() takes exactly one argument (0 given)\nbytearray.fromhex() takes exactly one argument (2 given)\nbytearray.fromhex() takes no keyword arguments\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-fromhex-contiguous-input",
+      "stage": "V2",
+      "source": "owner = bytearray(b'! 00 FF 42 ?')\nview = memoryview(owner)[1:-1]\nprint(bytes.fromhex(view), bytearray.fromhex(view), bytes.fromhex(bytearray(b'21 22')))\nprint(bytes.fromhex(memoryview(b'abc')[1:1]).hex())\nfor data in (view[::2], view[0:0:2], view[::-1]):\n    try:\n        bytes.fromhex(data)\n    except BufferError as error:\n        print(str(error))\nview.release()\ntry:\n    bytearray.fromhex(view)\nexcept ValueError as error:\n    print(str(error))\n",
+      "stdout": "b'\\x00\\xffB' bytearray(b'\\x00\\xffB') b'!\"'\n\nmemoryview: underlying buffer is not C-contiguous\nmemoryview: underlying buffer is not C-contiguous\nmemoryview: underlying buffer is not C-contiguous\noperation forbidden on released memoryview object\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-fromhex-derived-inputs-and-constructors",
+      "stage": "V2",
+      "source": "class Source(str):\n    def __len__(self):\n        raise AssertionError('length called')\n    def __getitem__(self, key):\n        raise AssertionError('item called')\nclass Data(bytearray):\n    def __iter__(self):\n        raise AssertionError('iterator called')\nclass Fixed(bytes):\n    def __new__(cls, value):\n        print('new', type(value).__name__, value)\n        return bytes.__new__(cls, value)\n    def __init__(self, value):\n        print('init', type(value).__name__)\nclass Mutable(bytearray):\n    def __init__(self, value):\n        print('init', type(value).__name__, value)\n        super().__init__(value)\na = Fixed.fromhex(Source('7f 31'))\nb = Mutable.fromhex(Data(b'F1 20'))\nc = a.fromhex('fE')\nprint(type(a).__name__, a.hex(), type(b).__name__, b.hex(), type(c).__name__, c.hex())\nclass Reject(bytes):\n    def __new__(cls, value):\n        raise RuntimeError('reject ' + value.hex())\nfor source in ('aa', 'a'):\n    try:\n        Reject.fromhex(source)\n    except Exception as error:\n        print(type(error).__name__, str(error))\n",
+      "stdout": "new bytes b'\\x7f1'\ninit bytes\ninit bytes b'\\xf1 '\nnew bytes b'\\xfe'\ninit bytes\nFixed 7f31 Mutable f120 Fixed fe\nRuntimeError reject aa\nValueError fromhex() arg must contain an even number of hexadecimal digits\n"
+    },
+    {
+      "id": "binary-fromhex-installed-report",
+      "stage": "V2",
+      "source": "owner = bytearray(b'! 01 26 ff ?')\nview = memoryview(owner)[1:-1]\nclass Packet(bytearray):\n    def __init__(self, decoded):\n        super().__init__(decoded)\npacket = Packet.fromhex(view)\nprint(type(packet).__name__, packet.hex(':'))\nview.release()\nowner.clear()\nprint(bytes.fromhex(packet.hex()) == bytes(packet), len(owner))\ntry:\n    bytearray.fromhex(b'00 2z')\nexcept ValueError as error:\n    print(str(error))\n",
+      "stdout": "Packet 01:26:ff\nTrue 0\nnon-hexadecimal number found in fromhex() arg at position 4\n"
     }
   ]
 }

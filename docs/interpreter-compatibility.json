@@ -3308,7 +3308,7 @@
     {
       "id": "bytearray",
       "status": "partial",
-      "scope": "Finite binary construction, ASCII literals, indexing/slicing/iteration/membership, scalar bytearray writes, strict UTF-8/ASCII/Latin-1 conversion and binary repr/str. Runtime strict ASCII/UTF-8 decoder failures expose native fields/args, exact spans/reasons and immutable snapshots (LA-41–LA-43). Bytearray append, pop, clear, reverse, resize, insert, remove, copy, extension from adopted iterables, and in-place concatenation and repetition preserve owned buffer export behavior. Native bytearray display preserves subclass names. Scalar deletion supports owned indices. Classes-source supports bounded slice assignment and deletion with owned binary values, logical views, and adopted iterables. Grouped hex output is adopted.",
+      "scope": "Finite binary construction, ASCII literals, indexing/slicing/iteration/membership, scalar bytearray writes, strict UTF-8/ASCII/Latin-1 conversion and binary repr/str. Runtime strict ASCII/UTF-8 decoder failures expose native fields/args, exact spans/reasons and immutable snapshots (LA-41–LA-43). Bytearray append, pop, clear, reverse, resize, insert, remove, copy, extension from adopted iterables, and in-place concatenation and repetition preserve owned buffer export behavior. Native bytearray display preserves subclass names. Scalar deletion supports owned indices. Classes-source supports bounded slice assignment and deletion with owned binary values, logical views, and adopted iterables. Grouped hex output is adopted. fromhex adopts ASCII text and contiguous owned binary inputs.",
       "gaps": "Broader methods/codecs, non-strict errors and bytes user length hints remain deferred. CPython one-byte bytes-cache identity for runtime decoder snapshots remains a named #117 qualification.",
       "reference_version": "3.14.7",
       "targets": [
@@ -3322,6 +3322,7 @@
         "builtin-bytearray"
       ],
       "evidence": [
+        "tests/fixtures/interpreter/value-families.json:binary-fromhex-installed-report",
         "tests/fixtures/interpreter/value-families.json:binary-hex-installed-report",
         "tests/fixtures/interpreter/value-families.json:bytes-utf8",
         "tests/fixtures/interpreter/value-families.json:bytes-index-protocol",
@@ -3339,7 +3340,7 @@
     {
       "id": "bytes",
       "status": "partial",
-      "scope": "Finite binary construction, ASCII literals, indexing/slicing/iteration/membership, scalar bytearray writes, strict UTF-8/ASCII/Latin-1 conversion and binary repr/str. Runtime strict ASCII/UTF-8 decoder failures expose native fields/args, exact spans/reasons and immutable snapshots (LA-41–LA-43). Grouped hex output is adopted.",
+      "scope": "Finite binary construction, ASCII literals, indexing/slicing/iteration/membership, scalar bytearray writes, strict UTF-8/ASCII/Latin-1 conversion and binary repr/str. Runtime strict ASCII/UTF-8 decoder failures expose native fields/args, exact spans/reasons and immutable snapshots (LA-41–LA-43). Grouped hex output is adopted. fromhex adopts ASCII text and contiguous owned binary inputs.",
       "gaps": "Broader methods/codecs, non-strict errors, bytes user length hints and bytearray resizing remain deferred. CPython one-byte bytes-cache identity for runtime decoder snapshots remains a named #117 qualification.",
       "reference_version": "3.14.7",
       "targets": [
@@ -3353,6 +3354,7 @@
         "builtin-bytes"
       ],
       "evidence": [
+        "tests/fixtures/interpreter/value-families.json:binary-fromhex-installed-report",
         "tests/fixtures/interpreter/value-families.json:binary-hex-installed-report",
         "tests/fixtures/interpreter/value-families.json:bytes-utf8",
         "tests/fixtures/interpreter/value-families.json:bytes-index-protocol"

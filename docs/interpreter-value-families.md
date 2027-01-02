@@ -12,7 +12,7 @@ V1/V2/V3 are implemented; Future cases retain explicit refusals.
 | Stage | Adopted surface |
 | --- | --- |
 | V1 | `set()` / `frozenset()` with zero or one positional iterable, set displays including starred expansion, length/truth/iteration/membership/equality, primitive subset ordering and `\| & ^ -` algebra. `add`, `discard`, `remove`, `pop`, `clear`, `copy`, `update`, `union`, `isdisjoint`, `issubset`, `issuperset`, `intersection`, `intersection_update`, `difference`, `difference_update`, `symmetric_difference`, `symmetric_difference_update`; frozen sets are immutable and hashable when their element hashes belong to the adopted primitive families. |
-| V2 | ASCII bytes literals including raw/adjacent literals and byte escapes; `bytes` / `bytearray` from no argument, a nonnegative integer, an adopted iterable of byte integers, another binary value, or text plus an explicit encoding. Integer iteration/indexing, slicing, membership, equality/order, concatenation/repetition, bytearray scalar assignment, append, pop, clear and reverse; `hex`, `decode`, text `encode` and binary repr/str. |
+| V2 | ASCII bytes literals including raw/adjacent literals and byte escapes; `bytes` / `bytearray` from no argument, a nonnegative integer, an adopted iterable of byte integers, another binary value, or text plus an explicit encoding. Integer iteration/indexing, slicing, membership, equality/order, concatenation/repetition, bytearray scalar assignment, append, pop, clear and reverse; `hex`, `fromhex`, `decode`, text `encode` and binary repr/str. |
 | V3 | One-dimensional unsigned-byte `memoryview` over owned bytes/bytearray or another live view. Integer indexing/iteration, strided slicing, scalar and fixed-width slice writes through mutable aliases, equality, readonly hashing, synchronous context management, `release`, `tobytes`, `tolist`, `toreadonly`, `hex` and finite metadata (`obj`, `readonly`, `format`, `itemsize`, `ndim`, `nbytes`, `shape`, `strides`, `suboffsets`, contiguity flags). |
 | Future | Set comprehensions, broader set methods, set-algebra callbacks, recursive frozen-set hashing containing user objects, non-strict codec policies, additional codecs, buffer casts/formats/dimensions, native buffers remain separate slices. |
 
@@ -75,6 +75,13 @@ length validation. Contiguous views and mutable buffers retain an export
 through a separator length callback. Noncontiguous views snapshot their
 logical byte order before that callback. The text allocation limit applies
 to the complete result, including separators.
+
+`bytes.fromhex(source, /)` and `bytearray.fromhex(source, /)` read ASCII
+strings or contiguous owned bytes-like values. ASCII whitespace is allowed
+between complete byte pairs. Non-ASCII text, invalid digits and a missing
+final nibble retain their CPython diagnostics. Derived constructors receive
+one immutable `bytes` argument after successful parsing. Strided sources
+must be contiguous as logical views before they can be passed to these methods.
 
 UTF-8, ASCII and Latin-1 use strict conversion with Python Unicode error classes.
 Lone surrogates must raise UnicodeEncodeError; a host encoder must not silently
