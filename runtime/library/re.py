@@ -47,24 +47,49 @@ class Pattern:
         _renderer_re_validate(pattern)
         self.pattern = pattern
 
-    def _match(self, string, start, full):
-        hit = _renderer_re_match(self.pattern, string, start, full)
+    def _match(self, string, start, mode):
+        hit = _renderer_re_match(self.pattern, string, start, mode)
         return Match(self, string, hit) if hit is not None else None
 
     def fullmatch(self, string):
-        return self._match(string, 0, True)
+        return self._match(string, 0, 'fullmatch')
+
+    def match(self, string, pos=0):
+        return self._match(string, max(0, pos), 'match')
 
     def search(self, string):
-        return self._match(string, 0, False)
+        return self._match(string, 0, 'search')
 
     def finditer(self, string):
         start = 0
         while start <= len(string):
-            match = self._match(string, start, False)
+            match = self._match(string, start, 'search')
             if match is None:
                 return
             yield match
-            start = match.end()
+            start = max(match.end(), match.start() + 1)
+
+
+    def sub(self, repl, string, count=0):
+        if not isinstance(count, int):
+            raise TypeError('the renderer text profile requires an integer substitution count')
+        if isinstance(repl, str):
+            if '\\' in repl:
+                raise NotImplementedError('replacement templates are outside the renderer text profile')
+        elif not callable(repl):
+            raise TypeError('the renderer text profile requires a string or callable replacement')
+        if count < 0:
+            return string
+        parts = []
+        end = 0
+        for match in self.finditer(string):
+            parts.append(string[end:match.start()])
+            parts.append(repl(match) if callable(repl) else repl)
+            end = match.end()
+            if count and len(parts) == 2 * count:
+                break
+        parts.append(string[end:])
+        return ''.join(parts)
 
 
 def compile(pattern, flags=0):
@@ -83,3 +108,11 @@ def search(pattern, string, flags=0):
 
 def finditer(pattern, string, flags=0):
     return compile(pattern, flags).finditer(string)
+
+
+def match(pattern, string, flags=0):
+    return compile(pattern, flags).match(string)
+
+
+def sub(pattern, repl, string, count=0, flags=0):
+    return compile(pattern, flags).sub(repl, string, count)

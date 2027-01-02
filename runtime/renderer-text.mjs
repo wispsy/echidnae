@@ -1,6 +1,15 @@
 // Select the patterns used by the pinned renderer before running any match.
 const end = String.raw`(?![\s\S])`;
+const ansiSgr = String.raw`\u001b\[[0-9;]*m`;
+const escapedAnsi = String.raw`(?<!\\)(?:\\u001[bB]|\\x1[bB]|\\033)(?=\[[0-9;]*m)`;
+const colorOpen = String.raw`(bg_-?[0-9]+|[A-Za-z_][A-Za-z_0-9]*|-?[0-9]+)\(`;
+const searchable = new Set([ansiSgr, escapedAnsi, '[1-9][0-9]{0,18}']);
 const patterns = new Map([
+  [ansiSgr, ansiSgr],
+  [escapedAnsi, escapedAnsi],
+  [colorOpen, colorOpen],
+  [String.raw`-?[0-9]+\Z`, `-?[0-9]+${end}`],
+  [String.raw`[A-Za-z_:][A-Za-z0-9_.:-]*\Z`, `[A-Za-z_:][A-Za-z0-9_.:-]*${end}`],
   [String.raw`[A-Za-z0-9.:[\]-]+`, String.raw`[A-Za-z0-9.:[\]-]+`],
   [String.raw`[a-zA-Z][a-zA-Z0-9_-]*\Z`, `[a-zA-Z][a-zA-Z0-9_-]*${end}`],
   [String.raw`(?:aria|data)-[a-z][a-z0-9_.-]*\Z`, `(?:aria|data)-[a-z][a-z0-9_.-]*${end}`],
@@ -19,14 +28,15 @@ export function rendererPattern(pattern) {
     ? prefix + String.raw`(\p{Decimal_Number}+)z` : null;
 }
 
-export const isRendererAllowlist = pattern => patterns.has(pattern);
+// Only patterns with a fixed prefix or a bounded repeat run unanchored.
+export const allowsRendererSearch = pattern => !patterns.has(pattern) || searchable.has(pattern);
 
-export function rendererMatch(pattern, text, start, full) {
+export function rendererMatch(pattern, text, start, mode) {
   const input = Array.from(text);
   if (start > input.length) return null;
   const source = rendererPattern(pattern);
   if (source === null) return null;
-  const matcher = new RegExp(full ? `^(?:${source})${end}` : source, 'gu');
+  const matcher = new RegExp(mode === 'fullmatch' ? `(?:${source})${end}` : source, mode === 'search' ? 'gu' : 'uy');
   matcher.lastIndex = input.slice(0, start).join('').length;
   const match = matcher.exec(text);
   if (match === null) return null;

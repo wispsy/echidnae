@@ -41,6 +41,13 @@ def check_inspection_library(target, channel, name):
             ('functools', False, 'library/functools-records.py', 'licenses/POCKET-PYTHON.txt'),
             ('operator', False, 'library/operator-records.py', 'licenses/POCKET-PYTHON.txt'),
         ), 'from functools import partial'),
+        'renderer-text': ((
+            ('re', False, 'library/re.py', 'licenses/POCKET-PYTHON.txt'),
+            ('html', True, 'library/html/__init__.py', 'licenses/POCKET-PYTHON.txt'),
+            ('html.parser', False, 'library/html/parser.py', 'licenses/POCKET-PYTHON.txt'),
+            ('urllib', True, 'library/urllib/__init__.py', 'licenses/POCKET-PYTHON.txt'),
+            ('urllib.parse', False, 'library/urllib/parse.py', 'licenses/POCKET-PYTHON.txt'),
+        ), 'import re'),
         'record-reflection': (tuple(
             (module, False, f'library/{module}.py', 'licenses/POCKET-PYTHON.txt')
             for module in ('inspect', 'types', 'typing')
@@ -66,6 +73,7 @@ def check_inspection_library(target, channel, name):
     }[name]
     raw = (PROJECT / 'tests/fixtures/interpreter' / f'{name}.json').read_bytes()
     corpus = json.loads(raw)
+    profile = corpus.get('library_profile', corpus['suite'])
     if platform.python_implementation() != 'CPython' or platform.python_version() != corpus['reference_version']:
         raise ValueError(f'The {name} corpus requires pinned CPython 3.14.7')
     libraries = [
@@ -84,13 +92,13 @@ def check_inspection_library(target, channel, name):
         for language in case.get('profiles', ('classes-source/1',)):
             for mode, quantum in [('drain', None), ('parked', 8)]:
                 identity = f"{case['id']}:{language}:{mode}"
-                requests.append({'id': identity, 'source': source, 'profile': corpus['suite'],
+                requests.append({'id': identity, 'source': source, 'profile': profile,
                                  'libraries': libraries, 'compileOptions': {'languageProfile': language},
                                  'options': {'maxSteps': 50000, 'maxWork': 20000000}, 'quantum': quantum})
                 expected[identity] = outcome
     policies = {
         'unselected': ('core-only/1', [], 'ImportError'),
-        'tampered-library': (corpus['suite'], [*libraries[:-1], {**libraries[-1], 'source': libraries[-1]['source'][1:]}],
+        'tampered-library': (profile, [*libraries[:-1], {**libraries[-1], 'source': libraries[-1]['source'][1:]}],
                                 'LIBRARY_INTEGRITY'),
     }
     for identity, (profile, supplied, _) in policies.items():
@@ -277,6 +285,7 @@ if __name__ == '__main__':
     selection.add_argument('--annotationlib', action='store_const', dest='inspection', const='annotationlib')
     selection.add_argument('--operator-practical', action='store_const', dest='inspection', const='operator-practical')
     selection.add_argument('--record-tools', action='store_const', dest='inspection', const='record-tools')
+    selection.add_argument('--renderer-text', action='store_const', dest='inspection', const='renderer-text')
     selection.add_argument('--record-reflection', action='store_const', dest='inspection', const='record-reflection')
     selection.add_argument('--dataclass-records', action='store_const', dest='inspection', const='dataclass-records')
     selection.add_argument('--bisect-search', action='store_const', dest='inspection', const='bisect-search')

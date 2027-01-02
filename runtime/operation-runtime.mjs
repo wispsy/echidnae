@@ -1,6 +1,6 @@
 import {dynamicImporter} from "./dynamic-imports.mjs";
 import {textFormatting} from "./text-formatting.mjs";
-import {isRendererAllowlist, rendererHtmlToken, rendererMatch, rendererPattern, rendererUrlHostInfo, rendererUrlSplit} from "./renderer-text.mjs";
+import {allowsRendererSearch, rendererHtmlToken, rendererMatch, rendererPattern, rendererUrlHostInfo, rendererUrlSplit} from "./renderer-text.mjs";
 import {stableSorting} from "./sorting.mjs";
 import {lazyIteration} from "./lazy-iteration.mjs";
 import {addCompensated, reprReal, totalCompensated} from "./numeric.mjs";
@@ -5642,12 +5642,13 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             if (match) {
               const text = values.text(classes.payload(args[1]));
               const start = args[2];
-              if (text === null || typeof start !== "bigint" || start < 0n || typeof args[3] !== "boolean")
+              const mode = values.text(args[3]);
+              if (text === null || typeof start !== "bigint" || start < 0n || !["match", "fullmatch", "search"].includes(mode))
                 python("TypeError", "expected a string match subject and nonnegative position");
-              if (!args[3] && isRendererAllowlist(pattern))
-                python("NotImplementedError", "the selected allowlist patterns require fullmatch");
+              if (mode === "search" && !allowsRendererSearch(pattern))
+                python("NotImplementedError", "unanchored search is outside the selected pattern profile");
               charge(4 * text.length + 1);
-              const hit = rendererMatch(pattern, text, Number(start), args[3]);
+              const hit = rendererMatch(pattern, text, Number(start), mode);
               if (hit) {
                 const groups = [];
                 for (const group of hit[2]) {
