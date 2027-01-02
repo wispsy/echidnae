@@ -2234,6 +2234,22 @@
       "stage": "V2",
       "source": "data = bytearray(b'ababa')\nview = memoryview(data)\nclass Start:\n    def __index__(self):\n        print('start')\n        data[0] = 99\n        return 0\nclass Stop:\n    def __index__(self):\n        print('stop')\n        return 4\nclass Needle:\n    def __index__(self):\n        print('needle')\n        data[2] = 99\n        return 99\nprint(bytearray.rindex(data, Needle(), Start(), Stop()))\nprint(data.find(view[:2]), data.count(99), bytes(view))\nview.release()\nclass Bad:\n    def __index__(self):\n        raise TypeError('needle refused')\ntry:\n    data.find(Bad())\nexcept TypeError as error:\n    print(str(error))\n",
       "stdout": "start\nstop\nneedle\n2\n0 2 b'cbcba'\nneedle refused\n"
+    },
+    {
+      "id": "binary-replace-matches-and-identity",
+      "stage": "V2",
+      "source": "for maker in (bytes,bytearray):\n    value = maker(b'aaaaa')\n    print(value.replace(b'aa',b'X'), value.replace(b'aa',b'XYZ',1))\n    print(value.replace(b'',b'.',3), value.replace(b'aa',b''))\n    print(value.replace(b'aa',b'aa') is value, value.replace(b'q',b'a') is value)\n    print(value.replace(b'',b'') is value, value.replace(b'a',b'X',0) is value)\n    needle = memoryview(b'!aa?')[1:3]\n    fill = memoryview(b'!B?')[1:2]\n    print(value.replace(needle,fill,-2))\n    for bad in (None, memoryview(b'aaa')[::2]):\n        try:\n            value.replace(bad,b'z')\n        except (TypeError,BufferError) as error:\n            print(str(error))\n    try:\n        value.replace(b'a',b'b',2**63)\n    except OverflowError as error:\n        print(str(error))\n",
+      "stdout": "b'XXa' b'XYZaaa'\nb'.a.a.aaa' b'a'\nFalse True\nTrue True\nb'BBa'\na bytes-like object is required, not 'NoneType'\nmemoryview: underlying buffer is not C-contiguous\nPython int too large to convert to C ssize_t\nbytearray(b'XXa') bytearray(b'XYZaaa')\nbytearray(b'.a.a.aaa') bytearray(b'a')\nFalse False\nFalse False\nbytearray(b'BBa')\na bytes-like object is required, not 'NoneType'\nmemoryview: underlying buffer is not C-contiguous\nPython int too large to convert to C ssize_t\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-replace-installed-report",
+      "stage": "V2",
+      "source": "class Payload(bytearray):\n    pass\ndata = Payload(b'abba')\nold = bytearray(b'a')\nnew = bytearray(b'X')\nview = memoryview(new)\nclass Count:\n    def __index__(self):\n        print('count')\n        try:\n            old.append(90)\n        except BufferError as error:\n            print(str(error))\n        try:\n            view.release()\n        except BufferError as error:\n            print(str(error))\n        old[0] = 98\n        new[0] = 89\n        return 1\nresult = bytearray.replace(data, old, view, Count())\nview.release()\nold.append(90)\nprint(type(result).__name__, result, old)\nclass Abort:\n    def __index__(self):\n        raise ValueError('aborted')\ntry:\n    data.replace(old,new,Abort())\nexcept ValueError as error:\n    print(str(error))\nnew.append(87)\nold.clear()\ndata.clear()\nprint(new, old, result)\n",
+      "stdout": "count\nExisting exports of data: object cannot be re-sized\nmemoryview has 1 exported buffer\nbytearray bytearray(b'aYba') bytearray(b'bZ')\naborted\nbytearray(b'YW') bytearray(b'') bytearray(b'aYba')\n"
     }
   ]
 }

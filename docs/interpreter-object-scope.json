@@ -731,12 +731,6 @@
     },
     {
       "path": "runtime/values.mjs",
-      "site": "this.fail(\"UnsupportedOperationError\", \"This binary method requires a later value stage.\", \"UNSUPPORTED\");",
-      "owner": "#117",
-      "boundary": "Expanded binary/buffer/set/codec value APIs."
-    },
-    {
-      "path": "runtime/values.mjs",
       "site": "if (policy !== \"strict\") this.fail(\"UnsupportedOperationError\", \"This codec error policy requires a later value stage.\", \"UNSUPPORTED\");",
       "owner": "#117",
       "boundary": "Expanded binary/buffer/set/codec value APIs."

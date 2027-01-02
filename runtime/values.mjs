@@ -1028,9 +1028,7 @@ export class ValueRuntime {
   }
   binaryMethod(value, name) {
     if (BINARY_ASCII_METHODS.has(name) || BINARY_PADDING_METHODS.has(name) || BINARY_SEARCH_METHODS.has(name)) return;
-    if (["decode", "hex", "fromhex", "expandtabs", "splitlines", "maketrans", "translate", "join", "startswith", "endswith", "removeprefix", "removesuffix", "strip", "lstrip", "rstrip", "partition", "rpartition", "split", "rsplit"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
-    if (name === "replace")
-      this.fail("UnsupportedOperationError", "This binary method requires a later value stage.", "UNSUPPORTED");
+    if (["decode", "hex", "fromhex", "expandtabs", "splitlines", "maketrans", "translate", "join", "startswith", "endswith", "removeprefix", "removesuffix", "strip", "lstrip", "rstrip", "partition", "rpartition", "split", "rsplit", "replace"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
     this.fail("AttributeError", "Binary value has no attribute '" + name + "'");
   }
   binaryHex(value, separator, group) {
@@ -1156,6 +1154,29 @@ export class ValueRuntime {
     if (match === undefined && (name === "index" || name === "rindex"))
       this.fail("ValueError", "subsection not found");
     return this.int(BigInt(match ?? -1));
+  }
+  binaryReplace(value, oldBytes, newBytes, count, preserveIdentity) {
+    const items = value.items;
+    const unchanged = () => this.binarySliceResult(value, 0, items.length, preserveIdentity);
+    if (count === 0n || (!oldBytes.length && !newBytes.length)) return unchanged();
+    const result = [];
+    const append = (source, start, stop) => {
+      const length = stop - start;
+      this.limit(result.length + length <= VALUE_LIMITS.text, "Binary length budget exceeded.");
+      this.charge(length);
+      for (let index = start; index < stop; index++) result.push(source[index]);
+    };
+    let offset = 0, changed = false;
+    for (const match of this.sequenceMatches(items, oldBytes, 0, items.length)) {
+      append(items, offset, match);
+      append(newBytes, 0, newBytes.length);
+      offset = match + oldBytes.length;
+      changed = true;
+      if (count > 0n && --count === 0n) break;
+    }
+    if (!changed) return unchanged();
+    append(items, offset, items.length);
+    return this.binaryValue(result, value.mutable);
   }
   binaryExpandTabs(value, tabsize, exactBytes) {
     if (exactBytes && value.items.length === 0) return value;

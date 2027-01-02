@@ -545,3 +545,11 @@ test('binary line methods bound expanded bytes and the number of split lines', a
     closed(result);
   }
 });
+
+test('binary replacement bounds output growth and tears down borrowed operands', async () => {
+  const result = await run('old = bytearray(b"a"); new = memoryview(b"x" * 256)\n' +
+    '(b"a" * 512).replace(old, new, 512)\n');
+  assert.equal(result.ok, false);
+  assert.equal(result.error.message, 'Binary length budget exceeded.');
+  closed(result);
+});
