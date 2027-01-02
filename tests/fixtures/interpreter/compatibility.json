@@ -6783,17 +6783,16 @@
       }
     },
     {
-      "id": "buffer-directories-unread-bytes-hex",
-      "source": "b\"abc\".hex()\n",
-      "classification": "deferred",
+      "id": "buffer-directories-bytes-hex-invocation",
+      "source": "print(b\"abc\".hex())\n",
+      "classification": "supported",
       "reference": {
-        "stdout": "",
+        "stdout": "616263\n",
         "error_type": null
       },
       "engine": {
-        "stdout": "",
-        "error_type": "UnsupportedOperationError",
-        "code": "UNSUPPORTED"
+        "stdout": "616263\n",
+        "error_type": null
       }
     },
     {
