@@ -2,7 +2,7 @@ import {isVerifiedFunctionCode} from "./function-bytecode.mjs";
 import {NATIVE_NAMESPACES, NATIVE_DOC_COPIES, NATIVE_CALLABLE_DOCS, NATIVE_CALLABLE_SIGNATURES} from "./native-namespaces.mjs";
 import {ClassValue, HierarchyTransaction, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupRequest, InstanceValue, BoundMethodValue, SuperValue, FunctionValue, BuiltinValue, ExceptionValue, EXCEPTIONS, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, PropertyValue, MethodWrapperValue, PropertyAccessorValue, GeneratorValue, CoroutineValue, CoroutineIteratorValue, AnextAwaitableValue, AsyncGeneratorValue, AsyncGeneratorAwaitableValue, SuspendedFunctionValue, inlineComprehension, FrameValue, FrameLocalsValue, ModuleValue, CodeValue, Cell, NotImplementedValue, EllipsisValue, ProtocolIteratorValue, LazyIteratorValue, AppendValue, ValueMethod, TracebackValue} from "./function-objects.mjs";
 import {allowsClassSpecial, isSpecialName, METACLASS_PROTOCOLS, NATIVE_PROTOCOL_KEYS} from "./class-policy.mjs";
-import {ValueRuntime, valueLayout, IteratorValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES} from "./values.mjs";
+import {ValueRuntime, SEQUENCE_SEARCH_METHODS, valueLayout, IteratorValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES} from "./values.mjs";
 import {isPythonIdentifier} from "./source-identifiers.mjs";
 
 export const NATIVE_SUBCLASS_BASES = Object.freeze(["int", "float", "complex", "str", "bytes", "tuple", "frozenset", "list", "dict", "set", "bytearray", "property", "staticmethod", "classmethod", "module", "super", ...EXCEPTION_BASES]);
@@ -11,7 +11,7 @@ export const CONTAINER_METHODS = Object.freeze({
   bytearray: Object.freeze(["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"]),
   tuple: Object.freeze(["count", "index"]),
   dict: Object.freeze(["get", "setdefault", "pop", "keys", "values", "items", "copy", "clear", "popitem", "update"]),
-  str: Object.freeze(["strip", "lstrip", "rstrip", "find", "replace", "split", "join", "format", "format_map", "startswith", "endswith"]),
+  str: Object.freeze(["strip", "lstrip", "rstrip", ...SEQUENCE_SEARCH_METHODS, "replace", "split", "rsplit", "partition", "rpartition", "join", "format", "format_map", "startswith", "endswith"]),
 });
 export const ASYNC_FUNCTION_METHODS = Object.freeze({
   __proto__: null,

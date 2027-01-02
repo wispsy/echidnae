@@ -836,6 +836,13 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                         mutations_expected = subprocess.check_output([sys.executable, '-I', '-S', '-c', mutations], text=True, encoding='utf-8')
                         run(mutations, mutations_expected)
                         records.append({'id': 'attribute-mutations-example', 'status': 'pass'})
+                    if containers:
+                        text_cases = [case for case in corpus['cases']
+                                      if case['id'].startswith('text-') and case['id'].endswith('-installed-report')]
+                        assert text_cases, 'Missing text method fixtures.'
+                        for case in text_cases:
+                            run(case['source'], case['stdout'])
+                            records.append({'id': case['id'], 'status': 'pass'})
                     expected = subprocess.check_output([sys.executable, '-I', '-S', '-c', example], text=True, encoding='utf-8')
                     run(example, expected)
                     busy = 'import operator\nnamespace={"add":operator.add}\nexec("class Box:\\n __slots__=(\'value\',)\\n def __init__(self): self.value=7\\n @property\\n def field(self):\\n  print(\'entered\')\\n  while True: self.value=add(self.value,1)\\nbox=Box()\\nbox.field",namespace)\n'
@@ -846,6 +853,18 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                     if syntax_errors:
                         busy = 'try: compile("if","retained.py","exec")\nexcept SyntaxError as e:\n e.args=()\n print("entered")\n while True: e._metadata[2]\n'
                     busy_sources = [busy]
+                    if containers:
+                        search = next(case for case in text_cases if case['id'] == 'text-search-installed-report')
+                        busy_sources.append(search['source'].replace(
+                            "        print('bound', self.value)",
+                            '        print("entered")\n        while True: pass',
+                        ))
+                    if containers:
+                        split = next(case for case in text_cases if case['id'] == 'text-rsplit-installed-report')
+                        busy_sources.append(split['source'].replace(
+                            "        print('maxsplit')",
+                            '        print("entered")\n        while True: pass',
+                        ))
                     if syntax_errors:
                         busy_sources += [
                             "try: compile('f(*else)','iterable-operand.py','exec')\nexcept SyntaxError as e:\n e.args=()\n print('entered')\n while True: e._metadata[2]\n",
@@ -1036,6 +1055,9 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                         page.click('#restart')
                         ready()
                         run(example, expected)
+                        if containers:
+                            for case in text_cases:
+                                run(case['source'], case['stdout'])
                         if exceptions:
                             run(callable_views, callable_views_expected)
                             run(value_failures, value_failures_expected)
@@ -1094,7 +1116,7 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
               'reduced-profile-update', 'old-cache-removed', 'core-source-boundary']
     if containers:
         checks = ['fresh-offline-container-source', 'container-callback-errors', 'runnable-example',
-                  'stop-after-container-hash-entry', 'restart-fresh-owner', 'reduced-profile-update',
+                  'stop-after-container-hash-entry', 'stop-during-text-search-bound', 'stop-during-text-split-count', 'restart-fresh-owner', 'reduced-profile-update',
                   'old-cache-removed', 'core-container-apis', 'core-source-boundary']
     if exceptions:
         checks = ['fresh-offline-exception-source', 'original-dynamic-diagnostics', 'runnable-example',
