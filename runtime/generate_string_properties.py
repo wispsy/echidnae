@@ -5,7 +5,7 @@ import platform
 import sys
 import unicodedata
 
-PROPERTIES = ("isalpha", "isalnum", "isdecimal", "isdigit", "isnumeric")
+PROPERTIES = ("isalpha", "isalnum", "isdecimal", "isdigit", "isnumeric", "islower", "isupper", "istitle")
 
 
 def property_ranges():

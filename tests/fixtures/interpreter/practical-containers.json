@@ -60,7 +60,8 @@
     "LA-763",
     "LA-764",
     "LA-765",
-    "LA-766"
+    "LA-766",
+    "LA-767"
   ],
   "cases": [
     {
@@ -3266,6 +3267,22 @@
       "stage": "LA-766",
       "source": "class Text(str):\n    pass\nvalue=Text('\\u00e9\\u0968\\u00b2\\u2153')\nprint(str.isalnum(value), value.isalpha(), value.isnumeric())\nprint(Text('\\u0968').isdecimal(), Text('\\u00b2').isdigit(), Text('\\u2153').isdigit())\ntry:\n    value.isdigit(True)\nexcept TypeError as error:\n    print(str(error))\n",
       "stdout": "True False False\nTrue True False\nstr.isdigit() takes no arguments (1 given)\n"
+    },
+    {
+      "id": "text-case-predicates-unicode-boundaries",
+      "stage": "LA-767",
+      "source": "for value in ('', '12-!', 'abc', 'ABC', 'Title Word', '\\u01c5', '\\u01c5\\u01c6',\n              '\\u01c5\\u01c5', '\\u01c6\\u01c4', '\\u0130', 'A\\u0301B', 'A\\u0301b',\n              'abc\\u0345', 'A\\u0345', '\\u039f\\u03a3', '\\u03bf\\u03c2', '\\ud800', '\\U0001f600',\n              '\\U00010400\\U00010428'):\n    print(value.islower(), value.isupper(), value.istitle())\n",
+      "stdout": "False False False\nFalse False False\nTrue False False\nFalse True False\nFalse False True\nFalse False True\nFalse False True\nFalse False False\nFalse False False\nFalse True True\nFalse True True\nFalse False False\nTrue False False\nFalse False True\nFalse True False\nTrue False False\nFalse False False\nFalse False False\nFalse False True\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-case-predicates-installed-report",
+      "stage": "LA-767",
+      "source": "class Text(str):\n    pass\nvalue=Text('\\u01c5uro-\\U00010400\\U00010428')\nprint(str.istitle(value), value.isupper(), value.islower())\nprint(Text('\\u0130').isupper(), Text('\\u03c2').islower(), Text('12').istitle())\ntry:\n    str.islower(value, extra=1)\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "True False False\nTrue True False\nstr.islower() takes no keyword arguments\n"
     }
   ]
 }

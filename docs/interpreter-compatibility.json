@@ -110,6 +110,7 @@
         "tests/fixtures/interpreter/practical-containers.json:text-padding-installed-report",
         "tests/fixtures/interpreter/practical-containers.json:text-base-predicates-installed-report",
         "tests/fixtures/interpreter/practical-containers.json:text-classification-installed-report",
+        "tests/fixtures/interpreter/practical-containers.json:text-case-predicates-installed-report",
         "tests/fixtures/interpreter/value-families.json:bytes-utf8",
         "tests/fixtures/interpreter/repetition.json:text-codepoints"
       ]
