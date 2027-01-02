@@ -313,7 +313,7 @@ export function completion(kind, fields = {}) {
       record = {kind, receiver: fields.receiver, sources: operands(fields.sources), borrows: operands(fields.borrows), after}; break;
     case "binary-search-byte":
       record = {kind, receiver: fields.receiver, name: fields.name, start: fields.start, stop: fields.stop, after}; break;
-    case "binary-expand-tabs": case "binary-split-lines": case "text-split-lines":
+    case "expand-tabs": case "binary-split-lines": case "text-split-lines":
       record = {kind, receiver: fields.receiver, after}; break;
     case "binary-padding-width":
       record = {kind, receiver: fields.receiver, name: fields.name, fill: fields.fill, after}; break;
@@ -729,7 +729,7 @@ function visit(record) {
     case "next-default": return [record.receiver, record.default, ...completionRoots(record.after)];
     case "binary-replace-count": return [record.receiver, ...record.sources, ...record.borrows, ...completionRoots(record.after)];
     case "binary-search-byte": return [record.receiver, record.start, record.stop, ...completionRoots(record.after)];
-    case "binary-expand-tabs": case "binary-split-lines": case "text-split-lines": return [record.receiver, ...completionRoots(record.after)];
+    case "expand-tabs": case "binary-split-lines": case "text-split-lines": return [record.receiver, ...completionRoots(record.after)];
     case "binary-padding-width": return [record.receiver, record.fill ?? null, ...completionRoots(record.after)];
     case "binary-split-count": return [record.receiver, record.separator, ...completionRoots(record.after)];
     case "binary-hex-group": case "binary-hex-separator":

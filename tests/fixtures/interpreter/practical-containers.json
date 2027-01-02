@@ -56,7 +56,8 @@
     "LA-759",
     "LA-760",
     "LA-761",
-    "LA-762"
+    "LA-762",
+    "LA-763"
   ],
   "cases": [
     {
@@ -3198,6 +3199,22 @@
       "stage": "LA-762",
       "source": "class Text(str):\n    pass\nclass Keep:\n    def __bool__(self):\n        print('keepends')\n        return True\ndata=Text('first\\u2028second\\r\\nthird')\nparts=str.splitlines(data,keepends=Keep())\nprint([part.encode().hex() for part in parts], type(parts[0]).__name__)\nclass Broken:\n    def __len__(self):\n        raise ValueError('truth failed')\ntry:\n    data.splitlines(Broken())\nexcept ValueError as error:\n    print(str(error))\n",
       "stdout": "keepends\n['6669727374e280a8', '7365636f6e640d0a', '7468697264'] str\ntruth failed\n"
+    },
+    {
+      "id": "text-expandtabs-columns-and-limits",
+      "stage": "LA-763",
+      "source": "value = 'a\\U0001f600\\tb\\r\\t\\U0001f600\\n\\tc\\u2028\\t'\nprint(value.expandtabs(4).encode().hex())\nprint(value.expandtabs(tabsize=3).encode().hex())\nprint(value.expandtabs(-1).encode().hex())\nuntouched = 'space'\nprint(untouched.expandtabs() is untouched)\ntry:\n    value.expandtabs(2**31)\nexcept OverflowError as error:\n    print(str(error))\ntry:\n    value.expandtabs(None)\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "61f09f98802020620d20202020f09f98800a2020202063e280a82020\n61f09f988020620d202020f09f98800a20202063e280a820\n61f09f9880620df09f98800a63e280a8\nTrue\nPython int too large to convert to C int\n'NoneType' object cannot be interpreted as an integer\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-expandtabs-installed-report",
+      "stage": "LA-763",
+      "source": "class Text(str):\n    pass\nclass Tabsize:\n    def __index__(self):\n        print('tabsize')\n        return 4\nvalue = Text('\\U0001f600\\tX\\r\\tY')\nprint(str.expandtabs(value,tabsize=Tabsize()).encode().hex())\ncopy = Text('abc')\nprint(type(copy.expandtabs()).__name__, copy.expandtabs() is copy)\n",
+      "stdout": "tabsize\nf09f9880202020580d2020202059\nstr False\n"
     }
   ]
 }

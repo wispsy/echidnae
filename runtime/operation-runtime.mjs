@@ -21,7 +21,7 @@ const NATIVE_COMPARISONS = Object.freeze({__eq__: "equal", __ne__: "not-equal",
   ...Object.fromEntries(Object.entries(ORDERING_SLOTS).map(([op, slots]) => [slots[0], op]))});
 const MATCH_SELF_TYPES = new Set(["bool", "bytearray", "bytes", "dict", "float", "frozenset", "int", "list", "set", "str", "tuple"]);
 const EXACT_INDEX_COMPLETIONS = new Set(["coroutine-origin-depth", "traceback-constructor", "random-index", "bytearray-index", "bytearray-insert-index", "bytearray-delete-index", "bytearray-repeat-count", "binary-hex-group",
-  "binary-split-count", "text-split-count", "binary-expand-tabs", "binary-padding-width", "binary-search-byte", "binary-replace-count"]);
+  "binary-split-count", "text-split-count", "expand-tabs", "binary-padding-width", "binary-search-byte", "binary-replace-count"]);
 const SLICE_INDEX_ERROR = "slice indices must be integers or None or have an __index__ method";
 const exactIndexError = completion => completion?.kind === "slice-method-bound" ||
   EXACT_INDEX_COMPLETIONS.has(completion?.kind) || completion?.kind === "consume-byte" &&
@@ -3417,10 +3417,15 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       const {receiver, name, start, stop, after} = completion;
       return valueTask(values.sequenceSearch(classes.payload(receiver).items, [Number(value)], start, stop, name, "subsection not found"), site, after);
     }
-    if (completion?.kind === "binary-expand-tabs" || completion?.kind === "binary-split-lines") {
+    if (completion?.kind === "expand-tabs" || completion?.kind === "binary-split-lines") {
       const {receiver, kind, after} = completion;
       const payload = classes.payload(receiver), exactBytes = classes.typeOf(receiver) === classes.builtin("bytes");
-      if (kind === "binary-expand-tabs") return valueTask(values.binaryExpandTabs(payload, cIntValue(value), exactBytes), site, after);
+      if (kind === "expand-tabs") {
+        const tabsize = cIntValue(value);
+        const result = values.isString(payload) ? values.textExpandTabs(payload, tabsize, payload === receiver) :
+          values.binaryExpandTabs(payload, tabsize, exactBytes);
+        return valueTask(result, site, after);
+      }
       const ranges = values.binaryLineRanges(payload.items, value);
       return valueTask(binaryParts(payload, ranges, exactBytes), site, after);
     }
@@ -5652,7 +5657,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             const expand = nativeName === "expandtabs";
             const [option = expand ? 8n : false] = bindClinicOptions(nativeName,
               [expand ? "tabsize" : "keepends"], operands, keywords, keywordValues);
-            task = expand ? cIndexTask(option, site, continuation("binary-expand-tabs", {receiver, after: completion}), depth) :
+            task = expand ? cIndexTask(option, site, continuation("expand-tabs", {receiver, after: completion}), depth) :
               unaryTask("truth", option, site, continuation("binary-split-lines", {receiver, after: completion}), depth);
             continue;
           }
@@ -5943,6 +5948,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               }
               if (nativeName === "partition" || nativeName === "rpartition") {
                 task = textPartition(nativeName, original, rest, keywords, site, completion); continue;
+              }
+              if (nativeName === "expandtabs") {
+                const [tabsize = 8n] = bindClinicOptions(nativeName, ["tabsize"], rest, keywords, keywordValues);
+                task = cIndexTask(tabsize, site, continuation("expand-tabs", {receiver: original, after: completion}), depth);
+                continue;
               }
               if (nativeName === "splitlines") {
                 const [keepends = false] = bindClinicOptions(nativeName, ["keepends"], rest, keywords, keywordValues);

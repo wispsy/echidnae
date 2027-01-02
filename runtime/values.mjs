@@ -1144,24 +1144,33 @@ export class ValueRuntime {
   }
   binaryExpandTabs(value, tabsize, exactBytes) {
     if (exactBytes && value.items.length === 0) return value;
+    const result = this.expandTabs(value.items, tabsize, "Binary length budget exceeded.");
+    return this.binaryValue(result, value.mutable);
+  }
+  textExpandTabs(value, tabsize, exact) {
+    const result = this.expandTabs(value.points, tabsize, "String length budget exceeded.");
+    return exact && result === value.points ? value : this.string(result);
+  }
+  expandTabs(items, tabsize, limitMessage) {
     const result = [];
-    let lineStart = 0;
-    for (const byte of value.items) {
+    let lineStart = 0, changed = false;
+    for (const point of items) {
       this.charge(1);
-      if (byte === 9) {
+      if (point === 9) {
+        changed = true;
         if (tabsize <= 0) continue;
         const start = result.length, spaces = tabsize - (start - lineStart) % tabsize;
-        this.limit(start + spaces <= VALUE_LIMITS.text, "Binary length budget exceeded.");
+        this.limit(start + spaces <= VALUE_LIMITS.text, limitMessage);
         this.charge(spaces);
         result.length = start + spaces;
         result.fill(32, start);
       } else {
-        this.limit(result.length < VALUE_LIMITS.text, "Binary length budget exceeded.");
-        result.push(byte);
-        if (byte === 10 || byte === 13) lineStart = result.length;
+        this.limit(result.length < VALUE_LIMITS.text, limitMessage);
+        result.push(point);
+        if (binaryLineBreak(point)) lineStart = result.length;
       }
     }
-    return this.binaryValue(result, value.mutable);
+    return changed ? result : items;
   }
   binaryLineRanges(items, keepends) {
     return this.lineRanges(items, keepends, binaryLineBreak);
