@@ -92,12 +92,13 @@ test('structural comparison mutation restarts lookup after removing its candidat
 });
 
 test('failed arena resize preserves existing dictionary key/value storage',()=>{
-  const memory=new MemoryArena({maxBytes:1980}),values=new ValueRuntime({memory}),roots=[];
+  const memory=new MemoryArena({maxBytes:1950}),values=new ValueRuntime({memory}),roots=[];
   const leave=memory.enter(()=>roots),dict=values.dict([]);roots.push(dict);
   const key=values.string([65]);roots.push(key);values.commitDictionary(dict,key,7n,values.pythonHash(key),-1);
   const second=values.string([66]);roots.push(second);const item=values.list(Array(40).fill(7n));roots.push(item);
   assert.throws(()=>values.commitDictionary(dict,second,item,values.pythonHash(second),-1),{code:'OOM'});
-  assert.equal(dict.entries[0].value,7n);assert.equal(dict.entries[0].key,key);
+  assert.throws(()=>values.commitDictionary(dict,key,10n**350n,values.pythonHash(key),0),{code:'OOM'});
+  assert.equal(dict.entries.length,1);assert.equal(dict.entries[0].value,7n);assert.equal(dict.entries[0].key,key);
   leave();memory.close();closed({closed:memory.stats()});
 });
 

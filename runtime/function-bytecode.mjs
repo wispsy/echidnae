@@ -39,7 +39,9 @@ function fields(value, expected) {
 export function verifyFunctions(program) {
   const modeFields = Object.hasOwn(program, "mode") ? ["mode"] : [];
   const instructionFields = Object.hasOwn(program, "maxInstructions") ? ["maxInstructions"] : [];
-  fields(program, ["format", "version", "constants", "functions", ...modeFields, ...instructionFields]);
+  const futureFields = Object.hasOwn(program, "futureAnnotations") ? ["futureAnnotations"] : [];
+  fields(program, ["format", "version", "constants", "functions", ...modeFields, ...instructionFields, ...futureFields]);
+  if (futureFields.length && (program.version < 4 || program.futureAnnotations !== true)) fail("Invalid future annotations flag.");
   if (instructionFields.length && (program.version !== 5 || modeFields.length ||
       !integer(program.maxInstructions, MAX_MODULE_INSTRUCTIONS) || program.maxInstructions <= FUNCTION_LIMITS.instructions))
     fail("Invalid module instruction allowance.");
@@ -214,6 +216,11 @@ export function verifyFunctions(program) {
             if (!validName(arg)) fail("Forward references require an identifier.");
           }
         }
+        else if (modern && ["attach-string-annotations", "setup-annotations"].includes(op)) {
+          if (!program.futureAnnotations || op === "setup-annotations" &&
+              (functionIndex !== 0 && kind !== "class" || !locals.includes("__annotations__")))
+            fail("Invalid string annotation instruction.");
+        }
         else if (modern && ["raise-from", "attach-annotations", "attach-type-parameters", "load-ellipsis", "make-type-alias", "make-generic-type-alias", "unpack-type-default", "unpack-type-parameter"].includes(op)) {}
         else if (modern && op === "make-type-var") {
           length = instruction.length === 2 ? 2 : 3;
@@ -285,7 +292,7 @@ export function verifyFunctions(program) {
       const heights = new Map([[0, 0]]), pending = [0];
       for (let cursor = 0; cursor < pending.length; cursor++) {
         const at = pending[cursor], [op, arg, extra] = instructions[at], before = heights.get(at);
-        const needs = ["raise-from", "attach-annotations", "attach-type-parameters", "format-with-spec", "match-mapping-keys", "match-mapping-rest", "match-class"].includes(op) ? 2 : op === "dict-insert" ? 3 : ["list-push", "list-extend", "dict-merge", "set-insert", "set-extend"].includes(op) ? 2 : ["unpack", "list-to-tuple"].includes(op) ? 1 : op === "assertion-error" ? Number(arg) : ["call-argument", "call-star", "call-mapping", "call-keyword"].includes(op) ? 2 : ["call-start", "call-expanded", "class-expanded"].includes(op) ? 1 : ["function-defaults", "class-keywords"].includes(op) ? extra + instructions[at][3].length : ["class", "class-meta"].includes(op) ? extra + Number(op === "class-meta") : op === "attribute-set" ? 2 : BINARY.has(op) || op === "swap" ? 2 : ["setitem", "build-slice"].includes(op) ? 3 : op === "slice" ? 4 :
+        const needs = ["raise-from", "attach-annotations", "attach-string-annotations", "attach-type-parameters", "format-with-spec", "match-mapping-keys", "match-mapping-rest", "match-class"].includes(op) ? 2 : op === "dict-insert" ? 3 : ["list-push", "list-extend", "dict-merge", "set-insert", "set-extend"].includes(op) ? 2 : ["unpack", "list-to-tuple"].includes(op) ? 1 : op === "assertion-error" ? Number(arg) : ["call-argument", "call-star", "call-mapping", "call-keyword"].includes(op) ? 2 : ["call-start", "call-expanded", "class-expanded"].includes(op) ? 1 : ["function-defaults", "class-keywords"].includes(op) ? extra + instructions[at][3].length : ["class", "class-meta"].includes(op) ? extra + Number(op === "class-meta") : op === "attribute-set" ? 2 : BINARY.has(op) || op === "swap" ? 2 : ["setitem", "build-slice"].includes(op) ? 3 : op === "slice" ? 4 :
           op === "call" ? 1 + arg + extra.length : CONSTRUCT.has(op) ? arg * (op === "build-dict" ? 2 : 1) :
           ["build-string", "build-template"].includes(op) ? arg : op === "build-interpolation" ? 4 :
           ["make-generic-type-alias", "annotation-forward-alias"].includes(op) ? 2 :
@@ -298,7 +305,7 @@ export function verifyFunctions(program) {
         }
         const after = before + (op === "dict-insert" ? -2 : ["list-push", "list-extend", "dict-merge", "set-insert", "set-extend", "make-generic-type-alias"].includes(op) ? -1 : op === "assertion-error" ? 1 - needs : ["call-argument", "call-star", "call-mapping", "call-keyword"].includes(op) ? -1 : ["class", "class-meta", "class-keywords", "function-defaults", "make-type-var"].includes(op) ? 1 - needs : op === "attribute-set" ? -1 : ["const", "load", "load-ellipsis", "load-class-type-parameters", "annotation-forward-mode", "annotation-forward-ref", "function", "dup", "import"].includes(op) ? 1 :
           BINARY.has(op) || CONSTRUCT.has(op) || ["annotation-forward-alias", "build-string", "build-template", "build-interpolation", "format-with-spec", "call", "setitem", "slice", "build-slice", "match-mapping-keys", "match-mapping-rest", "match-class"].includes(op) ? 1 - needs :
-          ["attach-annotations", "attach-type-parameters", "install-annotations", "check-annotation-format", "store", "display", "pop", "if", "with", "async-with", "jump-if-false"].includes(op) ? -1 : 0);
+          ["attach-annotations", "attach-string-annotations", "attach-type-parameters", "install-annotations", "check-annotation-format", "store", "display", "pop", "if", "with", "async-with", "jump-if-false"].includes(op) ? -1 : 0);
         if (after > FUNCTION_LIMITS.stack) fail("Function stack exceeds 256 values.");
         const targets = op === "jump" ? [arg] : op === "jump-if-false" ? [arg, at + 1] : [at + 1];
         for (const target of targets) {
@@ -367,7 +374,7 @@ export function verifyFunctions(program) {
       (fn.kind === "class" || !fn.locals.includes(key)) && !fn.free.includes(key))) fail("Function/class capture has no lexical cell.");
   }
   const code = Object.freeze({format: program.format, version: program.version, constants, functions: Object.freeze(functions), ...(modeFields.length ? {mode: program.mode} : {}),
-    ...(instructionFields.length ? {maxInstructions: instructionLimit} : {})});
+    ...(instructionFields.length ? {maxInstructions: instructionLimit} : {}), ...(futureFields.length ? {futureAnnotations: true} : {})});
   verifiedCode.add(code);
   return Object.freeze({code, bytes: 64 + 2 * JSON.stringify({constants: program.constants, functions}).length});
 }

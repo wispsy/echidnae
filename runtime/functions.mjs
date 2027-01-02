@@ -33,7 +33,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
   const verified = verifyFunctions(program), memory = arena || new MemoryArena(memoryLimits);
   if ((moduleContext === null) !== (module === null) ||
       (moduleContext !== null && (!isModuleContext(moduleContext) || moduleContext.memory !== arena || !moduleContext.activeRun ||
-        !(module instanceof ModuleValue) || moduleContext.module(module.name) !== module || moduleContext.registry.program(module.name) !== program)) ||
+        !(module instanceof ModuleValue) || moduleContext.module(module.name) !== module || moduleContext.program(module.name) !== program)) ||
       (verified.code.version >= 4 && moduleContext === null) ||
       (inheritedException !== null && (!(inheritedException instanceof ExceptionValue) || moduleContext === null))) throw new TypeError("Version 4/5 requires a verified module execution context.");
   if (entryCall !== null && (moduleContext === null || !(entryCall.callable instanceof FunctionValue) ||
@@ -265,12 +265,12 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
   };
   const classNamespace = frame => {
     if (frame.namespaceEnvironment) return frame.namespaceEnvironment.dictionary;
-    const environment = allocate(Environment); state.temporaries.push(environment);
+    const environment = frame.localRoots;
     if (frame.namespaceOrder.has("__firstlineno__") && !frame.locals.get("__firstlineno__")?.bound) {
       const first = allocate(Cell); state.temporaries.push(first); setCell(first, values.int(BigInt(frame.fn.firstLine ?? frame.callsite?.location?.span[0] ?? 1)));
-      frame.locals.set("__firstlineno__", first);
+      addCell(environment, "__firstlineno__", first);
     }
-    environment.cells = frame.locals; environment.order = frame.namespaceOrder;
+    environment.order = frame.namespaceOrder;
     const layout = valueLayout(environment); memory.resize(environment, layout.bytes, layout.children);
     const dictionary = values.environmentDictionary(environment);
     frame.namespaceEnvironment = environment; return dictionary;
@@ -320,6 +320,8 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     if (["_math_sqrt", "_math_isfinite", "_math_isinf", "_math_isnan", "_math_fabs", "_math_floor", "_math_ceil", "_math_trunc"].includes(name) && moduleContext?.libraryProfile === "math-real/1" &&
         frame.pool.module?.name === "math" && frame.pool.module.pool === frame.pool)
       return {value: nativeBuiltin("math." + name.slice("_math_".length))};
+    if (name === "_typing_globals" && ["record-reflection/1", "spatial-ui-renderer/1", "terminal-text/1"].includes(moduleContext?.libraryProfile) &&
+        frame.pool.module?.name === "typing" && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
     if (["_annotationlib_get", "_annotationlib_globals", "_annotationlib_builtin"].includes(name) &&
         ["annotationlib/1", "spatial-ui-renderer/1"].includes(moduleContext?.libraryProfile) &&
         frame.pool.module?.name === "annotationlib" && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
@@ -623,13 +625,19 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     if (state.frames.length >= Math.min(maxDepth, memory.limits.maxFrames - 1) || memory.stats().frames >= memory.limits.maxFrames) python("RecursionError", "maximum recursion depth exceeded");
     const fn = executable.pool.code.functions[executable.index];
     const saved = executable instanceof SuspendedFunctionValue ? executable.reflector : null;
+    const localRoots = executable.index === 0 ? callable.globals : allocate(Environment);
+    if (saved) {
+      localRoots.cells = saved.locals;
+      const layout = valueLayout(localRoots);
+      memory.resize(localRoots, layout.bytes, layout.children);
+    }
     const frame = {fn, callable, pool: executable.pool, index: executable.index, closure: executable.closure,
-      locals: saved?.locals ?? (executable.index === 0 ? callable.globals.cells : new Map()), reflector: saved, parent: state.frames.at(-1) ?? null,
+      locals: localRoots.cells, localRoots, reflector: saved, parent: state.frames.at(-1) ?? null,
       inlineFrames: [], inlineVersion: 0, inlineParent: null, currentSite: null, active: true,
       tasks: [], activeException: state.frames.at(-1)?.activeException || inheritedException, callsite,
       completion, namespaceOrder: fn.kind === "class" ? new Set() : null, returnInstruction: state.current?.instruction ?? null};
     frame.leave = frameScope(frame, () => [callable, ...(frame.pool === callable.pool ? [] : [frame.pool]),
-      ...(frame.closure === callable.closure ? [] : frame.closure.values()), ...frame.locals.values(), ...(frame.activeException ? [frame.activeException] : []),
+      ...(frame.closure === callable.closure ? [] : frame.closure.values()), frame.localRoots, ...(frame.activeException ? [frame.activeException] : []),
       ...frame.tasks.flatMap(controlRoots), ...(frame.namespaceEnvironment ? [frame.namespaceEnvironment] : []), ...(frame.generator ? [frame.generator] : []), ...(frame.reflector ? [frame.reflector] : []), ...completionRoots(frame.completion, true)]);
     state.frames.push(frame);
     // Keep the established cell allocation/root order; source local order is
@@ -639,7 +647,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
       let cell = frame.locals.get(key);
       if (!cell) {
         cell = allocate(Cell);
-        if (frame.index === 0) addCell(callable.globals, key, cell); else frame.locals.set(key, cell);
+        addCell(localRoots, key, cell);
       }
       if (!saved && bindings.has(key)) setCell(cell, bindings.get(key));
     }
@@ -1351,6 +1359,24 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
         }
         store(frame, arg, null, false);
       }
+      else if (op === "setup-annotations") {
+        const name = "__annotations__", dictionary = nameDictionary(frame, name);
+        if (dictionary !== null) {
+          const key = values.namespaceName(name); state.temporaries.push(key);
+          const after = continuation("setup-annotations", {receiver: dictionary, key, native: values.isDict(dictionary)});
+          dispatch(after.native ? dictionaryTask(dictionary, key, state.current, after, 0, "probe") :
+            itemTask(dictionary, key, state.current, after));
+        } else if (!targetCell(frame, name)?.bound) {
+          const task = store(frame, name, values.dict([]));
+          if (task) dispatch(task);
+        }
+      }
+      else if (op === "attach-string-annotations") {
+        const annotations = stack.pop(), callable = stack.at(-1);
+        if (!(callable instanceof FunctionValue) || !values.isDict(annotations))
+          hard("BYTECODE", "BytecodeError", "String annotation attachment requires a function and a dictionary.");
+        classes.functionMetadata(callable, "annotations", annotations);
+      }
       else if (op === "attach-annotations") {
         const annotator = stack.pop(), callable = stack.at(-1);
         if (!(annotator instanceof FunctionValue) || !(callable instanceof FunctionValue))
@@ -1974,7 +2000,7 @@ export class Execution {
     if (!isModuleContext(context) || !context.activeRun || !(callable instanceof FunctionValue) ||
         context.module(callable.pool.module?.name) !== callable.pool.module || callable.pool.module.status !== "ready")
       throw new TypeError("A ready owned Python callback and active module context are required.");
-    return new Execution(context.registry.program(callable.pool.module.name), {...context.options, arena: context.memory,
+    return new Execution(context.program(callable.pool.module.name), {...context.options, arena: context.memory,
       moduleContext: context, module: callable.pool.module, retainResult: true, entryCall: {callable, arguments: args}});
   }
   get state() { return this.#state; }

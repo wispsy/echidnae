@@ -103,9 +103,12 @@ class FloatValue {
   }
 }
 export class StringValue {
-  constructor(points, namespaceName) {
+  constructor(points, namespaceName, namespaceHash) {
     this.points = Object.freeze([...points]);
-    if (namespaceName !== undefined) this.namespaceName = namespaceName;
+    if (namespaceName !== undefined) {
+      this.namespaceName = namespaceName;
+      this.namespaceHash = namespaceHash;
+    }
     Object.freeze(this);
   }
 }
@@ -690,13 +693,17 @@ export class ValueRuntime {
     this.charge(points.length + 1); return this.make(64 + 4 * points.length, [], () => new StringValue(points));
   }
   namespaceName(name) {
-    const points = Array.from(name, char => char.codePointAt(0));
-    if (!this.memory) return this.string(points);
-    this.limit(points.length <= VALUE_LIMITS.text, "String length budget exceeded.");
-    this.charge(points.length + 1);
+    const codepoints = () => Array.from(name, char => char.codePointAt(0));
+    if (!this.memory) return this.string(codepoints());
+    this.charge(1);
     // Account for the arena's index as part of the name's allocation.
-    return this.memory.namespaceName(name, () => this.make(96 + 4 * points.length + 2 * name.length,
-      [], () => new StringValue(points, name)));
+    return this.memory.namespaceName(name, () => {
+      const points = codepoints();
+      this.limit(points.length <= VALUE_LIMITS.text, "String length budget exceeded.");
+      this.charge(points.length);
+      const hash = this.stringScalarHash(points);
+      return this.make(104 + 4 * points.length + 2 * name.length, [], () => new StringValue(points, name, hash));
+    });
   }
   joinStringParts(parts) {
     const length = parts.reduce((total, part) => total + part.points.length, 0);
@@ -1917,7 +1924,7 @@ export class ValueRuntime {
       const key = new TupleValue([entry.key, entry.value]);
       let hash = 14695981039346656037n;
       for (const part of key.items) hash = this.combineHash(hash, this.exactScalarHash(part));
-      return {key, value: null, hash: 'p:' + normalizedHash(BigInt.asIntN(64, hash ^ 2n)), position};
+      return {key, value: null, hash: normalizedHash(BigInt.asIntN(64, hash ^ 2n)), position};
     });
     storage.slots = entries.length;
     storage.usable -= entries.length;
@@ -1929,7 +1936,7 @@ export class ValueRuntime {
     const index = new Map();
     for (const entry of entries) {
       this.charge(1);
-      const hash = entry.hash.startsWith('p:') ? BigInt(entry.hash.slice(2)) : this.exactScalarHash(entry.key);
+      const hash = typeof entry.hash === "bigint" ? entry.hash : this.exactScalarHash(entry.key);
       if (index.has(hash)) return null;
       index.set(hash, entry);
     }
@@ -2431,13 +2438,14 @@ export class ValueRuntime {
     return value instanceof SliceValue ? [value.start, value.stop, value.step] : value instanceof TupleValue ? value.items : null;
   }
   combineHash(hash, item) { return BigInt.asUintN(64, (hash ^ BigInt.asUintN(64, item)) * 1099511628211n); }
+  stringScalarHash(points) {
+    let hash = 14695981039346656037n;
+    for (const point of points) { this.charge(1); hash = this.combineHash(hash, BigInt(point)); }
+    return normalizedHash(BigInt.asIntN(64, hash ^ BigInt(points.length)));
+  }
   exactScalarHash(value) {
     if (value === null) return BigInt.asIntN(64, 0x9e3779b97f4a7c15n);
-    if (value instanceof StringValue) {
-      let hash = 14695981039346656037n;
-      for (const point of value.points) { this.charge(1); hash = this.combineHash(hash, BigInt(point)); }
-      return normalizedHash(BigInt.asIntN(64, hash ^ BigInt(value.points.length)));
-    }
+    if (value instanceof StringValue) return value.namespaceHash ?? this.stringScalarHash(value.points);
     const number = integer(value);
     this.charge(number.toString().length);
     return normalizedHash(number % HASH_MODULUS);
@@ -2558,6 +2566,7 @@ export class ValueRuntime {
   }
   dictionaryNeedsProtocol(dict, key) { return dict instanceof DictValue && (dict.ownedKeys || this.needsOwnedHash(key)); }
   dictionaryEntryHash(entry) {
+    if (typeof entry.hash === "bigint") { this.charge(1); return entry.hash; }
     if (!entry.hash.startsWith('p:')) return this.pythonHash(entry.key);
     const digits = entry.hash.slice(2);
     this.charge(digits.length);
@@ -2583,25 +2592,32 @@ export class ValueRuntime {
     this.charge(1);
     if (remove) {
       const entries = dict.entries.filter((_, index) => index !== position);
-      const bytes = 96 + (dict.namespace ? 16 : 0) + entries.reduce((sum, entry) => sum + (dict.namespace ? 56 : 48) + 2 * entry.hash.length, 0);
+      const bytes = 96 + (dict.namespace ? 16 : 0) + entries.reduce((sum, entry) => sum + (dict.namespace ? 56 : 48) + storedHashBytes(entry.hash), 0);
       this.resize(dict, bytes, entries.flatMap(entry => [entry.key, entry.value]));
       dict.entries = entries; dict.version++; return null;
     }
     if (position >= 0) {
-      this.resize(dict, valueLayout(dict).bytes, dict.entries.flatMap((entry, index) => [entry.key, index === position ? item : entry.value]));
-      dict.entries[position].value = item;
+      this.replaceDictionaryValue(dict, position, item);
     } else {
       this.limit(dict.entries.length < VALUE_LIMITS.items, "Container length budget exceeded.");
-      const bucket = 'p:' + hash, plan = this.dictionarySlotPlan(dict);
-      this.resize(dict, valueLayout(dict).bytes + (dict.namespace ? 56 : 48) + 2 * bucket.length,
+      const plan = this.dictionarySlotPlan(dict);
+      this.resize(dict, valueLayout(dict).bytes + (dict.namespace ? 56 : 48) + storedHashBytes(hash),
         [...dict.entries.flatMap(entry => [entry.key, entry.value]), key, item]);
-      dict.entries.push({hash: bucket, key, value: item, position: this.commitDictionarySlot(dict, plan), ...(dict.namespace ? {serial: dict.namespace.serial++} : {})}); dict.version++;
+      dict.entries.push({hash, key, value: item, position: this.commitDictionarySlot(dict, plan), ...(dict.namespace ? {serial: dict.namespace.serial++} : {})}); dict.version++;
     }
     dict.ownedKeys = true; return null;
   }
+  replaceDictionaryValue(dictionary, position, item) {
+    if (this.memory && !this.memory.reserveReplacement(dictionary, item)) {
+      const children = dictionary.entries.flatMap((entry, index) => [entry.key, index === position ? item : entry.value]);
+      this.resize(dictionary, valueLayout(dictionary).bytes, children);
+    }
+    dictionary.entries[position].value = item;
+  }
   copyDictionary(dictionary, {fresh = false} = {}) {
     if (!(dictionary instanceof DictValue)) this.fail("TypeError", "Dictionary copy requires a dict.");
-    this.memory?.primitive(dictionary); this.charge(dictionary.entries.length + 1);
+    if (this.memory && !this.memory.hasLiveValue(dictionary)) this.memory.primitive(dictionary);
+    this.charge(dictionary.entries.length + 1);
     const result = new DictValue();
     result.entries = fresh ? dictionary.entries.map(({key, value, hash}) => ({key, value, hash})) :
       dictionary.entries.map(entry => ({...entry}));
@@ -2636,7 +2652,7 @@ export class ValueRuntime {
     const entries = source.entries.map(({key, value, hash, position}, index) =>
       ({key, value, hash, position, ...(namespace ? {serial: start + index} : {})}));
     const bytes = 96 + (namespace ? 16 : 0) +
-      entries.reduce((sum, entry) => sum + (namespace ? 56 : 48) + 2 * entry.hash.length, 0);
+      entries.reduce((sum, entry) => sum + (namespace ? 56 : 48) + storedHashBytes(entry.hash), 0);
     this.resize(destination, bytes, entries.flatMap(entry => [entry.key, entry.value]));
     destination.entries = entries;
     destination.capacity = source.capacity;
@@ -2662,19 +2678,29 @@ export class ValueRuntime {
     if (environment.dictionary !== null) return environment.dictionaryIdentity ?? environment.dictionary;
     const roots = [environment], leave = this.memory?.enter(() => roots);
     try {
-      const dictionary = this.dict([]); roots.push(dictionary);
+      const entries = [];
       for (const name of environment.order) {
         this.charge(name.length + 1);
         const cell = environment.cells.get(name);
         if (!cell?.bound || name.startsWith("@source:")) continue;
-        const key = this.namespaceName(name); roots.push(key);
-        this.set(dictionary, key, cell.value);
+        this.limit(entries.length < VALUE_LIMITS.items, "Container length budget exceeded.");
+        const key = this.namespaceName(name);
+        roots.push(key);
+        const position = entries.length;
+        entries.push({key, value: cell.value, hash: this.hash(key), position, serial: position});
       }
-      // Publish only after all allocations succeed. Cells cease to own stale
-      // values; every subsequent source access uses this dictionary.
-      dictionary.namespace = {serial: dictionary.entries.length};
-      dictionary.entries.forEach((entry, serial) => { entry.serial = serial; });
-      const layout = valueLayout(dictionary); this.resize(dictionary, layout.bytes, layout.children);
+      // Ordered environment names are already unique exact strings. Lay out
+      // one dictionary so publication needs only one reservation for its edges.
+      const prepared = new DictValue(entries.length);
+      prepared.entries = entries;
+      prepared.version = entries.length;
+      prepared.slots = entries.length;
+      prepared.usable -= entries.length;
+      prepared.namespace = {serial: entries.length};
+      const {bytes, children} = valueLayout(prepared);
+      const dictionary = this.make(bytes, children, () => prepared);
+      roots.push(dictionary);
+      // Cells cease to own stale values once the whole snapshot is available.
       const internal = [...environment.cells].filter(([name]) => name.startsWith("@source:"));
       this.resize(environment, 72 + internal.reduce((size, [name]) => size + 32 + 2 * name.length, 0), [dictionary, ...internal.map(([,cell]) => cell)]);
       environment.dictionary = dictionary; environment.cells.clear();
@@ -2687,13 +2713,14 @@ export class ValueRuntime {
     let pythonHash;
     for (let i = 0; i < dict.entries.length; i++) {
       this.charge(1); const entry = dict.entries[i];
-      if ((hash === entry.hash || entry.hash.startsWith("p:") && (pythonHash ??= this.pythonHash(key)) === this.dictionaryEntryHash(entry)) &&
+      if ((hash === entry.hash || (typeof entry.hash === "bigint" || entry.hash.startsWith("p:")) && (pythonHash ??= this.pythonHash(key)) === this.dictionaryEntryHash(entry)) &&
           (entry.key === key || this.equal(entry.key, key))) return i;
     }
     return -1;
   }
   classNamespaceEntry(receiver, key) {
-    this.charge(1); this.memory?.primitive(receiver);
+    this.charge(1);
+    if (this.memory && !this.memory.hasLiveValue(receiver)) this.memory.primitive(receiver);
     const name = this.text(key), owner = receiver.owner;
     if (owner instanceof ClassNamespaceValue || owner instanceof DictValue || owner instanceof InstanceValue || owner.namespaceDictionary) {
       const dictionary = this.classNamespaceDictionary(receiver), position = this.find(dictionary, key);
@@ -2780,9 +2807,7 @@ export class ValueRuntime {
     if (value instanceof DictValue) {
       const hash = this.hash(key), found = this.find(value, key);
       if (found >= 0) {
-        const children = value.entries.flatMap((entry, index) => [entry.key, index === found ? item : entry.value]);
-        this.resize(value, valueLayout(value).bytes, children);
-        value.entries[found].value = item;
+        this.replaceDictionaryValue(value, found, item);
       }
       else {
         this.limit(value.entries.length < VALUE_LIMITS.items, "Container length budget exceeded.");
@@ -3330,9 +3355,12 @@ export function encodeValue(value) {
 // Primitive BigInts are conservatively counted per root/edge; object aliases once.
 const layoutTupleValue = value => ({bytes: 64 + 8 * value.items.length, children: value.items});
 const layoutNotImplementedValue = () => ({bytes: 48, children: []});
+// Owned probes already normalize Python hashes to a fixed-width value.
+const storedHashBytes = hash => typeof hash === "bigint" ? 8 : 2 * hash.length;
+
 const vmLayouts = new Map([
   [StringValue.prototype, value => ({bytes: 64 + 4 * value.points.length +
-    (value.namespaceName === undefined ? 0 : 32 + 2 * value.namespaceName.length), children: []})],
+    (value.namespaceName === undefined ? 0 : 40 + 2 * value.namespaceName.length), children: []})],
   [Cell.prototype, value => ({bytes: 48, children: value.bound ? [value.value] : []})],
   [PropertyAccessorValue.prototype, value => ({bytes: 64, children: [value.property]})],
   [AppendValue.prototype, value => ({bytes: 64, children: [value.receiver]})],
@@ -3345,7 +3373,7 @@ const vmLayouts = new Map([
     const cellBytes = value.namespace ? 56 : 48;
     const children = [];
     for (const entry of value.entries) {
-      bytes += cellBytes + 2 * entry.hash.length;
+      bytes += cellBytes + storedHashBytes(entry.hash);
       children.push(entry.key, entry.value);
     }
     return {bytes, children};
@@ -3432,8 +3460,8 @@ const vmLayouts = new Map([
   [CallArguments.prototype, value => ({bytes: 80 + (value.keywordMap === null ? 0 : 8) + 8 * value.args.length + value.keywords.reduce((sum, key) => sum + 24 + 2 * key.length, 0),
     children: [value.callable, ...value.args, ...value.keywordValues, ...(value.keywordMap === null ? [] : [value.keywordMap])]})],
   [ClassValue.prototype, value => ({bytes: (value.parameterAliases ? 8 + 16 * value.parameterAliases.length : 0) + (value.abcParents ? 16 + 16 * value.abcParents.length : 0) + (value.storage?.explicit || value.storage?.count ? 48 + value.storage.ownNames.reduce((sum, name) => sum + 8 + 2 * name.length, 0) : 0) + (value.namespaceKeys ? 8 + 8 * value.namespaceKeys.length : 0) + 128 + 2 * (value.name.length + value.qualname.length + value.module.length) +
-    8 * (value.bases.length + value.mro.length + (value.identityName === undefined ? 0 : 1) + (value.identityQualname === undefined ? 0 : 1) + (value.metaclass === null ? 0 : 1) + (value.namespaceDictionary ? 1 : 0)) + (value.protocolNames === null ? 0 : 8 + value.protocolNames.reduce((sum, name) => sum + 8 + 2 * name.length, 0)) + (value.namespaceEntries === null ? 0 : 8 + value.namespaceEntries.reduce((sum, entry) => sum + 40 + 2 * entry.hash.length, 0)) + (value.staticAttributes || []).reduce((sum, name) => sum + 8 + 2 * name.length, 0) + [...value.namespace.keys()].reduce((sum, key) => sum + 32 + (typeof key === "string" ? 2 * key.length : 8), 0),
-    children: [...(value.parameterAliases || []).flat(), ...(value.namespaceKeys || []), ...value.bases, ...value.mro.filter(item => item !== value), ...[...value.namespace.keys()].filter(key => typeof key !== "string"), ...value.namespace.values(), ...(value.namespaceEntries || []).map(entry => entry.key), ...(value.namespaceDictionary ? [value.namespaceDictionary] : []), ...(value.metaclass === null ? [] : [value.metaclass]), ...(value.identityName === undefined ? [] : [value.identityName]), ...(value.identityQualname === undefined ? [] : [value.identityQualname])]})],
+    8 * ((value.annotationGlobals ? 1 : 0) + value.bases.length + value.mro.length + (value.identityName === undefined ? 0 : 1) + (value.identityQualname === undefined ? 0 : 1) + (value.metaclass === null ? 0 : 1) + (value.namespaceDictionary ? 1 : 0)) + (value.protocolNames === null ? 0 : 8 + value.protocolNames.reduce((sum, name) => sum + 8 + 2 * name.length, 0)) + (value.namespaceEntries === null ? 0 : 8 + value.namespaceEntries.reduce((sum, entry) => sum + 40 + storedHashBytes(entry.hash), 0)) + (value.staticAttributes || []).reduce((sum, name) => sum + 8 + 2 * name.length, 0) + [...value.namespace.keys()].reduce((sum, key) => sum + 32 + (typeof key === "string" ? 2 * key.length : 8), 0),
+    children: [...(value.annotationGlobals ? [value.annotationGlobals] : []), ...(value.parameterAliases || []).flat(), ...(value.namespaceKeys || []), ...value.bases, ...value.mro.filter(item => item !== value), ...[...value.namespace.keys()].filter(key => typeof key !== "string"), ...value.namespace.values(), ...(value.namespaceEntries || []).map(entry => entry.key), ...(value.namespaceDictionary ? [value.namespaceDictionary] : []), ...(value.metaclass === null ? [] : [value.metaclass]), ...(value.identityName === undefined ? [] : [value.identityName]), ...(value.identityQualname === undefined ? [] : [value.identityQualname])]})],
   [NamespaceLookupCache.prototype, value => ({bytes: 64 + value.entries.reduce((sum, entry) => sum + 48 + 2 * entry.name.length, 0),
     children: value.entries.flatMap(entry => [entry.owner, entry.dictionary, entry.key])})],
   [HierarchyTransaction.prototype, value => ({bytes: 96 + 8 * value.bases.length + value.snapshots.reduce((sum, entry) => sum + 64 + 8 * (entry.bases.length + entry.mro.length + (entry.installed?.length || 0)), 0),

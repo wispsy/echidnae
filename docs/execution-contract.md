@@ -458,3 +458,29 @@ counters remain in `accounting_21_cases`; quotas and teardown rules are unchange
 The native rebinding work-limit probe reserves 11,000 rather than 10,000 work
 units so charged module setup completes before its target callback prints.
 It still exhausts the shared budget inside that callback and releases all owners.
+
+## Frame-local accounting revision 27
+
+Each frame retains its local cells through an owned environment. Module frames
+reuse their globals environment. A class namespace can expose its existing
+environment if the body needs an owned mapping. The collector traces the
+environment and its cells, and normal allocation checks inspect the environment
+as one root. Integer results use conservative byte reservation with exact
+tracing at the limit. Slot, frame and byte caps still apply across parked runs.
+
+The eight composed observations retain their prior results and instruction
+counts. The current resource counters reflect the changed ownership traversal,
+and the previous observations remain in `accounting_26_cases`.
+
+## Dictionary and reservation accounting revision 28
+
+Owned dictionary entries retain a fixed-width normalized hash. Interned
+namespace names retain their numeric hash with their code points. Namespace
+materialization builds the ordered entries before making them visible to source
+code. Each entry and cached hash contributes to accounted live bytes.
+
+Replacing a dictionary value keeps its existing header and unchanged edges.
+The arena reserves the incoming edge and retains the outgoing allocation until
+an exact trace. A host allocation lease also attempts conservative reservation
+before tracing. Both paths fall back to exact validation at the live-memory
+limit. The prior eight resource observations remain in `accounting_27_cases`.

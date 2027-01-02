@@ -91,6 +91,7 @@ export function completion(kind, fields = {}) {
       record = {kind, receiver: fields.receiver, depth: fields.depth, after}; break;
     case "global-mapping-name": case "builtin-mapping-name": case "class-mapping-fallback": case "class-mapping-name": case "class-mapping-delete": case "class-name": case "global-name": case "global-delete": case "builtin-name":
       record = {kind, receiver: fields.receiver, name: fields.name, after}; break;
+    case "setup-annotations": record = {kind, receiver: fields.receiver, key: fields.key, native: fields.native}; break;
     case "store-body": record = {kind, body: fields.body, after}; break;
     case "resume-control": record = {kind, signal: fields.signal, value: fields.value, after}; break;
     case "module-entry": case "module-hook":
@@ -621,6 +622,7 @@ function visit(record) {
     case "class-base-missing": case "class-base-lookup": case "class-base-result": return [record.callable, ...record.bases, record.originalBases, ...record.resolved, ...(record.hasMeta ? [record.explicit] : []), ...record.keywordValues];
     case "class-module": return [record.callable, ...record.bases, ...(record.originalBases ? [record.originalBases] : []), record.metaclass, ...record.keywordValues];
     case "handler-type": return [...record.names, ...completionRoots(record.after)];
+    case "setup-annotations": return [record.receiver, record.key];
     case "store-body": case "aiter-result": return completionRoots(record.after);
     case "resume-control": return [record.value, ...completionRoots(record.after)];
     case "module-entry": case "module-hook": return [record.receiver, record.key, ...completionRoots(record.after)];

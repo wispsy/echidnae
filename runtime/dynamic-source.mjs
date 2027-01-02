@@ -36,12 +36,13 @@ export function dynamicCompiler({state, memory, values, classes, allocate, charg
     if (text.length > 256) hard("COMPILE_BUDGET", "CompileLimitError", "Logical filename budget exceeded");
     return text;
   };
-  const compile = (source, filename, mode, optimize = 0, filenameValue = null) => {
+  const compile = (source, filename, mode, optimize = 0, filenameValue = null,
+    futureAnnotations = state.frames.at(-1).pool.code.futureAnnotations === true) => {
     const input = sourceInput(source), size = typeof input === "string" ? new TextEncoder().encode(input).length : input.length;
     const release = memory.external(256 + 128 * size);
     try {
       const result = compileSource(input, {filename, mode, optimize, languageProfile: state.frames.at(-1).pool.code.version === 5 ? "classes-source/1" : "core-source/1",
-        onWork: charge});
+        futureAnnotations, onWork: charge});
       charge(result.stats.bytecodeBytes);
       const verified = verifyFunctions(result.program);
       const pool = allocate(CodePool, verified.code, verified.bytes, state.frames.at(-1).pool.module,
@@ -85,8 +86,10 @@ export function dynamicCompiler({state, memory, values, classes, allocate, charg
       return unaryTask(index === 4 ? "truth" : "index", record.args[index], site,
         completion("compile-argument", record));
     }
-    const [source, filename, mode, flags, , optimize] = record.args;
-    if (flags !== 0n) {
+    const [source, filename, mode, flags, dontInherit, optimize] = record.args;
+    const annotationsFlag = 0x1000000n;
+    const futureAnnotations = !!(flags & annotationsFlag) || !dontInherit && state.frames.at(-1).pool.code.futureAnnotations === true;
+    if ((flags & ~annotationsFlag) !== 0n) {
       // Known AST, future, interactive and async flags are named boundaries.
       if (flags < 0n || flags & ~0x1fef610n) python("ValueError", "compile(): unrecognised flags");
       hard("UNSUPPORTED", "UnsupportedOperationError", "AST, future, incomplete-input and async compiler flags require their own contracts");
@@ -94,7 +97,7 @@ export function dynamicCompiler({state, memory, values, classes, allocate, charg
     if (optimize < -1n || optimize > 2n) python("ValueError", "compile(): invalid optimize value");
     const modeText = values.text(payload(mode));
     if (!["exec", "eval", "single"].includes(modeText)) python("ValueError", "compile() mode must be 'exec', 'eval' or 'single'");
-    return valueTask(compile(source, filename, modeText, Number(optimize < 0n ? 0n : optimize), record.filenameValue), site, record.after);
+    return valueTask(compile(source, filename, modeText, Number(optimize < 0n ? 0n : optimize), record.filenameValue, futureAnnotations), site, record.after);
   };
   const start = (args, keywords, keywordValues, site, after) => {
     const labels = ["source", "filename", "mode", "flags", "dont_inherit", "optimize", "_feature_version"];

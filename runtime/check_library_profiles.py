@@ -104,7 +104,7 @@ def check_inspection_library(target, channel, name):
                 identity = f"{case['id']}:{language}:{mode}"
                 requests.append({'id': identity, 'source': source, 'profile': profile,
                                  'libraries': libraries, 'compileOptions': {'languageProfile': language},
-                                 'options': {'maxSteps': 50000, 'maxWork': 20000000}, 'quantum': quantum})
+                                 'options': case.get('options', {'maxSteps': 50000, 'maxWork': 20000000}), 'quantum': quantum})
                 expected[identity] = outcome
     policies = {
         'unselected': ('core-only/1', [], 'ImportError'),

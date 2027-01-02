@@ -349,7 +349,7 @@
       "path": "runtime/dynamic-source.mjs",
       "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"AST, future, incomplete-input and async compiler flags require their own contracts\");",
       "owner": "boundary:source-profile",
-      "boundary": "Compiler flags remain finite; AST/future/async modes retain #125/#119/#34."
+      "boundary": "Compiler flags remain finite. Future annotations are admitted through their own flag. Other future, AST, and async modes retain #125/#119/#34."
     },
     {
       "path": "runtime/functions.mjs",

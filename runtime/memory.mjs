@@ -225,7 +225,17 @@ export class MemoryArena {
     if (!this.#records.has(value) || !this.#reserve(bytes, 0, children))
       this.collect([value], {replacement: {value, bytes, children}});
   }
-  primitive(value) { this.collect([value]); return value; }
+  reserveReplacement(owner, value) {
+    // The header and every unchanged edge were included at publication.
+    // Keep the outgoing value's reservation until the next exact trace.
+    return this.#records.has(owner) && this.#reserve(0, 0, [value]);
+  }
+  primitive(value) {
+    // Scalar layouts cannot add graph edges. Reserve their accounted bytes
+    // through the same conservative path as other fresh values.
+    if (typeof value !== "bigint" || !this.#reserve(0, 0, [value])) this.collect([value]);
+    return value;
+  }
 
   pin(roots) {
     this.active();
@@ -287,7 +297,7 @@ export class MemoryArena {
     this.active();
     if (!Number.isSafeInteger(bytes) || bytes < 0) throw new TypeError("Invalid declared host allocation.");
     const key = {};
-    this.collect([], {extraBytes: bytes});
+    if (!this.#reserve(bytes, 0, [])) this.collect([], {extraBytes: bytes});
     this.#external.set(key, bytes);
     let released = false;
     return (collect = true) => {

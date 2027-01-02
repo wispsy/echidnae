@@ -1,0 +1,105 @@
+{
+  "schema_version": 1,
+  "profile": "classes-source/1",
+  "reference_version": "3.14.7",
+  "reference": "CPython 3.14",
+  "implemented_stages": [
+    "future-annotations"
+  ],
+  "cases": [
+    {
+      "id": "postponed-module-and-signature",
+      "stage": "future-annotations",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ],
+      "source": "'module doc'\nfrom __future__ import annotations as feature\nfirst: list[Unknown] = 1\nif True:\n    second: 'Forward'\nif False:\n    missing: Unknown\ndef example(value: Unknown, /, *, flag: bool = False) -> int | None:\n    return 1\ndef untouched(value: bomb()) -> dict[str, list[int]]:\n    return {}\nprint(first, example(None))\nprint(__annotations__)\nprint(example.__annotations__, untouched.__annotations__)\n",
+      "stdout": "1 1\n{'first': 'list[Unknown]', 'second': \"'Forward'\"}\n{'value': 'Unknown', 'flag': 'bool', 'return': 'int | None'} {'value': 'bomb()', 'return': 'dict[str, list[int]]'}\n"
+    },
+    {
+      "id": "class-namespace-order",
+      "stage": "future-annotations",
+      "profiles": [
+        "classes-source/1"
+      ],
+      "source": "from __future__ import annotations as feature\nclass Session:\n    initial = dict(__annotations__)\n    first: Unknown\n    __annotations__['manual'] = 'other'\n    if True:\n        second: list['Session']\n    def method(self, arg: Session) -> tuple[Session, ...]:\n        return ()\nprint(Session.initial, Session.__annotations__)\nprint(Session.method.__annotations__)\nprint(feature.compiler_flag, feature.getOptionalRelease(), feature.getMandatoryRelease())\n",
+      "stdout": "{} {'first': 'Unknown', 'manual': 'other', 'second': \"list['Session']\"}\n{'arg': 'Session', 'return': 'tuple[Session, ...]'}\n16777216 (3, 7, 0, 'beta', 1) None\n"
+    },
+    {
+      "id": "dynamic-future-flags",
+      "stage": "future-annotations",
+      "profiles": [
+        "classes-source/1"
+      ],
+      "source": "from __future__ import annotations as feature\nsource = 'value: Unknown'\nfor code in (compile(source, 'dynamic.py', 'exec'),\n             compile(source, 'dynamic.py', 'exec', dont_inherit=True),\n             compile(source, 'dynamic.py', 'exec', feature.compiler_flag, True)):\n    namespace = {}\n    exec(code, namespace)\n    print(bool(code.co_flags & feature.compiler_flag), namespace.get('__annotations__'))\nnamespace = {'__annotations__': {'existing': 'int'}}\nexec(source, namespace)\nprint(namespace['__annotations__'])\n",
+      "stdout": "True {'value': 'Unknown'}\nFalse None\nTrue {'value': 'Unknown'}\n{'existing': 'int', 'value': 'Unknown'}\n"
+    },
+    {
+      "id": "no-future-leak-between-registry-modules",
+      "stage": "future-annotations",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ],
+      "source": "import future_unit\nimport ordinary_unit\nprint(future_unit.value.__annotations__, ordinary_unit.value.__annotations__)\n",
+      "modules": [
+        {
+          "name": "future_unit",
+          "package": false,
+          "imports": [],
+          "notice": "Test",
+          "source": "from __future__ import annotations\ndef value() -> int: return 1\n"
+        },
+        {
+          "name": "ordinary_unit",
+          "package": false,
+          "imports": [],
+          "notice": "Test",
+          "source": "def value() -> int: return 1\n"
+        }
+      ],
+      "imports": [
+        "future_unit",
+        "ordinary_unit"
+      ],
+      "stdout": "{'return': 'int'} {'return': <class 'int'>}\n"
+    },
+    {
+      "id": "late-directive",
+      "stage": "future-annotations",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ],
+      "source": "x = 1\nfrom __future__ import annotations\n",
+      "stdout": "",
+      "error_type": "SyntaxError",
+      "error_message": "from __future__ imports must occur at the beginning of the file"
+    },
+    {
+      "id": "nested-directive",
+      "stage": "future-annotations",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ],
+      "source": "def f():\n    from __future__ import annotations\n",
+      "stdout": "",
+      "error_type": "SyntaxError",
+      "error_message": "from __future__ imports must occur at the beginning of the file"
+    },
+    {
+      "id": "unknown-directive",
+      "stage": "future-annotations",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ],
+      "source": "from __future__ import unknown_feature\n",
+      "stdout": "",
+      "error_type": "SyntaxError",
+      "error_message": "future feature unknown_feature is not defined"
+    }
+  ]
+}

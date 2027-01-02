@@ -30,10 +30,8 @@ test('source modes and interactive display are independently verified', async ()
     }
   }
 });
-test('AST, future, async flags and unsupported grammar never become executable code', async () => {
-  for (const expression of ['compile("7","x","eval",1024)', 'compile("7","x","eval",8192)',
-    'compile("7","x","eval",16777216)',
-    'compile("from __future__ import annotations","x","exec")']) {
+test('AST and incomplete-input flags and unsupported grammar never become executable code', async () => {
+  for (const expression of ['compile("7","x","eval",1024)', 'compile("7","x","eval",8192)']) {
     const result = await runSourceRequest({modules: [unit('print("before")\n' + expression + '\n')], compileOptions: profile});
     assert.equal(result.stdout, 'before\n'); assert.equal(result.error.code, 'UNSUPPORTED'); closed(result.closed);
   }

@@ -78,16 +78,16 @@ Selected lazy iterator recipes, record callbacks, real-number screening, JSON
 decoder hooks and operator adapters are qualified through explicit library
 profiles. NotImplementedError follows RuntimeError ancestry for source-raised
 and profile-refusal exceptions. Wider codecs, equal-size set iteration mutation,
-general owned-key algebra, future compiler directives, unselected library APIs
+general owned-key algebra, additional future compiler directives, unselected library APIs
 and ambient host modules remain outside this bounded milestone.
 The probe library profiles target selected portable workflows.
 
 - `bisect-search/1` supplies left and right searches with integer bounds and
   optional key callbacks through explicit module grants.
 - `record-reflection/1` supplies record inspection, Python-function
-  signatures, native type exports and already-resolved type hints. Member
-  enumeration covers ordinary names outside the reserved double-underscore
-  namespace. String type-hint resolution requires a later profile.
+  signatures, native type exports and forward type hints resolved through
+  owned namespaces. Member enumeration covers ordinary names outside the
+  reserved double-underscore namespace.
 - `html-records/1` combines bounded renderer text, HTML character references
   and parser positions with binary searches and ordinary dataclass records.
   Dataclass inheritance covers one non-slotted record base with matching
@@ -97,6 +97,10 @@ The probe library profiles target selected portable workflows.
   initialized empty. The portable `ctypes` import exposes no native calls.
   Regex matching and substitution cover reviewed patterns and literal or
   callable replacements.
+
+`from __future__ import annotations` stores string annotations for supported
+source expressions within the defining compilation unit. Explicit dynamic
+compilation can inherit or select that flag.
 
 `print()` accepts `sep`, `end`, `file`, and `flush`. Explicit streams use
 their owned `write` and `flush` methods.

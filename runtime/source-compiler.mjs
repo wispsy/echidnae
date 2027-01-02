@@ -3,9 +3,11 @@ import {SourceError, SOURCE_LIMITS, syntaxDiagnostic} from "./source-tokens.mjs"
 import {verifyFunctions, FUNCTION_LIMITS, MAX_MODULE_INSTRUCTIONS} from "./function-bytecode.mjs";
 import {allowsClassSpecial} from "./class-policy.mjs";
 import {isPythonIdentifier} from "./source-identifiers.mjs";
-import {GENERIC_ALIAS_ORIGINS, ValueRuntime} from "./values.mjs";
+import {GENERIC_ALIAS_ORIGINS, ValueRuntime, diagnosticStringRepr} from "./values.mjs";
 
 const MODULE_NAME = /^[A-Za-z_][A-Za-z_0-9]*(\.[A-Za-z_][A-Za-z_0-9]*)*$/;
+const futureImport = node => node.kind === "Import" && node.specifier === "__future__" && node.level === 0;
+const stringLiteral = node => node?.kind === "Expr" && node.value.kind === "Literal" && node.value.literal.type === "str";
 const NONE = Object.freeze({type: "none"});
 const docstring = node => ["Function", "Class"].includes(node.kind) && node.body[0]?.kind === "Expr" &&
   node.body[0].value.kind === "Literal" && node.body[0].value.literal.type === "str" ? node.body[0] : null;
@@ -29,6 +31,8 @@ class Compiler {
     this.declarationFactories = new WeakMap(); this.imports = [];
     this.instructions = 0; this.blocks = 0; this.tempSerial = 0;
     this.namespaceEvents = new Map();
+    this.futureDirectives = new Set();
+    this.futureAnnotations = options.futureAnnotations === true;
   }
   fail(message, node, code = "UNSUPPORTED", phase = "compile", syntax) {
     throw new SourceError(code, message, {filename: this.parsed.filename, span: node.span, phase, syntax});
@@ -156,11 +160,14 @@ class Compiler {
       const annotator = this.signatureAnnotator(value);
       if (!annotator) return;
       this.annotatorOf.set(value, annotator);
+      if (this.futureAnnotations) return;
       if (node.kind === "Class") scope.locals.add("@source:class");
       this.bind(annotator, scope);
     };
     const visit = value => {
       this.charge(value);
+      if (futureImport(value) && !this.futureDirectives.has(value))
+        this.bindingError("Misplaced future statement.", value, "from __future__ imports must occur at the beginning of the file");
       if (node.coroutine && value.kind === "Yield") {
         if (value.delegate) this.bindingError("Delegated yield in an async function.", value, "'yield from' inside async function");
         scope.asyncGenerator = true;
@@ -252,8 +259,13 @@ class Compiler {
           if (value.simple) annotatedNames.set(value.target.name, value);
           if (value.simple || value.value) target(value.target);
           if (value.simple && namespaceFields) {
-            if (!namespaceFields.has(value)) this.fail("Conditional namespace annotations are not adopted.", value, "UNSUPPORTED", "bind");
-            annotations.push(this.annotationEntry(value.target.name, value.annotation));
+            if (this.futureAnnotations) {
+              binding("__annotations__", value);
+              scope.stringAnnotations = true;
+            } else {
+              if (!namespaceFields.has(value)) this.fail("Conditional namespace annotations are not adopted.", value, "UNSUPPORTED", "bind");
+              annotations.push(this.annotationEntry(value.target.name, value.annotation));
+            }
           }
         } else visit(value.target);
         if (value.value) visit(value.value);
@@ -301,7 +313,10 @@ class Compiler {
     const entries = ["posonly", "positional", "vararg", "kwonly", "kwarg"].flatMap(group =>
       (node.params[group] ?? []).filter(param => param.annotation).map(param => this.annotationEntry(param.name, param.annotation)));
     if (node.returns) entries.push(this.annotationEntry("return", node.returns));
-    return entries.length ? this.annotationFunction(node, entries) : null;
+    if (!entries.length) return null;
+    if (this.futureAnnotations) return {kind: "Dict", span: node.span,
+      entries: entries.map(([key, value]) => [key, this.stringAnnotation(value)])};
+    return this.annotationFunction(node, entries);
   }
   annotationFunction(node, entries, publicValue = false) {
     const annotator = this.deferredValueFunction(node, "__annotate__", {kind: "Dict", span: node.span, entries}, publicValue);
@@ -347,6 +362,12 @@ class Compiler {
     }
     return ["Name", "Literal", "Ellipsis"].includes(value.kind);
   }
+  stringAnnotation(node) {
+    const text = this.annotationText(node);
+    if (text === null) this.fail("Expression is outside the string annotation profile.", node);
+    return {kind: "Literal", span: node.span,
+      literal: {type: "str", codepoints: Array.from(text, char => char.codePointAt(0))}};
+  }
   annotationText(node) {
     this.charge(node);
     const render = value => this.annotationText(value);
@@ -359,6 +380,26 @@ class Compiler {
     if (node.kind === "Ellipsis") return "...";
     if (node.kind === "Literal" && node.literal.type === "none") return "None";
     if (node.kind === "Literal" && node.literal.type === "int") return node.literal.value;
+    if (node.kind === "Literal" && node.literal.type === "str") {
+      const points = node.literal.codepoints;
+      this.charge(node, points.length);
+      return diagnosticStringRepr({points}, 10 * points.length + 2);
+    }
+    if (node.kind === "Literal" && node.literal.type === "bool") return node.literal.value ? "True" : "False";
+    if (node.kind === "Call") {
+      const callable = render(node.callable);
+      const args = node.args.map(render);
+      const keywords = node.keywords.map(({name, value}) => {
+        const item = render(value);
+        return item === null ? null : name === null ? "**" + item : name + "=" + item;
+      });
+      return callable === null || args.includes(null) || keywords.includes(null) ? null :
+        callable + "(" + [...args, ...keywords].join(", ") + ")";
+    }
+    if (node.kind === "StarredArgument") {
+      const value = render(node.value);
+      return value === null ? null : "*" + value;
+    }
     if (node.kind === "Attribute" && ["Name", "Attribute"].includes(node.value.kind)) {
       const owner = render(node.value);
       return owner === null ? null : owner + "." + (node.sourceName ?? node.name);
@@ -459,8 +500,20 @@ class Compiler {
     return lower(root);
   }
   resolve() {
-    const root = this.comprehensions(this.parsed.module);
-    this.bind(this.classes ? this.privateNames(root) : root);
+    const lowered = this.comprehensions(this.parsed.module);
+    const root = this.classes ? this.privateNames(lowered) : lowered;
+    let index = stringLiteral(root.body[0]) ? 1 : 0;
+    for (; index < root.body.length && futureImport(root.body[index]); index++) {
+      const directive = root.body[index];
+      for (const alias of directive.aliases) {
+        if (alias.name !== "annotations")
+          this.bindingError("Unknown future feature.", directive, "future feature " + alias.name + " is not defined");
+      }
+      this.futureDirectives.add(directive);
+      this.futureAnnotations = true;
+    }
+    if (this.futureAnnotations) this.program.futureAnnotations = true;
+    this.bind(root);
     for (const scope of this.scopes) {
       for (const [key, site] of scope.declarations) {
         if (scope.globals.has(key) && scope.nonlocals.has(key))
@@ -650,7 +703,8 @@ class Compiler {
           emit(value, "function-defaults", this.scopeOf.get(value).index, positional.length, keywords.map(param => param.name));
         } else emit(value, "function", this.scopeOf.get(value).index);
         const annotator = this.annotatorOf.get(value);
-        if (annotator) { emit(value, "function", this.scopeOf.get(annotator).index); emit(value, "attach-annotations"); }
+        if (annotator && this.futureAnnotations) { expr(annotator); emit(value, "attach-string-annotations"); }
+        else if (annotator) { emit(value, "function", this.scopeOf.get(annotator).index); emit(value, "attach-annotations"); }
       };
       const makeClass = value => {
         if (value.bases.length > 16) this.fail("Class base budget exceeded.", value, "COMPILE_BUDGET");
@@ -1020,6 +1074,12 @@ class Compiler {
             expr(target.value); emit(target.value, "pop");
             if (target.kind === "Subscript") discardAnnotationIndex(target.index);
           }
+          if (scope.stringAnnotations && value.simple) {
+            emit(value, "load", "__annotations__");
+            expr(this.annotationEntry(target.name, value.annotation)[0]);
+            expr(this.stringAnnotation(value.annotation));
+            emit(value, "setitem"); emit(value, "pop");
+          }
         } else if (value.kind === "Augment") {
           const target = value.target;
           if (target.kind === "Name") { expr(target); expr(value.value); emit(value, "inplace-" + value.operator); emit(target, "store", target.name); }
@@ -1158,7 +1218,6 @@ class Compiler {
           });
           emit(value, value.starred ? "try-star" : "try", makeBlock(value.body), handlers, value.otherwise.length ? makeBlock(value.otherwise) : null, value.final.length ? makeBlock(value.final) : null);
         } else if (value.kind === "Import") {
-          if (value.specifier === "__future__" && value.level === 0) this.fail("Future compiler directives are outside the source profile.", value);
           const valid = name => name.length <= 192 && MODULE_NAME.test(name);
           if (value.level > 32 || (value.specifier && !valid(value.specifier)) || (value.specifier === null && value.aliases.some(alias => !valid(alias.name)))) this.fail("Module identities require the bounded ASCII registry profile.", value);
           this.imports.push({specifier: value.specifier, level: value.level, aliases: value.aliases.map(alias => ({...alias}))});
@@ -1175,6 +1234,7 @@ class Compiler {
           }
         } else this.fail("Statement is outside the source profile.", value);
       };
+      if (entry && scope.stringAnnotations) emit(node, "setup-annotations");
       if (entry && node.annotationFormat) {
         emit(node, "load", node.annotationFormat);
         emit(node, "check-annotation-format");
