@@ -1311,12 +1311,14 @@ export class ValueRuntime {
     }
     return this.binaryValue(result, mutable);
   }
-  codecName(encoding, errors) {
-    if (errors !== undefined) {
-      const policy = this.text(errors);
-      if (policy === null) this.fail("TypeError", "errors must be a string");
-      if (policy !== "strict") this.fail("UnsupportedOperationError", "This codec error policy requires a later value stage.", "UNSUPPORTED");
-    }
+  codecErrorPolicy(errors, allowLossy = false) {
+    const policy = errors === undefined ? "strict" : this.text(errors);
+    if (policy === null) this.fail("TypeError", "errors must be a string");
+    if (policy !== "strict" && !(allowLossy && (policy === "ignore" || policy === "replace")))
+      this.fail("UnsupportedOperationError", "This codec error policy requires a later value stage.", "UNSUPPORTED");
+    return policy;
+  }
+  codecName(encoding) {
     const name = encoding === undefined ? "utf8" : this.text(encoding);
     if (name === null) this.fail("TypeError", "encoding must be a string");
     this.charge(name.length + 1);
@@ -1329,7 +1331,8 @@ export class ValueRuntime {
     this.fail("LookupError", "unknown encoding: " + name);
   }
   encodeText(value, encoding, errors, mutable = false, original = value, countOnly = false) {
-    const codec = this.codecName(encoding, errors), result = [];
+    this.codecErrorPolicy(errors);
+    const codec = this.codecName(encoding), result = [];
     let size = 0;
     if (!(value instanceof StringValue)) this.fail("TypeError", "Encoding requires a string");
     for (let index = 0; index < value.points.length; index++) {
@@ -1360,22 +1363,39 @@ export class ValueRuntime {
     return countOnly ? this.int(BigInt(size)) : this.binaryValue(result, mutable);
   }
   decodeBinary(value, encoding, errors) {
-    const codec = this.codecName(encoding, errors), points = [], bytes = value.items;
-    const invalid = (start, end, reason) => this.fail("UnicodeDecodeError", "Invalid input for the selected strict codec", "PYTHON", null,
-      {encoding: codec === "ascii" ? "ascii" : "utf-8", object: this.binaryValue(bytes), start, end, reason});
-    for (let index = 0; index < bytes.length;) {
+    const policy = this.codecErrorPolicy(errors, true);
+    const codec = this.codecName(encoding), points = [], bytes = value.items;
+    const invalid = (start, end, reason) => {
+      if (policy === "strict")
+        this.fail("UnicodeDecodeError", "Invalid input for the selected strict codec", "PYTHON", null,
+          {encoding: codec === "ascii" ? "ascii" : "utf-8", object: this.binaryValue(bytes), start, end, reason});
+      if (policy === "replace") points.push(0xfffd);
+    };
+    sequence: for (let index = 0; index < bytes.length;) {
       this.charge(1); const start = index, byte = bytes[index++];
       if (codec === "latin1" || byte < 128) { points.push(byte); continue; }
-      if (codec === "ascii") invalid(start, index, "ordinal not in range(128)");
+      if (codec === "ascii") {
+        invalid(start, index, "ordinal not in range(128)");
+        continue;
+      }
       const count = byte >= 194 && byte <= 223 ? 1 : byte >= 224 && byte <= 239 ? 2 : byte >= 240 && byte <= 244 ? 3 : 0;
-      if (!count) invalid(start, index, "invalid start byte");
+      if (!count) {
+        invalid(start, index, "invalid start byte");
+        continue;
+      }
       let point = byte & (count === 1 ? 31 : count === 2 ? 15 : 7);
       for (let offset = 0; offset < count; offset++) {
-        if (index === bytes.length) invalid(start, index, "unexpected end of data");
+        if (index === bytes.length) {
+          invalid(start, index, "unexpected end of data");
+          break sequence;
+        }
         this.charge(1); const next = bytes[index];
         const minimum = offset === 0 && (byte === 224 || byte === 240) ? byte === 224 ? 160 : 144 : 128;
         const maximum = offset === 0 && (byte === 237 || byte === 244) ? byte === 237 ? 159 : 143 : 191;
-        if (next < minimum || next > maximum) invalid(start, index, "invalid continuation byte");
+        if (next < minimum || next > maximum) {
+          invalid(start, index, "invalid continuation byte");
+          continue sequence;
+        }
         index++; point = point * 64 + (next & 63);
       }
       points.push(point);

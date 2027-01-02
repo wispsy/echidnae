@@ -155,7 +155,11 @@ replacement, and the exports are released on success or error. An empty old
 operand matches byte boundaries. Unchanged exact bytes retain identity;
 bytearray produces independent storage.
 
-UTF-8, ASCII and Latin-1 use strict conversion with Python Unicode error classes.
+UTF-8, ASCII and Latin-1 default to strict conversion with Python Unicode
+error classes. Binary decoding also accepts `ignore` and `replace`. UTF-8
+recovery consumes the invalid prefix before the next byte or end of input.
+ASCII recovery consumes one invalid byte at a time. Replacement emits U+FFFD
+for each consumed span, and Latin-1 has no invalid byte sequences.
 Lone surrogates must raise UnicodeEncodeError; a host encoder must not silently
 replace them. Malformed UTF-8 raises UnicodeDecodeError. Codec names are normalized
 for the finite adopted aliases; unknown encodings raise LookupError and recognized
