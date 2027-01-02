@@ -102,7 +102,9 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                         'bytearray-insert-remove-', 'bytearray-copy-', 'bytearray-extend-',
                                         'bytearray-slice-', 'bytearray-delete-', 'bytearray-inplace-', 'view-slice-write-',
                                         'view-context-', 'binary-hex-', 'view-hex-', 'binary-fromhex-', 'binary-translation-', 'binary-join-',
-                                        'binary-affix-', 'binary-trim-', 'binary-partition-', 'binary-split-', 'binary-ascii-', 'binary-case-', 'binary-padding-')
+                                        'binary-affix-', 'binary-trim-', 'binary-partition-', 'binary-split-', 'binary-ascii-',
+                                        'binary-case-', 'binary-padding-', 'binary-lines-', 'binary-search-', 'binary-replace-',
+                                        'binary-decode-policy-', 'binary-encode-policy-')
                         if set_mutations:
                             prefixes = ('set-update-', 'set-union-', 'set-isdisjoint-', 'set-containment-',
                                         'set-intersection-', 'set-difference-', 'set-symmetric-difference-', 'set-pop-')
@@ -359,6 +361,28 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                 f"        print('{marker}')\n        while True: pass\n        return 6",
                             )
                             stop_restart(padded, busy, marker, 'width\n', 'binary-padding-offline-stop-restart')
+                            lines = next(case for case in selected_cases if case['id'] == 'binary-lines-installed-report')
+                            marker = 'binary splitlines retaining a live buffer and tab result'
+                            busy = lines['source'].replace(
+                                '        return True',
+                                f"        print('{marker}')\n        while True: pass\n        return True",
+                            )
+                            stop_restart(lines, busy, marker, 'tabsize\nkeepends\n', 'binary-lines-offline-stop-restart')
+                            searched = next(case for case in selected_cases if case['id'] == 'binary-search-installed-report')
+                            marker = 'binary search retaining bounds and own buffer'
+                            busy = searched['source'].replace(
+                                '        return 99',
+                                f"        print('{marker}')\n        while True: pass\n        return 99",
+                            )
+                            stop_restart(searched, busy, marker, 'start\nstop\nneedle\n', 'binary-search-offline-stop-restart')
+                            replaced = next(case for case in selected_cases if case['id'] == 'binary-replace-installed-report')
+                            marker = 'binary replacement retaining both buffer exports'
+                            busy = replaced['source'].replace(
+                                '        return 1',
+                                f"        print('{marker}')\n        while True: pass\n        return 1",
+                            )
+                            preceding = ''.join(replaced['stdout'].splitlines(keepends=True)[:3])
+                            stop_restart(replaced, busy, marker, preceding, 'binary-replace-offline-stop-restart')
                             view_context = next(case for case in selected_cases if case['id'] == 'view-context-installed-report')
                             marker = 'memoryview context retaining parent and child exports'
                             busy = view_context['source'].replace(
@@ -812,6 +836,13 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                         mutations_expected = subprocess.check_output([sys.executable, '-I', '-S', '-c', mutations], text=True, encoding='utf-8')
                         run(mutations, mutations_expected)
                         records.append({'id': 'attribute-mutations-example', 'status': 'pass'})
+                    if containers:
+                        text_cases = [case for case in corpus['cases']
+                                      if case['id'].startswith('text-') and case['id'].endswith('-installed-report')]
+                        assert text_cases, 'Missing text method fixtures.'
+                        for case in text_cases:
+                            run(case['source'], case['stdout'])
+                            records.append({'id': case['id'], 'status': 'pass'})
                     expected = subprocess.check_output([sys.executable, '-I', '-S', '-c', example], text=True, encoding='utf-8')
                     run(example, expected)
                     busy = 'import operator\nnamespace={"add":operator.add}\nexec("class Box:\\n __slots__=(\'value\',)\\n def __init__(self): self.value=7\\n @property\\n def field(self):\\n  print(\'entered\')\\n  while True: self.value=add(self.value,1)\\nbox=Box()\\nbox.field",namespace)\n'
@@ -822,6 +853,19 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                     if syntax_errors:
                         busy = 'try: compile("if","retained.py","exec")\nexcept SyntaxError as e:\n e.args=()\n print("entered")\n while True: e._metadata[2]\n'
                     busy_sources = [busy]
+                    if containers:
+                        for fixture_id, entry in (
+                            ('text-search-installed-report', "print('bound', self.value)"),
+                            ('text-rsplit-installed-report', "print('maxsplit')"),
+                            ('text-splitlines-installed-report', "print('keepends')"),
+                            ('text-expandtabs-installed-report', "print('tabsize')"),
+                            ('text-padding-installed-report', "print('width')"),
+                        ):
+                            case = next(case for case in text_cases if case['id'] == fixture_id)
+                            busy_sources.append(case['source'].replace(
+                                '        ' + entry,
+                                '        print("entered")\n        while True: pass',
+                            ))
                     if syntax_errors:
                         busy_sources += [
                             "try: compile('f(*else)','iterable-operand.py','exec')\nexcept SyntaxError as e:\n e.args=()\n print('entered')\n while True: e._metadata[2]\n",
@@ -1012,6 +1056,9 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                         page.click('#restart')
                         ready()
                         run(example, expected)
+                        if containers:
+                            for case in text_cases:
+                                run(case['source'], case['stdout'])
                         if exceptions:
                             run(callable_views, callable_views_expected)
                             run(value_failures, value_failures_expected)
@@ -1070,7 +1117,8 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
               'reduced-profile-update', 'old-cache-removed', 'core-source-boundary']
     if containers:
         checks = ['fresh-offline-container-source', 'container-callback-errors', 'runnable-example',
-                  'stop-after-container-hash-entry', 'restart-fresh-owner', 'reduced-profile-update',
+                  'stop-after-container-hash-entry', 'stop-during-text-search-bound', 'stop-during-text-split-count', 'stop-during-text-line-truth', 'stop-during-text-tab-size',
+                  'stop-during-text-padding-width', 'restart-fresh-owner', 'reduced-profile-update',
                   'old-cache-removed', 'core-container-apis', 'core-source-boundary']
     if exceptions:
         checks = ['fresh-offline-exception-source', 'original-dynamic-diagnostics', 'runnable-example',
