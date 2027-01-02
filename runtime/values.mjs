@@ -29,7 +29,7 @@ const BINARY_CASE_MAPPERS = Object.freeze({
   swapcase: byte => asciiUpper(byte) ? lowerByte(byte) : upperByte(byte),
 });
 const BINARY_CASE_CHECKS = new Set(["islower", "isupper", "istitle"]);
-export const BINARY_SEARCH_METHODS = new Set(["find", "rfind", "index", "rindex", "count"]);
+export const SEQUENCE_SEARCH_METHODS = new Set(["find", "rfind", "index", "rindex", "count"]);
 export const BINARY_PADDING_METHODS = new Set(["center", "ljust", "rjust", "zfill"]);
 export const BINARY_ASCII_METHODS = new Set([
   ...Object.keys(BINARY_ASCII_PREDICATES), ...Object.keys(BINARY_CASE_MAPPERS), ...BINARY_CASE_CHECKS,
@@ -764,13 +764,23 @@ export class ValueRuntime {
     }
     return true;
   }
-  findText(receiver, needle, lower, upper) {
-    const length = BigInt(receiver.points.length);
+  sequenceSearch(items, needle, lower, upper, name, missingMessage) {
+    const length = BigInt(items.length);
     const relative = index => index < -length ? 0n : index < 0n ? index + length : index;
-    const start = relative(lower), end = relative(upper ?? length);
-    if (start > length || start > end) return this.int(-1n);
-    const matches = this.sequenceMatches(receiver.points, needle.points, Number(start), Number(end > length ? length : end));
-    return this.int(BigInt(matches.next().value ?? -1));
+    const start = relative(lower), stop = relative(upper ?? length);
+    const end = stop > length ? length : stop;
+    const reverse = name === "rfind" || name === "rindex";
+    if (name === "count" && needle.length === 0 && start <= end) return this.int(end - start + 1n);
+    const matches = this.sequenceMatches(items, needle, Number(start > length ? length + 1n : start), Number(end), reverse);
+    if (name === "count") {
+      let count = 0n;
+      for (const match of matches) count++;
+      return this.int(count);
+    }
+    const match = matches.next().value;
+    if (match === undefined && (name === "index" || name === "rindex"))
+      this.fail("ValueError", missingMessage);
+    return this.int(BigInt(match ?? -1));
   }
   appendTextRange(result, points, start = 0, end = points.length) {
     this.limit(result.length + end - start <= VALUE_LIMITS.text, "String length budget exceeded.");
@@ -1027,7 +1037,7 @@ export class ValueRuntime {
     return null;
   }
   binaryMethod(value, name) {
-    if (BINARY_ASCII_METHODS.has(name) || BINARY_PADDING_METHODS.has(name) || BINARY_SEARCH_METHODS.has(name)) return;
+    if (BINARY_ASCII_METHODS.has(name) || BINARY_PADDING_METHODS.has(name) || SEQUENCE_SEARCH_METHODS.has(name)) return;
     if (["decode", "hex", "fromhex", "expandtabs", "splitlines", "maketrans", "translate", "join", "startswith", "endswith", "removeprefix", "removesuffix", "strip", "lstrip", "rstrip", "partition", "rpartition", "split", "rsplit", "replace"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
     this.fail("AttributeError", "Binary value has no attribute '" + name + "'");
   }
@@ -1136,24 +1146,6 @@ export class ValueRuntime {
     if (name !== "rstrip") while (start < stop && trimmable(value.items[start])) start++;
     if (name !== "lstrip") while (stop > start && trimmable(value.items[stop - 1])) stop--;
     return this.binarySliceResult(value, start, stop, preserveIdentity);
-  }
-  binarySearch(items, needle, lower, upper, name) {
-    const length = BigInt(items.length);
-    const relative = index => index < -length ? 0n : index < 0n ? index + length : index;
-    const start = relative(lower), stop = relative(upper ?? length);
-    const end = stop > length ? length : stop;
-    const reverse = name === "rfind" || name === "rindex";
-    if (name === "count" && needle.length === 0 && start <= end) return this.int(end - start + 1n);
-    const matches = this.sequenceMatches(items, needle, Number(start > length ? length + 1n : start), Number(end), reverse);
-    if (name === "count") {
-      let count = 0n;
-      for (const match of matches) count++;
-      return this.int(count);
-    }
-    const match = matches.next().value;
-    if (match === undefined && (name === "index" || name === "rindex"))
-      this.fail("ValueError", "subsection not found");
-    return this.int(BigInt(match ?? -1));
   }
   binaryReplace(value, oldBytes, newBytes, count, preserveIdentity) {
     const items = value.items;

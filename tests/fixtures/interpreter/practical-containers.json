@@ -51,7 +51,8 @@
     "LA-265",
     "LA-286",
     "LA-492",
-    "LA-494"
+    "LA-494",
+    "LA-758"
   ],
   "cases": [
     {
@@ -3083,6 +3084,32 @@
       "stage": "LA-494",
       "source": "class Text(str):\n    def startswith(self, value):\n        return 'override'\nclass Affixes(tuple):\n    def __iter__(self):\n        raise AssertionError('native tuple walk')\nvalue = Text('aria-label')\nprint(value.startswith('aria'), str.startswith(value, Affixes(('title', Text('aria-')))))\nprint(str.endswith(value, Affixes(('title', 'label')), 5))\nfor call in (str.startswith, str.endswith):\n    try:\n        call(42, 'x')\n    except TypeError as error:\n        print(error)\n",
       "stdout": "override True\nTrue\ndescriptor 'startswith' for 'str' objects doesn't apply to a 'int' object\ndescriptor 'endswith' for 'str' objects doesn't apply to a 'int' object\n"
+    },
+    {
+      "id": "text-search-direction-count-and-bounds",
+      "stage": "LA-758",
+      "source": "text = 'A\\U0001f600\\U0001f600\\U0001f600B'\nneedle = '\\U0001f600\\U0001f600'\nprint(text.find(needle), text.rfind(needle), text.index(needle), text.rindex(needle), text.count(needle))\nprint(text.rfind('',-2,None), text.count('',1,-1), text.count('',6), text.find('',0,-10))\nprint(text.rfind('B',None,None), text.count('A',-(2**100), 2**100))\nprint('\\ud800\\ud800\\udfff'.rindex('\\ud800'), '\\ud800\\ud800\\udfff'.count('\\ud800'))\nfor method in (text.index, text.rindex):\n    try:\n        method('missing')\n    except ValueError as error:\n        print(str(error))\n",
+      "stdout": "1 2 1 2 1\n5 4 0 0\n4 1\n1 2\nsubstring not found\nsubstring not found\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-search-exact-argument-diagnostics",
+      "stage": "LA-758",
+      "source": "value = 'test'\nfor method in (value.find, value.rindex, value.count):\n    for arguments in ((), (None,), ('e', 1.5), ('e',0,1,2)):\n        try:\n            method(*arguments)\n        except TypeError as error:\n            print(str(error))\n    try:\n        method('e', start=0)\n    except TypeError as error:\n        print(str(error))\n",
+      "stdout": "find expected at least 1 argument, got 0\nfind() argument 1 must be str, not None\nslice indices must be integers or None or have an __index__ method\nfind expected at most 3 arguments, got 4\nstr.find() takes no keyword arguments\nrindex expected at least 1 argument, got 0\nrindex() argument 1 must be str, not None\nslice indices must be integers or None or have an __index__ method\nrindex expected at most 3 arguments, got 4\nstr.rindex() takes no keyword arguments\ncount expected at least 1 argument, got 0\ncount() argument 1 must be str, not None\nslice indices must be integers or None or have an __index__ method\ncount expected at most 3 arguments, got 4\nstr.count() takes no keyword arguments\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-search-installed-report",
+      "stage": "LA-758",
+      "source": "class Text(str):\n    pass\nclass Index:\n    def __init__(self,value):\n        self.value = value\n    def __index__(self):\n        print('bound', self.value)\n        return self.value\ntext = Text('a\\U0001f600a\\U0001f600')\nprint(str.rindex(text, Text('a'), Index(0), Index(4)))\nprint(text.count(Text('\\U0001f600')), text.find('x'))\ntry:\n    text.rfind(2, Index(0))\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "bound 0\nbound 4\n2\n2 -1\nrfind() argument 1 must be str, not int\n"
     }
   ]
 }

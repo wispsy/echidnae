@@ -85,7 +85,7 @@
     {
       "id": "string-values",
       "status": "partial",
-      "scope": "Unicode code-point length, concatenation, comparison, membership, indexing and slicing, including negative step. UTF-8/ASCII/Latin-1 encode/decode supports strict, ignore and replace. Bounded repetition preserves code points and supports primitive factors in both profiles, with owned index callbacks in classes-source/1.",
+      "scope": "Unicode code-point length, concatenation, comparison, membership, indexing and slicing, including negative step. UTF-8/ASCII/Latin-1 encode/decode supports strict, ignore and replace. Bounded repetition preserves code points and supports primitive factors in both profiles, with owned index callbacks in classes-source/1. Find, index and count support positional code-point ranges and directional searches.",
       "gaps": "Broader string methods, formatting, additional codecs and other codec error policies remain deferred.",
       "reference_version": "3.14.7",
       "targets": [
@@ -101,6 +101,7 @@
         "sequence-repetition-aliases"
       ],
       "evidence": [
+        "tests/fixtures/interpreter/practical-containers.json:text-search-installed-report",
         "tests/fixtures/interpreter/value-families.json:bytes-utf8",
         "tests/fixtures/interpreter/repetition.json:text-codepoints"
       ]
