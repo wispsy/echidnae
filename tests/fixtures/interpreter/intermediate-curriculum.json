@@ -5,7 +5,8 @@
   "profile": "classes-source/1",
   "implemented_stages": [
     "LA-778",
-    "LA-780"
+    "LA-780",
+    "LA-785"
   ],
   "cases": [
     {
@@ -54,6 +55,38 @@
       "stdout": "[2, 4]\n",
       "owner": "#117",
       "boundary": "Equal-size mutation of set iterators retains separate slot semantics."
+    },
+    {
+      "id": "range-departures",
+      "example": "interpreter_range_search.py",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stage": "LA-785",
+      "stdout": "6 0\n13 no departure\n21 5\n3\nTrue\n"
+    },
+    {
+      "id": "range-search-forms",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "source": "r = range(10, -1, -2)\nprint(r.count(6.0), r.index(6.0), r.count(6+0j), r.count(\"6\"), r.count(6+1j))\nprint(range(0).count(False), range(2).index(True), range(2).index(False))\nfor value in (3, \"6\"):\n    try:\n        r.index(value)\n    except ValueError as error:\n        print(str(error))\n",
+      "stage": "LA-785",
+      "stdout": "1 2 1 0 0\n0 1 0\nrange.index(x): x not in range\nsequence.index(x): x not in sequence\n"
+    },
+    {
+      "id": "range-compare-callbacks",
+      "source": "class Truth:\n    def __init__(self, value):\n        self.value = value\n    def __bool__(self):\n        print(\"truth\", self.value)\n        return self.value == 2 or self.value == 4\nclass Target(int):\n    def __eq__(self, value):\n        print(\"compare\", value)\n        return Truth(value)\nr = range(0, 6, 2)\nprint(r.count(Target(99)))\nprint(r.index(Target(99)))\n",
+      "stage": "LA-785",
+      "stdout": "compare 0\ntruth 0\ncompare 2\ntruth 2\ncompare 4\ntruth 4\n2\ncompare 0\ntruth 0\ncompare 2\ntruth 2\n1\n"
+    },
+    {
+      "id": "range-native-search",
+      "source": "r = range(4)\nprint(range.count(r, 2), range.index(r, 2))\nprint(range.count.__get__(r, range)(3), range.index.__get__(r, range)(3))\ntry:\n    r.count(value=2)\nexcept TypeError as error:\n    print(str(error))\n",
+      "stage": "LA-785",
+      "stdout": "1 2\n1 3\nrange.count() takes no keyword arguments\n"
     }
   ]
 }
