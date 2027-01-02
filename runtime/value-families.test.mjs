@@ -513,3 +513,15 @@ test('binary partition selects directional overlaps and preserves the proper sep
     "bytearray(b'aaa') bytearray(b'aa') bytearray(b'')\nbytearray(b'aaa') bytearray(b'aa') bytearray(b'')\n");
   closed(result);
 });
+
+test('binary split consumes directional non-overlapping separators and preserves the unsplit side', async () => {
+  const result = await run('print(b"aaaaa".split(b"aa"),b"aaaaa".rsplit(b"aa"))\n' +
+    'data=bytearray(b"  a b  "); v=memoryview(data)\n' +
+    'class Limit:\n def __index__(self): data[2]=88; return 1\n' +
+    'print(data.rsplit(maxsplit=Limit()),bytes(v)); v.release()\n' +
+    'fixed=b"abc"; print(fixed.split(b"x")[0] is fixed, fixed.rsplit(None,0)[0] is fixed)\n');
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, "[b'', b'', b'a'] [b'a', b'', b'']\n" +
+    "[bytearray(b'  X'), bytearray(b'b')] b'  X b  '\nTrue False\n");
+  closed(result);
+});
