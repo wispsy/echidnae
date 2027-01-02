@@ -254,7 +254,7 @@ export function completion(kind, fields = {}) {
           record.lower < 0 || record.lower > record.upper || record.upper > record.index)
         throw new TypeError("Invalid directory ordering phase.");
       break;
-    case "ascii-result": case "exec-return": case "single-display": record = {kind, after}; break;
+    case "ascii-result": case "exec-return": case "print-complete": case "single-display": record = {kind, after}; break;
     case "item-result": record = {kind, receiver: fields.receiver, after}; break;
     case "index-result": record = {kind, receiver: fields.receiver, after}; break;
     case "coroutine-origin-depth": record = {kind, after}; break;
@@ -527,8 +527,16 @@ export function completion(kind, fields = {}) {
           [record.reHigh, record.reLow, record.imHigh, record.imLow].some(value => typeof value !== "number"))
         throw new TypeError("Invalid sum accumulation phase.");
       break;
+    case "print-options":
+      record = {kind, args: operands(fields.args), sep: fields.sep, end: fields.end, file: fields.file, depth: fields.depth, after};
+      depthCheck(record.depth); break;
+    case "print-file-writer": case "print-file-value": case "print-file-written":
+      record = {kind, parts: operands(fields.parts), position: fields.position, file: fields.file, writer: fields.writer ?? null,
+        flush: fields.flush, depth: fields.depth, after};
+      depthCheck(record.depth); break;
+    case "print-file-flush": record = {kind, depth: fields.depth, after}; depthCheck(record.depth); break;
     case "print-argument":
-      record = {kind, args: operands(fields.args), index: fields.index, depth: fields.depth, after};
+      record = {kind, args: operands(fields.args), index: fields.index, sep: fields.sep, end: fields.end, depth: fields.depth, after};
       depthCheck(record.depth);
       if (!Number.isSafeInteger(record.index) || record.index < 0 || record.index >= record.args.length)
         throw new TypeError("Invalid print position.");
@@ -675,7 +683,7 @@ function visit(record) {
     case "native-bytes-init": return [record.receiver, ...completionRoots(record.after)];
     case "native-new": return [record.type, ...completionRoots(record.after)];
     case "eval-locals": case "eval-builtins-probe": case "eval-builtins-default": case "eval-builtins-stored": return [record.source, record.globals, record.locals, record.builtins, record.key, record.closure, ...completionRoots(record.after)];
-    case "ascii-result": case "exec-return": case "single-display": return completionRoots(record.after);
+    case "ascii-result": case "exec-return": case "print-complete": case "single-display": return completionRoots(record.after);
     case "import-argument": case "import-package": case "import-spec": case "import-spec-parent": case "import-name": case "import-path":
     case "import-fromlist-path": case "import-loaded": case "import-truth": case "import-iterator": case "import-next": case "import-member": case "import-all-probe": case "import-all": case "import-child-loaded":
     case "import-statement-locals": case "import-statement-call": return [record.name, record.globals, record.locals, record.fromlist, record.module, record.iterator, record.outer, record.item, ...completionRoots(record.after)];
@@ -800,6 +808,10 @@ function visit(record) {
     case "group-derive-method": case "group-derive-result": case "group-derive-notes": case "group-derive-note-stored":
       return [record.source, record.children, record.derived, ...completionRoots(record.after)];
     case "exception-note-get": case "exception-note-store": return [record.receiver, record.note, record.result, ...completionRoots(record.after)];
+    case "print-options": return [...record.args, record.sep, record.end, record.file, ...completionRoots(record.after)];
+    case "print-file-writer": case "print-file-value": case "print-file-written":
+      return [...record.parts, record.file, record.writer, ...completionRoots(record.after)];
+    case "print-file-flush": return completionRoots(record.after);
     case "print-argument": return [...record.args, ...completionRoots(record.after)];
     case "arithmetic-result": case "arithmetic-index": return [...record.args, ...completionRoots(record.after)];
     case "attribute-write": return [record.receiver, ...completionRoots(record.after)];

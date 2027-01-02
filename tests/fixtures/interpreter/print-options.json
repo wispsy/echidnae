@@ -1,0 +1,38 @@
+{
+  "schema_version": 1,
+  "profile": "classes-source/1",
+  "reference": "CPython 3.14",
+  "implemented_stages": [
+    "alpha.15 print"
+  ],
+  "cases": [
+    {
+      "id": "print-keywords",
+      "stage": "alpha.15 print",
+      "source": "print('a', 'b', sep=', ', end='!\\n', flush=True)\nprint('x', 'y', sep=None, end=None, file=None)\nprint(end='empty\\n')\nfor call in (lambda: print('hidden', sep=3), lambda: print(end=[]), lambda: print(unexpected=True)):\n    try:\n        call()\n    except TypeError as error:\n        print(str(error))\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "a, b!\nx y\nempty\nsep must be None or a string, not int\nend must be None or a string, not list\nprint() got an unexpected keyword argument 'unexpected'\n"
+    },
+    {
+      "id": "print-owned-file-and-flush",
+      "stage": "alpha.15 print",
+      "source": "class Stream:\n    def write(self, text):\n        print(repr(text))\n    def flush(self):\n        print('flushed')\nclass Flag:\n    def __bool__(self):\n        print('truth')\n        return True\nclass Item:\n    def __str__(self):\n        print('str')\n        return 'item'\nprint(Item(), 2, file=Stream(), sep=':', flush=Flag())\nprint(file=Stream(), end='', flush=True)\n",
+      "profiles": [
+        "classes-source/1"
+      ],
+      "stdout": "truth\nstr\n'item'\n':'\n'2'\n'\\n'\nflushed\n''\nflushed\n"
+    },
+    {
+      "id": "print-stream-error",
+      "stage": "alpha.15 print",
+      "source": "class Stream:\n    def write(self, text):\n        print(repr(text))\n        raise ValueError('stream failed')\n    def flush(self):\n        print('unexpected flush')\ntry:\n    print('first', 'second', file=Stream(), flush=True)\nexcept ValueError as error:\n    print(str(error))\n",
+      "profiles": [
+        "classes-source/1"
+      ],
+      "stdout": "'first'\nstream failed\n"
+    }
+  ]
+}

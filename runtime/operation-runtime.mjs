@@ -3870,12 +3870,23 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return sliceNext(completion.receiver, parts, completion.position, site, completion.after, completion.depth, completion.operation, completion.item, completion.originalParts);
     }
     if (completion?.kind?.startsWith("import-")) return importer.resume(completion, value, site);
-    if (completion?.kind === "exec-return") return valueTask(null, site, completion.after);
+    if (completion?.kind === "exec-return" || completion?.kind === "print-complete") return valueTask(null, site, completion.after);
     if (["eval-locals", "eval-builtins-probe", "eval-builtins-default", "eval-builtins-stored"].includes(completion?.kind)) return evaluator.resume(completion, value, site);
     if (completion?.kind === "single-display") { write(values.text(value) + "\n"); return valueTask(null, site, completion.after); }
     if (completion?.kind === "compile-argument") return compiler.converted(completion, value, site);
     if (completion?.kind === "print-argument") return printNext(completion.args, completion.index + 1,
-      site, completion.after, completion.depth, values.text(value));
+      site, completion.after, completion.depth, values.text(value), completion.sep, completion.end);
+    if (completion?.kind === "print-options") return printWithOptions(completion, value, site);
+    if (completion?.kind === "print-file-writer")
+      return unaryTask("str", completion.parts[completion.position], site,
+        continuation("print-file-value", {...completion, writer: value}), completion.depth);
+    if (completion?.kind === "print-file-value")
+      return callTask(completion.writer, [value], [], [], site,
+        continuation("print-file-written", {...completion, writer: null}), completion.depth);
+    if (completion?.kind === "print-file-written")
+      return printFileNext({...completion, position: completion.position + 1}, site);
+    if (completion?.kind === "print-file-flush")
+      return callTask(value, [], [], [], site, continuation("print-complete", {after: completion.after}), completion.depth);
     if (completion?.kind === "exception-repr")
       return finishExceptionRepr(completion.name, value, completion.single, site, completion.after);
     if (completion?.kind === "template-repr") {
@@ -4016,20 +4027,49 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     return plan.kind === "value" ? callTask(plan.value, args, keywords, keywordValues, site, target, depth) :
       callTask(plan.callable, plan.args, [], [], site, continuation("invoke", {args, keywords, keywordValues, after: target, depth}), depth);
   };
-  const printNext = (args, index, site, after, depth, prefix = "") => {
+  const printNext = (args, index, site, after, depth, prefix = "", sep = " ", end = "\n") => {
     state.temporaries.push(...args);
     let text = prefix;
     for (; index < args.length; index++) {
-      if (index) text += " ";
+      if (index) text += sep;
       if (requiresDisplay(args[index])) {
         if (text) write(text);
-        return unaryTask("str", args[index], site, continuation("print-argument", {args, index, depth, after}), depth);
+        return unaryTask("str", args[index], site, continuation("print-argument", {args, index, sep, end, depth, after}), depth);
       }
       const part = display(args[index]);
       if (text.length + part.length > 65536) hard("BUDGET", "ExecutionLimitError", "Output budget exceeded.");
       text += part;
     }
-    write(text + "\n"); return deliver(null, after, site);
+    write(text + end); return deliver(null, after, site);
+  };
+  const printFileNext = (options, site) => {
+    const {parts, file, flush, position, depth, after} = options;
+    if (position < parts.length)
+      return attributeTask(file, "write", site, continuation("print-file-writer", options), depth);
+    return flush ? attributeTask(file, "flush", site, continuation("print-file-flush", {depth, after}), depth) :
+      valueTask(null, site, after, depth);
+  };
+  const printWithOptions = ({args, sep, end, file, depth, after}, flush, site) => {
+    const text = (value, name, fallback) => {
+      if (value === null) return fallback;
+      const raw = values.text(classes.payload(value));
+      if (raw === null)
+        python("TypeError", name + " must be None or a string, not " + classes.typeOf(value).name);
+      return raw;
+    };
+    const separator = text(sep, "sep", " "), ending = text(end, "end", "\n");
+    if (file === null) return printNext(args, 0, site, after, depth, "", separator, ending);
+    const string = value => {
+      const item = values.string(Array.from(value, character => character.codePointAt(0)));
+      state.temporaries.push(item); return item;
+    };
+    const gap = sep ?? string(separator), parts = [];
+    for (const arg of args) {
+      if (parts.length) parts.push(gap);
+      parts.push(arg);
+    }
+    parts.push(end ?? string(ending));
+    return printFileNext({parts, position: 0, file, flush, depth, after}, site);
   };
   const viewContext = (name, receiver, args, keywords, site, after) => {
     if (name === "__exit__") {
@@ -7730,7 +7770,19 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           if (callable.name === "str" && args.length === 1 && !keywords.length && requiresDisplay(args[0])) {
             count("builtin:str"); task = unaryTask("str", args[0], site, completion, depth); continue;
           }
-          if (callable.name === "print" && !keywords.length && args.some(requiresDisplay)) {
+          if (callable.name === "print" && keywords.length) {
+            const options = {args, sep: null, end: null, file: null, depth, after: completion};
+            let flush = false;
+            for (let index = 0; index < keywords.length; index++) {
+              const key = keywords[index];
+              if (key === "flush") flush = keywordValues[index];
+              else if (["sep", "end", "file"].includes(key)) options[key] = keywordValues[index];
+              else python("TypeError", "print() got an unexpected keyword argument '" + key + "'");
+            }
+            count("builtin:print");
+            task = unaryTask("truth", flush, site, continuation("print-options", options), depth); continue;
+          }
+          if (callable.name === "print" && args.some(requiresDisplay)) {
             count("builtin:print"); task = printNext(args, 0, site, completion, depth); continue;
           }
           if (["len", "bool"].includes(callable.name) && args.length === 1 && !keywords.length) {
