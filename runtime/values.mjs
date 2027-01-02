@@ -1408,7 +1408,7 @@ export class ValueRuntime {
   codecErrorPolicy(errors) {
     const policy = errors === undefined ? "strict" : this.text(errors);
     if (policy === null) this.fail("TypeError", "errors must be a string");
-    if (!["strict", "ignore", "replace"].includes(policy))
+    if (!["strict", "ignore", "replace", "backslashreplace", "xmlcharrefreplace"].includes(policy))
       this.fail("UnsupportedOperationError", "This codec error policy requires a later value stage.", "UNSUPPORTED");
     return policy;
   }
@@ -1444,6 +1444,17 @@ export class ValueRuntime {
           this.fail("UnicodeEncodeError", "Character cannot be encoded by the selected strict codec", "PYTHON", null,
             {encoding, object: original, start: index, end, reason});
         }
+        if (policy !== "replace") {
+          const escape = policy === "backslashreplace" ? codePointEscape(point) :
+            Array.from("&#" + point + ";", char => char.charCodeAt(0));
+          this.charge(escape.length);
+          if (countOnly) size += escape.length;
+          else {
+            this.limit(result.length + escape.length <= VALUE_LIMITS.text, "Binary length budget exceeded.");
+            result.push(...escape);
+          }
+          continue;
+        }
         point = 63;
       }
       if (countOnly) {
@@ -1465,6 +1476,11 @@ export class ValueRuntime {
         this.fail("UnicodeDecodeError", "Invalid input for the selected strict codec", "PYTHON", null,
           {encoding: codec === "ascii" ? "ascii" : "utf-8", object: this.binaryValue(bytes), start, end, reason});
       if (policy === "replace") points.push(0xfffd);
+      if (policy === "xmlcharrefreplace")
+        this.fail("TypeError", "don't know how to handle UnicodeDecodeError in error callback");
+      if (policy === "backslashreplace") {
+        for (let index = start; index < end; index++) this.appendTextRange(points, codePointEscape(bytes[index]));
+      }
     };
     sequence: for (let index = 0; index < bytes.length;) {
       this.charge(1); const start = index, byte = bytes[index++];

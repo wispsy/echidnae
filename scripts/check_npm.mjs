@@ -217,10 +217,10 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
     "binary-search-installed-report",
     "binary-replace-installed-report",
     "binary-decode-policy-installed-report",
-    "binary-encode-policy-installed-report"].map(id => {
+    "binary-encode-policy-installed-report", "codec-escapes-installed-report"].map(id => {
     const fixture = valueCorpus.cases.find(item => item.id === id);
     assert.ok(fixture, "Installed value-family fixture is missing: " + id);
-    return fixture;
+    return fixture.example ? {...fixture, source: readFileSync(resolve(root, "examples", fixture.example), "utf8")} : fixture;
   });
   const containersCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/practical-containers.json"), "utf8"));
   const textCases = containersCorpus.cases.filter(({id}) => id.startsWith("text-") && id.endsWith("-installed-report"));

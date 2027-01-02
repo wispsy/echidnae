@@ -156,9 +156,14 @@ operand matches byte boundaries. Unchanged exact bytes retain identity.
 Bytearray produces independent storage.
 
 UTF-8, ASCII and Latin-1 default to strict conversion with Python Unicode
-error classes. Encoding and decoding also accept `ignore` and `replace`.
-Encoding omits or replaces each unencodable code point with the ASCII byte
-for `?`. The same policies apply to text input to bytes and bytearray.
+error classes. Encoding and decoding also accept `ignore`, `replace` and
+`backslashreplace`. Encoding accepts `xmlcharrefreplace` for decimal
+references. The same policies apply to text input to bytes and bytearray.
+The [codec logging example](../examples/interpreter_codec_escapes.py)
+shows reversible escape sequences for malformed bytes and visible
+diagnostics for unrepresentable Unicode scalars. Backslash decoding emits
+one `\xNN` per byte of the invalid span. XML references apply to encoding
+errors. An invalid byte with the XML handler raises TypeError.
 UTF-8
 recovery consumes the invalid prefix before the next byte or end of input.
 ASCII recovery consumes one invalid byte at a time. Replacement emits U+FFFD
