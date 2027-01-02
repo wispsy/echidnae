@@ -2104,6 +2104,22 @@
       "stage": "V2",
       "source": "owner = bytearray(b'  a b   c  ')\nlive = memoryview(owner)\nclass Count:\n    def __index__(self):\n        owner[2] = 88\n        return 1\npieces = owner.rsplit(maxsplit=Count())\nprint(pieces, bytes(live))\nseparator = memoryview(b':.:.')[::2]\nprint(bytearray(b'a::b::c').rpartition(separator))\nlive.release()\nowner.clear()\nprint(pieces[0].hex(), len(owner))\n",
       "stdout": "[bytearray(b'  X b'), bytearray(b'c')] b'  X b   c  '\n(bytearray(b'a::b'), bytearray(b'::'), bytearray(b'c'))\n2020582062 0\n"
+    },
+    {
+      "id": "binary-ascii-classification-single-byte-exhaustive",
+      "stage": "V2",
+      "source": "for constructor in (bytes, bytearray):\n    counts = [0,0,0,0,0]\n    for number in range(256):\n        item = constructor([number])\n        for index, hit in enumerate((item.isascii(), item.isalpha(), item.isalnum(), item.isdigit(), item.isspace())):\n            if hit:\n                counts[index] += 1\n    print(counts)\n    empty = constructor()\n    print(empty.isascii(),empty.isalpha(),empty.isalnum(),empty.isdigit(),empty.isspace())\n",
+      "stdout": "[128, 52, 62, 10, 6]\nTrue False False False False\n[128, 52, 62, 10, 6]\nTrue False False False False\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-ascii-classification-installed-report",
+      "stage": "V2",
+      "source": "class Data(bytearray):\n    pass\nvalue = Data(b'AB12')\nprint(bytearray.isalnum(value), value.isalpha(), bytes.isdigit(b'42'))\nview = memoryview(value)\nvalue[0] = 255\nprint(value.isascii(), value.isalnum(), bytes(view).hex())\nview.release()\ntry:\n    value.isalpha(1)\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "True False True\nFalse False ff423132\nbytearray.isalpha() takes no arguments (1 given)\n"
     }
   ]
 }

@@ -118,6 +118,10 @@ or use ASCII whitespace. Both convert the owned maxsplit index before reading
 buffers, enforce the result list limit, and preserve the unexamined remainder
 on the side opposite the scan direction.
 
+Bytes and bytearray `isascii`, `isalpha`, `isalnum`, `isdigit`, and `isspace`
+classify ASCII byte values. `isascii()` is true for empty inputs. The other
+predicates require at least one byte.
+
 UTF-8, ASCII and Latin-1 use strict conversion with Python Unicode error classes.
 Lone surrogates must raise UnicodeEncodeError; a host encoder must not silently
 replace them. Malformed UTF-8 raises UnicodeDecodeError. Codec names are normalized
