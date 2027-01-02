@@ -324,3 +324,204 @@ test('set difference update preserves partial removals and cleans up after error
   assert.equal(result.stdout, "True [3]\n'int' object is not iterable\n0\n");
   closed(result);
 });
+
+test('symmetric difference stages distinct operand keys before updating a receiver', async () => {
+  const source = 'data={1,2}; alias=data\n' +
+    'def keys():\n data.add(4); yield 2; yield 2\n print(sorted(data)); yield 3\n' +
+    'print(data.symmetric_difference_update(keys()),data is alias,sorted(alias))\n' +
+    'def broken():\n yield 1; raise ValueError("failed")\n' +
+    'try: data.symmetric_difference_update(broken())\nexcept ValueError: print(sorted(data))\n' +
+    'print(sorted(data.symmetric_difference([3,3,7])),sorted(data))\n';
+  const result = await run(source);
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, '[1, 2, 4]\nNone True [1, 3, 4]\n[1, 3, 4]\n[1, 4, 7] [1, 3, 4]\n');
+  closed(result);
+});
+
+test('staged symmetric difference survives collection and releases an interrupted operand', async () => {
+  const source = 'data={1,2}\ndef keys():\n yield 2\n print("entered"); yield 3\n' +
+    'print(sorted(data.symmetric_difference(keys())))\n';
+  const {registry} = await compileSourceModules([unit(source)], profile);
+  try {
+    for (const cancel of [false, true]) {
+      const session = new ModuleSession(registry);
+      let output = '', cancelled = false;
+      session.context.begin({shouldCancel: () => cancelled}, text => { output += text; });
+      const execution = Execution.modules(session.context);
+      try {
+        while (execution.state !== 'completed') {
+          execution.advance();
+          session.memory.collect([], {cleanup: true});
+          if (cancel && output === 'entered\n') {
+            cancelled = true;
+            assert.throws(() => execution.advance(), {code: 'CANCELLED'});
+            break;
+          }
+        }
+        assert.equal(output, cancel ? 'entered\n' : 'entered\n[1, 3]\n');
+      } finally { execution.close(); session.context.finish(); session.close(); }
+      closed({closed: session.stats()});
+    }
+  } finally { registry.close(); }
+});
+
+test('set.pop returns the stored key without hashing or equality and invalidates iterators', async () => {
+  const result = await run('class K:\n def __hash__(self): print("hash"); return 1\n' +
+    ' def __eq__(self,other): raise AssertionError("equality callback")\n' +
+    'k=K(); s={k}; active=iter(s); print(set.pop(s) is k,len(s))\n' +
+    'try: next(active)\nexcept RuntimeError as e: print(str(e))\n' +
+    'try: s.pop()\nexcept KeyError as e: print(e.args[0])\n');
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, 'hash\nTrue 0\nSet changed size during iteration\npop from an empty set\n');
+  closed(result);
+});
+
+test('binary hex groups the live bytes after index conversion and releases separator exports', async () => {
+  const result = await run('data=bytearray(b"abc")\n' +
+    'class Group:\n def __index__(self):\n  data.append(100); print("index"); return -2\n' +
+    'class Separator(str):\n def __len__(self):\n  try: data.clear()\n  except BufferError: print("pinned")\n  return 1\n' +
+    'print(data.hex(Separator("-"),Group()))\n' +
+    'print(memoryview(data)[::-2].hex(sep=b"/"))\n' +
+    'class Failed(str):\n def __len__(self): raise ValueError("separator failed")\n' +
+    'try: data.hex(Failed("-"))\nexcept ValueError as e: print(str(e))\n' +
+    'data.clear(); print(len(data))\n');
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, 'index\npinned\n6162-6364\n64/62\nseparator failed\n0\n');
+  closed(result);
+});
+
+test('hex output checks the text limit before allocating grouped digits', async () => {
+  const result = await run('bytearray(22000).hex(":")\n', {maxWork: 20000000});
+  assert.equal(result.error.code, 'BUDGET');
+  assert.equal(result.error.message, 'String length budget exceeded.');
+  closed(result);
+});
+
+test('binary fromhex reads only the selected contiguous byte window and retains its subtype result', async () => {
+  const result = await run('data=bytearray(b"! 00 aB 7F ?"); view=memoryview(data)[1:-1]\n' +
+    'class Derived(bytearray):\n def __init__(self,value):\n  print(type(value).__name__); super().__init__(value)\n' +
+    'parsed=Derived.fromhex(view); view.release(); data.clear()\n' +
+    'print(type(parsed).__name__,parsed.hex(),len(data))\n' +
+    'try: bytes.fromhex(memoryview(b"012345")[::2])\nexcept BufferError as e: print(str(e))\n');
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, 'bytes\nDerived 00ab7f 0\nmemoryview: underlying buffer is not C-contiguous\n');
+  closed(result);
+});
+
+test('binary fromhex distinguishes odd digits and non-ASCII text from binary input', async () => {
+  const result = await run('for text in ("a b","F", "!é", b"!\\xff"):\n' +
+    ' try: print(bytes.fromhex(text))\n except ValueError as e: print(str(e))\n');
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, 'non-hexadecimal number found in fromhex() arg at position 1\n' +
+    'fromhex() arg must contain an even number of hexadecimal digits\n' +
+    'non-hexadecimal number found in fromhex() arg at position 1\n' +
+    'non-hexadecimal number found in fromhex() arg at position 0\n');
+  closed(result);
+});
+
+test('binary maketrans keeps the last duplicate mapping and returns a detached bytes table', async () => {
+  const result = await run('source=bytearray(b"!aab?"); destinations=bytearray(b"xyz")\n' +
+    'view=memoryview(source)[1:-1]; table=bytearray.maketrans(view,destinations)\n' +
+    'view.release(); source.clear(); destinations.clear()\n' +
+    'print(type(table).__name__,len(table),table[97],table[98],table[99])\n' +
+    'try: bytes.maketrans(b"a",b"ab")\nexcept ValueError as e: print(str(e))\n');
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, 'bytes 256 121 122 99\nmaketrans arguments must have same length\n');
+  closed(result);
+});
+
+test('binary translation deletes original bytes and preserves exact unchanged immutable receivers', async () => {
+  const result = await run('table=bytes.maketrans(b"ab",b"ba"); fixed=b"abc"\n' +
+    'print(fixed.translate(None) is fixed,fixed.translate(table,delete=b"b"))\n' +
+    'owned=bytearray(fixed); view=memoryview(owned); result=owned.translate(table,view[1:2])\n' +
+    'print(result,bytes(view),owned.translate(None) is owned)\n' +
+    'view.release(); owned.clear(); print(result)\n');
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, "True b'bc'\nbytearray(b'bc') b'abc' False\nbytearray(b'bc')\n");
+  closed(result);
+});
+
+test('binary join materializes sources before validation and releases mutable separator exports', async () => {
+  const source = 'sep=bytearray(b".")\n' +
+    'def parts():\n try: sep.append(33)\n except BufferError: print("pinned")\n' +
+    ' sep[0]=45\n yield b"a"\n print("tail"); yield memoryview(b"!b")[1:]\n' +
+    'print(sep.join(parts()),sep)\n' +
+    'def broken():\n yield 2; print("consumed"); yield b"b"\n' +
+    'try: sep.join(broken())\nexcept TypeError as e: print(str(e))\n' +
+    'sep.clear(); print(len(sep))\n';
+  const result = await run(source);
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, "pinned\ntail\nbytearray(b'a-b') bytearray(b'-')\nconsumed\n" +
+    'sequence item 0: expected a bytes-like object, int found\n0\n');
+  closed(result);
+});
+
+test('binary join enforces the combined length including separators', async () => {
+  const result = await run('sep=bytes(20000); sep.join([bytes(12000)]*3)\n', {maxWork: 20000000});
+  assert.equal(result.error.code, 'BUDGET');
+  assert.equal(result.error.message, 'Binary length budget exceeded.');
+  closed(result);
+});
+
+test('binary affix tests observe converted bounds and short-circuit candidate tuples', async () => {
+  const source = 'data=bytearray(b"abc")\n' +
+    'class Start:\n def __index__(self): data.append(100); print("start"); return -2\n' +
+    'class Stop:\n def __index__(self): print("stop"); return 100\n' +
+    'print(bytearray.startswith(data,(b"cd",None),Start(),Stop()))\n' +
+    'print(data.endswith(memoryview(b"!cd?")[1:-1]),b"abc".startswith(b"",4))\n' +
+    'try: data.endswith((None,b"d"))\nexcept TypeError as e: print(str(e))\n';
+  const result = await run(source);
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, "start\nstop\nTrue\nTrue False\na bytes-like object is required, not 'NoneType'\n");
+  closed(result);
+});
+
+test('binary affix removal consumes whole matches and preserves no-op bytes identity', async () => {
+  const source = 'data=bytearray(b"abcabc"); view=memoryview(data)\n' +
+    'prefix=memoryview(b"!ab?")[1:-1]\n' +
+    'first=bytearray.removeprefix(data,prefix); second=data.removesuffix(view[-3:])\n' +
+    'fixed=b"abc"; print(first,second,fixed.removesuffix(b"x") is fixed,fixed.removeprefix(b"") is fixed)\n' +
+    'view.release(); data.clear(); print(first,second,len(data))\n';
+  const result = await run(source);
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, "bytearray(b'cabc') bytearray(b'abc') True True\nbytearray(b'cabc') bytearray(b'abc') 0\n");
+  closed(result);
+});
+
+test('binary trimming uses ASCII whitespace or the selected bytes and copies mutable results', async () => {
+  const source = 'data=bytearray(b"xxabcxy"); buffer=memoryview(data)\n' +
+    'chars=memoryview(b"!xy?")[1:-1]; print(data.strip(chars),data.lstrip(chars),data.rstrip(chars))\n' +
+    'copy=data.strip(b""); buffer.release(); data.clear(); print(copy,len(data))\n' +
+    'original=b"abc"; print(original.strip() is original,b"\\x1c abc ".strip().hex(),b"\\t abc \\r".strip())\n';
+  const result = await run(source);
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, "bytearray(b'abc') bytearray(b'abcxy') bytearray(b'xxabc')\n" +
+    "bytearray(b'xxabcxy') 0\nTrue 1c20616263 b'abc'\n");
+  closed(result);
+});
+
+test('binary partition selects directional overlaps and preserves the proper separator identity', async () => {
+  const source = 'fixed=b"aaaaa"; delim=memoryview(b"!aa?")[1:3]\n' +
+    'left,sep,right=fixed.partition(delim); print(left,sep is delim,right)\n' +
+    'left,sep,right=fixed.rpartition(delim); print(left,sep is delim,right)\n' +
+    'value=bytearray(fixed); strided=memoryview(b"a?a?")[::2]\n' +
+    'left,sep,right=value.rpartition(strided); print(left,sep,right)\n' +
+    'value.clear(); print(left,sep,right)\n';
+  const result = await run(source);
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, "b'' True b'aaa'\nb'aaa' True b''\n" +
+    "bytearray(b'aaa') bytearray(b'aa') bytearray(b'')\nbytearray(b'aaa') bytearray(b'aa') bytearray(b'')\n");
+  closed(result);
+});
+
+test('binary split consumes directional non-overlapping separators and preserves the unsplit side', async () => {
+  const result = await run('print(b"aaaaa".split(b"aa"),b"aaaaa".rsplit(b"aa"))\n' +
+    'data=bytearray(b"  a b  "); v=memoryview(data)\n' +
+    'class Limit:\n def __index__(self): data[2]=88; return 1\n' +
+    'print(data.rsplit(maxsplit=Limit()),bytes(v)); v.release()\n' +
+    'fixed=b"abc"; print(fixed.split(b"x")[0] is fixed, fixed.rsplit(None,0)[0] is fixed)\n');
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, "[b'', b'', b'a'] [b'a', b'', b'']\n" +
+    "[bytearray(b'  X'), bytearray(b'b')] b'  X b  '\nTrue False\n");
+  closed(result);
+});

@@ -11,9 +11,9 @@ V1/V2/V3 are implemented; Future cases retain explicit refusals.
 
 | Stage | Adopted surface |
 | --- | --- |
-| V1 | `set()` / `frozenset()` with zero or one positional iterable, set displays including starred expansion, length/truth/iteration/membership/equality, primitive subset ordering and `\| & ^ -` algebra. `add`, `discard`, `remove`, `clear`, `copy`, `update`, `union`, `isdisjoint`, `issubset`, `issuperset`, `intersection`, `intersection_update`; frozen sets are immutable and hashable when their element hashes belong to the adopted primitive families. |
-| V2 | ASCII bytes literals including raw/adjacent literals and byte escapes; `bytes` / `bytearray` from no argument, a nonnegative integer, an adopted iterable of byte integers, another binary value, or text plus an explicit encoding. Integer iteration/indexing, slicing, membership, equality/order, concatenation/repetition, bytearray scalar assignment, append, pop, clear and reverse; `decode`, text `encode` and binary repr/str. |
-| V3 | One-dimensional unsigned-byte `memoryview` over owned bytes/bytearray or another live view. Integer indexing/iteration, strided slicing, scalar and fixed-width slice writes through mutable aliases, equality, readonly hashing, synchronous context management, `release`, `tobytes`, `tolist`, `toreadonly` and finite metadata (`obj`, `readonly`, `format`, `itemsize`, `ndim`, `nbytes`, `shape`, `strides`, `suboffsets`, contiguity flags). |
+| V1 | `set()` / `frozenset()` with zero or one positional iterable, set displays including starred expansion, length/truth/iteration/membership/equality, primitive subset ordering and `\| & ^ -` algebra. `add`, `discard`, `remove`, `pop`, `clear`, `copy`, `update`, `union`, `isdisjoint`, `issubset`, `issuperset`, `intersection`, `intersection_update`, `difference`, `difference_update`, `symmetric_difference`, `symmetric_difference_update`; frozen sets are immutable and hashable when their element hashes belong to the adopted primitive families. |
+| V2 | ASCII bytes literals including raw/adjacent literals and byte escapes; `bytes` / `bytearray` from no argument, a nonnegative integer, an adopted iterable of byte integers, another binary value, or text plus an explicit encoding. Integer iteration/indexing, slicing, membership, equality/order, concatenation/repetition, bytearray scalar assignment, append, pop, clear and reverse; `hex`, `fromhex`, `maketrans`, `translate`, `join`, `startswith`, `endswith`, `removeprefix`, `removesuffix`, `strip`, `lstrip`, `rstrip`, `partition`, `rpartition`, `split`, `rsplit`, `decode`, text `encode` and binary repr/str. |
+| V3 | One-dimensional unsigned-byte `memoryview` over owned bytes/bytearray or another live view. Integer indexing/iteration, strided slicing, scalar and fixed-width slice writes through mutable aliases, equality, readonly hashing, synchronous context management, `release`, `tobytes`, `tolist`, `toreadonly`, `hex` and finite metadata (`obj`, `readonly`, `format`, `itemsize`, `ndim`, `nbytes`, `shape`, `strides`, `suboffsets`, contiguity flags). |
 | Future | Set comprehensions, broader set methods, set-algebra callbacks, recursive frozen-set hashing containing user objects, non-strict codec policies, additional codecs, buffer casts/formats/dimensions, native buffers remain separate slices. |
 
 Construction, set membership and selected set mutations use the existing owned
@@ -42,6 +42,22 @@ the matched representatives from its native or iterable sources.
 `set.intersection_update(*sources)` replaces the receiver contents only
 after all sources succeed. If the same key objects survive, an existing
 iterator remains valid.
+`difference(*sources)` returns a fresh base-family result containing the receiver's
+surviving representatives. The first native set or exact dictionary may be
+probed with cached key hashes. General iterables are consumed against a copy.
+`set.difference_update(*sources)` removes elements as each source is processed.
+Earlier removals survive iterator and hashing failures, and passing the receiver
+as a source clears it at that position in source order.
+`symmetric_difference(other, /)` constructs the result from the operand before
+comparing it with the receiver. `set.symmetric_difference_update(other, /)`
+uses stored keys for native sets and exact dictionaries. Other iterables are
+consumed and deduplicated before toggling membership. Iterator callbacks may
+mutate their own aliases during acquisition. A failed acquisition leaves
+membership changes from the method unapplied.
+`set.pop()` removes an arbitrary stored key and returns that object without
+hashing or equality callbacks. Empty receivers raise `KeyError`. A removal
+invalidates existing iterators under the same size-change contract as other
+set mutations.
 
 Set order is deliberately unspecified; cases compare membership and counts rather
 than CPython's incidental iteration order. Equal numeric keys retain one element.
@@ -50,6 +66,61 @@ mutation during key equality retain the dictionary machinery's explicit refusal.
 Set algebra and subset ordering initially admit primitive keys; user-key forms
 refuse before invoking callbacks. Hash values are private implementation values:
 equality implies equal hashes, without promising CPython's salted hash numbers.
+
+`hex(sep=..., bytes_per_sep=1)` emits lowercase ASCII digits for bytes,
+bytearray and logical memoryviews. An ASCII string or byte separator is
+optional. Positive group sizes count from the right and negative sizes count
+from the left. Grouping uses a signed C-int index conversion before separator
+length validation. Contiguous views and mutable buffers retain an export
+through a separator length callback. Noncontiguous views snapshot their
+logical byte order before that callback. The text allocation limit applies
+to the complete result, including separators.
+
+`bytes.fromhex(source, /)` and `bytearray.fromhex(source, /)` read ASCII
+strings or contiguous owned bytes-like values. ASCII whitespace is allowed
+between complete byte pairs. Non-ASCII text, invalid digits and a missing
+final nibble retain their CPython diagnostics. Derived constructors receive
+one immutable `bytes` argument after successful parsing. Strided sources
+must be contiguous as logical views before they can be passed to these methods.
+
+`bytes.maketrans(from, to, /)` and `bytearray.maketrans(from, to, /)` produce
+an immutable 256-byte table from equal-length contiguous owned buffers. Later
+pairs win for duplicate source bytes. `translate(table, /, delete=b'')` takes
+a contiguous 256-byte table or `None` for identity. It checks deletion against
+the source bytes before mapping. Unchanged exact bytes preserve identity.
+Bytearray results are independent of the receiver and its live exports.
+
+Binary `join(iterable, /)` accepts contiguous owned bytes-like items. Generic
+sources are materialized before element validation. A live mutable separator
+cannot resize during acquisition, and writes within its existing size are
+visible in the joined result. A one-item bytes join returns the exact bytes
+item when possible. Bytearray joins produce new storage.
+
+Binary `startswith(affix, start=0, end=None, /)` and the matching `endswith`
+accept a contiguous bytes-like operand or a tuple of operands. Positional bounds
+convert through owned index callbacks before matching, and tuple checks stop at
+the first match. `removeprefix(affix, /)` and `removesuffix(affix, /)` remove a
+whole nonempty match. Exact bytes retain identity without a removal. Mutable
+results have independent storage, including when no affix matches.
+
+Binary `strip(chars=None, /)`, `lstrip` and `rstrip` remove only adjacent
+selected bytes from the applicable ends. Without an explicit set they use ASCII
+whitespace. A contiguous bytes-like operand supplies an unordered trim set.
+Exact bytes retain identity for a no-op, and bytearray results have independent
+storage even when the input still has a live view.
+
+Binary `partition(sep, /)` and `rpartition(sep, /)` select the first and
+last occurrence of a nonempty separator respectively. Bytes retains the matched
+separator and preserves the original receiver on a miss. Bytearray also accepts
+strided logical separator views and returns three independent mutable pieces.
+`split(sep=None, maxsplit=-1)` and `rsplit` accept a contiguous explicit separator
+or use ASCII whitespace. Both convert the owned maxsplit index before reading
+buffers, enforce the result list limit, and preserve the unexamined remainder
+on the side opposite the scan direction.
+
+Bytes and bytearray `isascii`, `isalpha`, `isalnum`, `isdigit`, and `isspace`
+classify ASCII byte values. `isascii()` is true for empty inputs. The other
+predicates require at least one byte.
 
 UTF-8, ASCII and Latin-1 use strict conversion with Python Unicode error classes.
 Lone surrogates must raise UnicodeEncodeError; a host encoder must not silently

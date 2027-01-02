@@ -1877,7 +1877,7 @@
         "buffer-directories-set-content-hooks-isolated",
         "buffer-directories-set-key-cycle-retained",
         "buffer-directories-frozen-key-cycle-retained",
-        "buffer-directories-unread-bytes-hex",
+        "buffer-directories-bytes-hex-invocation",
         "buffer-directories-unread-view-cast",
         "numeric-type-directories-bool-sorted",
         "numeric-type-directories-bool-raw",
@@ -3308,7 +3308,7 @@
     {
       "id": "bytearray",
       "status": "partial",
-      "scope": "Finite binary construction, ASCII literals, indexing/slicing/iteration/membership, scalar bytearray writes, strict UTF-8/ASCII/Latin-1 conversion and binary repr/str. Runtime strict ASCII/UTF-8 decoder failures expose native fields/args, exact spans/reasons and immutable snapshots (LA-41–LA-43). Bytearray append, pop, clear, reverse, resize, insert, remove, copy, extension from adopted iterables, and in-place concatenation and repetition preserve owned buffer export behavior. Native bytearray display preserves subclass names. Scalar deletion supports owned indices. Classes-source supports bounded slice assignment and deletion with owned binary values, logical views, and adopted iterables.",
+      "scope": "Finite binary construction, ASCII literals, indexing/slicing/iteration/membership, scalar bytearray writes, strict UTF-8/ASCII/Latin-1 conversion and binary repr/str. Runtime strict ASCII/UTF-8 decoder failures expose native fields/args, exact spans/reasons and immutable snapshots (LA-41–LA-43). Bytearray append, pop, clear, reverse, resize, insert, remove, copy, extension from adopted iterables, and in-place concatenation and repetition preserve owned buffer export behavior. Native bytearray display preserves subclass names. Scalar deletion supports owned indices. Classes-source supports bounded slice assignment and deletion with owned binary values, logical views, and adopted iterables. Grouped hex output is adopted. fromhex adopts ASCII text and contiguous owned binary inputs. maketrans and translate adopt contiguous owned byte buffers, immutable mapping tables and deletion. join adopts bounded owned iterables of contiguous buffers. Binary prefix and suffix tests and removals use contiguous owned operands. Directional trimming supports ASCII whitespace and owned binary trim sets. Binary partition, rpartition, split and rsplit adopt directional separators and bounded results. Five ASCII character predicates are adopted.",
       "gaps": "Broader methods/codecs, non-strict errors and bytes user length hints remain deferred. CPython one-byte bytes-cache identity for runtime decoder snapshots remains a named #117 qualification.",
       "reference_version": "3.14.7",
       "targets": [
@@ -3322,6 +3322,14 @@
         "builtin-bytearray"
       ],
       "evidence": [
+        "tests/fixtures/interpreter/value-families.json:binary-ascii-classification-installed-report",
+        "tests/fixtures/interpreter/value-families.json:binary-split-installed-report",
+        "tests/fixtures/interpreter/value-families.json:binary-trim-installed-report",
+        "tests/fixtures/interpreter/value-families.json:binary-affix-installed-report",
+        "tests/fixtures/interpreter/value-families.json:binary-join-installed-report",
+        "tests/fixtures/interpreter/value-families.json:binary-translation-installed-report",
+        "tests/fixtures/interpreter/value-families.json:binary-fromhex-installed-report",
+        "tests/fixtures/interpreter/value-families.json:binary-hex-installed-report",
         "tests/fixtures/interpreter/value-families.json:bytes-utf8",
         "tests/fixtures/interpreter/value-families.json:bytes-index-protocol",
         "tests/fixtures/interpreter/value-families.json:bytearray-composed-installed-report",
@@ -3338,7 +3346,7 @@
     {
       "id": "bytes",
       "status": "partial",
-      "scope": "Finite binary construction, ASCII literals, indexing/slicing/iteration/membership, scalar bytearray writes, strict UTF-8/ASCII/Latin-1 conversion and binary repr/str. Runtime strict ASCII/UTF-8 decoder failures expose native fields/args, exact spans/reasons and immutable snapshots (LA-41–LA-43).",
+      "scope": "Finite binary construction, ASCII literals, indexing/slicing/iteration/membership, scalar bytearray writes, strict UTF-8/ASCII/Latin-1 conversion and binary repr/str. Runtime strict ASCII/UTF-8 decoder failures expose native fields/args, exact spans/reasons and immutable snapshots (LA-41–LA-43). Grouped hex output is adopted. fromhex adopts ASCII text and contiguous owned binary inputs. maketrans and translate adopt contiguous owned byte buffers, immutable mapping tables and deletion. join adopts bounded owned iterables of contiguous buffers. Binary prefix and suffix tests and removals use contiguous owned operands. Directional trimming supports ASCII whitespace and owned binary trim sets. Binary partition, rpartition, split and rsplit adopt directional separators and bounded results. Five ASCII character predicates are adopted.",
       "gaps": "Broader methods/codecs, non-strict errors, bytes user length hints and bytearray resizing remain deferred. CPython one-byte bytes-cache identity for runtime decoder snapshots remains a named #117 qualification.",
       "reference_version": "3.14.7",
       "targets": [
@@ -3352,6 +3360,14 @@
         "builtin-bytes"
       ],
       "evidence": [
+        "tests/fixtures/interpreter/value-families.json:binary-ascii-classification-installed-report",
+        "tests/fixtures/interpreter/value-families.json:binary-split-installed-report",
+        "tests/fixtures/interpreter/value-families.json:binary-trim-installed-report",
+        "tests/fixtures/interpreter/value-families.json:binary-affix-installed-report",
+        "tests/fixtures/interpreter/value-families.json:binary-join-installed-report",
+        "tests/fixtures/interpreter/value-families.json:binary-translation-installed-report",
+        "tests/fixtures/interpreter/value-families.json:binary-fromhex-installed-report",
+        "tests/fixtures/interpreter/value-families.json:binary-hex-installed-report",
         "tests/fixtures/interpreter/value-families.json:bytes-utf8",
         "tests/fixtures/interpreter/value-families.json:bytes-index-protocol"
       ]
@@ -3778,7 +3794,7 @@
         "buffer-directories-set-content-hooks-isolated",
         "buffer-directories-set-key-cycle-retained",
         "buffer-directories-frozen-key-cycle-retained",
-        "buffer-directories-unread-bytes-hex",
+        "buffer-directories-bytes-hex-invocation",
         "buffer-directories-unread-view-cast",
         "instance-directories-root-sorted",
         "instance-directories-ordinary-raw",
@@ -4616,7 +4632,7 @@
     {
       "id": "frozenset",
       "status": "partial",
-      "scope": "Zero/one positional iterable construction, set displays, membership/equality/iteration, variadic union and intersection, disjointness, subset and superset checks, other finite methods and primitive algebra; owned iterator/hash/equality callbacks in classes-source/1.",
+      "scope": "Zero/one positional iterable construction, set displays, membership/equality/iteration, variadic union, intersection and difference, symmetric difference, disjointness, subset and superset checks, other finite methods and primitive algebra; owned iterator/hash/equality callbacks in classes-source/1.",
       "gaps": "Broader methods, set-algebra callbacks, recursive user-key frozen hashing and comprehensions remain deferred.",
       "reference_version": "3.14.7",
       "targets": [
@@ -4630,6 +4646,8 @@
         "builtin-frozenset"
       ],
       "evidence": [
+        "tests/fixtures/interpreter/value-families.json:set-symmetric-difference-installed-report",
+        "tests/fixtures/interpreter/value-families.json:set-difference-installed-report",
         "tests/fixtures/interpreter/value-families.json:set-intersection-installed-report",
         "tests/fixtures/interpreter/value-families.json:set-containment-installed-report",
         "tests/fixtures/interpreter/value-families.json:set-isdisjoint-installed-report",
@@ -5060,7 +5078,7 @@
     {
       "id": "memoryview",
       "status": "partial",
-      "scope": "One-dimensional unsigned-byte views over owned bytes/bytearray, strided aliases, scalar writes and fixed-width slice assignment and synchronous contexts in classes-source, readonly/cached hashing, release, finite metadata and conversion methods.",
+      "scope": "One-dimensional unsigned-byte views over owned bytes/bytearray, strided aliases, scalar writes and fixed-width slice assignment and synchronous contexts in classes-source, readonly/cached hashing, release, finite metadata and conversion methods. Grouped hex output is adopted.",
       "gaps": "Native buffers, other formats/dimensions/casts, context management and overflowing nested strides remain deferred.",
       "reference_version": "3.14.7",
       "targets": [
@@ -5074,6 +5092,7 @@
         "builtin-memoryview"
       ],
       "evidence": [
+        "tests/fixtures/interpreter/value-families.json:binary-hex-installed-report",
         "tests/fixtures/interpreter/value-families.json:view-context-installed-report",
         "tests/fixtures/interpreter/value-families.json:view-slice-write-installed-report",
         "tests/fixtures/interpreter/value-families.json:view-alias",
@@ -5446,7 +5465,7 @@
     {
       "id": "set",
       "status": "partial",
-      "scope": "Zero/one positional iterable construction, set displays, membership/equality/iteration, variadic update, union, intersection and intersection update, disjointness, subset and superset checks, and other finite methods, and primitive algebra; owned iterator/hash/equality callbacks in classes-source/1.",
+      "scope": "Zero/one positional iterable construction, set displays, membership/equality/iteration, variadic union, intersection and difference, symmetric difference, arbitrary-element pop, mutable update methods, disjointness, subset and superset checks, other finite methods and primitive algebra; owned iterator/hash/equality callbacks in classes-source/1.",
       "gaps": "Broader methods, set-algebra callbacks, recursive user-key frozen hashing and comprehensions remain deferred.",
       "reference_version": "3.14.7",
       "targets": [
@@ -5460,6 +5479,9 @@
         "builtin-set"
       ],
       "evidence": [
+        "tests/fixtures/interpreter/value-families.json:set-pop-installed-report",
+        "tests/fixtures/interpreter/value-families.json:set-symmetric-difference-installed-report",
+        "tests/fixtures/interpreter/value-families.json:set-difference-installed-report",
         "tests/fixtures/interpreter/value-families.json:set-intersection-installed-report",
         "tests/fixtures/interpreter/value-families.json:set-containment-installed-report",
         "tests/fixtures/interpreter/value-families.json:set-isdisjoint-installed-report",
