@@ -108,11 +108,11 @@ def observe_ordinary_layout(page, program):
 def smoke(channel=None, *, pattern_abcs=False, colorsys=False, math_real=False, json_basic=False, random_seeded=False,
           templatelib=False, annotations=False, annotationlib=False,
           spatial_records=False, spatial_live=False, spatial_live_case=None, spatial_layout=False, renderer_text=False, variadic_forwarding=False,
-          renderer_stage=None, layout_programs=None, paramspec_class=False, require_installed=False, itertools_recipes=False):
+          renderer_stage=None, layout_programs=None, paramspec_class=False, require_installed=False, recipe_profile=None):
     if require_installed:
         assert not Path(echidnae.python.__file__).resolve().is_relative_to(ROOT)
     profile = 'pattern-abcs/1' if pattern_abcs else 'operator/1'
-    language = {'language_profile': 'classes-source/1'} if (pattern_abcs or itertools_recipes or math_real or json_basic or random_seeded or annotations or annotationlib or
+    language = {'language_profile': 'classes-source/1'} if (pattern_abcs or recipe_profile or math_real or json_basic or random_seeded or annotations or annotationlib or
                 spatial_records or spatial_live or spatial_layout or renderer_text or variadic_forwarding or paramspec_class) else {}
     templates = templatelib or annotations or variadic_forwarding or paramspec_class
     missing = 'from collections.abc import Mapping' if pattern_abcs else 'import operator'
@@ -139,10 +139,14 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, math_real=False, 
                 assert subprocess.check_output([sys.executable, '-I', '-X', 'utf8', '-c', source],
                                                text=True, encoding='utf-8', timeout=5) == stdout
                 offline_examples[case['id'].removeprefix('installed-')] = (source, stdout)
-    elif itertools_recipes:
-        profile, missing = 'itertools-recipes/1', 'from itertools import batched'
-        corpus = json.loads((ROOT / 'tests/fixtures/interpreter/itertools-recipes.json').read_bytes())
-        case = next(case for case in corpus['cases'] if case['id'] == 'sensor-uploads')
+    elif recipe_profile:
+        missing, identity = {
+            'itertools-recipes': ('from itertools import batched', 'sensor-uploads'),
+            'record-tools': ('from functools import partial', 'order-groups'),
+        }[recipe_profile]
+        profile = recipe_profile + '/1'
+        corpus = json.loads((ROOT / 'tests/fixtures/interpreter' / (recipe_profile + '.json')).read_bytes())
+        case = next(case for case in corpus['cases'] if case['id'] == identity)
         program = (ROOT / 'examples' / case['example']).read_text(encoding='utf-8')
         expected = case['stdout']
         assert subprocess.check_output([sys.executable, '-I', '-X', 'utf8', '-c', program],
@@ -324,6 +328,7 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, math_real=False, 
                                              'installed-annotation-report' if annotations else 'installed-template-report'),
                             'colorsys-hsv/1': 'installed-colorsys-palette',
                             'itertools-recipes/1': 'installed-iterator-recipes',
+                            'record-tools/1': 'installed-record-tools',
                             'math-real/1': 'installed-math-real-report',
                             'json-basic/1': 'installed-json-basic-report',
                             'random-seeded/1': 'installed-random-seeded-report',
@@ -502,7 +507,8 @@ if __name__ == '__main__':
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument('--pattern-abcs', action='store_true')
     selection.add_argument('--colorsys', action='store_true')
-    selection.add_argument('--itertools-recipes', action='store_true')
+    for profile in ('itertools-recipes', 'record-tools'):
+        selection.add_argument('--' + profile, action='store_const', dest='recipe_profile', const=profile)
     selection.add_argument('--math-real', action='store_true')
     selection.add_argument('--json-basic', action='store_true')
     selection.add_argument('--random-seeded', action='store_true')
@@ -534,7 +540,7 @@ if __name__ == '__main__':
                    spatial_live=args.spatial_live, spatial_live_case=args.spatial_live_case, spatial_layout=args.spatial_layout,
                    renderer_text=args.renderer_text, renderer_stage=args.renderer_stage, variadic_forwarding=args.variadic_forwarding,
                    layout_programs=args.layout_programs, paramspec_class=args.paramspec_class, require_installed=args.require_installed,
-                   itertools_recipes=args.itertools_recipes)
+                   recipe_profile=args.recipe_profile)
     args.report.parent.mkdir(parents=True, exist_ok=True)
     args.report.write_text(json.dumps(report, indent=2) + '\n', encoding='utf-8')
     print(json.dumps(report['summary']))

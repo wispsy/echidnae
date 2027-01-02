@@ -254,6 +254,58 @@ export const LIBRARY_CATALOG = {
       }
     ]
   },
+  "record-tools/1": {
+    "fingerprint": "6f287613281e9c9b9de487fb3b4ac4eabdc91a14bbc42c32aed18ca1558926da",
+    "id": "record-tools/1",
+    "language_profile": "classes-source/1",
+    "modules": [
+      {
+        "imports": [],
+        "name": "collections",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": true,
+        "source": {
+          "path": "library/collections/records.py",
+          "sha256": "adb1acd256512b30fa86fc1fbca8702a4b7801b7f294485bbceff1798abb5bd4",
+          "size_bytes": 693
+        }
+      },
+      {
+        "imports": [],
+        "name": "functools",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/functools-records.py",
+          "sha256": "c089ca278fe05996f8df0cc6f8c4dc6460d316b526f4e1bdaac4144dd1c0f51d",
+          "size_bytes": 931
+        }
+      },
+      {
+        "imports": [],
+        "name": "operator",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/operator-records.py",
+          "sha256": "62dcb6817d151e78c22decd670ee2aa6c0105f28978f28c1798d46d03fc271ad",
+          "size_bytes": 1351
+        }
+      }
+    ]
+  },
   "renderer-text/1": {
     "fingerprint": "cec4e95107dc61c6ceb93c2d47da4e0277d0b2c2b2cc8559164c2646c4594476",
     "id": "renderer-text/1",

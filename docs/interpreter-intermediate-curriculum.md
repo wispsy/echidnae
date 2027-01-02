@@ -53,3 +53,24 @@ constructor argument diagnostics are outside this profile.
 python3.14 runtime/check_library_profiles.py --itertools-recipes --target node
 python3.14 runtime/check_library_profiles.py --itertools-recipes --target browser
 ```
+
+## Grouped orders and reusable callbacks
+
+Select `record-tools/1` with `classes-source/1` for the
+[order example](../examples/interpreter_record_tools.py). Use
+`collections.defaultdict` to group lines by customer, `functools.reduce` to
+fold an iterator, `functools.partial` to set default pricing arguments, and
+`operator.itemgetter`, `attrgetter` and `methodcaller` for selectors.
+
+The profile supports an ordinary missing-key factory and shallow copying with
+`defaultdict.copy()`, positional argument prefixes and keyword overrides
+in `partial`, and single or multiple attribute/item selections. Dotted
+attributes and method calls use the engine's ordinary descriptor and argument
+dispatch. The profile covers these exports only. It excludes placeholder
+binding, partial flattening and descriptors, native metadata and
+serialization, and specialized defaultdict representation and union behavior.
+
+```sh
+python3.14 runtime/check_library_profiles.py --record-tools --target node
+python3.14 runtime/check_library_profiles.py --record-tools --target browser
+```
