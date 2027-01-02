@@ -122,6 +122,26 @@ Bytes and bytearray `isascii`, `isalpha`, `isalnum`, `isdigit`, and `isspace`
 classify ASCII byte values. `isascii()` is true for empty inputs. The other
 predicates require at least one byte.
 
+`lower`, `upper`, `capitalize`, `title` and `swapcase` map ASCII letters
+and leave all other bytes unchanged. `islower`, `isupper` and `istitle`
+require a cased byte and ignore uncased bytes when checking case. For title
+case an uncased byte also starts a new group. Case mapping returns a base
+binary value with independent storage for bytearray results, including
+when the original has live logical views.
+
+`center`, `ljust` and `rjust` accept a positional width and an optional
+one-byte bytes or bytearray fill. Width conversion runs first and may invoke
+an owned index method. `zfill` inserts zeros after a leading ASCII sign.
+No-op padding retains exact bytes identity. Bytearray padding returns an
+independent base value, and new output is bounded by the binary length limit.
+
+`expandtabs(tabsize=8)` converts the tab size through the integer-index
+protocol. CR and LF reset the byte column, and nonpositive sizes remove tabs.
+`splitlines(keepends=False)` splits at CR, LF and CRLF, with no trailing
+empty piece after a final separator. The keep-ends option uses owned truth
+conversion before inspecting the input. Both methods return independent
+bytearray storage and enforce the existing binary and container limits.
+
 UTF-8, ASCII and Latin-1 use strict conversion with Python Unicode error classes.
 Lone surrogates must raise UnicodeEncodeError; a host encoder must not silently
 replace them. Malformed UTF-8 raises UnicodeDecodeError. Codec names are normalized

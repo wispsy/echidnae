@@ -8,7 +8,11 @@ export const REAL_FORMAT_PRESENTATIONS = "eEfFgG%";
 const FORMAT_ALIGNMENTS = new Map([[60, "left"], [62, "right"], [94, "center"], [61, "sign"]]);
 const FORMAT_GROUPINGS = new Map([[44, ","], [95, "_"]]);
 const binaryWhitespace = byte => byte === 32 || byte >= 9 && byte <= 13;
-const asciiAlpha = byte => byte >= 65 && byte <= 90 || byte >= 97 && byte <= 122;
+const asciiUpper = byte => byte >= 65 && byte <= 90;
+const asciiLower = byte => byte >= 97 && byte <= 122;
+const asciiAlpha = byte => asciiUpper(byte) || asciiLower(byte);
+const lowerByte = byte => asciiUpper(byte) ? byte + 32 : byte;
+const upperByte = byte => asciiLower(byte) ? byte - 32 : byte;
 const asciiDigit = byte => byte >= 48 && byte <= 57;
 const BINARY_ASCII_PREDICATES = Object.freeze({
   isascii: byte => byte < 128,
@@ -17,7 +21,18 @@ const BINARY_ASCII_PREDICATES = Object.freeze({
   isdigit: asciiDigit,
   isspace: binaryWhitespace,
 });
-export const BINARY_ASCII_METHODS = new Set(Object.keys(BINARY_ASCII_PREDICATES));
+const BINARY_CASE_MAPPERS = Object.freeze({
+  lower: lowerByte,
+  upper: upperByte,
+  capitalize: (byte, index) => index === 0 ? upperByte(byte) : lowerByte(byte),
+  title: (byte, index, items) => asciiAlpha(items[index - 1]) ? lowerByte(byte) : upperByte(byte),
+  swapcase: byte => asciiUpper(byte) ? lowerByte(byte) : upperByte(byte),
+});
+const BINARY_CASE_CHECKS = new Set(["islower", "isupper", "istitle"]);
+export const BINARY_PADDING_METHODS = new Set(["center", "ljust", "rjust", "zfill"]);
+export const BINARY_ASCII_METHODS = new Set([
+  ...Object.keys(BINARY_ASCII_PREDICATES), ...Object.keys(BINARY_CASE_MAPPERS), ...BINARY_CASE_CHECKS,
+]);
 
 function codePointEscape(point) {
   const width = point <= 255 ? 2 : point <= 65535 ? 4 : 8;
@@ -1011,8 +1026,8 @@ export class ValueRuntime {
     return null;
   }
   binaryMethod(value, name) {
-    if (BINARY_ASCII_METHODS.has(name)) return;
-    if (["decode", "hex", "fromhex", "maketrans", "translate", "join", "startswith", "endswith", "removeprefix", "removesuffix", "strip", "lstrip", "rstrip", "partition", "rpartition", "split", "rsplit"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
+    if (BINARY_ASCII_METHODS.has(name) || BINARY_PADDING_METHODS.has(name)) return;
+    if (["decode", "hex", "fromhex", "expandtabs", "splitlines", "maketrans", "translate", "join", "startswith", "endswith", "removeprefix", "removesuffix", "strip", "lstrip", "rstrip", "partition", "rpartition", "split", "rsplit"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
     if (["replace", "find", "count", "index"].includes(name))
       this.fail("UnsupportedOperationError", "This binary method requires a later value stage.", "UNSUPPORTED");
     this.fail("AttributeError", "Binary value has no attribute '" + name + "'");
@@ -1049,7 +1064,14 @@ export class ValueRuntime {
     for (let index = 0; index < from.length; index++) table[from.items[from.start + index]] = to.items[to.start + index];
     return this.binaryValue(table);
   }
-  binaryAsciiCheck(value, name) {
+  binaryAsciiMethod(value, name, exactBytes) {
+    if (Object.hasOwn(BINARY_CASE_MAPPERS, name)) {
+      if (exactBytes && value.items.length === 0) return value;
+      this.charge(value.items.length);
+      return this.binaryValue(value.items.map(BINARY_CASE_MAPPERS[name]), value.mutable);
+    }
+    if (BINARY_CASE_CHECKS.has(name)) return this.binaryCaseCheck(value.items, name);
+
     if (name !== "isascii" && value.items.length === 0) return false;
     const predicate = BINARY_ASCII_PREDICATES[name];
     for (const byte of value.items) {
@@ -1058,10 +1080,41 @@ export class ValueRuntime {
     }
     return true;
   }
+  binaryCaseCheck(items, name) {
+    let previousCased = false, sawCased = false;
+    for (const byte of items) {
+      this.charge(1);
+      const upper = asciiUpper(byte), lower = asciiLower(byte);
+      const cased = upper || lower;
+      if (cased) {
+        const expectedUpper = name === "isupper" || name === "istitle" && !previousCased;
+        if (upper !== expectedUpper) return false;
+        sawCased = true;
+      }
+      previousCased = cased;
+    }
+    return sawCased;
+  }
   binarySliceResult(value, start, stop, preserveIdentity) {
     if (start === 0 && stop === value.items.length)
       return preserveIdentity ? value : this.binaryValue(value.items, value.mutable);
     return this.binaryValue(value.items.slice(start, stop), value.mutable);
+  }
+  binaryPad(value, name, width, fill, preserveIdentity) {
+    const items = value.items, length = items.length;
+    if (width <= BigInt(length)) return this.binarySliceResult(value, 0, length, preserveIdentity);
+    this.limit(width <= BigInt(VALUE_LIMITS.text), "Binary length budget exceeded.");
+    const size = Number(width), padding = size - length;
+    this.charge(size);
+    const result = new Array(size).fill(fill);
+    let offset = name === "ljust" ? 0 : padding;
+    if (name === "center") offset = Math.floor(padding / 2) + (padding & size & 1);
+    for (let index = 0; index < length; index++) result[offset + index] = items[index];
+    if (name === "zfill" && (items[0] === 43 || items[0] === 45)) {
+      result[0] = items[0];
+      result[offset] = fill;
+    }
+    return this.binaryValue(result, value.mutable);
   }
   binaryRemoveAffix(value, affix, suffix, preserveIdentity) {
     const length = value.items.length;
@@ -1084,6 +1137,43 @@ export class ValueRuntime {
     if (name !== "rstrip") while (start < stop && trimmable(value.items[start])) start++;
     if (name !== "lstrip") while (stop > start && trimmable(value.items[stop - 1])) stop--;
     return this.binarySliceResult(value, start, stop, preserveIdentity);
+  }
+  binaryExpandTabs(value, tabsize, exactBytes) {
+    if (exactBytes && value.items.length === 0) return value;
+    const result = [];
+    let lineStart = 0;
+    for (const byte of value.items) {
+      this.charge(1);
+      if (byte === 9) {
+        if (tabsize <= 0) continue;
+        const start = result.length, spaces = tabsize - (start - lineStart) % tabsize;
+        this.limit(start + spaces <= VALUE_LIMITS.text, "Binary length budget exceeded.");
+        this.charge(spaces);
+        result.length = start + spaces;
+        result.fill(32, start);
+      } else {
+        this.limit(result.length < VALUE_LIMITS.text, "Binary length budget exceeded.");
+        result.push(byte);
+        if (byte === 10 || byte === 13) lineStart = result.length;
+      }
+    }
+    return this.binaryValue(result, value.mutable);
+  }
+  *binaryLineRanges(items, keepends) {
+    let start = 0;
+    for (let index = 0; index < items.length; index++) {
+      this.charge(1);
+      const newline = items[index];
+      if (newline !== 10 && newline !== 13) continue;
+      const stop = index;
+      if (newline === 13 && items[index + 1] === 10) {
+        this.charge(1);
+        index++;
+      }
+      yield [start, keepends ? index + 1 : stop];
+      start = index + 1;
+    }
+    if (start < items.length) yield [start, items.length];
   }
   *binarySplitRanges(items, separator, maxsplit, reverse) {
     const length = items.length;
