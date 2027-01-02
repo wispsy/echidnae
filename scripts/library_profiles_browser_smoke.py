@@ -143,9 +143,10 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, math_real=False, 
         missing, identity = {
             'itertools-recipes': ('from itertools import batched', 'sensor-uploads'),
             'record-tools': ('from functools import partial', 'order-groups'),
+            'operator-practical': ('from operator import truediv', 'operator-report'),
         }[recipe_profile]
-        profile = recipe_profile + '/1'
         corpus = json.loads((ROOT / 'tests/fixtures/interpreter' / (recipe_profile + '.json')).read_bytes())
+        profile = corpus['suite']
         case = next(case for case in corpus['cases'] if case['id'] == identity)
         program = (ROOT / 'examples' / case['example']).read_text(encoding='utf-8')
         expected = case['stdout']
@@ -334,6 +335,7 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, math_real=False, 
                             'colorsys-hsv/1': 'installed-colorsys-palette',
                             'itertools-recipes/1': 'installed-iterator-recipes',
                             'record-tools/1': 'installed-record-tools',
+                            'operator/1': 'installed-practical-operator',
                             'math-real/1': 'installed-math-real-report',
                             'json-basic/1': 'installed-json-basic-report',
                             'random-seeded/1': 'installed-random-seeded-report',
@@ -517,7 +519,7 @@ if __name__ == '__main__':
     selection = parser.add_mutually_exclusive_group()
     selection.add_argument('--pattern-abcs', action='store_true')
     selection.add_argument('--colorsys', action='store_true')
-    for profile in ('itertools-recipes', 'record-tools'):
+    for profile in ('itertools-recipes', 'record-tools', 'operator-practical'):
         selection.add_argument('--' + profile, action='store_const', dest='recipe_profile', const=profile)
     selection.add_argument('--math-real', action='store_true')
     selection.add_argument('--json-basic', action='store_true')

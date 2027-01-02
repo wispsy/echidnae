@@ -175,7 +175,7 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
   const annotationlibCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/annotationlib.json"), "utf8"));
   const annotationlibCases = annotationlibCorpus.cases.filter(item => item.id.startsWith("installed-"));
   assert.ok(annotationlibCases.length, "Installed annotation fixtures are missing");
-  const recipeReports = ["itertools-recipes", "record-tools"].map(name => {
+  const recipeReports = ["itertools-recipes", "record-tools", "operator-practical"].map(name => {
     const {suite, cases} = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter", name + ".json"), "utf8"));
     return [suite, cases.map(item => item.example ?
       {...item, source: readFileSync(resolve(root, "examples", item.example), "utf8")} : item)];
