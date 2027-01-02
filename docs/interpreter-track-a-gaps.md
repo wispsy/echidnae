@@ -68,9 +68,16 @@ Integer tokens retain precision, duplicate keys keep their first
 insertion position and last value, and escaped surrogate pairs become
 one code point. `JSONDecodeError` retains the input and reports the
 message, zero-based character position, and one-based line and column.
+The [decoder-hooks example](../examples/interpreter_json_hooks.py) preserves
+numeric lexemes with `parse_int` and `parse_float`, handles non-finite tokens
+with `parse_constant`, and sees duplicate keys through `object_pairs_hook`.
+Object callbacks run as each object closes, from the innermost object outward.
+When both object hooks are supplied, the pairs hook takes precedence and sees
+keys in input order, including duplicates.
+
 Both operations apply the existing session budgets and a 32-level nesting
-limit. Binary JSON input, custom codecs and callbacks, and indentation
-remain under #126.
+limit. Binary input, custom decoder and encoder classes, encoder callbacks,
+and indentation remain under #126.
 
 The npm package supplies the selected JSON module and notice for
 `compileProfileSource`. An offline console selects it with

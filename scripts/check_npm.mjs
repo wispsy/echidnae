@@ -188,10 +188,10 @@ print(work.sort(key=lambda name: records[name], reverse=True) is None, alias is 
     return fixture;
   });
   const jsonCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/json-basic.json"), "utf8"));
-  const jsonCases = ["installed-json-basic-report", "loads-trailing-comma-array"].map(id => {
+  const jsonCases = ["installed-json-basic-report", "installed-json-decoder-hooks", "loads-trailing-comma-array"].map(id => {
     const fixture = jsonCorpus.cases.find(item => item.id === id);
     assert.ok(fixture, "Installed JSON fixture is missing: " + id);
-    return fixture;
+    return fixture.example ? {...fixture, source: readFileSync(resolve(root, "examples", fixture.example), "utf8")} : fixture;
   });
   const randomCorpus = JSON.parse(readFileSync(resolve(root, "tests/fixtures/interpreter/random-seeded.json"), "utf8"));
   const randomCase = randomCorpus.cases.find(item => item.id === "installed-random-seeded-report");

@@ -162,6 +162,10 @@ def smoke(channel=None, *, pattern_abcs=False, colorsys=False, math_real=False, 
         program, expected = case['source'], case['stdout']
         assert subprocess.check_output([sys.executable, '-I', '-X', 'utf8', '-c', program],
                                        text=True, encoding='utf-8', timeout=5) == expected
+        if json_basic:
+            hooks = next(case for case in corpus['cases'] if case['id'] == 'installed-json-decoder-hooks')
+            source = (ROOT / 'examples' / hooks['example']).read_text(encoding='utf-8')
+            offline_examples[hooks['id']] = (source, hooks['stdout'])
     elif pattern_abcs:
         assert sys.version_info[:3] == (3, 14, 7)
         corpus = json.loads((ROOT / 'tests/fixtures/interpreter/pattern-abcs.json').read_bytes())
@@ -390,8 +394,13 @@ sqrt(Parked())
                         elif json_basic:
                             marker = 'decoding'
                             busy = """from json import loads
-print('decoding')
-loads('[' + '0,' * 1022 + '0]')
+def read_pairs(pairs):
+    if len(pairs) == 2:
+        print('decoding')
+        while True:
+            pass
+    return pairs
+loads('[{"a":1},{"b":2,"c":3}]', object_pairs_hook=read_pairs)
 """
                         else:
                             marker = 'choosing'

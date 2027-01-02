@@ -115,7 +115,7 @@ export const LIBRARY_CATALOG = {
     ]
   },
   "json-basic/1": {
-    "fingerprint": "78a4eeaf422b2c5db14ddf7eb52ea53e6ed6f3b03c3e2c046cbca995f16129de",
+    "fingerprint": "0a9a71c0864132f823b7d00b5ccc27f6552201cdc1f94fc02098be4e18d8494e",
     "id": "json-basic/1",
     "language_profile": "classes-source/1",
     "modules": [
@@ -130,8 +130,8 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/json-basic.py",
-          "sha256": "bd5d30f00b52109812b039371126452d859488dd77daba3beb84169ffa046c5b",
-          "size_bytes": 10897
+          "sha256": "81e94216b78430114e30231123891e4d7e0dc0312a2816925204542c36e10d79",
+          "size_bytes": 11798
         }
       }
     ]
