@@ -576,3 +576,10 @@ test('Unicode case mappings bound multi-code-point expansion', async () => {
   assert.equal(result.error.message, 'String length budget exceeded.');
   closed(result);
 });
+
+test('string translation checks expansion before allocating an oversized result', async () => {
+  const result = await run('("a" * 512).translate({97:"b" * 256})\n');
+  assert.equal(result.ok, false);
+  assert.equal(result.error.message, 'String length budget exceeded.');
+  closed(result);
+});

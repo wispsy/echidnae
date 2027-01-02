@@ -756,6 +756,20 @@ export class ValueRuntime {
       }
     }
   }
+  textMakeTranslation(from, to, deleted) {
+    if (from.points.length !== to.points.length)
+      this.fail("ValueError", "the first two maketrans arguments must have equal length");
+    const entries = new Map();
+    const remember = (point, replacement) => {
+      this.charge(1);
+      this.limit(entries.has(point) || entries.size < VALUE_LIMITS.items, "Container length budget exceeded.");
+      entries.set(point, replacement);
+    };
+    for (let index = 0; index < from.points.length; index++) remember(from.points[index], to.points[index]);
+    for (const point of deleted?.points ?? []) remember(point, null);
+    return this.dict([...entries].map(([point, replacement]) =>
+      [this.int(BigInt(point)), replacement === null ? null : this.int(BigInt(replacement))]));
+  }
   textCaseMapping(value, name, exact) {
     const points = value.points;
     if (exact && points.length === 0) return value;
