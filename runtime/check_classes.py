@@ -19,6 +19,23 @@ ROOT = Path(__file__).resolve().parent
 CORPUS = ROOT.parent / 'tests/fixtures/interpreter/classes.json'
 
 
+def load_corpus(path):
+    """Load inline sources and resolve checked-in runnable examples."""
+    raw = path.read_bytes()
+    corpus = json.loads(raw)
+    examples = ROOT.parent / 'examples'
+    sources = [case for case in corpus['cases'] if 'example' in case]
+    for case in sources:
+        example = (examples / case['example']).resolve()
+        if example.parent != examples or example.suffix != '.py' or 'source' in case:
+            raise ValueError(f"Invalid example source for {case['id']!r}.")
+        case['source'] = example.read_text(encoding='utf-8')
+    if sources:
+        # Include example contents in the corpus digest and reference cache key.
+        raw = json.dumps(corpus, sort_keys=True, ensure_ascii=True).encode()
+    return raw, corpus
+
+
 def reference_case(case, profile_modules=()):
     modules = [*case.get('modules', ()), *profile_modules]
     if not modules:
@@ -62,8 +79,7 @@ def case_partition(cases, index=1, count=1):
 
 
 def references(corpus_path=CORPUS, case_shard=1, case_shards=1):
-    raw = corpus_path.read_bytes()
-    corpus = json.loads(raw)
+    raw, corpus = load_corpus(corpus_path)
     if corpus.get('reference_version') and platform.python_version() != corpus['reference_version']:
         raise AssertionError('The corpus requires its explicitly pinned reference version.')
     selected = case_partition(corpus['cases'], case_shard, case_shards)
@@ -103,8 +119,7 @@ def cached_references(corpus_path, cache_dir=None, case_shard=1, case_shards=1):
     """Reuse only successful, intact reports for these exact oracle inputs."""
     cache_dir = Path(cache_dir or os.environ.get('POCKET_PYTHON_REFERENCE_CACHE',
                                                 ROOT.parent / 'build/reference-cache'))
-    raw = corpus_path.read_bytes()
-    corpus = json.loads(raw)
+    raw, corpus = load_corpus(corpus_path)
     selected = case_partition(corpus['cases'], case_shard, case_shards)
     identity = {
         'corpus': hashlib.sha256(raw).hexdigest(),
@@ -156,7 +171,7 @@ def check(target, channel=None, corpus_path=CORPUS, stages=None, stepped=False, 
     report = cached_references(corpus_path, case_shard=case_shard, case_shards=case_shards)
     if report['summary']['fail']:
         raise AssertionError('The class reference corpus differs from its recorded expectations.')
-    corpus = json.loads(corpus_path.read_bytes())
+    _, corpus = load_corpus(corpus_path)
     selected_profile = profile or corpus['profile']
     available = {case['stage'] for case in corpus['cases']}
     if stages and not set(stages) <= available:

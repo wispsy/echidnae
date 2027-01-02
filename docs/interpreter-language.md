@@ -14,6 +14,10 @@ future adoption still requires exact contracts and independently executed cases.
 The [versioned inventory](interpreter-compatibility.md) records current exact
 API boundaries, known divergences and the finite follow-up queue.
 
+The [intermediate Python curriculum](interpreter-intermediate-curriculum.md)
+provides runnable examples for expressions, calls and class resolution, along
+with a pinned reference comparison for each supported profile.
+
 ## Stages and feature decisions
 
 | Area | Initial adopted behavior | Later or rejected |

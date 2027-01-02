@@ -84,9 +84,11 @@ test('paused hash, key comparison/truth and dictionary value comparison retain p
   }
 });
 
-test('structural comparison mutation refuses after effects before a stale lookup result',async()=>{
+test('structural comparison mutation restarts lookup after removing its candidate',async()=>{
   const result=await run('class K:\n def __hash__(self): return 7\n def __eq__(self,other):\n  del d[self]\n  print("removed",len(d))\n  return True\na=K()\nd={a:7}\nprint(K() in d)\n');
-  assert.equal(result.error.code,'UNSUPPORTED');assert.equal(result.stdout,'removed 0\n');closed(result);
+  assert.equal(result.error, undefined);
+  assert.equal(result.stdout, 'removed 0\nFalse\n');
+  closed(result);
 });
 
 test('failed arena resize preserves existing dictionary key/value storage',()=>{
