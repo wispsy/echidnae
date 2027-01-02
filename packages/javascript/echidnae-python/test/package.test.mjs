@@ -65,3 +65,15 @@ test("the package composes explicit imports with a verified library selection", 
     assert.throws(() => denied.run(), {name: "ImportError", message: "Import is not declared for app: colorsys"});
   } finally { denied.close(); deniedRegistry.close(); }
 });
+
+test("NotImplementedError is caught through RuntimeError in both packaged profiles", async () => {
+  for (const languageProfile of ["core-source/1", "classes-source/1"]) {
+    const result = await runSourceRequest({
+      modules: [module("try: raise NotImplementedError('todo')\nexcept RuntimeError as error: print(str(error))\ntry: raise NotImplementedError('again')\nexcept Exception as error: print(str(error))\n")],
+      compileOptions: {languageProfile},
+    });
+    assert.equal(result.ok, true, JSON.stringify(result.error));
+    assert.equal(result.stdout, "todo\nagain\n");
+    for (const name of ["bytes", "objects", "roots", "frames", "external"]) assert.equal(result.closed[name], 0);
+  }
+});

@@ -77,7 +77,8 @@
     "LA511",
     "LA512",
     "LA573",
-    "LA564"
+    "LA564",
+    "NotImplementedError"
   ],
   "cases": [
     {
@@ -17005,6 +17006,33 @@
           "function": "retained",
           "line": 2
         }
+      ]
+    },
+    {
+      "id": "not-implemented-error-hierarchy",
+      "stage": "NotImplementedError",
+      "source": "print(issubclass(NotImplementedError, RuntimeError), issubclass(NotImplementedError, Exception), issubclass(RuntimeError, NotImplementedError))\nerror=NotImplementedError(\"todo\")\nprint(type(error).__name__, str(error), error.args, isinstance(error, RuntimeError))\ntry: raise error\nexcept RuntimeError as e: print(type(e).__name__, e is error)\ntry: raise NotImplementedError\nexcept Exception as e: print(type(e).__name__, e.args)\n",
+      "stdout": "True True False\nNotImplementedError todo ('todo',) True\nNotImplementedError True\nNotImplementedError ()\n",
+      "profiles": [
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "not-implemented-error-subclass",
+      "stage": "NotImplementedError",
+      "source": "class Deferred(NotImplementedError): pass\ntry: raise Deferred(\"later\")\nexcept NotImplementedError as e: print(type(e).__name__, str(e), isinstance(e, RuntimeError))\n",
+      "stdout": "Deferred later True\n",
+      "profiles": [
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "not-implemented-error-core-catches",
+      "stage": "NotImplementedError",
+      "source": "try: raise NotImplementedError(\"todo\")\nexcept ValueError: print(\"wrong\")\nexcept RuntimeError as e: print(str(e))\ntry: raise NotImplementedError\nexcept Exception as e: print(str(e))\ntry: raise RuntimeError(\"ordinary\")\nexcept NotImplementedError: print(\"wrong\")\nexcept RuntimeError as e: print(str(e))\n",
+      "stdout": "todo\n\nordinary\n",
+      "profiles": [
+        "core-source/1"
       ]
     }
   ],

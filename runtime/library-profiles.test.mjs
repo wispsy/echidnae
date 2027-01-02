@@ -278,3 +278,17 @@ match make():
     }
   } finally { registry.close(); }
 });
+
+test("profile refusals are catchable RuntimeError descendants", async () => {
+  const profile = "renderer-text/1";
+  const source = `import re
+from html.parser import HTMLParser
+for action in (lambda: re.compile("abc"), lambda: re.compile("abc", 1), lambda: HTMLParser(convert_charrefs=False)):
+    try:
+        action()
+    except Exception as error:
+        print(type(error).__name__, isinstance(error, RuntimeError), isinstance(error, NotImplementedError))
+`;
+  const result = await run(source, {profile, libraries: await supplied(profile), languageProfile: "classes-source/1"});
+  assert.equal(result.stdout, "NotImplementedError True True\n".repeat(3));
+});

@@ -9887,6 +9887,32 @@
         "stdout": "iter\nhint\n[7]\n",
         "error_type": null
       }
+    },
+    {
+      "id": "not-implemented-error-hierarchy",
+      "source": "print(issubclass(NotImplementedError, RuntimeError), issubclass(NotImplementedError, Exception), issubclass(RuntimeError, NotImplementedError))\nerror=NotImplementedError(\"todo\")\nprint(type(error).__name__, str(error), error.args, isinstance(error, RuntimeError))\ntry: raise error\nexcept RuntimeError as e: print(type(e).__name__, e is error)\ntry: raise NotImplementedError\nexcept Exception as e: print(type(e).__name__, e.args)\n",
+      "classification": "supported",
+      "reference": {
+        "stdout": "True True False\nNotImplementedError todo ('todo',) True\nNotImplementedError True\nNotImplementedError ()\n",
+        "error_type": null
+      },
+      "engine": {
+        "stdout": "True True False\nNotImplementedError todo ('todo',) True\nNotImplementedError True\nNotImplementedError ()\n",
+        "error_type": null
+      }
+    },
+    {
+      "id": "not-implemented-error-subclass",
+      "source": "class Deferred(NotImplementedError): pass\ntry: raise Deferred(\"later\")\nexcept NotImplementedError as e: print(type(e).__name__, str(e), isinstance(e, RuntimeError))\n",
+      "classification": "supported",
+      "reference": {
+        "stdout": "Deferred later True\n",
+        "error_type": null
+      },
+      "engine": {
+        "stdout": "Deferred later True\n",
+        "error_type": null
+      }
     }
   ]
 }
