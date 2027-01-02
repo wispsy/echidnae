@@ -4657,7 +4657,7 @@
       "id": "frozenset",
       "status": "partial",
       "scope": "Zero/one positional iterable construction, set displays, membership/equality/iteration, variadic union, intersection and difference, symmetric difference, disjointness, subset and superset checks, other finite methods and primitive algebra; owned iterator/hash/equality callbacks in classes-source/1.",
-      "gaps": "Broader methods, set-algebra callbacks, recursive user-key frozen hashing and comprehensions remain deferred.",
+      "gaps": "Broader methods, set-algebra callbacks and comprehensions remain deferred.",
       "reference_version": "3.14.7",
       "targets": [
         "node",
@@ -4670,6 +4670,7 @@
         "builtin-frozenset"
       ],
       "evidence": [
+        "tests/fixtures/interpreter/value-families.json:frozenset-uses-stored-user-hashes-recursively",
         "tests/fixtures/interpreter/value-families.json:set-symmetric-difference-installed-report",
         "tests/fixtures/interpreter/value-families.json:set-difference-installed-report",
         "tests/fixtures/interpreter/value-families.json:set-intersection-installed-report",
@@ -5490,7 +5491,7 @@
       "id": "set",
       "status": "partial",
       "scope": "Zero/one positional iterable construction, set displays, membership/equality/iteration, variadic union, intersection and difference, symmetric difference, arbitrary-element pop, mutable update methods, disjointness, subset and superset checks, other finite methods and primitive algebra; owned iterator/hash/equality callbacks in classes-source/1.",
-      "gaps": "Broader methods, set-algebra callbacks, recursive user-key frozen hashing and comprehensions remain deferred.",
+      "gaps": "Broader methods, set-algebra callbacks and comprehensions remain deferred.",
       "reference_version": "3.14.7",
       "targets": [
         "node",

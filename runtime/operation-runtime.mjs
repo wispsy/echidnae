@@ -3656,7 +3656,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       const converted = args.map((argument,index)=>index === position ? value : argument);
       return numericTask(name,converted,site,after,depth,["complex", "range"].includes(name) ? position+1 : 0);
     }
-    if (completion?.kind === "hash-result") return valueTask(values.hashResult(value), site, completion.after);
+    if (completion?.kind === "hash-result") return valueTask(values.hashResult(classes.payload(value)), site, completion.after);
     if (completion?.kind === "native-mutation-hash")
       return nativeMutationNext({...completion, hash: value, types: classes.mro(completion.types[0])}, site);
     if (completion?.kind === "native-mutation-lookup") {

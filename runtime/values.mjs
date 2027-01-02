@@ -2000,7 +2000,7 @@ export class ValueRuntime {
     return null;
   }
   primitiveSet(value) {
-    if (this.hasUserEquality(value)) this.fail("UnsupportedOperationError", "Set algebra and frozen hashing with user keys require a later value stage.", "UNSUPPORTED");
+    if (this.hasUserEquality(value)) this.fail("UnsupportedOperationError", "Set algebra with user keys requires a later value stage.", "UNSUPPORTED");
   }
   findSet(value, key) {
     key = this.setLookupKey(key);
@@ -2393,7 +2393,7 @@ export class ValueRuntime {
     return this.int(this.identityIds.get(value));
   }
   hashResult(value) {
-    if (typeof value !== "bigint" && typeof value !== "boolean") this.fail("TypeError", "__hash__ must return an integer");
+    if (typeof value !== "bigint" && typeof value !== "boolean") this.fail("TypeError", "__hash__ method should return an integer");
     return this.int(normalizedHash(integer(value)));
   }
   hashParts(value) {
@@ -2456,7 +2456,8 @@ export class ValueRuntime {
     if (value instanceof BinaryValue && value.mutable) this.fail("TypeError", "unhashable type: 'bytearray'");
     if (value instanceof SetValue) {
       if (!value.frozen) this.fail("TypeError", "unhashable type: 'set'");
-      this.primitiveSet(value);
+      // Set construction already retained the normalized hash for each key.
+      // An immutable aggregate never dispatches to those key callbacks again.
       let hash = 1927868237n;
       for (const entry of value.storage.entries) {
         this.charge(1); const part = BigInt.asUintN(64, this.dictionaryEntryHash(entry));
@@ -2514,6 +2515,13 @@ export class ValueRuntime {
           item instanceof DictionaryViewValue || item instanceof NotImplementedValue || item instanceof ModuleValue || item instanceof ProtocolIteratorValue || item instanceof IteratorValue ||
           item instanceof ExceptionValue || item instanceof FloatValue && Number.isNaN(item.value) ||
           item instanceof ComplexValue && (Number.isNaN(item.real) || Number.isNaN(item.imag))) return true;
+      if (item instanceof SetValue && item.frozen && !seen.has(item)) {
+        // Frozen keys hash without callbacks, but probing an equal key can
+        // compare their members and therefore needs the owned dispatcher.
+        seen.add(item);
+        this.charge(item.storage.entries.length + 1);
+        for (const entry of item.storage.entries) pending.push(entry.key);
+      }
       if (item instanceof TupleValue && !seen.has(item)) { seen.add(item); this.charge(1); pending.push(...item.items); }
     }
     return false;

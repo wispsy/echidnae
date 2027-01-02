@@ -737,7 +737,7 @@
     },
     {
       "path": "runtime/values.mjs",
-      "site": "if (this.hasUserEquality(value)) this.fail(\"UnsupportedOperationError\", \"Set algebra and frozen hashing with user keys require a later value stage.\", \"UNSUPPORTED\");",
+      "site": "if (this.hasUserEquality(value)) this.fail(\"UnsupportedOperationError\", \"Set algebra with user keys requires a later value stage.\", \"UNSUPPORTED\");",
       "owner": "#117",
       "boundary": "Expanded binary/buffer/set/codec value APIs."
     },
