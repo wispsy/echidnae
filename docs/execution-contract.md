@@ -471,3 +471,16 @@ tracing at the limit. Slot, frame and byte caps still apply across parked runs.
 The eight composed observations retain their prior results and instruction
 counts. The current resource counters reflect the changed ownership traversal,
 and the previous observations remain in `accounting_26_cases`.
+
+## Dictionary and reservation accounting revision 28
+
+Owned dictionary entries retain a fixed-width normalized hash. Interned
+namespace names retain their numeric hash with their code points. Namespace
+materialization builds the ordered entries before making them visible to source
+code. Each entry and cached hash contributes to accounted live bytes.
+
+Replacing a dictionary value keeps its existing header and unchanged edges.
+The arena reserves the incoming edge and retains the outgoing allocation until
+an exact trace. A host allocation lease also attempts conservative reservation
+before tracing. Both paths fall back to exact validation at the live-memory
+limit. The prior eight resource observations remain in `accounting_27_cases`.

@@ -70,3 +70,36 @@ for(const [options,limits,code] of [
  const result=await runSourceRequest({modules:[unit('ns=globals()\nvalue=0\nwhile True:\n ns[value]=[value]\n value=value+1\n')],compileOptions:profile,options,memoryLimits:limits});
  assert.equal(result.error?.code,code,JSON.stringify(result.error));closed(result.closed);
 });
+
+test('large environment snapshots retain name order without reinserting entries', () => {
+  const memory = new MemoryArena(), roots = [];
+  let work = 0;
+  const charge = amount => { work += amount; };
+  const leave = memory.enter(() => roots, {charge});
+  try {
+    const environment = memory.allocate(64, [], () => new Environment());
+    roots.push(environment);
+    const names = Array.from({length: 160}, (_, index) => 'field_' + index);
+    for (const [index, name] of names.entries()) {
+      const cell = memory.allocate(48, [BigInt(index)], () => Object.assign(new Cell(), {
+        bound: true, value: BigInt(index),
+      }));
+      environment.cells.set(name, cell);
+      environment.order.add(name);
+    }
+    const layout = valueLayout(environment);
+    memory.resize(environment, layout.bytes, layout.children);
+    const values = new ValueRuntime({memory, charge});
+    work = 0;
+    const dictionary = values.environmentDictionary(environment);
+    assert.ok(work < 12000, 'namespace snapshot used ' + work + ' work');
+    assert.equal(values.environmentDictionary(environment), dictionary);
+    assert.deepEqual(dictionary.entries.map(entry => values.text(entry.key)), names);
+    assert.equal(values.index(dictionary, values.namespaceName('field_159')), 159n);
+    assert.equal(environment.cells.size, 0);
+  } finally {
+    leave();
+    closed(memory.stats());
+    memory.close();
+  }
+});

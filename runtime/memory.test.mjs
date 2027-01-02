@@ -60,3 +60,20 @@ test("integer headroom falls back to exact accounting at the live byte limit", (
     memory.close();
   }
 });
+
+test("external reservations check the live byte cap before publishing a lease", () => {
+  const memory = new MemoryArena({maxBytes: 512}), leave = memory.enter(() => []);
+  try {
+    const before = memory.stats().collections;
+    const release = memory.external(200);
+    assert.equal(memory.stats().collections, before);
+    assert.throws(() => memory.external(200), {code: "OOM"});
+    assert.equal(memory.stats().external, 1);
+    release();
+    assert.equal(memory.stats().external, 0);
+  } finally {
+    leave();
+    assert.equal(memory.stats().bytes, 0);
+    memory.close();
+  }
+});
