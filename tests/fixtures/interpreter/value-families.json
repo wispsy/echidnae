@@ -2072,6 +2072,38 @@
       "stage": "V2",
       "source": "raw = bytearray(b'\\r\\t --hello-- \\n')\nview = memoryview(raw)\nclean = raw.strip().strip(b'-')\nprint(clean, bytes(view))\nleft = raw.lstrip()\nright = raw.rstrip()\nprint(left.hex(), right.hex())\nview.release()\nraw.clear()\nprint(clean == b'hello', len(raw))\n",
       "stdout": "bytearray(b'hello') b'\\r\\t --hello-- \\n'\n2d2d68656c6c6f2d2d200a 0d09202d2d68656c6c6f2d2d\nTrue 0\n"
+    },
+    {
+      "id": "binary-partition-directional-identity-and-buffers",
+      "stage": "V2",
+      "source": "fixed = b'aaaaa'\nraw = bytearray(fixed)\nview = memoryview(b'!aa?')[1:3]\nstrided = memoryview(b'a?a?')[::2]\nfor value in (fixed, raw):\n    for method in (value.partition, value.rpartition):\n        left, separator, right = method(view)\n        print(left, separator is view, right)\n        absent = method(b'z')\n        print(value is absent[0] or value is absent[2], absent[0] is absent[2])\n        try:\n            left, separator, right = method(strided)\n            print(left, separator, right, separator is strided)\n        except BufferError as error:\n            print(str(error))\n        for args in ((), (None,), (b'',), (b'a', b'a')):\n            try:\n                method(*args)\n            except (ValueError, TypeError) as error:\n                print(str(error))\n        try:\n            method(sep=b'a')\n        except TypeError as error:\n            print(str(error))\nview.release(); strided.release(); raw.clear()\n",
+      "stdout": "b'' True b'aaa'\nTrue False\nmemoryview: underlying buffer is not C-contiguous\nbytes.partition() takes exactly one argument (0 given)\na bytes-like object is required, not 'NoneType'\nempty separator\nbytes.partition() takes exactly one argument (2 given)\nbytes.partition() takes no keyword arguments\nb'aaa' True b''\nTrue False\nmemoryview: underlying buffer is not C-contiguous\nbytes.rpartition() takes exactly one argument (0 given)\na bytes-like object is required, not 'NoneType'\nempty separator\nbytes.rpartition() takes exactly one argument (2 given)\nbytes.rpartition() takes no keyword arguments\nbytearray(b'') False bytearray(b'aaa')\nFalse False\nbytearray(b'') bytearray(b'aa') bytearray(b'aaa') False\nbytearray.partition() takes exactly one argument (0 given)\na bytes-like object is required, not 'NoneType'\nempty separator\nbytearray.partition() takes exactly one argument (2 given)\nbytearray.partition() takes no keyword arguments\nbytearray(b'aaa') False bytearray(b'')\nFalse False\nbytearray(b'aaa') bytearray(b'aa') bytearray(b'') False\nbytearray.rpartition() takes exactly one argument (0 given)\na bytes-like object is required, not 'NoneType'\nempty separator\nbytearray.rpartition() takes exactly one argument (2 given)\nbytearray.rpartition() takes no keyword arguments\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-split-directional-whitespace-and-limits",
+      "stage": "V2",
+      "source": "for value in (b'  aa  bb cc  ', bytearray(b'  aa  bb cc  '), b'   ', b''):\n    for method in (value.split, value.rsplit):\n        print(method(), method(None, 0), method(maxsplit=1), method(None, -100))\n        print(method(sep=b' ', maxsplit=2), method(b' ', 0))\nfor value in (b'aaaaa', bytearray(b'aaaaa'), b'abc'):\n    print(value.split(b'aa', 1), value.rsplit(b'aa', 1), value.split(b'aa'), value.rsplit(b'aa'))\n    print(value.split(b'z')[0] is value, value.split(None, 0)[0] is value)\n    for args in ((b'', 0), (b'a', 2**63), (b'a', 2.5), (memoryview(b'a?a?')[::2], 0)):\n        try:\n            value.split(*args)\n        except (ValueError, TypeError, OverflowError, BufferError) as error:\n            print(str(error))\n    try:\n        value.rsplit(b'a', sep=b'b')\n    except TypeError as error:\n        print(str(error))\n",
+      "stdout": "[b'aa', b'bb', b'cc'] [b'aa  bb cc  '] [b'aa', b'bb cc  '] [b'aa', b'bb', b'cc']\n[b'', b'', b'aa  bb cc  '] [b'  aa  bb cc  ']\n[b'aa', b'bb', b'cc'] [b'  aa  bb cc'] [b'  aa  bb', b'cc'] [b'aa', b'bb', b'cc']\n[b'  aa  bb cc', b'', b''] [b'  aa  bb cc  ']\n[bytearray(b'aa'), bytearray(b'bb'), bytearray(b'cc')] [bytearray(b'aa  bb cc  ')] [bytearray(b'aa'), bytearray(b'bb cc  ')] [bytearray(b'aa'), bytearray(b'bb'), bytearray(b'cc')]\n[bytearray(b''), bytearray(b''), bytearray(b'aa  bb cc  ')] [bytearray(b'  aa  bb cc  ')]\n[bytearray(b'aa'), bytearray(b'bb'), bytearray(b'cc')] [bytearray(b'  aa  bb cc')] [bytearray(b'  aa  bb'), bytearray(b'cc')] [bytearray(b'aa'), bytearray(b'bb'), bytearray(b'cc')]\n[bytearray(b'  aa  bb cc'), bytearray(b''), bytearray(b'')] [bytearray(b'  aa  bb cc  ')]\n[] [] [] []\n[b'', b'', b' '] [b'   ']\n[] [] [] []\n[b' ', b'', b''] [b'   ']\n[] [] [] []\n[b''] [b'']\n[] [] [] []\n[b''] [b'']\n[b'', b'aaa'] [b'aaa', b''] [b'', b'', b'a'] [b'a', b'', b'']\nTrue False\nempty separator\nPython int too large to convert to C ssize_t\n'float' object cannot be interpreted as an integer\nmemoryview: underlying buffer is not C-contiguous\nargument for rsplit() given by name ('sep') and position (1)\n[bytearray(b''), bytearray(b'aaa')] [bytearray(b'aaa'), bytearray(b'')] [bytearray(b''), bytearray(b''), bytearray(b'a')] [bytearray(b'a'), bytearray(b''), bytearray(b'')]\nFalse False\nempty separator\nPython int too large to convert to C ssize_t\n'float' object cannot be interpreted as an integer\nmemoryview: underlying buffer is not C-contiguous\nargument for rsplit() given by name ('sep') and position (1)\n[b'abc'] [b'abc'] [b'abc'] [b'abc']\nTrue False\nempty separator\nPython int too large to convert to C ssize_t\n'float' object cannot be interpreted as an integer\nmemoryview: underlying buffer is not C-contiguous\nargument for rsplit() given by name ('sep') and position (1)\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-split-and-partition-derived-values",
+      "stage": "V2",
+      "source": "class Fixed(bytes):\n    pass\nclass Mutable(bytearray):\n    pass\nseparator = Fixed(b'ab')\nfor value in (Fixed(b'abcdab'), Mutable(b'abcdab')):\n    left, middle, right = value.rpartition(separator)\n    print(type(left).__name__, type(middle).__name__, type(right).__name__, middle is separator)\n    absent = value.partition(b'_')\n    print(absent[0] is value, type(absent[0]).__name__)\n    print(type(value.split(b'_')[0]).__name__, type(value.rsplit(b'ab')[0]).__name__)\nowner = bytearray(b'abc-aac')\nclass Count:\n    def __index__(self):\n        owner[3] = 58\n        print('index')\n        return 1\nprint(owner.split(b':', Count()), owner)\ntry:\n    owner.split(memoryview(b'!aa')[::2], Count())\nexcept BufferError as error:\n    print(str(error))\n",
+      "stdout": "bytes Fixed bytes True\nTrue Fixed\nbytes bytes\nbytearray bytearray bytearray False\nFalse bytearray\nbytearray bytearray\nindex\n[bytearray(b'abc'), bytearray(b'aac')] bytearray(b'abc:aac')\nindex\nmemoryview: underlying buffer is not C-contiguous\n"
+    },
+    {
+      "id": "binary-split-installed-report",
+      "stage": "V2",
+      "source": "owner = bytearray(b'  a b   c  ')\nlive = memoryview(owner)\nclass Count:\n    def __index__(self):\n        owner[2] = 88\n        return 1\npieces = owner.rsplit(maxsplit=Count())\nprint(pieces, bytes(live))\nseparator = memoryview(b':.:.')[::2]\nprint(bytearray(b'a::b::c').rpartition(separator))\nlive.release()\nowner.clear()\nprint(pieces[0].hex(), len(owner))\n",
+      "stdout": "[bytearray(b'  X b'), bytearray(b'c')] b'  X b   c  '\n(bytearray(b'a::b'), bytearray(b'::'), bytearray(b'c'))\n2020582062 0\n"
     }
   ]
 }
