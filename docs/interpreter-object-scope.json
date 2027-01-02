@@ -731,7 +731,7 @@
     },
     {
       "path": "runtime/values.mjs",
-      "site": "if (policy !== \"strict\") this.fail(\"UnsupportedOperationError\", \"This codec error policy requires a later value stage.\", \"UNSUPPORTED\");",
+      "site": "this.fail(\"UnsupportedOperationError\", \"This codec error policy requires a later value stage.\", \"UNSUPPORTED\");",
       "owner": "#117",
       "boundary": "Expanded binary/buffer/set/codec value APIs."
     },
@@ -1055,9 +1055,15 @@
     },
     {
       "path": "runtime/operation-runtime.mjs",
-      "site": "if (receiver.points.some(point => point > 127)) hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Non-ASCII str.lower requires a separate text stage.\");",
+      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Structural changes during str.maketrans key callbacks are outside the dictionary translation contract.\");",
       "owner": "#116",
-      "boundary": "Table rendering uses ASCII boolean text case conversion."
+      "boundary": "An exact dictionary may invoke owned integer-key callbacks while constructing its translation table. Structural source mutations during those callbacks require separate traversal qualification."
+    },
+    {
+      "path": "runtime/operation-runtime.mjs",
+      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"str.translate requires an exact dictionary, list or tuple with primitive lookup.\");",
+      "owner": "#116",
+      "boundary": "Primitive dictionary lookup and exact list or tuple indexing are adopted. Callback-bearing translation lookup and other table layouts retain their own source profile."
     }
   ],
   "native_tables": {
