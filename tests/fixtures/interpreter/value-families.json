@@ -888,7 +888,7 @@
     {
       "id": "future-codec-policy",
       "stage": "Future",
-      "source": "b\"\\xff\".decode(\"utf8\",\"replace\")\n",
+      "source": "b\"\\xff\".decode(\"utf8\",\"backslashreplace\")\n",
       "profiles": [
         "core-source/1",
         "classes-source/1"
@@ -2156,6 +2156,142 @@
       "stage": "V2",
       "source": "class Fixed(bytes):\n    pass\nclass Mutable(bytearray):\n    pass\nvalue = Mutable(b'miXed\\xffwORD')\nview = memoryview(value)\nlowered = bytearray.lower(value)\nprint(value.capitalize(), value.title(), value.swapcase())\nvalue[0] = 255\nprint(type(lowered).__name__, lowered, bytes(view), view.obj is value)\nview.release()\nvalue.clear()\nprint(lowered, len(value))\nprint(type(Fixed(b'a').upper()).__name__, bytes.istitle(Fixed(b'One2Two')))\ntry:\n    lowered.upper(1)\nexcept TypeError as error:\n    print(str(error))\nderived = Mutable(b'UPPER')\ntry:\n    derived.isupper(flag=True)\nexcept TypeError as error:\n    print(str(error))\ntry:\n    bytearray.upper(derived, flag=True)\nexcept TypeError as error:\n    print(str(error))\n",
       "stdout": "bytearray(b'Mixed\\xffword') bytearray(b'Mixed\\xffWord') bytearray(b'MIxED\\xffWord')\nbytearray bytearray(b'mixed\\xffword') b'\\xffiXed\\xffwORD' True\nbytearray(b'mixed\\xffword') 0\nbytes True\nbytearray.upper() takes no arguments (1 given)\nbytearray.isupper() takes no keyword arguments\nbytearray.upper() takes no keyword arguments\n"
+    },
+    {
+      "id": "binary-padding-parity-and-sign",
+      "stage": "V2",
+      "source": "for maker in (bytes, bytearray):\n    for raw in (b'', b'a', b'ab', b'-12', b'+', b'++12'):\n        value = maker(raw)\n        print(value.center(5,b'.'), value.center(6), value.ljust(5), value.rjust(4), value.zfill(5))\n    value = maker(b'abc')\n    print(value.rjust(-3) is value, value.zfill(3) is value)\n",
+      "stdout": "b'.....' b'      ' b'     ' b'    ' b'00000'\nb'..a..' b'  a   ' b'a    ' b'   a' b'0000a'\nb'..ab.' b'  ab  ' b'ab   ' b'  ab' b'000ab'\nb'.-12.' b' -12  ' b'-12  ' b' -12' b'-0012'\nb'..+..' b'  +   ' b'+    ' b'   +' b'+0000'\nb'.++12' b' ++12 ' b'++12 ' b'++12' b'+0+12'\nTrue True\nbytearray(b'.....') bytearray(b'      ') bytearray(b'     ') bytearray(b'    ') bytearray(b'00000')\nbytearray(b'..a..') bytearray(b'  a   ') bytearray(b'a    ') bytearray(b'   a') bytearray(b'0000a')\nbytearray(b'..ab.') bytearray(b'  ab  ') bytearray(b'ab   ') bytearray(b'  ab') bytearray(b'000ab')\nbytearray(b'.-12.') bytearray(b' -12  ') bytearray(b'-12  ') bytearray(b' -12') bytearray(b'-0012')\nbytearray(b'..+..') bytearray(b'  +   ') bytearray(b'+    ') bytearray(b'   +') bytearray(b'+0000')\nbytearray(b'.++12') bytearray(b' ++12 ') bytearray(b'++12 ') bytearray(b'++12') bytearray(b'+0+12')\nFalse False\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-padding-signature-and-range",
+      "stage": "V2",
+      "source": "for value in (b'abc', bytearray(b'abc')):\n    for fill in (None, 42, bytearray(b'xx'), b'', memoryview(b'.'), bytearray(b'!')):\n        try:\n            print(value.center(5,fill))\n        except TypeError as error:\n            print(str(error))\n    for width in (-(2**63), 2**63, True):\n        try:\n            print(value.zfill(width))\n        except OverflowError as error:\n            print(str(error))\n    try:\n        value.zfill(width=5)\n    except TypeError as error:\n        print(str(error))\n",
+      "stdout": "center() argument 2 must be a byte string of length 1, not None\ncenter() argument 2 must be a byte string of length 1, not int\ncenter(): argument 2 must be a byte string of length 1, not a bytearray object of length 2\ncenter(): argument 2 must be a byte string of length 1, not a bytes object of length 0\ncenter() argument 2 must be a byte string of length 1, not memoryview\nb'!abc!'\nb'abc'\nPython int too large to convert to C ssize_t\nb'abc'\nbytes.zfill() takes no keyword arguments\ncenter() argument 2 must be a byte string of length 1, not None\ncenter() argument 2 must be a byte string of length 1, not int\ncenter(): argument 2 must be a byte string of length 1, not a bytearray object of length 2\ncenter(): argument 2 must be a byte string of length 1, not a bytes object of length 0\ncenter() argument 2 must be a byte string of length 1, not memoryview\nbytearray(b'!abc!')\nbytearray(b'abc')\nPython int too large to convert to C ssize_t\nbytearray(b'abc')\nbytearray.zfill() takes no keyword arguments\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-padding-installed-report",
+      "stage": "V2",
+      "source": "class Buffer(bytearray):\n    pass\ndata = Buffer(b'-2')\nview = memoryview(data)\nfiller = bytearray(b'?')\nclass Width:\n    def __index__(self):\n        print('width')\n        filler[0] = 33\n        data[1] = 51\n        return 6\npadded = bytearray.center(data, Width(), filler)\nzeroed = data.zfill(5)\nprint(padded, zeroed, bytes(view))\nview.release()\ndata.clear()\nprint(type(padded).__name__, padded, len(data))\ntry:\n    data.center(Width(), b'')\nexcept IndexError as error:\n    print(str(error))\n",
+      "stdout": "width\nbytearray(b'!!-3!!') bytearray(b'-0003') b'-3'\nbytearray bytearray(b'!!-3!!') 0\nwidth\nbytearray index out of range\n"
+    },
+    {
+      "id": "binary-lines-tab-and-newline-boundaries",
+      "stage": "V2",
+      "source": "for maker in (bytes, bytearray):\n    value = maker(b'a\\t\\rb\\tc\\n\\td\\r\\nd\\v\\x85\\x1c\\t')\n    print(value.expandtabs(), value.expandtabs(tabsize=4), value.expandtabs(-1))\n    print(value.splitlines(), value.splitlines(keepends=True))\n    for raw in (b'', b'abc', b'\\r\\n', b'\\n\\r\\r\\n', b'last\\n'):\n        original = maker(raw)\n        parts = original.splitlines()\n        kept = original.splitlines(True)\n        print(parts, kept, bool(kept) and kept[0] is original)\n    empty = maker()\n    print(empty.expandtabs() is empty)\n",
+      "stdout": "b'a       \\rb       c\\n        d\\r\\nd\\x0b\\x85\\x1c    ' b'a   \\rb   c\\n    d\\r\\nd\\x0b\\x85\\x1c    ' b'a\\rbc\\nd\\r\\nd\\x0b\\x85\\x1c'\n[b'a\\t', b'b\\tc', b'\\td', b'd\\x0b\\x85\\x1c\\t'] [b'a\\t\\r', b'b\\tc\\n', b'\\td\\r\\n', b'd\\x0b\\x85\\x1c\\t']\n[] [] False\n[b'abc'] [b'abc'] True\n[b''] [b'\\r\\n'] True\n[b'', b'', b''] [b'\\n', b'\\r', b'\\r\\n'] False\n[b'last'] [b'last\\n'] True\nTrue\nbytearray(b'a       \\rb       c\\n        d\\r\\nd\\x0b\\x85\\x1c    ') bytearray(b'a   \\rb   c\\n    d\\r\\nd\\x0b\\x85\\x1c    ') bytearray(b'a\\rbc\\nd\\r\\nd\\x0b\\x85\\x1c')\n[bytearray(b'a\\t'), bytearray(b'b\\tc'), bytearray(b'\\td'), bytearray(b'd\\x0b\\x85\\x1c\\t')] [bytearray(b'a\\t\\r'), bytearray(b'b\\tc\\n'), bytearray(b'\\td\\r\\n'), bytearray(b'd\\x0b\\x85\\x1c\\t')]\n[] [] False\n[bytearray(b'abc')] [bytearray(b'abc')] False\n[bytearray(b'')] [bytearray(b'\\r\\n')] False\n[bytearray(b''), bytearray(b''), bytearray(b'')] [bytearray(b'\\n'), bytearray(b'\\r'), bytearray(b'\\r\\n')] False\n[bytearray(b'last')] [bytearray(b'last\\n')] False\nFalse\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-lines-native-signatures",
+      "stage": "V2",
+      "source": "for value in (b'a', bytearray(b'a')):\n    for fn in (value.expandtabs, value.splitlines):\n        try:\n            fn(1, 2)\n        except TypeError as error:\n            print(str(error))\n        try:\n            fn(foo=False)\n        except TypeError as error:\n            print(str(error))\n    try:\n        value.expandtabs(2**31)\n    except OverflowError as error:\n        print(str(error))\n    try:\n        value.expandtabs(None)\n    except TypeError as error:\n        print(str(error))\n",
+      "stdout": "expandtabs() takes at most 1 argument (2 given)\nexpandtabs() got an unexpected keyword argument 'foo'\nsplitlines() takes at most 1 argument (2 given)\nsplitlines() got an unexpected keyword argument 'foo'\nPython int too large to convert to C int\n'NoneType' object cannot be interpreted as an integer\nexpandtabs() takes at most 1 argument (2 given)\nexpandtabs() got an unexpected keyword argument 'foo'\nsplitlines() takes at most 1 argument (2 given)\nsplitlines() got an unexpected keyword argument 'foo'\nPython int too large to convert to C int\n'NoneType' object cannot be interpreted as an integer\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-lines-installed-report",
+      "stage": "V2",
+      "source": "class Data(bytearray):\n    pass\ndata = Data(b'a\\tb\\r\\nc')\nview = memoryview(data)\nclass Width:\n    def __index__(self):\n        print('tabsize')\n        data[0] = 88\n        return 3\nclass Keep:\n    def __bool__(self):\n        print('keepends')\n        data[-1] = 89\n        return True\nexpanded = bytearray.expandtabs(data, tabsize=Width())\nlines = data.splitlines(keepends=Keep())\nview.release()\ndata.clear()\nprint(expanded, lines, len(data))\ntry:\n    class Bad:\n        def __bool__(self):\n            raise ValueError('keep failed')\n    b'a'.splitlines(Bad())\nexcept ValueError as error:\n    print(str(error))\n",
+      "stdout": "tabsize\nkeepends\nbytearray(b'X  b\\r\\nc') [bytearray(b'X\\tb\\r\\n'), bytearray(b'Y')] 0\nkeep failed\n"
+    },
+    {
+      "id": "binary-search-ranges-and-overlap",
+      "stage": "V2",
+      "source": "for maker in (bytes, bytearray):\n    value = maker(b'aaaaa')\n    print(value.find(b'aa'), value.rfind(b'aa'), value.count(b'aa'))\n    print(value.index(97, 1, 3), value.rindex(97, -100, -1))\n    print(value.find(b'', 6), value.rfind(b'', -2), value.count(b'', 2, -1))\n    print(value.find(b'', 2**100), value.count(b'', -(2**100), 2**100))\n    print(value.find(b'a', 3, 2), value.rfind(b'', 3, 2), value.count(b'', 3, 2))\n    print(value.find(memoryview(b'!aa?')[1:3], None, None))\n    try:\n        value.index(b'x')\n    except ValueError as error:\n        print(str(error))\n",
+      "stdout": "0 3 2\n1 3\n-1 5 3\n-1 6\n-1 -1 0\n0\nsubsection not found\n0 3 2\n1 3\n-1 5 3\n-1 6\n-1 -1 0\n0\nsubsection not found\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-search-argument-diagnostics",
+      "stage": "V2",
+      "source": "for owner in (b'a', bytearray(b'a')):\n    for key in (-1,256,2**100,1.5,None,memoryview(b'abc')[::2]):\n        try:\n            print(owner.count(key))\n        except (TypeError, ValueError, BufferError) as error:\n            print(str(error))\n    try:\n        owner.find(b'a',1.5)\n    except TypeError as error:\n        print(str(error))\n    try:\n        owner.rindex(b'a', start=0)\n    except TypeError as error:\n        print(str(error))\n",
+      "stdout": "byte must be in range(0, 256)\nbyte must be in range(0, 256)\nbyte must be in range(0, 256)\nargument should be integer or bytes-like object, not 'float'\nargument should be integer or bytes-like object, not 'NoneType'\nmemoryview: underlying buffer is not C-contiguous\nslice indices must be integers or None or have an __index__ method\nbytes.rindex() takes no keyword arguments\nbyte must be in range(0, 256)\nbyte must be in range(0, 256)\nbyte must be in range(0, 256)\nargument should be integer or bytes-like object, not 'float'\nargument should be integer or bytes-like object, not 'NoneType'\nmemoryview: underlying buffer is not C-contiguous\nslice indices must be integers or None or have an __index__ method\nbytearray.rindex() takes no keyword arguments\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-search-installed-report",
+      "stage": "V2",
+      "source": "data = bytearray(b'ababa')\nview = memoryview(data)\nclass Start:\n    def __index__(self):\n        print('start')\n        data[0] = 99\n        return 0\nclass Stop:\n    def __index__(self):\n        print('stop')\n        return 4\nclass Needle:\n    def __index__(self):\n        print('needle')\n        data[2] = 99\n        return 99\nprint(bytearray.rindex(data, Needle(), Start(), Stop()))\nprint(data.find(view[:2]), data.count(99), bytes(view))\nview.release()\nclass Bad:\n    def __index__(self):\n        raise TypeError('needle refused')\ntry:\n    data.find(Bad())\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "start\nstop\nneedle\n2\n0 2 b'cbcba'\nneedle refused\n"
+    },
+    {
+      "id": "binary-replace-matches-and-identity",
+      "stage": "V2",
+      "source": "for maker in (bytes,bytearray):\n    value = maker(b'aaaaa')\n    print(value.replace(b'aa',b'X'), value.replace(b'aa',b'XYZ',1))\n    print(value.replace(b'',b'.',3), value.replace(b'aa',b''))\n    print(value.replace(b'aa',b'aa') is value, value.replace(b'q',b'a') is value)\n    print(value.replace(b'',b'') is value, value.replace(b'a',b'X',0) is value)\n    needle = memoryview(b'!aa?')[1:3]\n    fill = memoryview(b'!B?')[1:2]\n    print(value.replace(needle,fill,-2))\n    for bad in (None, memoryview(b'aaa')[::2]):\n        try:\n            value.replace(bad,b'z')\n        except (TypeError,BufferError) as error:\n            print(str(error))\n    try:\n        value.replace(b'a',b'b',2**63)\n    except OverflowError as error:\n        print(str(error))\n",
+      "stdout": "b'XXa' b'XYZaaa'\nb'.a.a.aaa' b'a'\nFalse True\nTrue True\nb'BBa'\na bytes-like object is required, not 'NoneType'\nmemoryview: underlying buffer is not C-contiguous\nPython int too large to convert to C ssize_t\nbytearray(b'XXa') bytearray(b'XYZaaa')\nbytearray(b'.a.a.aaa') bytearray(b'a')\nFalse False\nFalse False\nbytearray(b'BBa')\na bytes-like object is required, not 'NoneType'\nmemoryview: underlying buffer is not C-contiguous\nPython int too large to convert to C ssize_t\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-replace-installed-report",
+      "stage": "V2",
+      "source": "class Payload(bytearray):\n    pass\ndata = Payload(b'abba')\nold = bytearray(b'a')\nnew = bytearray(b'X')\nview = memoryview(new)\nclass Count:\n    def __index__(self):\n        print('count')\n        try:\n            old.append(90)\n        except BufferError as error:\n            print(str(error))\n        try:\n            view.release()\n        except BufferError as error:\n            print(str(error))\n        old[0] = 98\n        new[0] = 89\n        return 1\nresult = bytearray.replace(data, old, view, Count())\nview.release()\nold.append(90)\nprint(type(result).__name__, result, old)\nclass Abort:\n    def __index__(self):\n        raise ValueError('aborted')\ntry:\n    data.replace(old,new,Abort())\nexcept ValueError as error:\n    print(str(error))\nnew.append(87)\nold.clear()\ndata.clear()\nprint(new, old, result)\n",
+      "stdout": "count\nExisting exports of data: object cannot be re-sized\nmemoryview has 1 exported buffer\nbytearray bytearray(b'aYba') bytearray(b'bZ')\naborted\nbytearray(b'YW') bytearray(b'') bytearray(b'aYba')\n"
+    },
+    {
+      "id": "binary-decode-policy-utf8-malformed-spans",
+      "stage": "V2",
+      "source": "for maker in (bytes, bytearray):\n    for raw in (b'\\xef\\xbb\\xbfHi\\x00', b'x\\xffy\\xc2z', b'\\xe2\\x82A', b'\\xf0\\x90\\x80B',\n                b'\\xe0\\x80\\x80', b'\\xed\\xa0\\x80', b'\\xf4\\x90\\x80\\x80',\n                b'\\xf0\\x9f\\x98\\x80', b'z\\xe2\\x82'):\n        value = maker(raw)\n        print(value.decode('UTF_8','ignore').encode().hex(),\n              value.decode(errors='replace').encode().hex())\n",
+      "stdout": "efbbbf486900 efbbbf486900\n78797a 78efbfbd79efbfbd7a\n41 efbfbd41\n42 efbfbd42\n efbfbdefbfbdefbfbd\n efbfbdefbfbdefbfbd\n efbfbdefbfbdefbfbdefbfbd\nf09f9880 f09f9880\n7a 7aefbfbd\nefbbbf486900 efbbbf486900\n78797a 78efbfbd79efbfbd7a\n41 efbfbd41\n42 efbfbd42\n efbfbdefbfbdefbfbd\n efbfbdefbfbdefbfbd\n efbfbdefbfbdefbfbdefbfbd\nf09f9880 f09f9880\n7a 7aefbfbd\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-decode-policy-ascii-and-latin1",
+      "stage": "V2",
+      "source": "for maker in (bytes, bytearray):\n    value = maker(bytes(range(256)))\n    ignored = value.decode('ASCII','ignore')\n    replaced = value.decode('ASCII','replace')\n    print(len(ignored), len(replaced), ignored[-1] == '\\x7f', replaced[128:] == '\\ufffd' * 128)\n    print(value.decode('latin-1','ignore') == value.decode('latin-1','strict'),\n          value.decode('latin-1','replace')[-1] == '\\xff')\n",
+      "stdout": "128 256 True True\nTrue True\n128 256 True True\nTrue True\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-decode-policy-installed-report",
+      "stage": "V2",
+      "source": "class Payload(bytearray):\n    pass\nvalue = Payload(b'a\\xe2\\x82X\\xff\\x00')\nlive = memoryview(value)\nprint(value.decode(errors='replace').encode().hex(), bytearray.decode(value,'utf8','ignore').encode().hex())\ntry:\n    value.decode()\nexcept UnicodeDecodeError as error:\n    value[0] = 90\n    print(error.encoding, error.start, error.end, error.reason)\n    print(error.args[1] is error.object, error.object, bytes(live))\nlive.release()\n",
+      "stdout": "61efbfbd58efbfbd00 615800\nutf-8 1 3 invalid continuation byte\nTrue b'a\\xe2\\x82X\\xff\\x00' b'Z\\xe2\\x82X\\xff\\x00'\n"
+    },
+    {
+      "id": "binary-encode-policy-valid-and-unencodable-spans",
+      "stage": "V2",
+      "source": "value = 'A\\xe9\\u0100\\U0001f600\\ud800\\udfffB'\nfor codec in ('ascii', 'latin-1', 'utf8'):\n    for policy in ('ignore','replace'):\n        print(value.encode(codec,policy).hex(),\n              bytes(value,codec,policy).hex(), bytearray(value,codec,policy).hex())\n        print(''.encode(codec,policy), '\\ud800\\udfff'.encode(codec,policy))\n",
+      "stdout": "4142 4142 4142\nb'' b''\n413f3f3f3f3f42 413f3f3f3f3f42 413f3f3f3f3f42\nb'' b'??'\n41e942 41e942 41e942\nb'' b''\n41e93f3f3f3f42 41e93f3f3f3f42 41e93f3f3f3f42\nb'' b'??'\n41c3a9c480f09f988042 41c3a9c480f09f988042 41c3a9c480f09f988042\nb'' b''\n41c3a9c480f09f98803f3f42 41c3a9c480f09f98803f3f42 41c3a9c480f09f98803f3f42\nb'' b'??'\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-encode-policy-installed-report",
+      "stage": "V2",
+      "source": "class Text(str):\n    pass\nvalue = Text('lead\\ud800\\udfff\\xe9trail')\nprint(type(str.encode(value, errors='replace')).__name__, str.encode(value, errors='replace').hex())\nmutable = bytearray(value, encoding='ascii', errors='replace')\noriginal = bytes(value, 'ascii', 'ignore')\nmutable[0] = 88\nprint(mutable.hex(), original.hex())\nfor codec in ('ascii', 'latin-1', 'utf8'):\n    try:\n        value.encode(codec)\n    except UnicodeEncodeError as error:\n        print(error.encoding, error.object is value, error.start, error.end, error.reason)\n",
+      "stdout": "bytes 6c6561643f3fc3a9747261696c\n586561643f3f3f747261696c 6c656164747261696c\nascii True 4 7 ordinal not in range(128)\nlatin-1 True 4 6 ordinal not in range(256)\nutf-8 True 4 6 surrogates not allowed\n"
     }
   ]
 }
