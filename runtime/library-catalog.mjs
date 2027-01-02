@@ -276,6 +276,58 @@ export const LIBRARY_CATALOG = {
       }
     ]
   },
+  "record-reflection/1": {
+    "fingerprint": "3f141b89d3828dba671b5b796588bfc3ba8d077a2ef2937ef3b35ccc8c1a1804",
+    "id": "record-reflection/1",
+    "language_profile": "classes-source/1",
+    "modules": [
+      {
+        "imports": [],
+        "name": "inspect",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/inspect.py",
+          "sha256": "c4d7d9480fcf5bfb52d3e6d5e2b19864fd147b6e43c790840006c40b665c08e0",
+          "size_bytes": 4578
+        }
+      },
+      {
+        "imports": [],
+        "name": "types",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/types.py",
+          "sha256": "a10dca5e5f97feb6a00edd3f29ad9c1dc78b720efbfd7d53e477306e14f00374",
+          "size_bytes": 295
+        }
+      },
+      {
+        "imports": [],
+        "name": "typing",
+        "notice": {
+          "path": "licenses/POCKET-PYTHON.txt",
+          "sha256": "30989a02b7e73aa97c349440d9323d2486033a88a2b37461f3142bbb30515e85",
+          "size_bytes": 1066
+        },
+        "package": false,
+        "source": {
+          "path": "library/typing.py",
+          "sha256": "54fdc70cd4bfb1012dfd9ee336ceb8fd5964dcf58935817929ce318e002b6041",
+          "size_bytes": 2600
+        }
+      }
+    ]
+  },
   "record-tools/1": {
     "fingerprint": "6f287613281e9c9b9de487fb3b4ac4eabdc91a14bbc42c32aed18ca1558926da",
     "id": "record-tools/1",
@@ -411,7 +463,7 @@ export const LIBRARY_CATALOG = {
     ]
   },
   "spatial-ui-layout/1": {
-    "fingerprint": "f0a834d3cb13112a21bc81194fc34c17974417dd980b1f9b2a3e5523c1e3b2e0",
+    "fingerprint": "588095cca16aef50282573564b4a4e60156d80a4a5a66bffccf0bddd66e4503c",
     "id": "spatial-ui-layout/1",
     "language_profile": "classes-source/1",
     "modules": [
@@ -488,14 +540,14 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/types.py",
-          "sha256": "064ed39a4f5ce44b6caffe39a67921a57d14c2040aca8c06ee0c4a632da37383",
-          "size_bytes": 108
+          "sha256": "a10dca5e5f97feb6a00edd3f29ad9c1dc78b720efbfd7d53e477306e14f00374",
+          "size_bytes": 295
         }
       }
     ]
   },
   "spatial-ui-live/1": {
-    "fingerprint": "0f03c7b61a6ebf1b712e499939ed0a6f23bc07bcf149de42e6026674abe96156",
+    "fingerprint": "dc74e31b847023a216f68cebfbb4fd8767c16db0836f99a58cc7993f909e45a3",
     "id": "spatial-ui-live/1",
     "language_profile": "classes-source/1",
     "modules": [
@@ -555,8 +607,8 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/types.py",
-          "sha256": "064ed39a4f5ce44b6caffe39a67921a57d14c2040aca8c06ee0c4a632da37383",
-          "size_bytes": 108
+          "sha256": "a10dca5e5f97feb6a00edd3f29ad9c1dc78b720efbfd7d53e477306e14f00374",
+          "size_bytes": 295
         }
       },
       {
@@ -743,7 +795,7 @@ export const LIBRARY_CATALOG = {
     ]
   },
   "spatial-ui-renderer/1": {
-    "fingerprint": "bcc8126dab48bee2ad46f17cac0b54272cdcd04569bf1496d223dcc0084a7437",
+    "fingerprint": "10c4ec5afa86374aa62e8a759d77f923d90a4a24bc98b4187feda021aaf12d86",
     "id": "spatial-ui-renderer/1",
     "language_profile": "classes-source/1",
     "modules": [
@@ -912,8 +964,8 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/types.py",
-          "sha256": "064ed39a4f5ce44b6caffe39a67921a57d14c2040aca8c06ee0c4a632da37383",
-          "size_bytes": 108
+          "sha256": "a10dca5e5f97feb6a00edd3f29ad9c1dc78b720efbfd7d53e477306e14f00374",
+          "size_bytes": 295
         }
       },
       {
@@ -1002,8 +1054,8 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/typing.py",
-          "sha256": "f90951d7e19f66f66b74fa8eca0ec3284af364d06b935611cb35a7d5a1984a70",
-          "size_bytes": 974
+          "sha256": "54fdc70cd4bfb1012dfd9ee336ceb8fd5964dcf58935817929ce318e002b6041",
+          "size_bytes": 2600
         }
       }
     ]

@@ -70,6 +70,11 @@ def catalog():
             {'name': 'dataclasses', 'package': False, 'imports': [],
              'source': descriptor('library/dataclasses.py'), 'notice': notice},
         ]},
+        {'id': 'record-reflection/1', 'language_profile': 'classes-source/1', 'modules': [
+            {'name': name, 'package': False, 'imports': [],
+             'source': descriptor(f'library/{name}.py'), 'notice': notice}
+            for name in ('inspect', 'types', 'typing')
+        ]},
         {'id': 'renderer-text/1', 'language_profile': 'classes-source/1', 'modules': [
             {'name': 're', 'package': False, 'imports': [],
              'source': descriptor('library/re.py'), 'notice': notice},

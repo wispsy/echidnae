@@ -1,0 +1,26 @@
+{
+  "suite": "record-reflection/1",
+  "reference_version": "3.14.7",
+  "cases": [
+    {
+      "id": "members",
+      "source": "from inspect import getmembers, isclass\nclass Record:\n    key = 2\n    def method(self):\n        pass\nprint(isclass(Record), isclass(Record()))\nprint([(key, value) for key, value in getmembers(Record) if key == 'key'])\nprint([name for name, value in getmembers(Record, callable) if name == 'method'])\n",
+      "stdout": "True False\n[('key', 2)]\n['method']\n"
+    },
+    {
+      "id": "function-signature",
+      "source": "from inspect import signature\nclass Record:\n    def method(self, value: int, /, text='a', *items, count: int=2, **opts) -> str:\n        pass\nprint(signature(Record.method))\nprint(signature(Record().method))\ndef keyword_only(*, result=None):\n    pass\nprint(signature(keyword_only))\n",
+      "stdout": "(self, value: int, /, text='a', *items, count: int = 2, **opts) -> str\n(value: int, /, text='a', *items, count: int = 2, **opts) -> str\n(*, result=None)\n"
+    },
+    {
+      "id": "type-expressions",
+      "source": "from typing import get_origin, get_args, TextIO, Literal, Union\nfrom types import MemberDescriptorType, NoneType, UnionType\nclass Record:\n    __slots__ = ('value',)\nprint(get_origin(list[int]) is list, get_args(dict[str, int]) == (str, int))\nprint(get_origin(str | None) is Union is UnionType, get_args(str | None) == (str, NoneType))\nprint(get_origin(Literal['left']) is Literal, get_args(Literal['left']))\nprint(get_origin(int), get_args(int), TextIO.__module__, TextIO.__name__)\nprint(isinstance(Record.value, MemberDescriptorType), NoneType is type(None))\n",
+      "stdout": "True True\nTrue True\nTrue ('left',)\nNone () typing TextIO\nTrue True\n"
+    },
+    {
+      "id": "resolved-type-hints",
+      "source": "from typing import get_type_hints\nclass Parent:\n    original: list[int]\nclass Derived(Parent):\n    new: None\ndef f(arg: str | None) -> int:\n    return 0\nprint(get_type_hints(Derived) == {'original': list[int], 'new': type(None)})\nprint(get_type_hints(f) == {'arg': str | None, 'return': int})\n",
+      "stdout": "True\nTrue\n"
+    }
+  ]
+}

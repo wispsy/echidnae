@@ -41,6 +41,10 @@ def check_inspection_library(target, channel, name):
             ('functools', False, 'library/functools-records.py', 'licenses/POCKET-PYTHON.txt'),
             ('operator', False, 'library/operator-records.py', 'licenses/POCKET-PYTHON.txt'),
         ), 'from functools import partial'),
+        'record-reflection': (tuple(
+            (module, False, f'library/{module}.py', 'licenses/POCKET-PYTHON.txt')
+            for module in ('inspect', 'types', 'typing')
+        ), 'import inspect'),
         'dataclass-records': ((
             ('dataclasses', False, 'library/dataclasses.py', 'licenses/POCKET-PYTHON.txt'),
         ), 'from dataclasses import dataclass'),
@@ -273,6 +277,7 @@ if __name__ == '__main__':
     selection.add_argument('--annotationlib', action='store_const', dest='inspection', const='annotationlib')
     selection.add_argument('--operator-practical', action='store_const', dest='inspection', const='operator-practical')
     selection.add_argument('--record-tools', action='store_const', dest='inspection', const='record-tools')
+    selection.add_argument('--record-reflection', action='store_const', dest='inspection', const='record-reflection')
     selection.add_argument('--dataclass-records', action='store_const', dest='inspection', const='dataclass-records')
     selection.add_argument('--bisect-search', action='store_const', dest='inspection', const='bisect-search')
     selection.add_argument('--itertools-recipes', action='store_const', dest='inspection', const='itertools-recipes')
