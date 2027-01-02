@@ -29,6 +29,7 @@ const BINARY_CASE_MAPPERS = Object.freeze({
   swapcase: byte => asciiUpper(byte) ? lowerByte(byte) : upperByte(byte),
 });
 const BINARY_CASE_CHECKS = new Set(["islower", "isupper", "istitle"]);
+export const BINARY_SEARCH_METHODS = new Set(["find", "rfind", "index", "rindex", "count"]);
 export const BINARY_PADDING_METHODS = new Set(["center", "ljust", "rjust", "zfill"]);
 export const BINARY_ASCII_METHODS = new Set([
   ...Object.keys(BINARY_ASCII_PREDICATES), ...Object.keys(BINARY_CASE_MAPPERS), ...BINARY_CASE_CHECKS,
@@ -1026,10 +1027,8 @@ export class ValueRuntime {
     return null;
   }
   binaryMethod(value, name) {
-    if (BINARY_ASCII_METHODS.has(name) || BINARY_PADDING_METHODS.has(name)) return;
-    if (["decode", "hex", "fromhex", "expandtabs", "splitlines", "maketrans", "translate", "join", "startswith", "endswith", "removeprefix", "removesuffix", "strip", "lstrip", "rstrip", "partition", "rpartition", "split", "rsplit"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
-    if (["replace", "find", "count", "index"].includes(name))
-      this.fail("UnsupportedOperationError", "This binary method requires a later value stage.", "UNSUPPORTED");
+    if (BINARY_ASCII_METHODS.has(name) || BINARY_PADDING_METHODS.has(name) || BINARY_SEARCH_METHODS.has(name)) return;
+    if (["decode", "hex", "fromhex", "expandtabs", "splitlines", "maketrans", "translate", "join", "startswith", "endswith", "removeprefix", "removesuffix", "strip", "lstrip", "rstrip", "partition", "rpartition", "split", "rsplit", "replace"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
     this.fail("AttributeError", "Binary value has no attribute '" + name + "'");
   }
   binaryHex(value, separator, group) {
@@ -1137,6 +1136,47 @@ export class ValueRuntime {
     if (name !== "rstrip") while (start < stop && trimmable(value.items[start])) start++;
     if (name !== "lstrip") while (stop > start && trimmable(value.items[stop - 1])) stop--;
     return this.binarySliceResult(value, start, stop, preserveIdentity);
+  }
+  binarySearch(items, needle, lower, upper, name) {
+    const length = BigInt(items.length);
+    const relative = index => index < -length ? 0n : index < 0n ? index + length : index;
+    const start = relative(lower), stop = relative(upper ?? length);
+    const end = stop > length ? length : stop;
+    const reverse = name === "rfind" || name === "rindex";
+    if (name === "count" && needle.length === 0 && start <= end) return this.int(end - start + 1n);
+    const matches = this.sequenceMatches(items, needle, Number(start > length ? length + 1n : start), Number(end), reverse);
+    if (name === "count") {
+      let count = 0n;
+      for (const match of matches) count++;
+      return this.int(count);
+    }
+    const match = matches.next().value;
+    if (match === undefined && (name === "index" || name === "rindex"))
+      this.fail("ValueError", "subsection not found");
+    return this.int(BigInt(match ?? -1));
+  }
+  binaryReplace(value, oldBytes, newBytes, count, preserveIdentity) {
+    const items = value.items;
+    const unchanged = () => this.binarySliceResult(value, 0, items.length, preserveIdentity);
+    if (count === 0n || (!oldBytes.length && !newBytes.length)) return unchanged();
+    const result = [];
+    const append = (source, start, stop) => {
+      const length = stop - start;
+      this.limit(result.length + length <= VALUE_LIMITS.text, "Binary length budget exceeded.");
+      this.charge(length);
+      for (let index = start; index < stop; index++) result.push(source[index]);
+    };
+    let offset = 0, changed = false;
+    for (const match of this.sequenceMatches(items, oldBytes, 0, items.length)) {
+      append(items, offset, match);
+      append(newBytes, 0, newBytes.length);
+      offset = match + oldBytes.length;
+      changed = true;
+      if (count > 0n && --count === 0n) break;
+    }
+    if (!changed) return unchanged();
+    append(items, offset, items.length);
+    return this.binaryValue(result, value.mutable);
   }
   binaryExpandTabs(value, tabsize, exactBytes) {
     if (exactBytes && value.items.length === 0) return value;
@@ -1271,12 +1311,14 @@ export class ValueRuntime {
     }
     return this.binaryValue(result, mutable);
   }
-  codecName(encoding, errors) {
-    if (errors !== undefined) {
-      const policy = this.text(errors);
-      if (policy === null) this.fail("TypeError", "errors must be a string");
-      if (policy !== "strict") this.fail("UnsupportedOperationError", "This codec error policy requires a later value stage.", "UNSUPPORTED");
-    }
+  codecErrorPolicy(errors) {
+    const policy = errors === undefined ? "strict" : this.text(errors);
+    if (policy === null) this.fail("TypeError", "errors must be a string");
+    if (!["strict", "ignore", "replace"].includes(policy))
+      this.fail("UnsupportedOperationError", "This codec error policy requires a later value stage.", "UNSUPPORTED");
+    return policy;
+  }
+  codecName(encoding) {
     const name = encoding === undefined ? "utf8" : this.text(encoding);
     if (name === null) this.fail("TypeError", "encoding must be a string");
     this.charge(name.length + 1);
@@ -1289,30 +1331,32 @@ export class ValueRuntime {
     this.fail("LookupError", "unknown encoding: " + name);
   }
   encodeText(value, encoding, errors, mutable = false, original = value, countOnly = false) {
-    const codec = this.codecName(encoding, errors), result = [];
+    const policy = this.codecErrorPolicy(errors);
+    const codec = this.codecName(encoding), result = [];
     let size = 0;
     if (!(value instanceof StringValue)) this.fail("TypeError", "Encoding requires a string");
+    const utf8 = codec === "utf8", limit = codec === "ascii" ? 128 : 256;
+    const rejected = utf8 ? point => point >= 0xd800 && point <= 0xdfff : point => point >= limit;
     for (let index = 0; index < value.points.length; index++) {
-      const point = value.points[index];
+      let point = value.points[index];
       this.charge(1);
-      if (codec !== "utf8" && point >= (codec === "ascii" ? 128 : 256)) {
-        let end = index + 1;
-        while (end < value.points.length && value.points[end] >= (codec === "ascii" ? 128 : 256)) { this.charge(1); end++; }
-        this.fail("UnicodeEncodeError", "Character cannot be encoded by the selected strict codec", "PYTHON", null,
-          {encoding: codec === "ascii" ? "ascii" : "latin-1", object: original, start: index, end,
-            reason: "ordinal not in range(" + (codec === "ascii" ? 128 : 256) + ")"});
-      }
-      if (point >= 0xd800 && point <= 0xdfff) {
-        let end = index + 1;
-        while (end < value.points.length && value.points[end] >= 0xd800 && value.points[end] <= 0xdfff) { this.charge(1); end++; }
-        this.fail("UnicodeEncodeError", "Character cannot be encoded by the selected strict codec", "PYTHON", null,
-          {encoding: "utf-8", object: original, start: index, end, reason: "surrogates not allowed"});
+      if (rejected(point)) {
+        if (policy === "ignore") continue;
+        if (policy === "strict") {
+          let end = index + 1;
+          while (end < value.points.length && rejected(value.points[end])) { this.charge(1); end++; }
+          const encoding = utf8 ? "utf-8" : codec === "ascii" ? "ascii" : "latin-1";
+          const reason = utf8 ? "surrogates not allowed" : "ordinal not in range(" + limit + ")";
+          this.fail("UnicodeEncodeError", "Character cannot be encoded by the selected strict codec", "PYTHON", null,
+            {encoding, object: original, start: index, end, reason});
+        }
+        point = 63;
       }
       if (countOnly) {
-        size += codec !== "utf8" || point < 128 ? 1 : point < 2048 ? 2 : point < 65536 ? 3 : 4;
+        size += !utf8 || point < 128 ? 1 : point < 2048 ? 2 : point < 65536 ? 3 : 4;
         continue;
       }
-      const bytes = codec !== "utf8" || point < 128 ? [point] : point < 2048 ? [192 | point >> 6, 128 | point & 63] :
+      const bytes = !utf8 || point < 128 ? [point] : point < 2048 ? [192 | point >> 6, 128 | point & 63] :
         point < 65536 ? [224 | point >> 12, 128 | point >> 6 & 63, 128 | point & 63] :
         [240 | point >> 18, 128 | point >> 12 & 63, 128 | point >> 6 & 63, 128 | point & 63];
       this.limit(result.length + bytes.length <= VALUE_LIMITS.text, "Binary length budget exceeded."); result.push(...bytes);
@@ -1320,22 +1364,39 @@ export class ValueRuntime {
     return countOnly ? this.int(BigInt(size)) : this.binaryValue(result, mutable);
   }
   decodeBinary(value, encoding, errors) {
-    const codec = this.codecName(encoding, errors), points = [], bytes = value.items;
-    const invalid = (start, end, reason) => this.fail("UnicodeDecodeError", "Invalid input for the selected strict codec", "PYTHON", null,
-      {encoding: codec === "ascii" ? "ascii" : "utf-8", object: this.binaryValue(bytes), start, end, reason});
-    for (let index = 0; index < bytes.length;) {
+    const policy = this.codecErrorPolicy(errors);
+    const codec = this.codecName(encoding), points = [], bytes = value.items;
+    const invalid = (start, end, reason) => {
+      if (policy === "strict")
+        this.fail("UnicodeDecodeError", "Invalid input for the selected strict codec", "PYTHON", null,
+          {encoding: codec === "ascii" ? "ascii" : "utf-8", object: this.binaryValue(bytes), start, end, reason});
+      if (policy === "replace") points.push(0xfffd);
+    };
+    sequence: for (let index = 0; index < bytes.length;) {
       this.charge(1); const start = index, byte = bytes[index++];
       if (codec === "latin1" || byte < 128) { points.push(byte); continue; }
-      if (codec === "ascii") invalid(start, index, "ordinal not in range(128)");
+      if (codec === "ascii") {
+        invalid(start, index, "ordinal not in range(128)");
+        continue;
+      }
       const count = byte >= 194 && byte <= 223 ? 1 : byte >= 224 && byte <= 239 ? 2 : byte >= 240 && byte <= 244 ? 3 : 0;
-      if (!count) invalid(start, index, "invalid start byte");
+      if (!count) {
+        invalid(start, index, "invalid start byte");
+        continue;
+      }
       let point = byte & (count === 1 ? 31 : count === 2 ? 15 : 7);
       for (let offset = 0; offset < count; offset++) {
-        if (index === bytes.length) invalid(start, index, "unexpected end of data");
+        if (index === bytes.length) {
+          invalid(start, index, "unexpected end of data");
+          break sequence;
+        }
         this.charge(1); const next = bytes[index];
         const minimum = offset === 0 && (byte === 224 || byte === 240) ? byte === 224 ? 160 : 144 : 128;
         const maximum = offset === 0 && (byte === 237 || byte === 244) ? byte === 237 ? 159 : 143 : 191;
-        if (next < minimum || next > maximum) invalid(start, index, "invalid continuation byte");
+        if (next < minimum || next > maximum) {
+          invalid(start, index, "invalid continuation byte");
+          continue sequence;
+        }
         index++; point = point * 64 + (next & 63);
       }
       points.push(point);

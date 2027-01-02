@@ -10,7 +10,7 @@ import {dynamicCompiler} from "./dynamic-source.mjs";
 import {isPythonIdentifier} from "./source-identifiers.mjs";
 import {NATIVE_SUBCLASS_BASES, CONTAINER_METHODS, CONTAINER_METHOD_NAMES, BYTEARRAY_LOOKUP_METHODS, ASYNC_FUNCTION_METHODS} from "./class-values.mjs";
 import {ARITHMETIC_SLOTS, ORDERING_SLOTS, CLASS_PROTOCOL_NAMES, NATIVE_PROTOCOL_KEYS, allowsClassSpecial} from "./class-policy.mjs";
-import {VALUE_LIMITS, BINARY_ASCII_METHODS, BINARY_PADDING_METHODS, REAL_FORMAT_PRESENTATIONS, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES, syntaxLocationSuffix} from "./values.mjs";
+import {VALUE_LIMITS, BINARY_ASCII_METHODS, BINARY_PADDING_METHODS, BINARY_SEARCH_METHODS, REAL_FORMAT_PRESENTATIONS, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES, syntaxLocationSuffix} from "./values.mjs";
 import {RegistryError} from "./module-registry.mjs";
 import {ModuleValue, FrameValue, FrameLocalsValue, Environment, SOURCE_BUILTINS, environmentCell, GeneratorValue, CoroutineValue, CoroutineIteratorValue, AnextAwaitableValue, AsyncGeneratorValue, AsyncGeneratorAwaitableValue, exhaustAsyncGeneratorStep, SuspendedFunctionValue, inlineComprehension, FunctionValue, CallArguments, Cell, CodeValue, SuperValue, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_GROUP_TYPES, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, NamespaceLookupRequest, InstanceValue, BoundMethodValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
 import {completion as continuation, completionRoots, callTask, constructTask, unaryTask, valueTask, itemTask, attributeTask, instanceTask, subclassTask, sliceTask, containsTask, compareTask, dictionaryTask, dictionaryBuildTask, namespaceCreateTask, hierarchyTask, arithmeticTask, numericTask, consumeTask, operationRoots} from "./operations.mjs";
@@ -21,9 +21,9 @@ const NATIVE_COMPARISONS = Object.freeze({__eq__: "equal", __ne__: "not-equal",
   ...Object.fromEntries(Object.entries(ORDERING_SLOTS).map(([op, slots]) => [slots[0], op]))});
 const MATCH_SELF_TYPES = new Set(["bool", "bytearray", "bytes", "dict", "float", "frozenset", "int", "list", "set", "str", "tuple"]);
 const EXACT_INDEX_COMPLETIONS = new Set(["coroutine-origin-depth", "traceback-constructor", "random-index", "bytearray-index", "bytearray-insert-index", "bytearray-delete-index", "bytearray-repeat-count", "binary-hex-group",
-  "binary-split-count", "binary-expand-tabs", "binary-padding-width"]);
+  "binary-split-count", "binary-expand-tabs", "binary-padding-width", "binary-search-byte", "binary-replace-count"]);
 const SLICE_INDEX_ERROR = "slice indices must be integers or None or have an __index__ method";
-const exactIndexError = completion => completion?.kind === "affix-bound" ||
+const exactIndexError = completion => completion?.kind === "slice-method-bound" ||
   EXACT_INDEX_COMPLETIONS.has(completion?.kind) || completion?.kind === "consume-byte" &&
   ["bytearray-extend", "bytearray-slice-source"].includes(completion.after?.kind);
 const NATIVE_ARITIES = Object.freeze({
@@ -412,14 +412,62 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       python("TypeError", name + " first arg must be bytes or a tuple of bytes, not " + classes.typeOf(key).name);
     return valueTask(values.hasAffix(source.items, binaryBufferOperand(key), start, stop, suffix), site, after);
   };
-  const binaryAffixTask = (name, receiver, args, keywords, site, after, depth) => {
+  const binarySequence = operand => {
+    const {items, start, length} = binaryBufferOperand(operand);
+    if (start === 0 && length === items.length) return items;
+    charge(length);
+    return items.slice(start, start + length);
+  };
+  const finishBinaryReplace = (receiver, sources, count, site, after) => {
+    const limit = textCount(count);
+    const [oldBytes, newBytes] = sources.map(binarySequence);
+    const exactBytes = classes.typeOf(receiver) === classes.builtin("bytes");
+    return valueTask(values.binaryReplace(classes.payload(receiver), oldBytes, newBytes, limit, exactBytes), site, after);
+  };
+  const binaryReplaceTask = (owner, receiver, args, keywords, site, after, depth) => {
+    if (keywords.length) python("TypeError", owner + ".replace() takes no keyword arguments");
+    if (args.length < 2) python("TypeError", "replace expected at least 2 arguments, got " + args.length);
+    if (args.length > 3) python("TypeError", "replace expected at most 3 arguments, got " + args.length);
+    const [oldBytes, newBytes, count] = args, sources = [oldBytes, newBytes];
+    // Validate both buffer arguments before invoking the count's index slot.
+    for (const operand of sources) binaryBufferOperand(operand);
+    if (count === undefined) return finishBinaryReplace(receiver, sources, -1n, site, after);
+    const borrows = [];
+    try {
+      for (let index = 0; index < sources.length; index++) {
+        const source = classes.payload(sources[index]);
+        if (!values.isView(source) && !source.mutable) continue;
+        const borrow = values.borrowView(source);
+        state.temporaries.push(borrow);
+        borrows.push(borrow);
+        sources[index] = borrow;
+      }
+      return cIndexTask(count, site, continuation("binary-replace-count", {receiver, sources, borrows, after}), depth);
+    } catch (error) {
+      for (const borrow of borrows) values.releaseView(borrow);
+      throw error;
+    }
+  };
+  const binarySearch = (receiver, key, start, stop, name, site, after, depth) => {
+    const original = classes.payload(receiver), needle = classes.payload(key);
+    if (values.isBinary(needle) || values.isView(needle))
+      return valueTask(values.binarySearch(original.items, binarySequence(key), start, stop, name), site, after);
+    const direct = typeof needle === "bigint" || typeof needle === "boolean";
+    if (!direct && !(userProtocol(key) && classes.hasSlot(classes.checkingType(key), "__index__")))
+      python("TypeError", "argument should be integer or bytes-like object, not '" + classes.typeOf(key).name + "'");
+    return cIndexTask(key, site, continuation("binary-search-byte", {receiver, name, start, stop, after}), depth);
+  };
+  const binarySliceMethodTask = (name, receiver, args, keywords, site, after, depth) => {
     if (keywords.length) python("TypeError", values.typeName(classes.payload(receiver)) + "." + name + "() takes no keyword arguments");
     if (!args.length) python("TypeError", name + " expected at least 1 argument, got 0");
     if (args.length > 3) python("TypeError", name + " expected at most 3 arguments, got " + args.length);
     const [key, start, stop = null] = args;
-    if (start == null && stop === null) return binaryAffix(receiver, key, 0n, null, name, site, after);
+    if (start == null && stop === null) {
+      const method = BINARY_SEARCH_METHODS.has(name) ? binarySearch : binaryAffix;
+      return method(receiver, key, 0n, null, name, site, after, depth);
+    }
     return cIndexTask(start ?? 0n, site,
-      continuation("affix-bound", {receiver, key, stop, start: null, name, depth, after}), depth);
+      continuation("slice-method-bound", {receiver, key, stop, start: null, name, depth, after}), depth);
   };
   const binaryMakeTranslation = (owner, args, keywords, site, after) => {
     if (keywords.length) python("TypeError", owner + ".maketrans() takes no keyword arguments");
@@ -2103,6 +2151,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const binding = bindingRecovery(value, completion, site);
     if (binding) return binding;
     for (let current = completion; current; current = current.after) {
+      if (current.kind === "binary-replace-count") {
+        for (const borrow of current.borrows) values.releaseView(borrow);
+      }
       if (current.kind === "binary-hex-separator") {
         if (current.borrow) values.releaseView(current.borrow);
         if (isException(value, "TypeError") && ["Instance has no length type slot", "Value has no len() in this stage."].includes(value.message))
@@ -2885,12 +2936,14 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       const index = values.findText(classes.payload(receiver), key, start ?? value, start === null ? null : value);
       return valueTask(index, site, after);
     }
-    if (completion?.kind === "affix-bound") {
+    if (completion?.kind === "slice-method-bound") {
       const {receiver, key, start, stop, name, depth, after} = completion;
       if (start === null && stop !== null)
-        return textIndex(stop, site, continuation("affix-bound", {...completion, start: value}), depth);
-      const matchAffix = values.isBinary(classes.payload(receiver)) ? binaryAffix : textAffix;
-      return matchAffix(receiver, key, start ?? value, start === null ? null : value, name, site, after);
+        return textIndex(stop, site, continuation("slice-method-bound", {...completion, start: value}), depth);
+      const lower = start ?? value, upper = start === null ? null : value;
+      if (BINARY_SEARCH_METHODS.has(name)) return binarySearch(receiver, key, lower, upper, name, site, after, depth);
+      const affix = values.isBinary(classes.payload(receiver)) ? binaryAffix : textAffix;
+      return affix(receiver, key, lower, upper, name, site, after);
     }
     if (completion?.kind === "text-replace-count") {
       const {receiver, oldText, newText, after} = completion, text = classes.payload(receiver);
@@ -3319,6 +3372,16 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (completion?.kind === "consume-byte") {
       values.appendByte(completion.result, value);
       return consumeNext(completion.name, completion.receiver, completion.result, site, completion.after, completion.depth);
+    }
+    if (completion?.kind === "binary-replace-count") {
+      const {receiver, sources, borrows, after} = completion;
+      try { return finishBinaryReplace(receiver, sources, value, site, after); }
+      finally { for (const borrow of borrows) values.releaseView(borrow); }
+    }
+    if (completion?.kind === "binary-search-byte") {
+      if (value < 0n || value > 255n) python("ValueError", "byte must be in range(0, 256)");
+      const {receiver, name, start, stop, after} = completion;
+      return valueTask(values.binarySearch(classes.payload(receiver).items, [Number(value)], start, stop, name), site, after);
     }
     if (completion?.kind === "binary-expand-tabs" || completion?.kind === "binary-split-lines") {
       const {receiver, kind, after} = completion;
@@ -5146,7 +5209,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             continue;
           }
           if (operation === "index") {
-            const indexError = completion?.kind === "affix-bound" || viewSliceBound(completion) ? SLICE_INDEX_ERROR :
+            const indexError = completion?.kind === "slice-method-bound" || viewSliceBound(completion) ? SLICE_INDEX_ERROR :
               exactIndexError(completion) ?
                 "'" + classes.typeOf(value).name + "' object cannot be interpreted as an integer" : null;
             if (!userProtocol(value)) {
@@ -5605,11 +5668,20 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             const result = values.binaryRemoveAffix(receiver, affix, nativeName === "removesuffix", preserveIdentity);
             task = valueTask(result, site, completion); continue;
           }
-          if (["startswith", "endswith"].includes(nativeName) && (["bytes", "bytearray"].includes(nativeOwner) ||
+          if (nativeName === "replace" && (["bytes", "bytearray"].includes(nativeOwner) ||
+              callable instanceof ValueMethod && values.isBinary(callable.receiver))) {
+            const bound = callable instanceof ValueMethod;
+            const original = bound ? callable.receiver : args[0];
+            const owner = bound ? values.typeName(original) : nativeOwner;
+            task = binaryReplaceTask(owner, original, bound ? args : args.slice(1), keywords, site, completion, depth);
+            continue;
+          }
+          if ((BINARY_SEARCH_METHODS.has(nativeName) || ["startswith", "endswith"].includes(nativeName)) &&
+              (["bytes", "bytearray"].includes(nativeOwner) ||
               callable instanceof ValueMethod && values.isBinary(callable.receiver))) {
             const original = callable instanceof ValueMethod ? callable.receiver : args[0];
             const operands = callable instanceof ValueMethod ? args : args.slice(1);
-            task = binaryAffixTask(nativeName, original, operands, keywords, site, completion, depth); continue;
+            task = binarySliceMethodTask(nativeName, original, operands, keywords, site, completion, depth); continue;
           }
           if (nativeName === "join" && (["bytes", "bytearray"].includes(nativeOwner) ||
               callable instanceof ValueMethod && values.isBinary(callable.receiver))) {
@@ -5814,7 +5886,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
                 if (rest.length > 3) python("TypeError", nativeName + " expected at most 3 arguments, got " + rest.length);
                 const [key, start, stop = null] = rest;
                 task = start == null && stop === null ? textAffix(original, key, 0n, null, nativeName, site, completion) :
-                  textIndex(start ?? 0n, site, continuation("affix-bound", {receiver: original, key, stop,
+                  textIndex(start ?? 0n, site, continuation("slice-method-bound", {receiver: original, key, stop,
                     start: null, name: nativeName, depth, after: completion}), depth);
                 continue;
               }
