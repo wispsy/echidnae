@@ -475,3 +475,53 @@ test('binary affix tests observe converted bounds and short-circuit candidate tu
   assert.equal(result.stdout, "start\nstop\nTrue\nTrue False\na bytes-like object is required, not 'NoneType'\n");
   closed(result);
 });
+
+test('binary affix removal consumes whole matches and preserves no-op bytes identity', async () => {
+  const source = 'data=bytearray(b"abcabc"); view=memoryview(data)\n' +
+    'prefix=memoryview(b"!ab?")[1:-1]\n' +
+    'first=bytearray.removeprefix(data,prefix); second=data.removesuffix(view[-3:])\n' +
+    'fixed=b"abc"; print(first,second,fixed.removesuffix(b"x") is fixed,fixed.removeprefix(b"") is fixed)\n' +
+    'view.release(); data.clear(); print(first,second,len(data))\n';
+  const result = await run(source);
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, "bytearray(b'cabc') bytearray(b'abc') True True\nbytearray(b'cabc') bytearray(b'abc') 0\n");
+  closed(result);
+});
+
+test('binary trimming uses ASCII whitespace or the selected bytes and copies mutable results', async () => {
+  const source = 'data=bytearray(b"xxabcxy"); buffer=memoryview(data)\n' +
+    'chars=memoryview(b"!xy?")[1:-1]; print(data.strip(chars),data.lstrip(chars),data.rstrip(chars))\n' +
+    'copy=data.strip(b""); buffer.release(); data.clear(); print(copy,len(data))\n' +
+    'original=b"abc"; print(original.strip() is original,b"\\x1c abc ".strip().hex(),b"\\t abc \\r".strip())\n';
+  const result = await run(source);
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, "bytearray(b'abc') bytearray(b'abcxy') bytearray(b'xxabc')\n" +
+    "bytearray(b'xxabcxy') 0\nTrue 1c20616263 b'abc'\n");
+  closed(result);
+});
+
+test('binary partition selects directional overlaps and preserves the proper separator identity', async () => {
+  const source = 'fixed=b"aaaaa"; delim=memoryview(b"!aa?")[1:3]\n' +
+    'left,sep,right=fixed.partition(delim); print(left,sep is delim,right)\n' +
+    'left,sep,right=fixed.rpartition(delim); print(left,sep is delim,right)\n' +
+    'value=bytearray(fixed); strided=memoryview(b"a?a?")[::2]\n' +
+    'left,sep,right=value.rpartition(strided); print(left,sep,right)\n' +
+    'value.clear(); print(left,sep,right)\n';
+  const result = await run(source);
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, "b'' True b'aaa'\nb'aaa' True b''\n" +
+    "bytearray(b'aaa') bytearray(b'aa') bytearray(b'')\nbytearray(b'aaa') bytearray(b'aa') bytearray(b'')\n");
+  closed(result);
+});
+
+test('binary split consumes directional non-overlapping separators and preserves the unsplit side', async () => {
+  const result = await run('print(b"aaaaa".split(b"aa"),b"aaaaa".rsplit(b"aa"))\n' +
+    'data=bytearray(b"  a b  "); v=memoryview(data)\n' +
+    'class Limit:\n def __index__(self): data[2]=88; return 1\n' +
+    'print(data.rsplit(maxsplit=Limit()),bytes(v)); v.release()\n' +
+    'fixed=b"abc"; print(fixed.split(b"x")[0] is fixed, fixed.rsplit(None,0)[0] is fixed)\n');
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, "[b'', b'', b'a'] [b'a', b'', b'']\n" +
+    "[bytearray(b'  X'), bytearray(b'b')] b'  X b  '\nTrue False\n");
+  closed(result);
+});
