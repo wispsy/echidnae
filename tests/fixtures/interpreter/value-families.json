@@ -2050,6 +2050,28 @@
       "stage": "V2",
       "source": "owner = bytearray(b'!abc?')\nclass Start:\n    def __index__(self):\n        owner[1] = 88\n        return 1\nview = memoryview(b'!Xb?')[1:3]\nprint(owner.startswith((view, None), Start(), -1), owner.endswith(b'c', 1, -1))\ncropped = owner.removeprefix(b'!').removesuffix(b'?')\nprint(cropped.hex(), bytes(owner))\nprint(bytes.fromhex(cropped.hex()).endswith(b'bc'))\n",
       "stdout": "True True\n586263 b'!Xbc?'\nTrue\n"
+    },
+    {
+      "id": "binary-trim-whitespace-and-selected-bytes",
+      "stage": "V2",
+      "source": "trim = memoryview(b'!x\\xff?')[1:-1]\nfor data in (b'\\t\\v\\n\\r\\f abc \\r', bytearray(b'\\t\\v\\n\\r\\f abc \\r'), b'', bytearray()):\n    print(data.strip().hex(), data.lstrip().hex(), data.rstrip().hex(), data.strip(None).hex())\n    print(data.strip(b'') is data, data.strip(b'z') is data)\nfor data in (b'xx\\xffabxyx',bytearray(b'xx\\xffabxyx')):\n    for strip in (data.strip, data.lstrip, data.rstrip):\n        print(strip(trim), strip(bytearray(b'xy\\xff')))\n        for args in ((None,None), (3,), (memoryview(b'xyz')[::2],)):\n            try:\n                strip(*args)\n            except (TypeError, BufferError) as error:\n                print(str(error))\n        try:\n            strip(chars=b'x')\n        except TypeError as error:\n            print(str(error))\nprint(b'\\x1c\\xa0 abc \\x1f'.strip().hex())\n",
+      "stdout": "616263 616263200d 090b0a0d0c20616263 616263\nTrue True\n616263 616263200d 090b0a0d0c20616263 616263\nFalse False\n   \nTrue True\n   \nFalse False\nb'abxy' b'ab'\nstrip expected at most 1 argument, got 2\na bytes-like object is required, not 'int'\nmemoryview: underlying buffer is not C-contiguous\nbytes.strip() takes no keyword arguments\nb'abxyx' b'abxyx'\nlstrip expected at most 1 argument, got 2\na bytes-like object is required, not 'int'\nmemoryview: underlying buffer is not C-contiguous\nbytes.lstrip() takes no keyword arguments\nb'xx\\xffabxy' b'xx\\xffab'\nrstrip expected at most 1 argument, got 2\na bytes-like object is required, not 'int'\nmemoryview: underlying buffer is not C-contiguous\nbytes.rstrip() takes no keyword arguments\nbytearray(b'abxy') bytearray(b'ab')\nstrip expected at most 1 argument, got 2\na bytes-like object is required, not 'int'\nmemoryview: underlying buffer is not C-contiguous\nbytearray.strip() takes no keyword arguments\nbytearray(b'abxyx') bytearray(b'abxyx')\nlstrip expected at most 1 argument, got 2\na bytes-like object is required, not 'int'\nmemoryview: underlying buffer is not C-contiguous\nbytearray.lstrip() takes no keyword arguments\nbytearray(b'xx\\xffabxy') bytearray(b'xx\\xffab')\nrstrip expected at most 1 argument, got 2\na bytes-like object is required, not 'int'\nmemoryview: underlying buffer is not C-contiguous\nbytearray.rstrip() takes no keyword arguments\n1ca020616263201f\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-trim-derived-results-and-exports",
+      "stage": "V2",
+      "source": "class Fixed(bytes):\n    pass\nclass Mutable(bytearray):\n    pass\nderived = Fixed(b'abc')\nprint(type(derived.strip()).__name__, derived.strip() is derived)\nraw = Mutable(b'..abc..')\nview = memoryview(raw)\nresult = bytearray.strip(raw, view[:2])\nprint(type(result).__name__, result, bytes(view))\nview.release()\ntry:\n    raw.strip(view)\nexcept ValueError as error:\n    print(str(error))\nraw.clear()\nprint(result, len(raw))\n",
+      "stdout": "bytes False\nbytearray bytearray(b'abc') b'..abc..'\noperation forbidden on released memoryview object\nbytearray(b'abc') 0\n"
+    },
+    {
+      "id": "binary-trim-installed-report",
+      "stage": "V2",
+      "source": "raw = bytearray(b'\\r\\t --hello-- \\n')\nview = memoryview(raw)\nclean = raw.strip().strip(b'-')\nprint(clean, bytes(view))\nleft = raw.lstrip()\nright = raw.rstrip()\nprint(left.hex(), right.hex())\nview.release()\nraw.clear()\nprint(clean == b'hello', len(raw))\n",
+      "stdout": "bytearray(b'hello') b'\\r\\t --hello-- \\n'\n2d2d68656c6c6f2d2d200a 0d09202d2d68656c6c6f2d2d\nTrue 0\n"
     }
   ]
 }
