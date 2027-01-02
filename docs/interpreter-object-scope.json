@@ -81,12 +81,6 @@
   "boundary_cases": [
     {
       "corpus": "tests/fixtures/interpreter/buffer-directories.json",
-      "case": "unread-bytes-hex",
-      "owner": "#117",
-      "boundary": "Unadopted binary/buffer library APIs."
-    },
-    {
-      "corpus": "tests/fixtures/interpreter/buffer-directories.json",
       "case": "unread-view-cast",
       "owner": "#117",
       "boundary": "Unadopted binary/buffer library APIs."
