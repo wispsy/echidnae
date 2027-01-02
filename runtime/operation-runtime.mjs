@@ -10,7 +10,7 @@ import {dynamicCompiler} from "./dynamic-source.mjs";
 import {isPythonIdentifier} from "./source-identifiers.mjs";
 import {NATIVE_SUBCLASS_BASES, CONTAINER_METHODS, CONTAINER_METHOD_NAMES, BYTEARRAY_LOOKUP_METHODS, ASYNC_FUNCTION_METHODS} from "./class-values.mjs";
 import {ARITHMETIC_SLOTS, ORDERING_SLOTS, CLASS_PROTOCOL_NAMES, NATIVE_PROTOCOL_KEYS, allowsClassSpecial} from "./class-policy.mjs";
-import {VALUE_LIMITS, BINARY_ASCII_METHODS, BINARY_PADDING_METHODS, SEQUENCE_SEARCH_METHODS, REAL_FORMAT_PRESENTATIONS, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES, syntaxLocationSuffix} from "./values.mjs";
+import {VALUE_LIMITS, BINARY_ASCII_METHODS, SEQUENCE_PADDING_METHODS, SEQUENCE_SEARCH_METHODS, REAL_FORMAT_PRESENTATIONS, StringValue, GenericAliasValue, UnionValue, TypeAliasValue, TypeVarValue, ParamSpecPartValue, NoDefaultValue, TYPE_EXPRESSION_MODULES, TEMPLATE_TYPE_NAMES, syntaxLocationSuffix} from "./values.mjs";
 import {RegistryError} from "./module-registry.mjs";
 import {ModuleValue, FrameValue, FrameLocalsValue, Environment, SOURCE_BUILTINS, environmentCell, GeneratorValue, CoroutineValue, CoroutineIteratorValue, AnextAwaitableValue, AsyncGeneratorValue, AsyncGeneratorAwaitableValue, exhaustAsyncGeneratorStep, SuspendedFunctionValue, inlineComprehension, FunctionValue, CallArguments, Cell, CodeValue, SuperValue, BuiltinValue, AppendValue, ValueMethod, ExceptionValue, EXCEPTIONS, EXCEPTION_GROUP_TYPES, EXCEPTION_BASES, EXCEPTION_LAYOUTS, matchesException, isException, ClassValue, ClassNamespaceValue, DictionaryViewValue, NamespaceLookupCache, NamespaceLookupRequest, InstanceValue, BoundMethodValue, PropertyValue, MethodWrapperValue, PropertyAccessorValue, ProtocolIteratorValue, LazyIteratorValue, NotImplementedValue, EllipsisValue, TracebackValue} from "./function-objects.mjs";
 import {completion as continuation, completionRoots, callTask, constructTask, unaryTask, valueTask, itemTask, attributeTask, instanceTask, subclassTask, sliceTask, containsTask, compareTask, dictionaryTask, dictionaryBuildTask, namespaceCreateTask, hierarchyTask, arithmeticTask, numericTask, consumeTask, operationRoots} from "./operations.mjs";
@@ -21,7 +21,7 @@ const NATIVE_COMPARISONS = Object.freeze({__eq__: "equal", __ne__: "not-equal",
   ...Object.fromEntries(Object.entries(ORDERING_SLOTS).map(([op, slots]) => [slots[0], op]))});
 const MATCH_SELF_TYPES = new Set(["bool", "bytearray", "bytes", "dict", "float", "frozenset", "int", "list", "set", "str", "tuple"]);
 const EXACT_INDEX_COMPLETIONS = new Set(["coroutine-origin-depth", "traceback-constructor", "random-index", "bytearray-index", "bytearray-insert-index", "bytearray-delete-index", "bytearray-repeat-count", "binary-hex-group",
-  "binary-split-count", "text-split-count", "expand-tabs", "binary-padding-width", "binary-search-byte", "binary-replace-count"]);
+  "binary-split-count", "text-split-count", "expand-tabs", "padding-width", "binary-search-byte", "binary-replace-count"]);
 const SLICE_INDEX_ERROR = "slice indices must be integers or None or have an __index__ method";
 const exactIndexError = completion => completion?.kind === "slice-method-bound" ||
   EXACT_INDEX_COMPLETIONS.has(completion?.kind) || completion?.kind === "consume-byte" &&
@@ -362,7 +362,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     const exactBytes = classes.typeOf(original) === classes.builtin("bytes");
     return valueTask(values.binaryAsciiMethod(classes.payload(original), name, exactBytes), site, after);
   };
-  const binaryPaddingTask = (owner, name, receiver, args, keywords, site, after, depth) => {
+  const paddingTask = (owner, name, receiver, args, keywords, site, after, depth) => {
     const label = owner + "." + name + "() ";
     if (keywords.length) python("TypeError", label + "takes no keyword arguments");
     if (name === "zfill") {
@@ -371,7 +371,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (!args.length) python("TypeError", name + " expected at least 1 argument, got 0");
       if (args.length > 2) python("TypeError", name + " expected at most 2 arguments, got " + args.length);
     }
-    return cIndexTask(args[0], site, continuation("binary-padding-width", {receiver, name, fill: args[1], after}), depth);
+    return cIndexTask(args[0], site, continuation("padding-width", {receiver, name, fill: args[1], after}), depth);
   };
   const binaryPartition = (name, original, args, keywords, site, after) => {
     const receiver = classes.payload(original), label = values.typeName(receiver) + "." + name + "() ";
@@ -3429,21 +3429,31 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       const ranges = values.binaryLineRanges(payload.items, value);
       return valueTask(binaryParts(payload, ranges, exactBytes), site, after);
     }
-    if (completion?.kind === "binary-padding-width") {
+    if (completion?.kind === "padding-width") {
       const {receiver, name, fill, after} = completion;
       const width = textCount(value), payload = classes.payload(receiver);
-      let byte = name === "zfill" ? 48 : 32;
+      const text = values.isString(payload);
+      let point = name === "zfill" ? 48 : 32;
       if (fill !== undefined) {
-        const item = classes.payload(fill), expected = name + "() argument 2 must be a byte string of length 1";
-        if (!values.isBinary(item))
-          python("TypeError", expected + ", not " + (fill === null ? "None" : classes.typeOf(fill).name));
-        if (item.items.length !== 1)
-          python("TypeError", name + "(): argument 2 must be a byte string of length 1, not a " +
-            values.typeName(item) + " object of length " + item.items.length);
-        byte = item.items[0];
+        const item = classes.payload(fill);
+        if (text) {
+          if (!values.isString(item))
+            python("TypeError", "The fill character must be a unicode character, not " + classes.typeOf(fill).name);
+          if (item.points.length !== 1) python("TypeError", "The fill character must be exactly one character long");
+          point = item.points[0];
+        } else {
+          const expected = name + "() argument 2 must be a byte string of length 1";
+          if (!values.isBinary(item))
+            python("TypeError", expected + ", not " + (fill === null ? "None" : classes.typeOf(fill).name));
+          if (item.items.length !== 1)
+            python("TypeError", name + "(): argument 2 must be a byte string of length 1, not a " +
+              values.typeName(item) + " object of length " + item.items.length);
+          point = item.items[0];
+        }
       }
-      const exactBytes = classes.typeOf(receiver) === classes.builtin("bytes");
-      return valueTask(values.binaryPad(payload, name, width, byte, exactBytes), site, after);
+      const exact = payload === receiver && (text || !payload.mutable);
+      const result = text ? values.textPad(payload, name, width, point, exact) : values.binaryPad(payload, name, width, point, exact);
+      return valueTask(result, site, after);
     }
     if (completion?.kind === "binary-split-count")
       return binarySplit(completion.receiver, completion.separator, value, completion.reverse, site, completion.after);
@@ -5661,12 +5671,12 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               unaryTask("truth", option, site, continuation("binary-split-lines", {receiver, after: completion}), depth);
             continue;
           }
-          if (BINARY_PADDING_METHODS.has(nativeName) && (["bytes", "bytearray"].includes(nativeOwner) ||
+          if (SEQUENCE_PADDING_METHODS.has(nativeName) && (["bytes", "bytearray"].includes(nativeOwner) ||
               callable instanceof ValueMethod && values.isBinary(callable.receiver))) {
             const bound = callable instanceof ValueMethod;
             const original = bound ? callable.receiver : args[0];
             const owner = bound ? values.typeName(original) : nativeOwner;
-            task = binaryPaddingTask(owner, nativeName, original, bound ? args : args.slice(1), keywords, site, completion, depth);
+            task = paddingTask(owner, nativeName, original, bound ? args : args.slice(1), keywords, site, completion, depth);
             continue;
           }
           if (["split", "rsplit"].includes(nativeName) && (["bytes", "bytearray"].includes(nativeOwner) ||
@@ -5948,6 +5958,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               }
               if (nativeName === "partition" || nativeName === "rpartition") {
                 task = textPartition(nativeName, original, rest, keywords, site, completion); continue;
+              }
+              if (SEQUENCE_PADDING_METHODS.has(nativeName)) {
+                task = paddingTask("str", nativeName, original, rest, keywords, site, completion, depth);
+                continue;
               }
               if (nativeName === "expandtabs") {
                 const [tabsize = 8n] = bindClinicOptions(nativeName, ["tabsize"], rest, keywords, keywordValues);

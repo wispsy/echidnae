@@ -33,7 +33,7 @@ const BINARY_CASE_MAPPERS = Object.freeze({
 });
 const BINARY_CASE_CHECKS = new Set(["islower", "isupper", "istitle"]);
 export const SEQUENCE_SEARCH_METHODS = new Set(["find", "rfind", "index", "rindex", "count"]);
-export const BINARY_PADDING_METHODS = new Set(["center", "ljust", "rjust", "zfill"]);
+export const SEQUENCE_PADDING_METHODS = new Set(["center", "ljust", "rjust", "zfill"]);
 export const BINARY_ASCII_METHODS = new Set([
   ...Object.keys(BINARY_ASCII_PREDICATES), ...Object.keys(BINARY_CASE_MAPPERS), ...BINARY_CASE_CHECKS,
 ]);
@@ -1009,7 +1009,7 @@ export class ValueRuntime {
     return null;
   }
   binaryMethod(value, name) {
-    if (BINARY_ASCII_METHODS.has(name) || BINARY_PADDING_METHODS.has(name) || SEQUENCE_SEARCH_METHODS.has(name)) return;
+    if (BINARY_ASCII_METHODS.has(name) || SEQUENCE_PADDING_METHODS.has(name) || SEQUENCE_SEARCH_METHODS.has(name)) return;
     if (["decode", "hex", "fromhex", "expandtabs", "splitlines", "maketrans", "translate", "join", "startswith", "endswith", "removeprefix", "removesuffix", "strip", "lstrip", "rstrip", "partition", "rpartition", "split", "rsplit", "replace"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
     this.fail("AttributeError", "Binary value has no attribute '" + name + "'");
   }
@@ -1082,9 +1082,17 @@ export class ValueRuntime {
     return this.binaryValue(value.items.slice(start, stop), value.mutable);
   }
   binaryPad(value, name, width, fill, preserveIdentity) {
-    const items = value.items, length = items.length;
-    if (width <= BigInt(length)) return this.binarySliceResult(value, 0, length, preserveIdentity);
-    this.limit(width <= BigInt(VALUE_LIMITS.text), "Binary length budget exceeded.");
+    const result = this.padSequence(value.items, name, width, fill, "Binary length budget exceeded.");
+    return preserveIdentity && result === value.items ? value : this.binaryValue(result, value.mutable);
+  }
+  textPad(value, name, width, fill, exact) {
+    const result = this.padSequence(value.points, name, width, fill, "String length budget exceeded.");
+    return exact && result === value.points ? value : this.string(result);
+  }
+  padSequence(items, name, width, fill, limitMessage) {
+    const length = items.length;
+    if (width <= BigInt(length)) return items;
+    this.limit(width <= BigInt(VALUE_LIMITS.text), limitMessage);
     const size = Number(width), padding = size - length;
     this.charge(size);
     const result = new Array(size).fill(fill);
@@ -1095,7 +1103,7 @@ export class ValueRuntime {
       result[0] = items[0];
       result[offset] = fill;
     }
-    return this.binaryValue(result, value.mutable);
+    return result;
   }
   binaryRemoveAffix(value, affix, suffix, preserveIdentity) {
     const length = value.items.length;

@@ -560,3 +560,12 @@ test('binary encoding error policies preserve the UTF-8 output limit', async () 
   assert.equal(result.error.message, 'Binary length budget exceeded.');
   closed(result);
 });
+
+test('text padding and tab expansion enforce the shared string length limit', async () => {
+  for (const source of ['"x".center(1000000000)\n', '"\\t".expandtabs(2147483647)\n']) {
+    const result = await run(source);
+    assert.equal(result.ok, false);
+    assert.equal(result.error.message, 'String length budget exceeded.');
+    closed(result);
+  }
+});

@@ -57,7 +57,8 @@
     "LA-760",
     "LA-761",
     "LA-762",
-    "LA-763"
+    "LA-763",
+    "LA-764"
   ],
   "cases": [
     {
@@ -3215,6 +3216,22 @@
       "stage": "LA-763",
       "source": "class Text(str):\n    pass\nclass Tabsize:\n    def __index__(self):\n        print('tabsize')\n        return 4\nvalue = Text('\\U0001f600\\tX\\r\\tY')\nprint(str.expandtabs(value,tabsize=Tabsize()).encode().hex())\ncopy = Text('abc')\nprint(type(copy.expandtabs()).__name__, copy.expandtabs() is copy)\n",
       "stdout": "tabsize\nf09f9880202020580d2020202059\nstr False\n"
+    },
+    {
+      "id": "text-padding-code-points-and-signs",
+      "stage": "LA-764",
+      "source": "for raw in ('', 'a', '\\U0001f600x', '-2', '+', '+-2'):\n    print(repr(raw.center(5,'\\u2603')), repr(raw.center(6)),\n          repr(raw.ljust(4,'\\U0001f600')), repr(raw.rjust(4,'\\U0001f600')), repr(raw.zfill(5)))\nvalue = 'abc'\nprint(value.ljust(-3) is value, value.zfill(3) is value)\nfor fill in ('', 'ab', None, b'.'):\n    try:\n        value.rjust(1,fill)\n    except TypeError as error:\n        print(str(error))\ntry:\n    value.zfill(2**63)\nexcept OverflowError as error:\n    print(str(error))\n",
+      "stdout": "'\u2603\u2603\u2603\u2603\u2603' '      ' '\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00' '\ud83d\ude00\ud83d\ude00\ud83d\ude00\ud83d\ude00' '00000'\n'\u2603\u2603a\u2603\u2603' '  a   ' 'a\ud83d\ude00\ud83d\ude00\ud83d\ude00' '\ud83d\ude00\ud83d\ude00\ud83d\ude00a' '0000a'\n'\u2603\u2603\ud83d\ude00x\u2603' '  \ud83d\ude00x  ' '\ud83d\ude00x\ud83d\ude00\ud83d\ude00' '\ud83d\ude00\ud83d\ude00\ud83d\ude00x' '000\ud83d\ude00x'\n'\u2603\u2603-2\u2603' '  -2  ' '-2\ud83d\ude00\ud83d\ude00' '\ud83d\ude00\ud83d\ude00-2' '-0002'\n'\u2603\u2603+\u2603\u2603' '  +   ' '+\ud83d\ude00\ud83d\ude00\ud83d\ude00' '\ud83d\ude00\ud83d\ude00\ud83d\ude00+' '+0000'\n'\u2603+-2\u2603' ' +-2  ' '+-2\ud83d\ude00' '\ud83d\ude00+-2' '+00-2'\nTrue True\nThe fill character must be exactly one character long\nThe fill character must be exactly one character long\nThe fill character must be a unicode character, not NoneType\nThe fill character must be a unicode character, not bytes\nPython int too large to convert to C ssize_t\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-padding-installed-report",
+      "stage": "LA-764",
+      "source": "class Text(str):\n    pass\nclass Width:\n    def __index__(self):\n        print('width')\n        return 5\nvalue = Text('-\\U0001f600')\nprint(str.center(value, Width(), Text('\\u2603')), value.zfill(4))\nshort = value.rjust(0)\nprint(type(short).__name__, short is value)\ntry:\n    value.ljust(Width(), Text('xy'))\nexcept TypeError as error:\n    print(str(error))\n",
+      "stdout": "width\n\u2603\u2603-\ud83d\ude00\u2603 -00\ud83d\ude00\nstr False\nwidth\nThe fill character must be exactly one character long\n"
     }
   ]
 }
