@@ -1266,6 +1266,75 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (reverse) parts.reverse();
     return values.list(parts);
   };
+  const textTranslate = (original, args, keywords, site, after) => {
+    if (keywords.length) python("TypeError", "str.translate() takes no keyword arguments");
+    if (args.length !== 1) python("TypeError", "str.translate() takes exactly one argument (" + args.length + " given)");
+    const text = classes.payload(original), points = text.points, table = args[0];
+    if (!points.length) return valueTask(original === text ? text : values.string([]), site, after);
+    if (table === null) python("TypeError", "'NoneType' object is not subscriptable");
+    const dictionary = values.isDict(table);
+    const callbackKey = dictionary && table.entries.some(entry => {
+      charge(1);
+      return values.needsOwnedHash(entry.key);
+    });
+    if (callbackKey || !dictionary && !values.isList(table) && !values.isTuple(table))
+      hard("UNSUPPORTED", "UnsupportedOperationError", "str.translate requires an exact dictionary, list or tuple with primitive lookup.");
+    const result = [];
+    for (const point of points) {
+      charge(1);
+      const item = dictionary ? table.entries[values.find(table, BigInt(point))]?.value : table.items[point];
+      if (item === undefined) {
+        values.appendTextRange(result, [point]);
+        continue;
+      }
+      const replacement = classes.payload(item);
+      if (replacement === null) continue;
+      if (values.isString(replacement)) values.appendTextRange(result, replacement.points);
+      else if (typeof replacement === "bigint" || typeof replacement === "boolean") {
+        if (replacement < 0n || replacement > 0x10ffffn)
+          python("ValueError", "character mapping must be in range(0x110000)");
+        values.appendTextRange(result, [Number(replacement)]);
+      } else python("TypeError", "character mapping must return integer, None or str");
+    }
+    return valueTask(values.string(result), site, after);
+  };
+  const textTranslationDictionaryNext = (record, site) => {
+    const {source, result, position, version, depth, after} = record;
+    if (source.version !== version)
+      hard("UNSUPPORTED", "UnsupportedOperationError", "Structural changes during str.maketrans key callbacks are outside the dictionary translation contract.");
+    if (position === source.entries.length) return valueTask(result, site, after);
+    charge(1);
+    const entry = source.entries[position], key = classes.payload(entry.key);
+    let translated = entry.key;
+    if (values.isString(key)) {
+      if (key.points.length !== 1) python("ValueError", "string keys in translatetable must be of length 1");
+      translated = values.int(BigInt(key.points[0]));
+    } else if (typeof key !== "bigint" && typeof key !== "boolean") {
+      python("TypeError", "keys in translate table mustbe strings or integers");
+    }
+    return dictionaryTask(result, translated, site, continuation("text-maketrans-next", {
+      source, result, version, position: position + 1, depth, after,
+    }), depth, "set", entry.value);
+  };
+  const textMakeTranslation = (args, keywords, site, after, depth) => {
+    if (keywords.length) python("TypeError", "str.maketrans() takes no keyword arguments");
+    if (!args.length) python("TypeError", "maketrans expected at least 1 argument, got 0");
+    if (args.length > 3) python("TypeError", "maketrans expected at most 3 arguments, got " + args.length);
+    if (args.length === 1) {
+      const source = args[0];
+      if (!values.isDict(source)) python("TypeError", "if you give only one argument to maketrans it must be a dict");
+      const result = values.dict([]);
+      state.temporaries.push(result);
+      return textTranslationDictionaryNext({source, result, position: 0, version: source.version, after, depth}, site);
+    }
+    const [from, to, deleted] = args.map(arg => classes.payload(arg));
+    if (!values.isString(to))
+      python("TypeError", "maketrans() argument 2 must be str, not " + (args[1] === null ? "None" : classes.typeOf(args[1]).name));
+    if (deleted !== undefined && !values.isString(deleted))
+      python("TypeError", "maketrans() argument 3 must be str, not " + (args[2] === null ? "None" : classes.typeOf(args[2]).name));
+    if (!values.isString(from)) python("TypeError", "first maketrans argument must be a string if there is a second argument");
+    return valueTask(values.textMakeTranslation(from, to, deleted), site, after);
+  };
   const textPartition = (name, original, args, keywords, site, after) => {
     const label = "str." + name + "() ";
     if (keywords.length) python("TypeError", label + "takes no keyword arguments");
@@ -2981,6 +3050,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         return cIndexTask(stop, site, continuation("slice-method-bound", {...completion, start: value}), depth);
       return sliceMethod(receiver, key, start ?? value, start === null ? null : value, name, site, after, depth);
     }
+    if (completion?.kind === "text-maketrans-next") return textTranslationDictionaryNext(completion, site);
     if (completion?.kind === "text-replace-count") {
       const {receiver, oldText, newText, after} = completion, text = classes.payload(receiver);
       const result = values.replaceText(text, classes.payload(oldText), classes.payload(newText),
@@ -5644,6 +5714,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             task = namedSetMerge(nativeName, classes.payload(args[0]), args.slice(1), keywords, site, completion, depth); continue;
           }
           if (nativeName === "maketrans") {
+            if (nativeOwner === "str" || callable instanceof ValueMethod && values.isString(callable.receiver)) {
+              task = textMakeTranslation(args, keywords, site, completion, depth); continue;
+            }
             if (callable instanceof ValueMethod && values.isBinary(callable.receiver)) {
               task = binaryMakeTranslation(values.typeName(callable.receiver), args, keywords, site, completion); continue;
             }
@@ -5855,16 +5928,6 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               task = exceptionRepr(args[0], site, completion, depth, nativeOwner); continue;
             }
           }
-          if (nativeOwner === "str" && nativeName === "lower" &&
-              moduleContext?.libraryProfile === "spatial-ui-renderer/1") {
-            const receiver = classes.payload(args[0]), rest = args.slice(1);
-            if (keywords.length) python("TypeError", "str.lower() takes no keyword arguments");
-            if (rest.length) python("TypeError", "str.lower() takes no arguments (" + rest.length + " given)");
-            charge(receiver.points.length);
-            if (receiver.points.some(point => point > 127)) hard("UNSUPPORTED", "UnsupportedOperationError", "Non-ASCII str.lower requires a separate text stage.");
-            task = valueTask(values.string(receiver.points.map(point => point >= 65 && point <= 90 ? point + 32 : point)), site, completion);
-            continue;
-          }
           const boundContainer = callable instanceof ValueMethod && (BYTEARRAY_LOOKUP_METHODS.has(nativeName) ?
             values.isBinary(callable.receiver) : CONTAINER_METHOD_NAMES.has(nativeName));
           const containerOwner = boundContainer ? values.typeName(classes.payload(callable.receiver)) : nativeOwner;
@@ -5931,6 +5994,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               }
               if (SEQUENCE_SEARCH_METHODS.has(nativeName) || nativeName === "startswith" || nativeName === "endswith") {
                 task = sliceMethodTask(nativeName, original, rest, keywords, site, completion, depth); continue;
+              }
+              if (nativeName === "translate") {
+                task = textTranslate(original, rest, keywords, site, completion); continue;
               }
               if (nativeName === "replace") {
                 if (rest.length < 2) python("TypeError", "replace() takes at least two positional arguments");
