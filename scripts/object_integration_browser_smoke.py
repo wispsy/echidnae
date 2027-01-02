@@ -100,7 +100,9 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                         'bytearray-index-callback-', 'bytearray-composed-installed-',
                                         'bytearray-repr-', 'bytearray-display-', 'bytearray-resize-',
                                         'bytearray-insert-remove-', 'bytearray-copy-', 'bytearray-extend-',
-                                        'bytearray-slice-', 'bytearray-delete-', 'bytearray-inplace-', 'view-slice-write-', 'view-context-')
+                                        'bytearray-slice-', 'bytearray-delete-', 'bytearray-inplace-', 'view-slice-write-',
+                                        'view-context-', 'binary-hex-', 'view-hex-', 'binary-fromhex-', 'binary-translation-', 'binary-join-',
+                                        'binary-affix-', 'binary-trim-', 'binary-partition-', 'binary-split-', 'binary-ascii-')
                         if set_mutations:
                             prefixes = ('set-update-', 'set-union-', 'set-isdisjoint-', 'set-containment-',
                                         'set-intersection-', 'set-difference-', 'set-symmetric-difference-', 'set-pop-')
@@ -298,6 +300,58 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                 f"        print('{marker}')\n        while True: pass\n        return 2",
                             )
                             stop_restart(repeated, busy, marker, '', 'bytearray-inplace-offline-stop-restart')
+                            hex_output = next(case for case in selected_cases if case['id'] == 'binary-hex-installed-report')
+                            marker = 'hex group conversion with live logical view'
+                            busy = hex_output['source'].replace(
+                                '        return -2',
+                                f"        print('{marker}')\n        while True: pass\n        return -2",
+                            )
+                            stop_restart(hex_output, busy, marker, '', 'binary-hex-offline-stop-restart')
+                            fromhex = next(case for case in selected_cases if case['id'] == 'binary-fromhex-installed-report')
+                            marker = 'binary fromhex with a derived constructor active'
+                            busy = fromhex['source'].replace(
+                                '        super().__init__(decoded)',
+                                f"        print('{marker}')\n        while True: pass\n        super().__init__(decoded)",
+                            )
+                            stop_restart(fromhex, busy, marker, '', 'binary-fromhex-offline-stop-restart')
+                            translated = next(case for case in selected_cases if case['id'] == 'binary-translation-installed-report')
+                            marker = 'binary translation with a live input view'
+                            busy = translated['source'].replace(
+                                'second = first.translate',
+                                f"print('{marker}')\nwhile True: pass\nsecond = first.translate",
+                            )
+                            preceding = translated['stdout'].splitlines(keepends=True)[0]
+                            stop_restart(translated, busy, marker, preceding, 'binary-translation-offline-stop-restart')
+                            joined = next(case for case in selected_cases if case['id'] == 'binary-join-installed-report')
+                            marker = 'binary join retaining a mutable separator export'
+                            busy = joined['source'].replace(
+                                "    yield b'd'",
+                                f"    print('{marker}')\n    while True: pass\n    yield b'd'",
+                            )
+                            preceding = joined['stdout'].splitlines(keepends=True)[0]
+                            stop_restart(joined, busy, marker, preceding, 'binary-join-offline-stop-restart')
+                            affix = next(case for case in selected_cases if case['id'] == 'binary-affix-installed-report')
+                            marker = 'binary affix bound conversion with a retained operand'
+                            busy = affix['source'].replace(
+                                '        return 1',
+                                f"        print('{marker}')\n        while True: pass\n        return 1",
+                            )
+                            stop_restart(affix, busy, marker, '', 'binary-affix-offline-stop-restart')
+                            trimmed = next(case for case in selected_cases if case['id'] == 'binary-trim-installed-report')
+                            marker = 'binary trimming retaining a result and input view'
+                            busy = trimmed['source'].replace(
+                                'left = raw.lstrip()',
+                                f"print('{marker}')\nwhile True: pass\nleft = raw.lstrip()",
+                            )
+                            preceding = trimmed['stdout'].splitlines(keepends=True)[0]
+                            stop_restart(trimmed, busy, marker, preceding, 'binary-trim-offline-stop-restart')
+                            split = next(case for case in selected_cases if case['id'] == 'binary-split-installed-report')
+                            marker = 'binary split retaining an owned maxsplit callback'
+                            busy = split['source'].replace(
+                                '        return 1',
+                                f"        print('{marker}')\n        while True: pass\n        return 1",
+                            )
+                            stop_restart(split, busy, marker, '', 'binary-split-offline-stop-restart')
                             view_context = next(case for case in selected_cases if case['id'] == 'view-context-installed-report')
                             marker = 'memoryview context retaining parent and child exports'
                             busy = view_context['source'].replace(
