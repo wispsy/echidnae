@@ -2402,6 +2402,8 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       if (current.kind === "import-next" && isException(value, "StopIteration")) return importer.exhausted(current, site);
       if (current.kind === "import-member" && value.name === "AttributeError") return importer.missing(current, site);
       if (current.kind === "import-all-probe" && value.name === "AttributeError") return importer.next(current, site);
+      if (current.kind === "setup-annotations" && !current.native && value.name === "KeyError")
+        return itemTask(current.receiver, current.key, site, continuation("name-stored"), 0, "set", values.dict([]));
       if (current.kind === "class-mapping-name" && value.name === "KeyError") return valueTask(null, site, continuation("class-mapping-fallback", current));
       if (current.kind === "class-mapping-delete" && value.name === "KeyError") return unaryTask("class-delete-missing", current.receiver, site, current.after);
       if (current.kind === "class-base-lookup" && value.name === "AttributeError")
@@ -2791,6 +2793,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       return valueTask(value.items[1], site, completion.after);
     }
     if (completion?.kind === "name-stored") return null;
+    if (completion?.kind === "setup-annotations") {
+      if (!completion.native || values.comparisonSequence(value)[0]) return null;
+      return dictionaryTask(completion.receiver, completion.key, site, continuation("name-stored"), 0, "set", values.dict([]));
+    }
     if (completion?.kind === "class-module") return prepareClass(completion, value, site);
     if (completion?.kind === "class-qualname") return classQualification();
     if (completion?.kind === "class-firstline") return classFirstline();
@@ -7005,6 +7011,14 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             const item = args.length ? args[0] : keywordValues[0];
             task = cIndexTask(item, site, continuation("coroutine-origin-depth", {after: completion}), depth); continue;
           }
+          if (callable.name === "_typing_globals") {
+            const owner = args[0] instanceof BoundMethodValue ? args[0].callable : args[0];
+            const environment = owner instanceof FunctionValue ? owner.globals :
+              owner instanceof ModuleValue ? owner.environment :
+              owner instanceof ClassValue ? moduleContext.module(owner.module)?.environment : null;
+            task = valueTask(environment ? values.environmentDictionary(environment) : values.dict([]), site, completion);
+            continue;
+          }
           if (callable.name === "_annotationlib_globals") {
             const [argument, owner, moduleName, globals] = args;
             const name = values.text(argument);
@@ -7042,7 +7056,10 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               receiver instanceof ClassValue ? classes.ownNamespaceEntry(receiver, "__annotate_func__").value :
                 environmentCell(receiver.environment, "__annotate__")?.value;
             if (annotator == null) {
-              task = valueTask(values.dict([]), site, completion);
+              const annotations = receiver instanceof FunctionValue ? receiver.annotations :
+                receiver instanceof ClassValue ? classes.ownNamespaceEntry(receiver, "__annotations__").value :
+                  environmentCell(receiver.environment, "__annotations__")?.value;
+              task = valueTask(annotations ?? values.dict([]), site, completion);
               continue;
             }
             const code = annotator instanceof FunctionValue ? annotator.pool.code.functions[annotator.index] : null;

@@ -26,6 +26,11 @@
       "id": "native-type-display",
       "source": "from typing import get_origin\nfrom types import MemberDescriptorType, NoneType, UnionType\nprint(get_origin(list[int]))\nprint(UnionType, NoneType, MemberDescriptorType)\nprint(str(int), repr(dict))\n",
       "stdout": "<class 'list'>\n<class 'typing.Union'> <class 'NoneType'> <class 'member_descriptor'>\n<class 'int'> <class 'dict'>\n"
+    },
+    {
+      "id": "forward-type-hints",
+      "source": "from __future__ import annotations\nfrom typing import get_type_hints\nclass Parent:\n    parent: Later\nclass Child(Parent):\n    link: list['Later']\n    optional: Child | None\n    def method(self, x: 'Later') -> Child:\n        return self\nclass Later:\n    pass\nprint(get_type_hints(Child, globals()) == {'parent': Later, 'link': list[Later], 'optional': Child | None})\nprint(get_type_hints(Child().method) == {'x': Later, 'return': Child})\ndef missing(x: Missing):\n    pass\nprint(get_type_hints(missing, {'Missing': Later}) == {'x': Later})\ntry:\n    get_type_hints(missing)\nexcept NameError as error:\n    print(error)\n",
+      "stdout": "True\nTrue\nTrue\nname 'Missing' is not defined\n"
     }
   ]
 }

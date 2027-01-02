@@ -1993,7 +1993,7 @@ export class ClassRuntime {
     else if (name === "co_varnames") result = strings(locals);
     else if (name === "co_freevars") result = strings(fn.free);
     else if (name === "co_cellvars") result = strings(fn.kind === "class" ? fn.locals.includes("@source:class") ? ["__class__"] : [] : [...parameters.filter(name => captured.has(name)), ...[...captured].filter(name => !parameters.includes(name)).sort()]);
-    else if (name === "co_flags") result = this.values.int(BigInt((fn.kind === "function" ? 3 : 0) | (p.vararg ? 4 : 0) | (p.kwarg ? 8 : 0) | (fn.kind === "function" && fn.qualname.includes("<locals>") ? 16 : 0) | (instructions.some(([op]) => ["yield", "yield-from"].includes(op)) ? 32 : 0) | (fn.asyncGenerator ? 512 : fn.coroutine ? 128 : 0)));
+    else if (name === "co_flags") result = this.values.int(BigInt((code.pool.code.futureAnnotations ? 0x1000000 : 0) | (fn.kind === "function" ? 3 : 0) | (p.vararg ? 4 : 0) | (p.kwarg ? 8 : 0) | (fn.kind === "function" && fn.qualname.includes("<locals>") ? 16 : 0) | (instructions.some(([op]) => ["yield", "yield-from"].includes(op)) ? 32 : 0) | (fn.asyncGenerator ? 512 : fn.coroutine ? 128 : 0)));
     else if (name === "co_names") result = strings([...new Set(instructions.filter(([op,key]) => ["attribute-get", "attribute-set", "attribute-delete"].includes(op) || ["load", "store", "delete"].includes(op) && (fn.kind !== "function" || !fn.locals.includes(key)) && !fn.free.includes(key)).map(([,key]) => key))]);
     else if (name === "co_consts") {
       const items = [fn.doc === undefined ? null : code.pool.code.constants[fn.doc]], roots = [code, ...items], leave = this.memory?.enter(() => roots, {charge: this.charge});

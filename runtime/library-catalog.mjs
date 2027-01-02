@@ -389,7 +389,7 @@ export const LIBRARY_CATALOG = {
     ]
   },
   "record-reflection/1": {
-    "fingerprint": "8522b308d31ac901eef08f13bc0555fe124ffae99c4b59c61b06f7d476b448e7",
+    "fingerprint": "80d984288dd81a63615848c0a47cf61daf98a1285908f95ea17d8ea3b059f1f2",
     "id": "record-reflection/1",
     "language_profile": "classes-source/1",
     "modules": [
@@ -434,8 +434,8 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/typing.py",
-          "sha256": "ff7124fa2aef961e1d5d389692b28fb36e642832d6f7534eb24c4d26beb8f35d",
-          "size_bytes": 2624
+          "sha256": "d841217c6c859eeed2e8d5615ae26feff23f124b9701da6324f8f6fc95cdf233",
+          "size_bytes": 4380
         }
       },
       {
@@ -937,7 +937,7 @@ export const LIBRARY_CATALOG = {
     ]
   },
   "spatial-ui-renderer/1": {
-    "fingerprint": "881a9433bf928c30e8727a46da1ea7c2fff78e1deb37002d02cfe7bdfd3ac7c7",
+    "fingerprint": "6ab723608144c679e3127efa5e35c170a4be08eed09001a9d3095909b2f63acc",
     "id": "spatial-ui-renderer/1",
     "language_profile": "classes-source/1",
     "modules": [
@@ -1196,8 +1196,8 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/typing.py",
-          "sha256": "ff7124fa2aef961e1d5d389692b28fb36e642832d6f7534eb24c4d26beb8f35d",
-          "size_bytes": 2624
+          "sha256": "d841217c6c859eeed2e8d5615ae26feff23f124b9701da6324f8f6fc95cdf233",
+          "size_bytes": 4380
         }
       }
     ]
@@ -1239,7 +1239,7 @@ export const LIBRARY_CATALOG = {
     ]
   },
   "terminal-text/1": {
-    "fingerprint": "6472ae94bef6fc93cfaa8a9dc6afa9219858fd1f81228dcbfda4f181c3689373",
+    "fingerprint": "173fd82a24420f26ea3309dc23b1a037f4d5840b4085e185b32d0d2db848308c",
     "id": "terminal-text/1",
     "language_profile": "classes-source/1",
     "modules": [
@@ -1314,8 +1314,8 @@ export const LIBRARY_CATALOG = {
         "package": false,
         "source": {
           "path": "library/typing.py",
-          "sha256": "ff7124fa2aef961e1d5d389692b28fb36e642832d6f7534eb24c4d26beb8f35d",
-          "size_bytes": 2624
+          "sha256": "d841217c6c859eeed2e8d5615ae26feff23f124b9701da6324f8f6fc95cdf233",
+          "size_bytes": 4380
         }
       }
     ]

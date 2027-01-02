@@ -33,7 +33,7 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
   const verified = verifyFunctions(program), memory = arena || new MemoryArena(memoryLimits);
   if ((moduleContext === null) !== (module === null) ||
       (moduleContext !== null && (!isModuleContext(moduleContext) || moduleContext.memory !== arena || !moduleContext.activeRun ||
-        !(module instanceof ModuleValue) || moduleContext.module(module.name) !== module || moduleContext.registry.program(module.name) !== program)) ||
+        !(module instanceof ModuleValue) || moduleContext.module(module.name) !== module || moduleContext.program(module.name) !== program)) ||
       (verified.code.version >= 4 && moduleContext === null) ||
       (inheritedException !== null && (!(inheritedException instanceof ExceptionValue) || moduleContext === null))) throw new TypeError("Version 4/5 requires a verified module execution context.");
   if (entryCall !== null && (moduleContext === null || !(entryCall.callable instanceof FunctionValue) ||
@@ -320,6 +320,8 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
     if (["_math_sqrt", "_math_isfinite", "_math_isinf", "_math_isnan", "_math_fabs", "_math_floor", "_math_ceil", "_math_trunc"].includes(name) && moduleContext?.libraryProfile === "math-real/1" &&
         frame.pool.module?.name === "math" && frame.pool.module.pool === frame.pool)
       return {value: nativeBuiltin("math." + name.slice("_math_".length))};
+    if (name === "_typing_globals" && ["record-reflection/1", "spatial-ui-renderer/1", "terminal-text/1"].includes(moduleContext?.libraryProfile) &&
+        frame.pool.module?.name === "typing" && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
     if (["_annotationlib_get", "_annotationlib_globals", "_annotationlib_builtin"].includes(name) &&
         ["annotationlib/1", "spatial-ui-renderer/1"].includes(moduleContext?.libraryProfile) &&
         frame.pool.module?.name === "annotationlib" && frame.pool.module.pool === frame.pool) return {value: nativeBuiltin(name)};
@@ -1351,6 +1353,24 @@ function activation(program, {maxSteps = 10_000, maxWork = 1_000_000, maxDepth =
         }
         store(frame, arg, null, false);
       }
+      else if (op === "setup-annotations") {
+        const name = "__annotations__", dictionary = nameDictionary(frame, name);
+        if (dictionary !== null) {
+          const key = values.namespaceName(name); state.temporaries.push(key);
+          const after = continuation("setup-annotations", {receiver: dictionary, key, native: values.isDict(dictionary)});
+          dispatch(after.native ? dictionaryTask(dictionary, key, state.current, after, 0, "probe") :
+            itemTask(dictionary, key, state.current, after));
+        } else if (!targetCell(frame, name)?.bound) {
+          const task = store(frame, name, values.dict([]));
+          if (task) dispatch(task);
+        }
+      }
+      else if (op === "attach-string-annotations") {
+        const annotations = stack.pop(), callable = stack.at(-1);
+        if (!(callable instanceof FunctionValue) || !values.isDict(annotations))
+          hard("BYTECODE", "BytecodeError", "String annotation attachment requires a function and a dictionary.");
+        classes.functionMetadata(callable, "annotations", annotations);
+      }
       else if (op === "attach-annotations") {
         const annotator = stack.pop(), callable = stack.at(-1);
         if (!(annotator instanceof FunctionValue) || !(callable instanceof FunctionValue))
@@ -1974,7 +1994,7 @@ export class Execution {
     if (!isModuleContext(context) || !context.activeRun || !(callable instanceof FunctionValue) ||
         context.module(callable.pool.module?.name) !== callable.pool.module || callable.pool.module.status !== "ready")
       throw new TypeError("A ready owned Python callback and active module context are required.");
-    return new Execution(context.registry.program(callable.pool.module.name), {...context.options, arena: context.memory,
+    return new Execution(context.program(callable.pool.module.name), {...context.options, arena: context.memory,
       moduleContext: context, module: callable.pool.module, retainResult: true, entryCall: {callable, arguments: args}});
   }
   get state() { return this.#state; }

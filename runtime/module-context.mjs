@@ -3,6 +3,25 @@ import {MemoryArena, ResourceError} from "./memory.mjs";
 import {Cell, Environment, ModuleValue, environmentCell} from "./function-objects.mjs";
 import {ValueRuntime, valueLayout} from "./values.mjs";
 import {registryLibraryProfile} from "./source-modules.mjs";
+import {compileSource} from "./source-compiler.mjs";
+
+const futureModuleName = "__future__";
+const futurePath = "sources/__future__.py";
+const futureSource = `class _Feature:
+    def __init__(self, optional, mandatory, flag):
+        self.optional = optional
+        self.mandatory = mandatory
+        self.compiler_flag = flag
+    def getOptionalRelease(self):
+        return self.optional
+    def getMandatoryRelease(self):
+        return self.mandatory
+    def __repr__(self):
+        return "_Feature(" + repr(self.optional) + ", " + repr(self.mandatory) + ", " + repr(self.compiler_flag) + ")"
+
+annotations = _Feature((3, 7, 0, 'beta', 1), None, 16777216)
+`;
+const futureProgram = compileSource(futureSource, {filename: futurePath, languageProfile: "classes-source/1"}).program;
 
 const contexts = new WeakSet();
 const failure = (code, name, message) => { throw new ResourceError(code, name, message); };
@@ -84,6 +103,9 @@ export class ModuleContext {
     }
     return this.defaultBuiltins;
   }
+  program(name) {
+    return name === futureModuleName && !this.registry.names.includes(name) ? futureProgram : this.registry.program(name);
+  }
   module(name) { return this.cache.cells.get(name)?.value || null; }
   builtin(name, create) {
     const cell = this.builtins.cells.get(name);
@@ -99,7 +121,9 @@ export class ModuleContext {
       throw new RegistryError("Cyclic imports are outside module-profile/1: " + [...this.chain, name].join(" -> "), "ImportError", "IMPORT");
     }
     if (this.chain.length >= 16) failure("BUDGET", "ExecutionLimitError", "Module initialization depth exceeds 16.");
-    const record = this.registry.record(name), roots = [];
+    const intrinsic = name === futureModuleName && !this.registry.names.includes(name);
+    const record = intrinsic ? {package: false, source: {path: futurePath}} : this.registry.record(name);
+    const roots = [];
     const leave = this.memory.enter(() => roots, {charge: amount => this.charge(amount)});
     let module = null, closed = false;
     const release = () => {
@@ -131,7 +155,7 @@ export class ModuleContext {
         const path = values.string(Array.from("sources/" + name.replaceAll(".", "/"), char => char.codePointAt(0))); roots.push(path);
         const paths = values.list([path]); roots.push(paths); this.binding(environment, "__path__", paths);
       }
-      return {module, ready: false, program: this.registry.program(name), abort,
+      return {module, ready: false, program: this.program(name), abort,
         complete: () => {
           if (closed) throw new TypeError("Module initialization already settled.");
           try {
@@ -149,6 +173,8 @@ export class ModuleContext {
       Object.freeze({name: target, parent: false})]), result: root ? target.split(".")[0] : target});
   }
   planLoad(importer, specifier, level, root) {
+    if (specifier === futureModuleName && level === 0 && !this.registry.names.includes(specifier))
+      return Object.freeze({names: [Object.freeze({name: specifier, parent: false})], result: specifier});
     return this.initializationPlan(this.registry.resolve(importer, specifier, level), root);
   }
   planAttribute(module, name, fromImport, importer, skipNamespace = false) {

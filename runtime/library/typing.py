@@ -67,23 +67,61 @@ def get_args(annotation):
     return ()
 
 
-def get_type_hints(object):
-    """Return resolved annotations for a class or callable."""
-    result = {}
-    if isinstance(object, type):
-        for base in reversed(object.__mro__):
-            if getattr(base, '__module__', 'builtins') != 'builtins':
-                result.update(base.__annotations__)
-    else:
-        annotations = getattr(object, '__annotations__', None)
-        if annotations is None:
-            if not callable(object):
-                raise TypeError('get_type_hints requires an annotated class or callable')
+def _resolve_hint(annotation, globals, locals, resolving=()):
+    if isinstance(annotation, str):
+        if annotation in resolving:
+            raise NameError('recursive type annotation: ' + annotation)
+        value = eval(annotation, globals, locals)
+        return _resolve_hint(value, globals, locals, resolving + (annotation,))
+    if annotation is None:
+        return type(None)
+    if isinstance(annotation, (_GenericAlias, Union)):
+        args = annotation.__args__
+        resolved = tuple(_resolve_hint(arg, globals, locals, resolving) for arg in args)
+        if all(before is after for before, after in zip(args, resolved)):
+            return annotation
+        if isinstance(annotation, Union):
+            result = resolved[0]
+            for arg in resolved[1:]:
+                result = result | arg
             return result
-        result.update(annotations)
-    for name, annotation in result.items():
-        if isinstance(annotation, str):
-            raise NotImplementedError('string annotation resolution is outside the selected typing profile')
-        if annotation is None:
-            result[name] = type(None)
-    return result
+        return annotation.__origin__[resolved]
+    return annotation
+
+
+def _resolve_hints(owner, annotations, globals, locals):
+    if not annotations:
+        return {}
+    parameters = getattr(owner, '__type_params__', ())
+    if parameters:
+        locals = dict(locals)
+        for parameter in parameters:
+            if parameter.__name__ not in locals and parameter.__name__ not in globals:
+                locals[parameter.__name__] = parameter
+    return {name: _resolve_hint(annotation, globals, locals) for name, annotation in annotations.items()}
+
+
+def get_type_hints(object, globalns=None, localns=None, include_extras=False):
+    """Resolve owned annotations in the namespaces where they were defined."""
+    if isinstance(object, type):
+        result = {}
+        for base in reversed(object.__mro__):
+            if getattr(base, '__module__', 'builtins') == 'builtins':
+                continue
+            annotations = base.__annotations__
+            if not annotations:
+                continue
+            globals = _typing_globals(base) if globalns is None else globalns
+            locals = dict(vars(base)) if localns is None else localns
+            if localns is None and globalns is None:
+                globals, locals = locals, globals
+            result.update(_resolve_hints(base, annotations, globals, locals))
+        return result
+    annotations = getattr(object, '__annotations__', None)
+    if annotations is None:
+        if not callable(object):
+            raise TypeError('get_type_hints requires an annotated class, module or callable')
+        return {}
+    globals = _typing_globals(object) if globalns is None else globalns
+    locals = globals if localns is None else localns
+    return _resolve_hints(object, annotations, globals, locals)

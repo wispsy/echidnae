@@ -148,6 +148,8 @@ export async function verifyRegistry(manifest, suppliedAssets) {
     const checked = verifyFunctions(program).code;
     value.program = freezeJSON({format: checked.format, version: checked.version, constants: program.constants, ...(checked.mode ? {mode: checked.mode} : {}),
       ...(checked.maxInstructions ? {maxInstructions: checked.maxInstructions} : {}),
+      ...(checked.futureAnnotations ? {futureAnnotations: true} : {}),
+
       functions: checked.functions.map(fn => ({name: fn.name, qualname: fn.qualname, params: fn.params,
         locals: fn.locals, free: fn.free, body: fn.body, ...(checked.version === 5 ? {kind: fn.kind} : {}),
         ...(fn.namespace ? {namespace: fn.namespace} : {}),
