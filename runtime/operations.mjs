@@ -147,7 +147,7 @@ export function completion(kind, fields = {}) {
       break;
     case "sequence-bound": record = {kind, receiver: fields.receiver, key: fields.key, bounds: operands(fields.bounds), position: fields.position, depth: fields.depth, after}; depthCheck(record.depth); break;
     case "text-find-bound": record = {kind, receiver: fields.receiver, key: fields.key, stop: fields.stop, start: fields.start ?? null, depth: fields.depth, after}; depthCheck(record.depth); break;
-    case "text-affix-bound": record = {kind, receiver: fields.receiver, key: fields.key, stop: fields.stop, start: fields.start, name: fields.name, depth: fields.depth, after}; depthCheck(record.depth); break;
+    case "affix-bound": record = {kind, receiver: fields.receiver, key: fields.key, stop: fields.stop, start: fields.start, name: fields.name, depth: fields.depth, after}; depthCheck(record.depth); break;
     case "text-replace-count": record = {kind, receiver: fields.receiver, oldText: fields.oldText, newText: fields.newText, after}; break;
     case "text-split-count": record = {kind, receiver: fields.receiver, separator: fields.separator, after}; break;
     case "join-iter": case "join-values":
@@ -310,6 +310,8 @@ export function completion(kind, fields = {}) {
     case "reverse-bound": case "reverse-length": record = {kind, receiver: fields.receiver, depth: fields.depth, after}; break;
     case "reverse-item": case "reverse-hint": record = {kind, receiver: fields.receiver, index: fields.index, after}; break;
     case "next-default": record = {kind, receiver: fields.receiver, default: fields.default, after}; break;
+    case "binary-split-count":
+      record = {kind, receiver: fields.receiver, separator: fields.separator, reverse: fields.reverse === true, after}; break;
     case "binary-hex-group": case "binary-hex-separator":
       record = {kind, receiver: fields.receiver, separator: fields.separator, group: fields.group,
         borrow: fields.borrow ?? null, depth: fields.depth ?? 0, after};
@@ -641,7 +643,7 @@ function visit(record) {
     case "dict-update-pair-stored": case "dict-update-pair-invalid":
       return [record.receiver, record.iterator, ...completionRoots(record.after)];
     case "sequence-bound": return [record.receiver, record.key, ...record.bounds, ...completionRoots(record.after)];
-    case "text-find-bound": case "text-affix-bound": return [record.receiver, record.key, record.stop, record.start, ...completionRoots(record.after)];
+    case "text-find-bound": case "affix-bound": return [record.receiver, record.key, record.stop, record.start, ...completionRoots(record.after)];
     case "text-replace-count": return [record.receiver, record.oldText, record.newText, ...completionRoots(record.after)];
     case "text-split-count": return [record.receiver, record.separator, ...completionRoots(record.after)];
     case "join-iter": case "join-values": return [record.receiver, record.borrow, ...completionRoots(record.after)];
@@ -718,6 +720,7 @@ function visit(record) {
     case "reverse-bound": case "reverse-length": case "iter-result": case "indexed-result": case "callable-result": return [record.receiver, ...completionRoots(record.after)];
     case "reverse-item": case "reverse-hint": return [record.receiver, record.index, ...completionRoots(record.after)];
     case "next-default": return [record.receiver, record.default, ...completionRoots(record.after)];
+    case "binary-split-count": return [record.receiver, record.separator, ...completionRoots(record.after)];
     case "binary-hex-group": case "binary-hex-separator":
       return [record.receiver, record.separator ?? null, record.borrow, ...completionRoots(record.after)];
     case "binary-result": case "binary-count": case "binary-member": return [record.receiver, ...completionRoots(record.after)];
