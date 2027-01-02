@@ -525,3 +525,61 @@ test('binary split consumes directional non-overlapping separators and preserves
     "[bytearray(b'  X'), bytearray(b'b')] b'  X b  '\nTrue False\n");
   closed(result);
 });
+
+test('binary padding rejects oversized output before allocation', async () => {
+  const result = await run('data = bytearray(b"abc"); live = memoryview(data)\n' +
+    'data.center(1000000000)\n');
+  assert.equal(result.ok, false);
+  assert.equal(result.error.message, 'Binary length budget exceeded.');
+  closed(result);
+});
+
+test('binary line methods bound expanded bytes and the number of split lines', async () => {
+  for (const [source, message] of [
+    ['bytearray(b"\\t").expandtabs(2147483647)\n', 'Binary length budget exceeded.'],
+    ['(b"\\n" * 1025).splitlines()\n', 'Container length budget exceeded.'],
+  ]) {
+    const result = await run(source);
+    assert.equal(result.ok, false);
+    assert.equal(result.error.message, message);
+    closed(result);
+  }
+});
+
+test('binary replacement bounds output growth and tears down borrowed operands', async () => {
+  const result = await run('old = bytearray(b"a"); new = memoryview(b"x" * 256)\n' +
+    '(b"a" * 512).replace(old, new, 512)\n');
+  assert.equal(result.ok, false);
+  assert.equal(result.error.message, 'Binary length budget exceeded.');
+  closed(result);
+});
+
+test('binary encoding error policies preserve the UTF-8 output limit', async () => {
+  const result = await run('("\\u2600" * 23000).encode("utf8", errors="replace")\n');
+  assert.equal(result.ok, false);
+  assert.equal(result.error.message, 'Binary length budget exceeded.');
+  closed(result);
+});
+
+test('text padding and tab expansion enforce the shared string length limit', async () => {
+  for (const source of ['"x".center(1000000000)\n', '"\\t".expandtabs(2147483647)\n']) {
+    const result = await run(source);
+    assert.equal(result.ok, false);
+    assert.equal(result.error.message, 'String length budget exceeded.');
+    closed(result);
+  }
+});
+
+test('Unicode case mappings bound multi-code-point expansion', async () => {
+  const result = await run('("\\ufb03" * 23000).casefold()\n');
+  assert.equal(result.ok, false);
+  assert.equal(result.error.message, 'String length budget exceeded.');
+  closed(result);
+});
+
+test('string translation checks expansion before allocating an oversized result', async () => {
+  const result = await run('("a" * 512).translate({97:"b" * 256})\n');
+  assert.equal(result.ok, false);
+  assert.equal(result.error.message, 'String length budget exceeded.');
+  closed(result);
+});
