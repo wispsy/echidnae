@@ -1,6 +1,6 @@
 """Known source-console assets, canonical LF bytes; refresh with scripts/lock_interpreter.py."""
 
-ENGINE_FINGERPRINT = 'ea9e0747875eb84939bb1883c28814fbc378808b5096d70b8035c50aa13b3cfe'
+ENGINE_FINGERPRINT = 'b4eb8c77b72e4267bd11a5c280053a65841ed1c7f7b7a99f8ff05f46bc869e51'
 ENGINE_FILES = (
     ('browser-protocol.mjs', 12885, 'a80e231ccb8b28d55a554eb405a16709ed384300cd01ccf5cbb16249946ca819'),
     ('bytecode.mjs', 6836, 'e76fabeea879bc1da8016283f7e74df5974479666b100199c2d3c31a53b8ecf4'),
@@ -10,7 +10,7 @@ ENGINE_FILES = (
     ('dynamic-imports.mjs', 9307, '9996c3f3f7e82cd440cf16244176d37e9456c8dd9bbac2e5ac675cf22497c951'),
     ('dynamic-source.mjs', 7550, 'aed9367c9b981e547ce78dd461de1cc30ffeb39648eb24f51a5b19ab2a4b457d'),
     ('function-bytecode.mjs', 32865, '56fb5bf4ecdf034ecee58d2bd94331901ab57d10fd9ec514989a725da16b7971'),
-    ('function-objects.mjs', 16497, '5dba331f66e7f5bfd3d19ec0283e513d40fdf827ed5093a5ddacebb5b0a440fb'),
+    ('function-objects.mjs', 16534, '56e08d335d9895138388d9f6fc66df6c1285bfd3601394213429bbb8d3f4667b'),
     ('functions.mjs', 143498, '93734f496928e4d452416be5a843c4b48d3e51ea9b9281614f765a37a6e965eb'),
     ('interpreter-host.mjs', 7318, '4afadfd987000afa6221ee73dcd64e9c00a2d13c4324718248d396302a39296d'),
     ('interpreter-worker.mjs', 9246, 'c3d8f7b923a04f95d486979530413eea9d86c3e7b504bd1e6ec7e1a2249a7b56'),
@@ -24,7 +24,7 @@ ENGINE_FILES = (
     ('module-context.mjs', 9725, 'ff57d2d04035ca1f97c5be8930e3829aa038e39320d90ee1f74158c7ff55b167'),
     ('module-registry.mjs', 10796, '9867db4c6fb6bc4a019b6ddbce64e59fb581a617dcd7b6850118806645ec3fff'),
     ('module-session.mjs', 12883, 'b7b7859d18ecfee53cc79fbb3eb92820eabe0ad67ea97f5d317d5c59bd0619f1'),
-    ('native-namespaces.mjs', 231295, '474f7433e44f53cf85a5bc8d97615e9bb67369342c465a9c2d8404e45e9c756c'),
+    ('native-namespaces.mjs', 231664, '6f4bc6c67683b8e1c2cb64a5494acfa0f520a9fc2044f253e4864db453c45fde'),
     ('numeric.mjs', 20301, '31bd6f8a327fe9fa4140db11902cccecea7845a253573a1f64adbcd916e6d793'),
     ('operation-runtime.mjs', 572246, '32e4fa07506e2dc64b5f96140ae86b377ebed10e5b76d318aff423bc50e155af'),
     ('operations.mjs', 88374, '8ae5f4f4b12a7c6d0d0b4dad87b635cf7990d51232c913212782e9eabd21d9f8'),

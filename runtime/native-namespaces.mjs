@@ -144,6 +144,10 @@ export const NATIVE_NAMESPACES = Object.freeze({
     ["__bool__","wrapper_descriptor"],
     ["__doc__","value",{"type":"text","value":"The type of the None singleton."}],
   ],
+  "NotImplementedError": [
+    ["__new__","builtin_function_or_method"],
+    ["__doc__","value",{"type":"text","value":"Method or function hasn't been implemented yet."}],
+  ],
   "NotImplementedType": [
     ["__new__","builtin_function_or_method"],
     ["__repr__","wrapper_descriptor"],
@@ -1553,7 +1557,7 @@ export const NATIVE_NAMESPACES = Object.freeze({
     ["__doc__","value",{"type":"text","value":"The zip object yields n-length tuples, where n is the number of\niterables passed as positional arguments to zip().  The i-th element\nin every tuple comes from the i-th iterable argument to zip().  This\ncontinues until the shortest argument is exhausted.\n\nIf strict is true and one of the arguments is exhausted before the\nothers, raise a ValueError.\n\n   >>> list(zip('abcdefg', range(3), range(4)))\n   [('a', 0, 0), ('b', 1, 1), ('c', 2, 2)]"}],
   ],
 });
-export const NATIVE_DOC_COPIES = Object.freeze(["ArithmeticError", "AssertionError", "AttributeError", "BaseException", "BaseExceptionGroup", "BufferError", "Exception", "GeneratorExit", "ImportError", "IndentationError", "IndexError", "KeyError", "KeyboardInterrupt", "LookupError", "ModuleNotFoundError", "NameError", "NoneType", "NotImplementedType", "OverflowError", "RecursionError", "RuntimeError", "StopAsyncIteration", "StopIteration", "SyntaxError", "SystemError", "TabError", "TypeError", "UnboundLocalError", "UnicodeDecodeError", "UnicodeEncodeError", "UnicodeError", "UnicodeTranslateError", "ValueError", "ZeroDivisionError", "bool", "bytearray", "bytes", "cell", "classmethod", "code", "complex", "dict", "ellipsis", "enumerate", "filter", "float", "frozenset", "function", "int", "list", "map", "mappingproxy", "memoryview", "method", "module", "object", "property", "range", "reversed", "set", "slice", "staticmethod", "str", "super", "traceback", "tuple", "type", "zip"]);
+export const NATIVE_DOC_COPIES = Object.freeze(["ArithmeticError", "AssertionError", "AttributeError", "BaseException", "BaseExceptionGroup", "BufferError", "Exception", "GeneratorExit", "ImportError", "IndentationError", "IndexError", "KeyError", "KeyboardInterrupt", "LookupError", "ModuleNotFoundError", "NameError", "NoneType", "NotImplementedError", "NotImplementedType", "OverflowError", "RecursionError", "RuntimeError", "StopAsyncIteration", "StopIteration", "SyntaxError", "SystemError", "TabError", "TypeError", "UnboundLocalError", "UnicodeDecodeError", "UnicodeEncodeError", "UnicodeError", "UnicodeTranslateError", "ValueError", "ZeroDivisionError", "bool", "bytearray", "bytes", "cell", "classmethod", "code", "complex", "dict", "ellipsis", "enumerate", "filter", "float", "frozenset", "function", "int", "list", "map", "mappingproxy", "memoryview", "method", "module", "object", "property", "range", "reversed", "set", "slice", "staticmethod", "str", "super", "traceback", "tuple", "type", "zip"]);
 export const NATIVE_CALLABLE_DOCS = Object.freeze({
   "ArithmeticError.__new__": "Create and return a new object.  See help(type) for accurate signature.",
   "AssertionError.__new__": "Create and return a new object.  See help(type) for accurate signature.",
@@ -1645,6 +1649,7 @@ export const NATIVE_CALLABLE_DOCS = Object.freeze({
   "NotImplementedType.__reduce__": null,
   "OverflowError.__new__": "Create and return a new object.  See help(type) for accurate signature.",
   "RecursionError.__new__": "Create and return a new object.  See help(type) for accurate signature.",
+  "NotImplementedError.__new__": "Create and return a new object.  See help(type) for accurate signature.",
   "RuntimeError.__new__": "Create and return a new object.  See help(type) for accurate signature.",
   "StopAsyncIteration.__new__": "Create and return a new object.  See help(type) for accurate signature.",
   "StopIteration.__init__": "Initialize self.  See help(type(self)) for accurate signature.",
@@ -2920,6 +2925,7 @@ export const NATIVE_CALLABLE_SIGNATURES = Object.freeze({
   "NotImplementedType.__reduce__": "($self, /)",
   "OverflowError.__new__": "($type, *args, **kwargs)",
   "RecursionError.__new__": "($type, *args, **kwargs)",
+  "NotImplementedError.__new__": "($type, *args, **kwargs)",
   "RuntimeError.__new__": "($type, *args, **kwargs)",
   "StopAsyncIteration.__new__": "($type, *args, **kwargs)",
   "StopIteration.__init__": "($self, /, *args, **kwargs)",

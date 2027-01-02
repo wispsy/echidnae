@@ -175,7 +175,7 @@ constructor/storage contracts.
 The generic subclass bases are BaseException, GeneratorExit, Exception,
 AssertionError, ArithmeticError, ZeroDivisionError, OverflowError, LookupError,
 IndexError, KeyError, ValueError, BufferError, TypeError, UnicodeError,
-RuntimeError, SystemError and RecursionError. Native fields beyond the adopted
+RuntimeError, SystemError, RecursionError and NotImplementedError (a RuntimeError subclass). Native fields beyond the adopted
 argument/chaining storage and ordinary dictionaries retain their named gates.
 
 Run `examples/interpreter_exceptions.py` unchanged on CPython or in the console.
