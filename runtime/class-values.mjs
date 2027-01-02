@@ -11,7 +11,7 @@ export const CONTAINER_METHODS = Object.freeze({
   bytearray: Object.freeze(["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"]),
   tuple: Object.freeze(["count", "index"]),
   dict: Object.freeze(["get", "setdefault", "pop", "keys", "values", "items", "copy", "clear", "popitem", "update"]),
-  str: Object.freeze(["strip", "lstrip", "rstrip", ...SEQUENCE_SEARCH_METHODS, "replace", "split", "rsplit", "partition", "rpartition", "join", "format", "format_map", "startswith", "endswith"]),
+  str: Object.freeze(["strip", "lstrip", "rstrip", ...SEQUENCE_SEARCH_METHODS, "replace", "split", "rsplit", "partition", "rpartition", "join", "format", "format_map", "startswith", "endswith", "removeprefix", "removesuffix"]),
 });
 export const ASYNC_FUNCTION_METHODS = Object.freeze({
   __proto__: null,

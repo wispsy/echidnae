@@ -5919,6 +5919,20 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
                   continuation("text-replace-count", {receiver: original, oldText, newText, after: completion}), depth);
                 continue;
               }
+              if (nativeName === "removeprefix" || nativeName === "removesuffix") {
+                const label = "str." + nativeName + "() ";
+                if (keywords.length) python("TypeError", label + "takes no keyword arguments");
+                if (rest.length !== 1) python("TypeError", label + "takes exactly one argument (" + rest.length + " given)");
+                const affix = classes.payload(rest[0]);
+                if (!values.isString(affix))
+                  python("TypeError", nativeName + "() argument must be str, not " + (rest[0] === null ? "None" : classes.typeOf(rest[0]).name));
+                const points = receiver.points, suffix = nativeName === "removesuffix";
+                const needle = {items: affix.points, start: 0, length: affix.points.length};
+                const removed = needle.length && values.hasAffix(points, needle, 0n, null, suffix) ? needle.length : 0;
+                const start = suffix ? 0 : removed, stop = suffix ? points.length - removed : points.length;
+                task = valueTask(!removed && receiver === original ? original : values.string(points.slice(start, stop)), site, completion);
+                continue;
+              }
               if (nativeName === "partition" || nativeName === "rpartition") {
                 task = textPartition(nativeName, original, rest, keywords, site, completion); continue;
               }

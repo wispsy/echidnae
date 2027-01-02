@@ -54,7 +54,8 @@
     "LA-494",
     "LA-758",
     "LA-759",
-    "LA-760"
+    "LA-760",
+    "LA-761"
   ],
   "cases": [
     {
@@ -3164,6 +3165,22 @@
       "stage": "LA-760",
       "source": "class Text(str):\n    pass\nvalue = Text('a\\U0001f600\\U0001f600\\U0001f600b')\nseparator = Text('\\U0001f600\\U0001f600')\nleft,middle,right = str.partition(value, separator)\nprint(left,middle,right,type(left).__name__,middle is separator,type(right).__name__)\nleft,middle,right = value.rpartition(separator)\nprint(left,middle,right,middle is separator)\nmissing = value.partition('z')\nreverse_missing = value.rpartition('z')\nprint(missing[0] is value, missing[1] is missing[2], reverse_missing[2] is value)\n",
       "stdout": "a \ud83d\ude00\ud83d\ude00 \ud83d\ude00b str True str\na\ud83d\ude00 \ud83d\ude00\ud83d\ude00 b True\nTrue True True\n"
+    },
+    {
+      "id": "text-affix-removal-unicode-and-noop",
+      "stage": "LA-761",
+      "source": "value = '\\U0001f600\\u00e9\\U0001f600\\u00e9'\nprint(value.removeprefix('\\U0001f600\\u00e9'), value.removesuffix('\\U0001f600\\u00e9'))\nprint(value.removeprefix('') is value, value.removesuffix('x') is value)\nprint(value.removeprefix(value), value.removesuffix(value))\nfor fn in (value.removeprefix,value.removesuffix):\n    for args in ((),(None,),(b'x',)):\n        try:\n            fn(*args)\n        except TypeError as error:\n            print(str(error))\n",
+      "stdout": "\ud83d\ude00\u00e9 \ud83d\ude00\u00e9\nTrue True\n \nstr.removeprefix() takes exactly one argument (0 given)\nremoveprefix() argument must be str, not None\nremoveprefix() argument must be str, not bytes\nstr.removesuffix() takes exactly one argument (0 given)\nremovesuffix() argument must be str, not None\nremovesuffix() argument must be str, not bytes\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-affix-removal-installed-report",
+      "stage": "LA-761",
+      "source": "class Text(str):\n    pass\nvalue = Text('\\U0001f600record\\U0001f600')\nfixed = str.removeprefix(value, Text('\\U0001f600'))\nprint(fixed.removesuffix('\\U0001f600'))\nprint(type(value.removeprefix('wrong')).__name__,type(value.removesuffix('')).__name__)\nprint(str.removesuffix(value, value) == '', value.removeprefix(value) == '')\n",
+      "stdout": "record\nstr str\nTrue True\n"
     }
   ]
 }
