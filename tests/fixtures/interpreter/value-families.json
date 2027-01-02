@@ -2106,10 +2106,20 @@
       "stdout": "[bytearray(b'  X b'), bytearray(b'c')] b'  X b   c  '\n(bytearray(b'a::b'), bytearray(b'::'), bytearray(b'c'))\n2020582062 0\n"
     },
     {
-      "id": "binary-ascii-classification-single-byte-exhaustive",
+      "id": "binary-ascii-classification-single-byte-exhaustive-bytes",
       "stage": "V2",
-      "source": "for constructor in (bytes, bytearray):\n    counts = [0,0,0,0,0]\n    for number in range(256):\n        item = constructor([number])\n        for index, hit in enumerate((item.isascii(), item.isalpha(), item.isalnum(), item.isdigit(), item.isspace())):\n            if hit:\n                counts[index] += 1\n    print(counts)\n    empty = constructor()\n    print(empty.isascii(),empty.isalpha(),empty.isalnum(),empty.isdigit(),empty.isspace())\n",
-      "stdout": "[128, 52, 62, 10, 6]\nTrue False False False False\n[128, 52, 62, 10, 6]\nTrue False False False False\n",
+      "source": "constructor = bytes\ncounts = [0,0,0,0,0]\nfor number in range(256):\n    item = constructor([number])\n    for index, hit in enumerate((item.isascii(), item.isalpha(), item.isalnum(), item.isdigit(), item.isspace())):\n        if hit:\n            counts[index] += 1\nprint(counts)\nempty = constructor()\nprint(empty.isascii(),empty.isalpha(),empty.isalnum(),empty.isdigit(),empty.isspace())\n",
+      "stdout": "[128, 52, 62, 10, 6]\nTrue False False False False\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-ascii-classification-single-byte-exhaustive-bytearray",
+      "stage": "V2",
+      "source": "constructor = bytearray\ncounts = [0,0,0,0,0]\nfor number in range(256):\n    item = constructor([number])\n    for index, hit in enumerate((item.isascii(), item.isalpha(), item.isalnum(), item.isdigit(), item.isspace())):\n        if hit:\n            counts[index] += 1\nprint(counts)\nempty = constructor()\nprint(empty.isascii(),empty.isalpha(),empty.isalnum(),empty.isdigit(),empty.isspace())\n",
+      "stdout": "[128, 52, 62, 10, 6]\nTrue False False False False\n",
       "profiles": [
         "core-source/1",
         "classes-source/1"
