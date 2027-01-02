@@ -289,6 +289,63 @@
       "id": "installed-math-real-report",
       "source": "from math import ceil, floor, isfinite, sqrt\nclass Measurement:\n    def __float__(self):\n        return 6.25\nclass Bounds:\n    def __floor__(self):\n        return -3\n    def __ceil__(self):\n        return 7\nm = Measurement()\nprint(sqrt(m), isfinite(m), floor(m), ceil(m))\nprint(floor(Bounds()), ceil(Bounds()), sqrt(-0.0), isfinite(float('nan')))\n",
       "stdout": "2.5 True 6 7\n-3 7 -0.0 False\n"
+    },
+    {
+      "id": "installed-math-real-screening",
+      "example": "interpreter_real_screening.py",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": "missing\nsaturated\n-2 2.75\n0 0.0\n3 3.75\n"
+    },
+    {
+      "id": "classifications-and-magnitude",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "source": "from math import isfinite, isinf, isnan, fabs, trunc\nfor value in [0, False, 5e-324, float(\"inf\"), float(\"-inf\"), float(\"nan\")]:\n    print(isfinite(value), isinf(value), isnan(value), fabs(value))\nprint(trunc(10**100) == 10**100, trunc(True), trunc(-1.99), trunc(-0.0))\n",
+      "stdout": "True False False 0.0\nTrue False False 0.0\nTrue False False 5e-324\nFalse True False inf\nFalse True False inf\nFalse False True nan\nTrue 1 -1 0\n"
+    },
+    {
+      "id": "trunc-slot-and-subtypes",
+      "source": "from math import trunc\nclass Int(int):\n    pass\nclass Float(float):\n    pass\nclass Custom(float):\n    def __trunc__(self):\n        print(\"trunc\")\n        return \"custom\"\nprint(trunc(Int(9007199254740993)), trunc(Float(-9.9)), trunc(Custom(4.2)))\nprint(int.__trunc__(Int(3)), float.__trunc__(Float(-7.8)), (-3.2).__trunc__())\n",
+      "stdout": "trunc\n9007199254740993 -9 custom\n3 -7 -3\n"
+    },
+    {
+      "id": "classifications-use-owned-real-conversion",
+      "source": "from math import fabs, isinf, isnan\nclass Floatable:\n    def __float__(self):\n        print(\"float\")\n        return float(\"nan\")\nclass Indexable:\n    def __index__(self):\n        print(\"index\")\n        return -4\nprint(isnan(Floatable()), isinf(Indexable()), fabs(Indexable()))\n",
+      "stdout": "float\nindex\nindex\nTrue False 4.0\n"
+    },
+    {
+      "id": "trunc-does-not-use-float-hook",
+      "source": "from math import trunc\nclass Floatable:\n    def __float__(self):\n        print(\"float\")\n        return 1.5\ntrunc(Floatable())\n",
+      "error_type": "TypeError",
+      "error_message": "type Floatable doesn't define __trunc__ method",
+      "stdout": ""
+    },
+    {
+      "id": "trunc-infinity",
+      "source": "from math import trunc\ntrunc(float(\"inf\"))\n",
+      "error_type": "OverflowError",
+      "error_message": "cannot convert float infinity to integer",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": ""
+    },
+    {
+      "id": "trunc-nan",
+      "source": "from math import trunc\ntrunc(float(\"nan\"))\n",
+      "error_type": "ValueError",
+      "error_message": "cannot convert float NaN to integer",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ],
+      "stdout": ""
     }
   ]
 }
