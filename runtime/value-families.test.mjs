@@ -440,3 +440,25 @@ test('binary translation deletes original bytes and preserves exact unchanged im
   assert.equal(result.stdout, "True b'bc'\nbytearray(b'bc') b'abc' False\nbytearray(b'bc')\n");
   closed(result);
 });
+
+test('binary join materializes sources before validation and releases mutable separator exports', async () => {
+  const source = 'sep=bytearray(b".")\n' +
+    'def parts():\n try: sep.append(33)\n except BufferError: print("pinned")\n' +
+    ' sep[0]=45\n yield b"a"\n print("tail"); yield memoryview(b"!b")[1:]\n' +
+    'print(sep.join(parts()),sep)\n' +
+    'def broken():\n yield 2; print("consumed"); yield b"b"\n' +
+    'try: sep.join(broken())\nexcept TypeError as e: print(str(e))\n' +
+    'sep.clear(); print(len(sep))\n';
+  const result = await run(source);
+  assert.equal(result.ok, true, JSON.stringify(result.error));
+  assert.equal(result.stdout, "pinned\ntail\nbytearray(b'a-b') bytearray(b'-')\nconsumed\n" +
+    'sequence item 0: expected a bytes-like object, int found\n0\n');
+  closed(result);
+});
+
+test('binary join enforces the combined length including separators', async () => {
+  const result = await run('sep=bytes(20000); sep.join([bytes(12000)]*3)\n', {maxWork: 20000000});
+  assert.equal(result.error.code, 'BUDGET');
+  assert.equal(result.error.message, 'Binary length budget exceeded.');
+  closed(result);
+});

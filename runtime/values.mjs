@@ -994,8 +994,8 @@ export class ValueRuntime {
     return null;
   }
   binaryMethod(value, name) {
-    if (["decode", "hex", "fromhex", "maketrans", "translate"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
-    if (["join", "split", "replace", "strip", "find", "count", "index", "startswith", "endswith"].includes(name))
+    if (["decode", "hex", "fromhex", "maketrans", "translate", "join"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
+    if (["split", "replace", "strip", "find", "count", "index", "startswith", "endswith"].includes(name))
       this.fail("UnsupportedOperationError", "This binary method requires a later value stage.", "UNSUPPORTED");
     this.fail("AttributeError", "Binary value has no attribute '" + name + "'");
   }
@@ -1030,6 +1030,19 @@ export class ValueRuntime {
     const table = Array.from({length: 256}, (_, index) => index);
     for (let index = 0; index < from.length; index++) table[from.items[from.start + index]] = to.items[to.start + index];
     return this.binaryValue(table);
+  }
+  binaryJoin(separator, parts) {
+    const length = parts.reduce((count, part) => count + part.length, Math.max(0, parts.length - 1) * separator.items.length);
+    this.limit(length <= VALUE_LIMITS.text, "Binary length budget exceeded.");
+    this.charge(parts.length + length);
+    const result = new Array(length);
+    let position = 0;
+    for (let index = 0; index < parts.length; index++) {
+      if (index) for (const byte of separator.items) result[position++] = byte;
+      const {items, start, length: size} = parts[index];
+      for (let offset = 0; offset < size; offset++) result[position++] = items[start + offset];
+    }
+    return this.binaryValue(result, separator.mutable);
   }
   binaryTranslate(value, table, deleted, preserveIdentity) {
     const removed = deleted === null ? null : new Uint8Array(256);

@@ -1176,6 +1176,30 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     }
     return valueTask(values.string(points), site, after);
   };
+  const beginJoin = (receiver, source, site, after, depth) => {
+    if (values.isSequenceType(source, "list") || values.isSequenceType(source, "tuple"))
+      return finishJoin(receiver, source.items, site, after);
+    const separator = classes.payload(receiver);
+    const borrow = values.isBinary(separator) && separator.mutable ? values.borrowView(separator) : null;
+    return unaryTask("iter", source, site, continuation("join-iter", {receiver, borrow, depth, after}), depth);
+  };
+  const finishJoin = (receiver, items, site, after, borrow = null) => {
+    const separator = classes.payload(receiver);
+    if (values.isString(separator)) return joinText(receiver, items, site, after);
+    try {
+      if (!separator.mutable && items.length === 1 && classes.typeOf(items[0]) === classes.builtin("bytes"))
+        return valueTask(items[0], site, after);
+      const parts = items.map((item, index) => {
+        const payload = classes.payload(item);
+        if (!values.isBinary(payload) && !(values.isView(payload) && values.supportsContiguousExport(payload)))
+          python("TypeError", "sequence item " + index + ": expected a bytes-like object, " + classes.typeOf(item).name.slice(0, 80) + " found");
+        return values.contiguousBytes(payload);
+      });
+      const result = values.binaryJoin(separator, parts);
+      state.temporaries.push(result);
+      return valueTask(result, site, after);
+    } finally { if (borrow) values.releaseView(borrow); }
+  };
   const bindNumeric = (name, args, keywords, keywordValues) => {
     if (name === "range") {
       if (args.length < 1 || args.length > 3 || keywords.length) python("TypeError", "range() requires one to three positional arguments");
@@ -2011,8 +2035,11 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
         }
         return valueTask(value, site, continuation("set-invalid-key", {receiver: current.key, after: current.after}));
       }
-      if (current.kind === "text-join-iter" && isException(value, "TypeError"))
-        return valueTask(null, site, continuation("text-join-invalid", {after: current.after}));
+      if (["join-iter", "join-values"].includes(current.kind)) {
+        if (current.borrow) values.releaseView(current.borrow);
+        if (current.kind === "join-iter" && isException(value, "TypeError"))
+          return valueTask(null, site, continuation("join-invalid", {after: current.after}));
+      }
       if (current.kind === "match-class" && isException(value, "AttributeError")) {
         if (current.phase === "positional")
           return valueTask(null, site, continuation("match-class", {...current, phase: "missing-positional"}));
@@ -2785,13 +2812,13 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
       }
       return valueTask(values.list(parts), site, after);
     }
-    if (completion?.kind === "text-join-invalid") python("TypeError", "can only join an iterable");
-    if (completion?.kind === "text-join-iter") {
+    if (completion?.kind === "join-invalid") python("TypeError", "can only join an iterable");
+    if (completion?.kind === "join-iter") {
       // CPython materializes the acquired iterator before checking item types.
-      return consumeTask("list", value, site, continuation("text-join-values", completion), completion.depth);
+      return consumeTask("list", value, site, continuation("join-values", completion), completion.depth);
     }
     if (completion?.kind.startsWith("text-format-")) return textFormat.resume(value, completion, site);
-    if (completion?.kind === "text-join-values") return joinText(completion.receiver, value.items, site, completion.after);
+    if (completion?.kind === "join-values") return finishJoin(completion.receiver, value.items, site, completion.after, completion.borrow);
     if (completion?.kind === "sequence-scan-equal") return unaryTask("truth", value, site, continuation("sequence-scan-truth", completion), completion.depth);
     if (completion?.kind === "sequence-scan-truth") {
       if (value && completion.name !== "count") return sequenceScanMatch(completion, site);
@@ -5386,6 +5413,15 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               task = binaryMakeTranslation(nativeOwner, args, keywords, site, completion); continue;
             }
           }
+          if (nativeName === "join" && (["bytes", "bytearray"].includes(nativeOwner) ||
+              callable instanceof ValueMethod && values.isBinary(callable.receiver))) {
+            const original = callable instanceof ValueMethod ? callable.receiver : args[0];
+            const operands = callable instanceof ValueMethod ? args : args.slice(1);
+            const label = values.typeName(classes.payload(original)) + ".join() ";
+            if (keywords.length) python("TypeError", label + "takes no keyword arguments");
+            if (operands.length !== 1) python("TypeError", label + "takes exactly one argument (" + operands.length + " given)");
+            task = beginJoin(original, operands[0], site, completion, depth); continue;
+          }
           if (nativeName === "translate" && (["bytes", "bytearray"].includes(nativeOwner) ||
               callable instanceof ValueMethod && values.isBinary(callable.receiver))) {
             const original = callable instanceof ValueMethod ? callable.receiver : args[0];
@@ -5610,10 +5646,7 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
               }
               if (nativeName === "join") {
                 if (keywords.length || rest.length !== 1) python("TypeError", "join() takes one positional iterable");
-                const source = rest[0];
-                task = values.isSequenceType(source, "list") || values.isSequenceType(source, "tuple") ?
-                  joinText(original, source.items, site, completion) :
-                  unaryTask("iter", source, site, continuation("text-join-iter", {receiver: original, depth, after: completion}), depth);
+                task = beginJoin(original, rest[0], site, completion, depth);
                 continue;
               }
               if (keywords.length || rest.length > 1) python("TypeError", nativeName + "() takes at most one positional argument");
