@@ -129,6 +129,12 @@ case an uncased byte also starts a new group. Case mapping returns a base
 binary value with independent storage for bytearray results, including
 when the original has live logical views.
 
+`center`, `ljust` and `rjust` accept a positional width and an optional
+one-byte bytes or bytearray fill. Width conversion runs first and may invoke
+an owned index method. `zfill` inserts zeros after a leading ASCII sign.
+No-op padding retains exact bytes identity. Bytearray padding returns an
+independent base value, and new output is bounded by the binary length limit.
+
 UTF-8, ASCII and Latin-1 use strict conversion with Python Unicode error classes.
 Lone surrogates must raise UnicodeEncodeError; a host encoder must not silently
 replace them. Malformed UTF-8 raises UnicodeDecodeError. Codec names are normalized

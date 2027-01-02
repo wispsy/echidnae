@@ -102,7 +102,7 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                         'bytearray-insert-remove-', 'bytearray-copy-', 'bytearray-extend-',
                                         'bytearray-slice-', 'bytearray-delete-', 'bytearray-inplace-', 'view-slice-write-',
                                         'view-context-', 'binary-hex-', 'view-hex-', 'binary-fromhex-', 'binary-translation-', 'binary-join-',
-                                        'binary-affix-', 'binary-trim-', 'binary-partition-', 'binary-split-', 'binary-ascii-', 'binary-case-')
+                                        'binary-affix-', 'binary-trim-', 'binary-partition-', 'binary-split-', 'binary-ascii-', 'binary-case-', 'binary-padding-')
                         if set_mutations:
                             prefixes = ('set-update-', 'set-union-', 'set-isdisjoint-', 'set-containment-',
                                         'set-intersection-', 'set-difference-', 'set-symmetric-difference-', 'set-pop-')
@@ -352,6 +352,13 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                                 f"        print('{marker}')\n        while True: pass\n        return 1",
                             )
                             stop_restart(split, busy, marker, '', 'binary-split-offline-stop-restart')
+                            padded = next(case for case in selected_cases if case['id'] == 'binary-padding-installed-report')
+                            marker = 'binary padding retaining width receiver and fill byte'
+                            busy = padded['source'].replace(
+                                '        return 6',
+                                f"        print('{marker}')\n        while True: pass\n        return 6",
+                            )
+                            stop_restart(padded, busy, marker, 'width\n', 'binary-padding-offline-stop-restart')
                             view_context = next(case for case in selected_cases if case['id'] == 'view-context-installed-report')
                             marker = 'memoryview context retaining parent and child exports'
                             busy = view_context['source'].replace(

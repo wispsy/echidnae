@@ -525,3 +525,11 @@ test('binary split consumes directional non-overlapping separators and preserves
     "[bytearray(b'  X'), bytearray(b'b')] b'  X b  '\nTrue False\n");
   closed(result);
 });
+
+test('binary padding rejects oversized output before allocation', async () => {
+  const result = await run('data = bytearray(b"abc"); live = memoryview(data)\n' +
+    'data.center(1000000000)\n');
+  assert.equal(result.ok, false);
+  assert.equal(result.error.message, 'Binary length budget exceeded.');
+  closed(result);
+});

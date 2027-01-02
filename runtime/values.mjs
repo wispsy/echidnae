@@ -29,6 +29,7 @@ const BINARY_CASE_MAPPERS = Object.freeze({
   swapcase: byte => asciiUpper(byte) ? lowerByte(byte) : upperByte(byte),
 });
 const BINARY_CASE_CHECKS = new Set(["islower", "isupper", "istitle"]);
+export const BINARY_PADDING_METHODS = new Set(["center", "ljust", "rjust", "zfill"]);
 export const BINARY_ASCII_METHODS = new Set([
   ...Object.keys(BINARY_ASCII_PREDICATES), ...Object.keys(BINARY_CASE_MAPPERS), ...BINARY_CASE_CHECKS,
 ]);
@@ -1025,7 +1026,7 @@ export class ValueRuntime {
     return null;
   }
   binaryMethod(value, name) {
-    if (BINARY_ASCII_METHODS.has(name)) return;
+    if (BINARY_ASCII_METHODS.has(name) || BINARY_PADDING_METHODS.has(name)) return;
     if (["decode", "hex", "fromhex", "maketrans", "translate", "join", "startswith", "endswith", "removeprefix", "removesuffix", "strip", "lstrip", "rstrip", "partition", "rpartition", "split", "rsplit"].includes(name) || value.mutable && ["append", "pop", "clear", "reverse", "resize", "insert", "remove", "copy", "extend"].includes(name)) return;
     if (["replace", "find", "count", "index"].includes(name))
       this.fail("UnsupportedOperationError", "This binary method requires a later value stage.", "UNSUPPORTED");
@@ -1098,6 +1099,22 @@ export class ValueRuntime {
     if (start === 0 && stop === value.items.length)
       return preserveIdentity ? value : this.binaryValue(value.items, value.mutable);
     return this.binaryValue(value.items.slice(start, stop), value.mutable);
+  }
+  binaryPad(value, name, width, fill, preserveIdentity) {
+    const items = value.items, length = items.length;
+    if (width <= BigInt(length)) return this.binarySliceResult(value, 0, length, preserveIdentity);
+    this.limit(width <= BigInt(VALUE_LIMITS.text), "Binary length budget exceeded.");
+    const size = Number(width), padding = size - length;
+    this.charge(size);
+    const result = new Array(size).fill(fill);
+    let offset = name === "ljust" ? 0 : padding;
+    if (name === "center") offset = Math.floor(padding / 2) + (padding & size & 1);
+    for (let index = 0; index < length; index++) result[offset + index] = items[index];
+    if (name === "zfill" && (items[0] === 43 || items[0] === 45)) {
+      result[0] = items[0];
+      result[offset] = fill;
+    }
+    return this.binaryValue(result, value.mutable);
   }
   binaryRemoveAffix(value, affix, suffix, preserveIdentity) {
     const length = value.items.length;

@@ -2156,6 +2156,32 @@
       "stage": "V2",
       "source": "class Fixed(bytes):\n    pass\nclass Mutable(bytearray):\n    pass\nvalue = Mutable(b'miXed\\xffwORD')\nview = memoryview(value)\nlowered = bytearray.lower(value)\nprint(value.capitalize(), value.title(), value.swapcase())\nvalue[0] = 255\nprint(type(lowered).__name__, lowered, bytes(view), view.obj is value)\nview.release()\nvalue.clear()\nprint(lowered, len(value))\nprint(type(Fixed(b'a').upper()).__name__, bytes.istitle(Fixed(b'One2Two')))\ntry:\n    lowered.upper(1)\nexcept TypeError as error:\n    print(str(error))\nderived = Mutable(b'UPPER')\ntry:\n    derived.isupper(flag=True)\nexcept TypeError as error:\n    print(str(error))\ntry:\n    bytearray.upper(derived, flag=True)\nexcept TypeError as error:\n    print(str(error))\n",
       "stdout": "bytearray(b'Mixed\\xffword') bytearray(b'Mixed\\xffWord') bytearray(b'MIxED\\xffWord')\nbytearray bytearray(b'mixed\\xffword') b'\\xffiXed\\xffwORD' True\nbytearray(b'mixed\\xffword') 0\nbytes True\nbytearray.upper() takes no arguments (1 given)\nbytearray.isupper() takes no keyword arguments\nbytearray.upper() takes no keyword arguments\n"
+    },
+    {
+      "id": "binary-padding-parity-and-sign",
+      "stage": "V2",
+      "source": "for maker in (bytes, bytearray):\n    for raw in (b'', b'a', b'ab', b'-12', b'+', b'++12'):\n        value = maker(raw)\n        print(value.center(5,b'.'), value.center(6), value.ljust(5), value.rjust(4), value.zfill(5))\n    value = maker(b'abc')\n    print(value.rjust(-3) is value, value.zfill(3) is value)\n",
+      "stdout": "b'.....' b'      ' b'     ' b'    ' b'00000'\nb'..a..' b'  a   ' b'a    ' b'   a' b'0000a'\nb'..ab.' b'  ab  ' b'ab   ' b'  ab' b'000ab'\nb'.-12.' b' -12  ' b'-12  ' b' -12' b'-0012'\nb'..+..' b'  +   ' b'+    ' b'   +' b'+0000'\nb'.++12' b' ++12 ' b'++12 ' b'++12' b'+0+12'\nTrue True\nbytearray(b'.....') bytearray(b'      ') bytearray(b'     ') bytearray(b'    ') bytearray(b'00000')\nbytearray(b'..a..') bytearray(b'  a   ') bytearray(b'a    ') bytearray(b'   a') bytearray(b'0000a')\nbytearray(b'..ab.') bytearray(b'  ab  ') bytearray(b'ab   ') bytearray(b'  ab') bytearray(b'000ab')\nbytearray(b'.-12.') bytearray(b' -12  ') bytearray(b'-12  ') bytearray(b' -12') bytearray(b'-0012')\nbytearray(b'..+..') bytearray(b'  +   ') bytearray(b'+    ') bytearray(b'   +') bytearray(b'+0000')\nbytearray(b'.++12') bytearray(b' ++12 ') bytearray(b'++12 ') bytearray(b'++12') bytearray(b'+0+12')\nFalse False\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-padding-signature-and-range",
+      "stage": "V2",
+      "source": "for value in (b'abc', bytearray(b'abc')):\n    for fill in (None, 42, bytearray(b'xx'), b'', memoryview(b'.'), bytearray(b'!')):\n        try:\n            print(value.center(5,fill))\n        except TypeError as error:\n            print(str(error))\n    for width in (-(2**63), 2**63, True):\n        try:\n            print(value.zfill(width))\n        except OverflowError as error:\n            print(str(error))\n    try:\n        value.zfill(width=5)\n    except TypeError as error:\n        print(str(error))\n",
+      "stdout": "center() argument 2 must be a byte string of length 1, not None\ncenter() argument 2 must be a byte string of length 1, not int\ncenter(): argument 2 must be a byte string of length 1, not a bytearray object of length 2\ncenter(): argument 2 must be a byte string of length 1, not a bytes object of length 0\ncenter() argument 2 must be a byte string of length 1, not memoryview\nb'!abc!'\nb'abc'\nPython int too large to convert to C ssize_t\nb'abc'\nbytes.zfill() takes no keyword arguments\ncenter() argument 2 must be a byte string of length 1, not None\ncenter() argument 2 must be a byte string of length 1, not int\ncenter(): argument 2 must be a byte string of length 1, not a bytearray object of length 2\ncenter(): argument 2 must be a byte string of length 1, not a bytes object of length 0\ncenter() argument 2 must be a byte string of length 1, not memoryview\nbytearray(b'!abc!')\nbytearray(b'abc')\nPython int too large to convert to C ssize_t\nbytearray(b'abc')\nbytearray.zfill() takes no keyword arguments\n",
+      "profiles": [
+        "core-source/1",
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "binary-padding-installed-report",
+      "stage": "V2",
+      "source": "class Buffer(bytearray):\n    pass\ndata = Buffer(b'-2')\nview = memoryview(data)\nfiller = bytearray(b'?')\nclass Width:\n    def __index__(self):\n        print('width')\n        filler[0] = 33\n        data[1] = 51\n        return 6\npadded = bytearray.center(data, Width(), filler)\nzeroed = data.zfill(5)\nprint(padded, zeroed, bytes(view))\nview.release()\ndata.clear()\nprint(type(padded).__name__, padded, len(data))\ntry:\n    data.center(Width(), b'')\nexcept IndexError as error:\n    print(str(error))\n",
+      "stdout": "width\nbytearray(b'!!-3!!') bytearray(b'-0003') b'-3'\nbytearray bytearray(b'!!-3!!') 0\nwidth\nbytearray index out of range\n"
     }
   ]
 }
