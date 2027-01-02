@@ -1052,6 +1052,12 @@
       "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Exception group partitioning requires native list or tuple note sequences.\");",
       "owner": "#124",
       "boundary": "Partitioning clones exact list or tuple notes. Other note sequences retain separate conversion and ownership scope."
+    },
+    {
+      "path": "runtime/operation-runtime.mjs",
+      "site": "hard(\"UNSUPPORTED\", \"UnsupportedOperationError\", \"Dictionary input to str.maketrans requires the dictionary translation stage.\");",
+      "owner": "#116",
+      "boundary": "The text forms of str.maketrans are adopted. Dictionary key and value handling has its own translation contract."
     }
   ],
   "native_tables": {

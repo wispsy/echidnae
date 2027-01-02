@@ -1266,6 +1266,22 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (reverse) parts.reverse();
     return values.list(parts);
   };
+  const textMakeTranslation = (args, keywords, site, after) => {
+    if (keywords.length) python("TypeError", "str.maketrans() takes no keyword arguments");
+    if (!args.length) python("TypeError", "maketrans expected at least 1 argument, got 0");
+    if (args.length > 3) python("TypeError", "maketrans expected at most 3 arguments, got " + args.length);
+    if (args.length === 1) {
+      if (!values.isDict(args[0])) python("TypeError", "if you give only one argument to maketrans it must be a dict");
+      hard("UNSUPPORTED", "UnsupportedOperationError", "Dictionary input to str.maketrans requires the dictionary translation stage.");
+    }
+    const [from, to, deleted] = args.map(arg => classes.payload(arg));
+    if (!values.isString(to))
+      python("TypeError", "maketrans() argument 2 must be str, not " + (args[1] === null ? "None" : classes.typeOf(args[1]).name));
+    if (deleted !== undefined && !values.isString(deleted))
+      python("TypeError", "maketrans() argument 3 must be str, not " + (args[2] === null ? "None" : classes.typeOf(args[2]).name));
+    if (!values.isString(from)) python("TypeError", "first maketrans argument must be a string if there is a second argument");
+    return valueTask(values.textMakeTranslation(from, to, deleted), site, after);
+  };
   const textPartition = (name, original, args, keywords, site, after) => {
     const label = "str." + name + "() ";
     if (keywords.length) python("TypeError", label + "takes no keyword arguments");
@@ -5644,6 +5660,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
             task = namedSetMerge(nativeName, classes.payload(args[0]), args.slice(1), keywords, site, completion, depth); continue;
           }
           if (nativeName === "maketrans") {
+            if (nativeOwner === "str" || callable instanceof ValueMethod && values.isString(callable.receiver)) {
+              task = textMakeTranslation(args, keywords, site, completion); continue;
+            }
             if (callable instanceof ValueMethod && values.isBinary(callable.receiver)) {
               task = binaryMakeTranslation(values.typeName(callable.receiver), args, keywords, site, completion); continue;
             }
