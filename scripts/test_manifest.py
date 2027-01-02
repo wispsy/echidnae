@@ -236,6 +236,12 @@ def checks(costs_path=None):
             '--templatelib', '--target', target, '--report', f'build/templatelib-{target}-report.json', seconds=10)
         add(f'annotationlib-{target}', suite, 'python', 'runtime/check_library_profiles.py',
             '--annotationlib', '--target', target, '--report', f'build/annotationlib-{target}-report.json', seconds=10)
+        for profile in ('classes', 'core'):
+            identifier = f'intermediate-curriculum-{profile}-{target}'
+            add(identifier, suite, 'python', 'runtime/check_classes.py',
+                '--corpus', 'tests/fixtures/interpreter/intermediate-curriculum.json',
+                '--profile', f'{profile}-source/1', '--target', target, '--parked',
+                '--report', f'build/{identifier}-report.json', seconds=10)
         for profile in ('itertools-recipes', 'record-tools'):
             add(f'{profile}-{target}', suite, 'python', 'runtime/check_library_profiles.py',
                 '--' + profile, '--target', target, '--report', f'build/{profile}-{target}-report.json', seconds=10)

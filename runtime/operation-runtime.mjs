@@ -1236,15 +1236,17 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
   };
   const sequenceScan = (record, site) => {
     const receiver = classes.payload(record.receiver);
-    while (record.position < receiver.items.length && BigInt(record.position) < record.stop) {
+    const range = values.isRange(receiver);
+    while (BigInt(record.position) < record.stop && (range || record.position < receiver.items.length)) {
       charge(1);
-      const candidate = receiver.items[record.position];
+      const candidate = range ? values.index(receiver, BigInt(record.position)) : receiver.items[record.position];
       if (candidate !== record.key) return compareTask("equal", candidate, record.key, site,
         continuation("sequence-scan-equal", {...record, candidate}), record.depth);
       if (record.name !== "count") return sequenceScanMatch(record, site);
       record = {...record, position: record.position + 1, count: record.count + 1};
     }
-    if (record.name === "index") python("ValueError", "Sequence index value not found");
+    if (record.name === "index")
+      python("ValueError", range ? "sequence.index(x): x not in sequence" : "Sequence index value not found");
     if (record.name === "remove") python("ValueError", "list.remove(x): x not in list");
     return valueTask(values.int(BigInt(record.count)), site, record.after);
   };
@@ -5988,6 +5990,21 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
           if (CONTAINER_METHODS[containerOwner]?.includes(nativeName)) {
             const original = callable instanceof ValueMethod ? callable.receiver : args[0];
             const receiver = classes.payload(original), rest = callable instanceof ValueMethod ? args : args.slice(1);
+            if (containerOwner === "range") {
+              const label = "range." + nativeName + "() ";
+              if (keywords.length) python("TypeError", label + "takes no keyword arguments");
+              if (rest.length !== 1) python("TypeError", label + "takes exactly one argument (" + rest.length + " given)");
+              const key = rest[0];
+              if (typeof key === "bigint" || typeof key === "boolean") {
+                const index = values.rangeSearchIndex(receiver, key);
+                if (index < 0n && nativeName === "index") python("ValueError", "range.index(x): x not in range");
+                task = valueTask(values.int(nativeName === "index" ? index : index < 0n ? 0n : 1n), site, completion);
+              } else {
+                task = sequenceScan({receiver, key, name: nativeName, position: 0, stop: receiver.length,
+                  count: 0, candidate: null, depth, after: completion}, site);
+              }
+              continue;
+            }
             if (containerOwner === "bytearray") {
               const label = "bytearray." + nativeName + "() ";
               if (keywords.length) python("TypeError", label + "takes no keyword arguments");

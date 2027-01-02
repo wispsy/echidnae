@@ -8,6 +8,7 @@ make evaluation order and state visible.
 | --- | --- | --- |
 | [Inventory expressions](../examples/interpreter_intermediate_expressions.py) | Core and classes | Chained comparisons, short-circuit operand values, dictionary expansion and comprehensions, extended unpacking, slicing, assignment expressions. |
 | [Recurring schedule keys](../examples/interpreter_range_keys.py) | Core and classes | Structurally equal ranges in dictionaries, tuples and frozen sets, including huge ranges. |
+| [Recurring departures](../examples/interpreter_range_search.py) | Core and classes | Range count and index on signed strides and huge bounds, plus a missing departure. |
 | [Order calls and closures](../examples/interpreter_intermediate_calls.py) | Core and classes | Left-to-right operand evaluation, positional-only and keyword-only binding, starred arguments, duplicate-key failure, default arguments and independent closure cells. |
 | [Cooperative classes](../examples/interpreter_intermediate_classes.py) | Classes | Descriptor `__set_name__`, class keywords and `__init_subclass__`, C3 diamond order, cooperative `super()`, property lookup, class method binding and inconsistent MRO rejection. |
 

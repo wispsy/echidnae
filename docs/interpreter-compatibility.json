@@ -5403,7 +5403,7 @@
     {
       "id": "range",
       "status": "partial",
-      "scope": "One to three positional integer/index arguments; bounded range values with attributes, truth, length, indexing, slicing, equality and iteration in both source profiles. Class index/equality callbacks use owned frames.",
+      "scope": "One to three positional integer/index arguments; bounded range values with attributes, truth, length, indexing, slicing, equality, iteration, count and index in both source profiles. Class index/equality callbacks use owned frames.",
       "gaps": "Additional methods retain #116; expanded display #127 and serialization #126. Finite native layout/attribute reflection is delivered.",
       "reference_version": "3.14.7",
       "targets": [
