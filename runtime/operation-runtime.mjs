@@ -1255,6 +1255,30 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
     if (typeof raw === "bigint") return valueTask(raw, site, after);
     return unaryTask("index", operand, site, after, depth);
   };
+  const textPartition = (name, original, args, keywords, site, after) => {
+    const label = "str." + name + "() ";
+    if (keywords.length) python("TypeError", label + "takes no keyword arguments");
+    if (args.length !== 1) python("TypeError", label + "takes exactly one argument (" + args.length + " given)");
+    const separator = classes.payload(args[0]);
+    if (!values.isString(separator)) python("TypeError", "must be str, not " + classes.typeOf(args[0]).name);
+    const needle = separator.points;
+    if (!needle.length) python("ValueError", "empty separator");
+    const text = classes.payload(original), points = text.points, reverse = name === "rpartition";
+    const match = values.sequenceMatches(points, needle, 0, points.length, reverse).next().value;
+    let empty = points.length === 0 && original === text ? original : null;
+    const piece = (start, stop) => {
+      if (start === stop && empty !== null) return empty;
+      const part = values.string(points.slice(start, stop));
+      state.temporaries.push(part);
+      if (start === stop) empty = part;
+      return part;
+    };
+    if (match === undefined) {
+      const missing = piece(0, 0);
+      return valueTask(values.tuple(reverse ? [missing, missing, original] : [original, missing, missing]), site, after);
+    }
+    return valueTask(values.tuple([piece(0, match), args[0], piece(match + needle.length, points.length)]), site, after);
+  };
   const textAffix = (receiver, key, start, stop, name, site, after) => {
     const suffix = name === "endswith", text = classes.payload(receiver), operand = classes.payload(key);
     if (values.isString(operand)) return valueTask(values.textHasAffix(text, operand, start, stop, suffix), site, after);
@@ -5894,6 +5918,9 @@ export function operationRuntime({state, memory, values, classes, moduleContext,
                 task = textIndex(bound.has("count") ? bound.get("count") : -1n, site,
                   continuation("text-replace-count", {receiver: original, oldText, newText, after: completion}), depth);
                 continue;
+              }
+              if (nativeName === "partition" || nativeName === "rpartition") {
+                task = textPartition(nativeName, original, rest, keywords, site, completion); continue;
               }
               if (nativeName === "split" || nativeName === "rsplit") {
                 const [separator = null, count = -1n] = bindClinicOptions(nativeName, ["sep", "maxsplit"], rest, keywords, keywordValues);

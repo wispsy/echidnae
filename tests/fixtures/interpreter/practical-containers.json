@@ -53,7 +53,8 @@
     "LA-492",
     "LA-494",
     "LA-758",
-    "LA-759"
+    "LA-759",
+    "LA-760"
   ],
   "cases": [
     {
@@ -3137,6 +3138,32 @@
       "stage": "LA-759",
       "source": "class Text(str):\n    pass\nclass Limit:\n    def __index__(self):\n        print('maxsplit')\n        return 1\nvalue = Text('\\x1c hello\\u0085world\\u3000')\nprint(str.rsplit(value,maxsplit=Limit()))\nprint(Text('abc').rsplit('x')[0].__class__.__name__)\ntry:\n    value.rsplit(1,Limit())\nexcept TypeError as error:\n    print(str(error))\n",
       "stdout": "maxsplit\n['\\x1c hello', 'world']\nstr\nmaxsplit\nmust be str or None, not int\n"
+    },
+    {
+      "id": "text-partition-direction-and-code-points",
+      "stage": "LA-760",
+      "source": "text = 'a\\U0001f600\\U0001f600\\U0001f600b'\nsep = '\\U0001f600\\U0001f600'\nprint(text.partition(sep), text.rpartition(sep))\nprint(text.partition('a'), text.rpartition('b'))\nprint(text.partition('missing'), text.rpartition('missing'))\nprint(''.partition('other'), repr('\\ud800\\udfff'.rpartition('\\udfff')))\n",
+      "stdout": "('a', '\ud83d\ude00\ud83d\ude00', '\ud83d\ude00b') ('a\ud83d\ude00', '\ud83d\ude00\ud83d\ude00', 'b')\n('', 'a', '\ud83d\ude00\ud83d\ude00\ud83d\ude00b') ('a\ud83d\ude00\ud83d\ude00\ud83d\ude00', 'b', '')\n('a\ud83d\ude00\ud83d\ude00\ud83d\ude00b', '', '') ('', '', 'a\ud83d\ude00\ud83d\ude00\ud83d\ude00b')\n('', '', '') ('\\ud800', '\\udfff', '')\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-partition-native-argument-errors",
+      "stage": "LA-760",
+      "source": "value='abc'\nfor fn in (value.partition,value.rpartition):\n    for args in ((),('',),(None,),(b'a',)):\n        try:\n            fn(*args)\n        except (TypeError,ValueError) as error:\n            print(str(error))\n    try:\n        fn(sep='a')\n    except TypeError as error:\n        print(str(error))\n",
+      "stdout": "str.partition() takes exactly one argument (0 given)\nempty separator\nmust be str, not NoneType\nmust be str, not bytes\nstr.partition() takes no keyword arguments\nstr.rpartition() takes exactly one argument (0 given)\nempty separator\nmust be str, not NoneType\nmust be str, not bytes\nstr.rpartition() takes no keyword arguments\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "text-partition-installed-report",
+      "stage": "LA-760",
+      "source": "class Text(str):\n    pass\nvalue = Text('a\\U0001f600\\U0001f600\\U0001f600b')\nseparator = Text('\\U0001f600\\U0001f600')\nleft,middle,right = str.partition(value, separator)\nprint(left,middle,right,type(left).__name__,middle is separator,type(right).__name__)\nleft,middle,right = value.rpartition(separator)\nprint(left,middle,right,middle is separator)\nmissing = value.partition('z')\nreverse_missing = value.rpartition('z')\nprint(missing[0] is value, missing[1] is missing[2], reverse_missing[2] is value)\n",
+      "stdout": "a \ud83d\ude00\ud83d\ude00 \ud83d\ude00b str True str\na\ud83d\ude00 \ud83d\ude00\ud83d\ude00 b True\nTrue True True\n"
     }
   ]
 }
