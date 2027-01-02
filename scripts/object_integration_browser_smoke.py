@@ -840,9 +840,19 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                         text_cases = [case for case in corpus['cases']
                                       if case['id'].startswith('text-') and case['id'].endswith('-installed-report')]
                         assert text_cases, 'Missing text method fixtures.'
-                        for case in text_cases:
+                        mapping_cases = [case for case in corpus['cases'] if case['stage'] in {'LA-774', 'LA-775', 'LA-776'}]
+                        values_path = ROOT / 'tests/fixtures/interpreter/value-families.json'
+                        hash_cases = [case for case in json.loads(values_path.read_bytes())['cases'] if case['stage'] == 'LA-777']
+                        for case in [*text_cases, *mapping_cases, *hash_cases]:
                             run(case['source'], case['stdout'])
                             records.append({'id': case['id'], 'status': 'pass'})
+                        for chapter in ('expressions', 'calls', 'classes'):
+                            path = ROOT / 'examples' / f'interpreter_intermediate_{chapter}.py'
+                            curriculum = path.read_text(encoding='utf-8')
+                            curriculum_expected = subprocess.check_output(
+                                [sys.executable, '-I', '-S', str(path)], text=True, encoding='utf-8')
+                            run(curriculum, curriculum_expected)
+                            records.append({'id': f'intermediate-{chapter}-example', 'status': 'pass'})
                     expected = subprocess.check_output([sys.executable, '-I', '-S', '-c', example], text=True, encoding='utf-8')
                     run(example, expected)
                     busy = 'import operator\nnamespace={"add":operator.add}\nexec("class Box:\\n __slots__=(\'value\',)\\n def __init__(self): self.value=7\\n @property\\n def field(self):\\n  print(\'entered\')\\n  while True: self.value=add(self.value,1)\\nbox=Box()\\nbox.field",namespace)\n'
@@ -854,6 +864,16 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
                         busy = 'try: compile("if","retained.py","exec")\nexcept SyntaxError as e:\n e.args=()\n print("entered")\n while True: e._metadata[2]\n'
                     busy_sources = [busy]
                     if containers:
+                        busy_sources.extend([
+                            'class Table:\n def __getitem__(self, key):\n'
+                            '  if key == 97: return "prefix"\n'
+                            '  print("entered")\n  while True: pass\n"aé".translate(Table())\n',
+                            'class Truth:\n def __bool__(self):\n'
+                            '  table.clear()\n  print("entered")\n  while True: pass\n'
+                            'class Key:\n def __hash__(self): return 23\n'
+                            ' def __eq__(self, other): return Truth()\n'
+                            'table={Key():1}\n23 in table\n',
+                        ])
                         for fixture_id, entry in (
                             ('text-search-installed-report', "print('bound', self.value)"),
                             ('text-rsplit-installed-report', "print('maxsplit')"),
@@ -1118,7 +1138,8 @@ def smoke(require_installed=False, containers=False, exceptions=False, syntax_er
     if containers:
         checks = ['fresh-offline-container-source', 'container-callback-errors', 'runnable-example',
                   'stop-after-container-hash-entry', 'stop-during-text-search-bound', 'stop-during-text-split-count', 'stop-during-text-line-truth', 'stop-during-text-tab-size',
-                  'stop-during-text-padding-width', 'restart-fresh-owner', 'reduced-profile-update',
+                  'stop-during-text-padding-width', 'stop-during-owned-translation',
+                  'stop-during-reentrant-dictionary-truth', 'restart-fresh-owner', 'reduced-profile-update',
                   'old-cache-removed', 'core-container-apis', 'core-source-boundary']
     if exceptions:
         checks = ['fresh-offline-exception-source', 'original-dynamic-diagnostics', 'runnable-example',

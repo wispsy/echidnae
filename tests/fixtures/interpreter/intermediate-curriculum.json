@@ -1,0 +1,56 @@
+{
+  "schema_version": 1,
+  "suite": "interpreter-intermediate-curriculum/1",
+  "reference_version": "3.14.7",
+  "profile": "classes-source/1",
+  "implemented_stages": [
+    "LA-778"
+  ],
+  "cases": [
+    {
+      "id": "expressions",
+      "stage": "LA-778",
+      "example": "interpreter_intermediate_expressions.py",
+      "stdout": "True\n0\nstock\n['low', 'middle', 'high', 'left', 'fallback', 'chosen']\n('apples', 12) [('pears', 10)]\n[('plums', 3), ('pears', 5), ('apples', 6)]\n22 0\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "calls",
+      "stage": "LA-778",
+      "example": "interpreter_intermediate_calls.py",
+      "stdout": "('tea', 20, ('iced',), {'name': 'label'})\n('cake', 6, (), {}) ['name', 'args', 'unit', 'options']\nduplicate keyword\n4 8 11\n",
+      "profiles": [
+        "classes-source/1",
+        "core-source/1"
+      ]
+    },
+    {
+      "id": "classes",
+      "stage": "LA-778",
+      "example": "interpreter_intermediate_classes.py",
+      "stdout": "[('Root', 'tag'), ('Left', 'general'), ('Right', 'general'), ('Leaf', 'stock')]\n['Leaf', 'Left', 'Right', 'Root', 'object']\n['left', 'right', 'root'] left-right-root ('Leaf', 'tag') Leaf\ninconsistent MRO\n",
+      "profiles": [
+        "classes-source/1"
+      ]
+    },
+    {
+      "id": "range-key-hash",
+      "stage": "mapping-boundary",
+      "source": "print({range(3): \"range\"}[range(3)])\n",
+      "stdout": "range\n",
+      "owner": "#116",
+      "boundary": "Equivalent range keys require structural range hashing."
+    },
+    {
+      "id": "reentrant-set-iteration",
+      "stage": "iterator-boundary",
+      "source": "s = {1, 2, 3}\ni = iter(s)\nnext(i)\ns.remove(3)\ns.add(4)\nprint(sorted(i))\n",
+      "stdout": "[2, 4]\n",
+      "owner": "#117",
+      "boundary": "Equal-size mutation of set iterators retains separate slot semantics."
+    }
+  ]
+}
